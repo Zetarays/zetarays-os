@@ -110,6 +110,8 @@ mkdir -p ~/.config/waybar ~/.config/gtk-3.0 ~/.config/gtk-4.0 ~/.config/hypr
 for d in "$CFG" ~/.config/waybar; do
   printf '%s\n' "$COLORS" > "$d/colors.css"
 done
+# the bar clock calendar: "today" in this accent (a Waybar include)
+command -v zeta-dock-state >/dev/null 2>&1 && zeta-dock-state clock >/dev/null 2>&1 || true
 
 # --- GTK4 / libadwaita apps ---
 # Every background redefined here MUST have the text color next to it.

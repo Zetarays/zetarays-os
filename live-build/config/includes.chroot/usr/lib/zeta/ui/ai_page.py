@@ -39,6 +39,23 @@ def _gb(x):
     return ("%.1f GB" % x) if x >= 0.1 else ("%.0f MB" % (x * 1000))
 
 
+def _abilities(info):
+    """What a model can do, for its row in Installed Models (from Ollama's
+    /api/show; nothing is shown when Ollama could not say)."""
+    if not info or info.get("source") != "ollama":
+        return []
+    out = []
+    if info.get("context"):
+        out.append(tr("context {n}K tokens").format(n=info["context"] // 1024))
+    if info.get("tools"):
+        out.append(tr("tools"))
+    if info.get("thinking"):
+        out.append(tr("reasoning"))
+    if info.get("vision"):
+        out.append(tr("images"))
+    return out
+
+
 def _size(n_bytes):
     """A file size: KB below a megabyte (a new memory store is ~70 KB)."""
     return "%.0f KB" % (n_bytes / 1e3) if n_bytes < 1e6 else _gb(n_bytes / 1e9)
@@ -213,8 +230,12 @@ class AIPage:
 
     def _o_refresh(self):
         def job():
+            installed = og.models()
+            # what each model can do, as Ollama reports it (/api/show)
+            info = {m["name"]: models.model_info(m["name"]) for m in installed}
             return {"inst": og.installed(), "active": og.service_active(), "ver": og.version(),
-                    "models": og.models(), "loaded": og.loaded_models(), "res": og.process_resources()}
+                    "models": installed, "info": info, "loaded": og.loaded_models(),
+                    "res": og.process_resources()}
 
         def done(d):
             if isinstance(d, Exception):
@@ -229,7 +250,10 @@ class AIPage:
             self._o_active = bool(d["active"])
             self.o_start.set_label(tr("Stop") if d["active"] else tr("Start"))
             if d["active"]:
-                loaded = ", ".join("%s (%s)" % (m["name"], _gb(m["gb"])) for m in d["loaded"])
+                # where it runs, from Ollama's own figures: "CPU" unless
+                # video memory is really used (ollama_manager.processor)
+                loaded = ", ".join("%s (%s, %s)" % (m["name"], _gb(m["gb"]), m["processor"])
+                                   for m in d["loaded"])
                 self.o_state.set_subtitle(
                     tr("Running · version {version} · {loaded} · processes: {ram} of RAM").format(
                         version=d["ver"] or "?",
@@ -239,10 +263,10 @@ class AIPage:
             else:
                 self.o_state.set_subtitle(tr("Stopped: start it to use ZETA"))
             self.o_free_memory.set_sensitive(bool(d["loaded"]))
-            self._o_models(d["models"])
+            self._o_models(d["models"], d.get("info") or {})
         _in_thread(job, done)
 
-    def _o_models(self, models_):
+    def _o_models(self, models_, info=None):
         for r in self._model_rows:
             self.ollama_models.remove(r)
         self._model_rows = []
@@ -252,8 +276,9 @@ class AIPage:
         self.ollama_models.set_subtitle(tr("{n} · in use: {model}").format(n=len(models_), model=in_use)
                                         if models_ else tr("none: download one below"))
         for m in models_:
-            r = Adw.ActionRow(title=m["name"], subtitle="%s · %s %s" % (
-                _gb(m["gb"]), m["parameters"] or "", m["quantization"] or ""))
+            r = Adw.ActionRow(title=m["name"], subtitle=" · ".join(
+                [_gb(m["gb"]), ("%s %s" % (m["parameters"] or "", m["quantization"] or "")).strip()]
+                + _abilities((info or {}).get(m["name"]))))
             if m["name"] == in_use:
                 r.add_suffix(Gtk.Label(label=tr("In Use"), css_classes=["dim-label"], valign=Gtk.Align.CENTER))
             else:
@@ -358,8 +383,9 @@ class AIPage:
 
         spin(tr("Temperature"), tr("0 = precise, repeatable answers; 1 and above = more creative"),
              "temperature", 0.7, 0.0, 2.0, 0.1, 1)
-        spin(tr("Maximum Reply Length"), tr("in tokens (about 3/4 of a word each)"),
-             "max_tokens", 220, 16, 32768, 16)
+        spin(tr("Maximum Reply Length"), tr("in tokens (about 3/4 of a word each); chosen for "
+                                            "this computer: {n}").format(n=models.reply_tokens()),
+             "max_tokens", models.reply_tokens(), 16, 32768, 16)
         spin(tr("Maximum Wait Time"), tr("seconds for the whole reply; 0 = default (5 minutes)"),
              "timeout", 0, 0, 900, 5)
         spin(tr("Context"), tr("conversation tokens the model remembers; 0 = chosen for this "
@@ -391,17 +417,22 @@ class AIPage:
             from intelligence.providers.ollama import OllamaProvider
             prov = Registry().get("ollama")
             need = prov._model_gb() if isinstance(prov, OllamaProvider) else 0.0
-            return resources.plan(need), need
+            return resources.plan(need), need, og.service_settings()
 
         def done(r):
             if isinstance(r, Exception):
                 self.o_ram.set_subtitle(tr("can't be determined"))
                 return
-            p, need = r
+            p, need, service = r
             text = tr("{total} GB of RAM, {free} GB free; the model needs about {need} GB. "
                       "Kept in memory {keep} after the last question.").format(
                 total="%.0f" % p["nominal_gb"], free="%.1f" % p["available_gb"],
                 need="%.1f" % (need or resources.MODEL_GB), keep=p["keep_alive"])
+            if service.get("memory_max_gb"):
+                # the limit of ollama.service for this memory tier (zeta-ai-tier)
+                text += "\n" + tr("The AI service may use at most {limit} GB, so that the "
+                                   "desktop stays responsive.").format(
+                    limit="%.1f" % service["memory_max_gb"])
             if p["advice"]:
                 text += "\n" + p["advice"]
             elif not p["can_load"]:

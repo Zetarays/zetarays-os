@@ -29,7 +29,7 @@ LUA_APPEND_EXCLUDE = ["zeta-snap "]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("to")
-    ap.add_argument("--from", dest="from_", default="3.0")
+    ap.add_argument("--from", dest="from_", default="3.5")
     a = ap.parse_args()
     skel = os.path.join(ROOT, ".cache", "src-%s-release-config" % a.from_, "includes.chroot", "etc", "skel")
     known_hashes, known_paths = {}, list(DEBIAN_SKEL)

@@ -6,10 +6,15 @@
   zeta-text-capture FILE            an image or a PDF
   zeta-text-capture --languages     the installed languages
 
-The recognized text goes straight to the clipboard (paste it anywhere) and
-appears in a window where you can select part of it, change the language or
-save it to a file. Nothing goes over the network: recognition is done by
-tesseract, on the computer.
+The window shows the picture on the left and the recognized text on the
+right: select part of it, copy it, save it as a text file or export a
+searchable PDF (the picture with the text over it). The text also goes
+straight to the clipboard. "Document photo" cleans a photographed page
+first (grey levels, straightened, contrast, small pictures enlarged); the
+layout choice helps with columns or scattered text. "Add Language…"
+installs more recognition languages from the system's software sources.
+Recognition is done by tesseract, on the computer: nothing goes over the
+network.
 """
 import os
 import shutil
@@ -33,6 +38,11 @@ LANGUAGE_NAMES = {"ita": tr("Italian"), "eng": tr("English"), "deu": tr("German"
                "heb": tr("Hebrew"), "ara": tr("Arabic"), "fas": tr("Persian"), "hin": tr("Hindi"),
                "ben": tr("Bengali"), "jpn": tr("Japanese"), "kor": tr("Korean"),
                "chi_sim": tr("Chinese (Simplified)"), "chi_tra": tr("Chinese (Traditional)")}
+PHOTO_SUFFIXES = (".jpg", ".jpeg", ".heic", ".heif")
+
+
+def language_name(code):
+    return LANGUAGE_NAMES.get(code) or ocr.iso_name(code)
 
 
 def languages():
@@ -42,46 +52,6 @@ def languages():
     except (OSError, subprocess.SubprocessError):
         return []
     return [x.strip() for x in r.stdout.splitlines()[1:] if x.strip() and x.strip() != "osd"]
-
-
-def _light_env():
-    """Recognition must not hog the computer: at most two threads
-    (tesseract, left alone, uses them all) and low priority."""
-    env = dict(os.environ)
-    env["OMP_THREAD_LIMIT"] = "2"
-    return env
-
-
-def ocr_image(path, lang):
-    r = subprocess.run(["nice", "-n", "10", "tesseract", path, "stdout", "-l", lang,
-                        "--psm", "3"],
-                       capture_output=True, text=True, timeout=180, env=_light_env())
-    if r.returncode != 0:
-        raise RuntimeError("tesseract: %s" % (r.stderr.strip().splitlines() or [tr("error")])[-1])
-    return r.stdout
-
-
-def pdf_text(path, lang, progress=None):
-    """A PDF with real text is read directly (exact and immediate); only if
-    there is none (scans, photos) do we fall back to OCR, page by page."""
-    try:
-        r = subprocess.run(["pdftotext", "-layout", path, "-"], capture_output=True,
-                           text=True, timeout=60)
-        direct_text = r.stdout if r.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        direct_text = ""
-    if len("".join(direct_text.split())) >= 20:
-        return direct_text
-    with tempfile.TemporaryDirectory(prefix="zeta-text-") as tmp:
-        subprocess.run(["nice", "-n", "10", "pdftoppm", "-r", "200", "-png", path,
-                        os.path.join(tmp, "p")], capture_output=True, timeout=300, check=True)
-        pages = sorted(f for f in os.listdir(tmp) if f.endswith(".png"))
-        pieces = []
-        for i, f in enumerate(pages, 1):
-            if progress:
-                progress(tr("Reading page {n} of {total}…").format(n=i, total=len(pages)))
-            pieces.append(ocr_image(os.path.join(tmp, f), lang))
-        return "\n\f".join(pieces)
 
 
 def capture_area():
@@ -135,6 +105,8 @@ if SOURCE is None:
 elif not os.path.isfile(SOURCE):
     notify(tr("File not found: {path}").format(path=SOURCE))
     sys.exit(1)
+SOURCE = os.path.abspath(SOURCE)
+IS_PDF = SOURCE.lower().endswith(".pdf")
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
@@ -143,73 +115,254 @@ from ui import theme  # noqa: E402
 
 CSS = """
 .text-status { color: @ink_dim; }
+.text-stage { background: alpha(@ink, 0.04); border-radius: 10px; }
+.text-note { color: @ink_dim; font-size: 11px; }
 textview, textview text { font-size: 13px; }
 """
+
+LAYOUTS = ((3, tr("Automatic layout")), (4, tr("One column")), (6, tr("One block of text")),
+           (11, tr("Scattered text")))
+
+
+class LanguageDialog(Gtk.Window):
+    """More recognition languages from the software sources (PackageKit
+    asks for the administrator password)."""
+
+    def __init__(self, parent, on_installed):
+        super().__init__(title=tr("Add Language"), transient_for=parent, modal=True,
+                         default_width=380, default_height=460)
+        self.on_installed = on_installed
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14,
+                      margin_bottom=14, margin_start=14, margin_end=14)
+        self.set_child(box)
+        self.filter = Gtk.SearchEntry(placeholder_text=tr("Search languages…"))
+        self.filter.connect("search-changed", lambda *_: self.list.invalidate_filter())
+        box.append(self.filter)
+        self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.list.set_filter_func(self._visible)
+        self.list.connect("row-selected", lambda *_: self._update())
+        box.append(Gtk.ScrolledWindow(child=self.list, vexpand=True))
+        self.state = Gtk.Label(label=tr("Looking for languages…"), xalign=0, wrap=True,
+                               css_classes=["text-status"])
+        box.append(self.state)
+        buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        cancel = Gtk.Button(label=tr("Close"))
+        cancel.connect("clicked", lambda *_: self.close())
+        self.install = Gtk.Button(label=tr("Install"), css_classes=["zeta-primary"], sensitive=False)
+        self.install.connect("clicked", lambda *_: self._install())
+        buttons.append(cancel)
+        buttons.append(self.install)
+        box.append(buttons)
+        self.busy = False
+        threading.Thread(target=self._load, daemon=True).start()
+
+    def _load(self):
+        codes = ocr.installable()
+        if not codes:
+            # the package lists were never downloaded: the known languages
+            # (PackageKit refreshes the lists before installing)
+            have = ocr.installed()
+            codes = sorted(c for c in LANGUAGE_NAMES if c not in have)
+        items = sorted(((language_name(c), c) for c in codes), key=lambda t: t[0].casefold())
+        GLib.idle_add(self._fill, items)
+
+    def _fill(self, items):
+        for name, code in items:
+            row = Gtk.ListBoxRow(child=Gtk.Label(label=name, xalign=0, margin_top=6, margin_bottom=6,
+                                                 margin_start=8))
+            row.code, row.name = code, name
+            self.list.append(row)
+        self.state.set_text(tr("Choose a language, then click Install.") if items
+                            else tr("Every available language is already installed."))
+        return False
+
+    def _visible(self, row):
+        text = self.filter.get_text().strip().casefold()
+        return not text or text in row.name.casefold() or text in row.code
+
+    def _update(self):
+        self.install.set_sensitive(not self.busy and self.list.get_selected_row() is not None)
+
+    def _install(self):
+        row = self.list.get_selected_row()
+        if row is None or self.busy:
+            return
+        self.busy = True
+        self._update()
+        self.state.set_text(tr("Installing {language}…").format(language=row.name))
+
+        def done(ok, message):
+            self.busy = False
+            self._update()
+            if ok:
+                self.state.set_text(tr("{language} installed.").format(language=row.name))
+                self.list.remove(row)
+                self.on_installed(row.code)
+            else:
+                self.state.set_text(tr("Not installed: {error}").format(error=message))
+        ocr.install_languages([row.code], self.state.set_text, done)
 
 
 class MainWindow(Gtk.ApplicationWindow):
     def __init__(self, app):
         title = tr("Text from Screen Area") if TEMPORARY else os.path.basename(SOURCE)
-        super().__init__(application=app, title=title, default_width=620, default_height=460)
+        super().__init__(application=app, title=title, default_width=1060, default_height=640)
+        self.workdir = tempfile.mkdtemp(prefix="zeta-text-view-",
+                                        dir=os.environ.get("XDG_RUNTIME_DIR") or None)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14,
                       margin_bottom=14, margin_start=14, margin_end=14)
         self.set_child(box)
 
+        # ---- top: what is happening, and how to read
         top_bar = Gtk.Box(spacing=8)
         self.state = Gtk.Label(label=tr("Reading…"), xalign=0, hexpand=True, wrap=True,
                                css_classes=["text-status"])
         top_bar.append(self.state)
-        self.codes = languages() or ["ita", "eng"]
-        automatic_languages = " + ".join(LANGUAGE_NAMES.get(c, c) for c in DEFAULT_LANGUAGES.split("+"))
-        entries = [tr("Automatic ({languages})").format(languages=automatic_languages)] + \
-            [LANGUAGE_NAMES.get(c, c) for c in self.codes]
-        self.lang = Gtk.DropDown(model=Gtk.StringList.new(entries), valign=Gtk.Align.CENTER,
-                                   tooltip_text=tr("Text language"))
+        self.lang = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text=tr("Text language"))
+        self._fill_languages()
         self.lang.connect("notify::selected", lambda *_: self.read())
         top_bar.append(self.lang)
+        more = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
+                          tooltip_text=tr("Add Language…"))
+        more.connect("clicked", lambda *_: LanguageDialog(self, self._language_added).present())
+        top_bar.append(more)
+        self.photo = Gtk.CheckButton(label=tr("Document photo"), valign=Gtk.Align.CENTER,
+                                     active=SOURCE.lower().endswith(PHOTO_SUFFIXES),
+                                     tooltip_text=tr("For photographed pages: straightens and "
+                                                     "cleans the picture before reading it"))
+        self.photo.connect("toggled", lambda *_: self.read())
+        top_bar.append(self.photo)
+        self.layout = Gtk.DropDown(model=Gtk.StringList.new([n for _p, n in LAYOUTS]),
+                                   valign=Gtk.Align.CENTER, tooltip_text=tr("Page layout"))
+        self.layout.connect("notify::selected", lambda *_: self.read())
+        top_bar.append(self.layout)
         box.append(top_bar)
 
+        # ---- the picture on the left, the text on the right
+        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True,
+                          shrink_start_child=False, shrink_end_child=False)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["text-stage"])
+        self.picture = Gtk.Picture(can_shrink=True, vexpand=True, hexpand=True,
+                                   content_fit=Gtk.ContentFit.CONTAIN,
+                                   alternative_text=tr("The picture being read"))
+        left.append(self.picture)
+        self.pager = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, visible=False, margin_bottom=6)
+        self.prev = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["flat"],
+                               tooltip_text=tr("Previous page"))
+        self.prev.connect("clicked", lambda *_: self._show_page(self.page - 1))
+        self.next = Gtk.Button(icon_name="go-next-symbolic", css_classes=["flat"],
+                               tooltip_text=tr("Next page"))
+        self.next.connect("clicked", lambda *_: self._show_page(self.page + 1))
+        self.page_label = Gtk.Label(css_classes=["text-note"])
+        for w in (self.prev, self.page_label, self.next):
+            self.pager.append(w)
+        left.append(self.pager)
+        left.set_size_request(320, -1)
+        paned.set_start_child(left)
         self.text_view = Gtk.TextView(editable=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
-                                  left_margin=8, right_margin=8, top_margin=8, bottom_margin=8)
-        box.append(Gtk.ScrolledWindow(child=self.text_view, vexpand=True))
+                                      left_margin=8, right_margin=8, top_margin=8, bottom_margin=8)
+        text_scroll = Gtk.ScrolledWindow(child=self.text_view, vexpand=True, hexpand=True)
+        text_scroll.set_size_request(320, -1)
+        paned.set_end_child(text_scroll)
+        paned.set_position(500)
+        box.append(paned)
 
+        # ---- bottom: copy, save, export
         lines = Gtk.Box(spacing=8)
         self.b_copy = Gtk.Button(label=tr("Copy All"), sensitive=False)
         self.b_copy.connect("clicked", self._copy)
         self.b_save = Gtk.Button(label=tr("Save as Text File…"), sensitive=False)
         self.b_save.connect("clicked", self._save)
+        self.b_pdf = Gtk.Button(label=tr("Export Searchable PDF…"), sensitive=False,
+                                tooltip_text=tr("The picture with the text over it: the text "
+                                                "can be selected and found by search"))
+        self.b_pdf.connect("clicked", self._export_pdf)
         close_window = Gtk.Button(label=tr("Close"), css_classes=["zeta-primary"], halign=Gtk.Align.END,
-                            hexpand=True)
+                                  hexpand=True)
         close_window.connect("clicked", lambda *_: self.close())
-        for b in (self.b_copy, self.b_save, close_window):
+        for b in (self.b_copy, self.b_save, self.b_pdf, close_window):
             lines.append(b)
         box.append(lines)
+        buffer = self.text_view.get_buffer()
+        buffer.connect("notify::has-selection", lambda b, _p: self.b_copy.set_label(
+            tr("Copy") if b.get_has_selection() else tr("Copy All")))
+
         self.connect("close-request", self._clean)
         self._request = 0
+        self.exporting = False
+        self.page, self.pages = 1, None
+        if IS_PDF:
+            threading.Thread(target=self._count_pages, daemon=True).start()
+        else:
+            self.picture.set_filename(SOURCE)
         self.read()
+
+    # ---- languages
+    def _fill_languages(self, select=None):
+        self.codes = languages() or ["ita", "eng"]
+        automatic = " + ".join(language_name(c) for c in DEFAULT_LANGUAGES.split("+"))
+        entries = [tr("Automatic ({languages})").format(languages=automatic)] + \
+            [language_name(c) for c in self.codes]
+        self.lang.set_model(Gtk.StringList.new(entries))
+        if select in self.codes:
+            self.lang.set_selected(self.codes.index(select) + 1)
+
+    def _language_added(self, code):
+        self._fill_languages(select=code)     # selecting it reads the text again
 
     def _language_code(self):
         i = self.lang.get_selected()
-        return DEFAULT_LANGUAGES if i == 0 else self.codes[i - 1]
+        return DEFAULT_LANGUAGES if i == 0 or i > len(self.codes) else self.codes[i - 1]
 
+    def _psm(self):
+        i = self.layout.get_selected()
+        return LAYOUTS[i][0] if 0 <= i < len(LAYOUTS) else 3
+
+    # ---- the picture
+    def _count_pages(self):
+        n = ocr.pdf_page_count(SOURCE)
+        GLib.idle_add(self._pages_known, n)
+
+    def _pages_known(self, n):
+        self.pages = n
+        self._show_page(1)
+        return False
+
+    def _show_page(self, page):
+        if self.pages:
+            page = max(1, min(self.pages, page))
+        self.page = page
+        if self.pages and self.pages > 1:
+            self.pager.set_visible(True)
+            self.page_label.set_text(tr("Page {page} of {n}").format(page=page, n=self.pages))
+            self.prev.set_sensitive(page > 1)
+            self.next.set_sensitive(page < self.pages)
+
+        def work():
+            png = ocr.render_pdf_page(SOURCE, page, self.workdir)
+            GLib.idle_add(lambda: (page == self.page and png and self.picture.set_filename(png), False)[1])
+        threading.Thread(target=work, daemon=True).start()
+
+    # ---- reading
     def read(self):
         """Recognition runs in a thread: on a large photo or a PDF with many
         pages it takes seconds, and the window must stay responsive."""
         self._request += 1
-        n, lang = self._request, self._language_code()
+        n, lang, psm, photo = self._request, self._language_code(), self._psm(), self.photo.get_active()
         self.state.set_text(tr("Reading…"))
-        self.b_copy.set_sensitive(False)
-        self.b_save.set_sensitive(False)
+        for b in (self.b_copy, self.b_save, self.b_pdf):
+            b.set_sensitive(False)
 
-        def step(t):
+        def step(i, total):
+            t = tr("Reading page {n} of {total}…").format(n=i, total=total)
             GLib.idle_add(lambda: (n == self._request and self.state.set_text(t), False)[1])
 
         def work():
             try:
-                if SOURCE.lower().endswith(".pdf"):
-                    text = pdf_text(SOURCE, lang, step)
+                if IS_PDF:
+                    text = ocr.pdf_text(SOURCE, lang, step, psm, photo)
                 else:
-                    text = ocr_image(SOURCE, lang)
+                    text = ocr.recognize(SOURCE, lang, psm, photo)
                 error = ""
             except (OSError, subprocess.SubprocessError, RuntimeError) as e:
                 text, error = "", tr("Could not read the text: {error}").format(error=e)
@@ -220,6 +373,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if n != self._request:
             return False                      # the language was changed in the meantime
         text = text.strip()
+        self.b_pdf.set_sensitive(not self.exporting)
         if error:
             self.state.set_text(error)
             return False
@@ -249,28 +403,69 @@ class MainWindow(Gtk.ApplicationWindow):
     def _copy(self, _b):
         if copy(self._text()):
             self.b_copy.set_label(tr("Copied ✓"))
-            GLib.timeout_add(1500, lambda: (self.b_copy.set_label(tr("Copy All")), False)[1])
+            GLib.timeout_add(1500, lambda: (self.b_copy.set_label(
+                tr("Copy") if self.text_view.get_buffer().get_has_selection() else tr("Copy All")),
+                False)[1])
 
-    def _save(self, _b):
-        dialog = Gtk.FileDialog(title=tr("Save Text"), initial_name=(
-            tr("text.txt") if TEMPORARY else os.path.splitext(os.path.basename(SOURCE))[0] + ".txt"))
+    def _ask_destination(self, title, initial, done):
+        dialog = Gtk.FileDialog(title=title, initial_name=initial)
         if not TEMPORARY:
-            dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(os.path.abspath(SOURCE))))
+            dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(SOURCE)))
 
-        def done(d, res):
+        def chosen(d, res):
             try:
                 f = d.save_finish(res)
             except GLib.Error:
                 return                        # canceled
+            if f is not None and f.get_path():
+                done(f.get_path())
+        dialog.save(self, None, chosen)
+
+    def _base_name(self):
+        if TEMPORARY:
+            return os.path.splitext(tr("text.txt"))[0]
+        return os.path.splitext(os.path.basename(SOURCE))[0]
+
+    def _save(self, _b):
+        def write(path):
             try:
-                with open(f.get_path(), "w", encoding="utf-8") as out:
+                with open(path, "w", encoding="utf-8") as out:
                     out.write(self._text())
-                self.state.set_text(tr("Saved to {path}").format(path=f.get_path()))
+                self.state.set_text(tr("Saved to {path}").format(path=path))
             except OSError as e:
                 self.state.set_text(tr("Not saved: {error}").format(error=e))
-        dialog.save(self, None, done)
+        self._ask_destination(tr("Save Text"), self._base_name() + ".txt", write)
+
+    def _export_pdf(self, _b):
+        initial = self._base_name() + ("-ocr.pdf" if IS_PDF else ".pdf")
+        lang, psm, photo = self._language_code(), self._psm(), self.photo.get_active()
+
+        def export(path):
+            if os.path.abspath(path) == SOURCE:
+                self.state.set_text(tr("Choose another name: the original file stays as it is."))
+                return
+            self.exporting = True
+            self.b_pdf.set_sensitive(False)
+            self.state.set_text(tr("Making the searchable PDF…"))
+
+            def work():
+                try:
+                    ocr.export_pdf(SOURCE, path, lang, psm, photo)
+                    message = tr("Saved to {path}").format(path=path)
+                except (OSError, subprocess.SubprocessError, RuntimeError) as e:
+                    message = tr("Not saved: {error}").format(error=e)
+                GLib.idle_add(finished, message)
+
+            def finished(message):
+                self.exporting = False
+                self.b_pdf.set_sensitive(True)
+                self.state.set_text(message)
+                return False
+            threading.Thread(target=work, daemon=True).start()
+        self._ask_destination(tr("Export Searchable PDF"), initial, export)
 
     def _clean(self, *_):
+        shutil.rmtree(self.workdir, ignore_errors=True)
         if TEMPORARY:
             try:
                 os.unlink(SOURCE)

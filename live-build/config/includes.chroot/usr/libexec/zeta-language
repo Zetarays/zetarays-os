@@ -60,7 +60,10 @@ def supported_locales():
 
 
 def generated():
-    r = subprocess.run(["locale", "-a"], capture_output=True, text=True, env=C)
+    try:
+        r = subprocess.run(["locale", "-a"], capture_output=True, text=True, env=C, timeout=30)
+    except subprocess.TimeoutExpired:
+        return set()
     return set(r.stdout.split())
 
 
@@ -79,10 +82,14 @@ def ensure_locale(loc):
     with open("/etc/locale.gen.tmp", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     os.replace("/etc/locale.gen.tmp", "/etc/locale.gen")
-    r = subprocess.run(["locale-gen"], capture_output=True, text=True, env=C, timeout=600)
+    try:
+        r = subprocess.run(["locale-gen"], capture_output=True, text=True, env=C, timeout=600)
+        detail = r.stdout[-500:] + r.stderr[-500:]
+    except subprocess.TimeoutExpired:
+        detail = "locale-gen: timed out"
     if loc.replace(".UTF-8", ".utf8") not in generated():
         out(1, error=tr("The language {name} could not be prepared.").format(name=loc),
-            detail=r.stdout[-500:] + r.stderr[-500:])
+            detail=detail)
 
 
 def language(loc, formats=None):
@@ -101,13 +108,19 @@ def language(loc, formats=None):
     if formats and formats != loc:
         for k in ("LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_PAPER", "LC_MEASUREMENT"):
             args.append("%s=%s" % (k, formats))
-    r = subprocess.run(args, capture_output=True, text=True, env=C)
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, env=C, timeout=60)
+    except subprocess.TimeoutExpired:
+        out(1, error=tr("The language could not be saved."), detail="update-locale: timed out")
     if r.returncode != 0:
         out(1, error=tr("The language could not be saved."), detail=r.stderr[-500:])
     # systemd keeps the language it read at boot and hands it to every user
     # session's service manager: without a reload, services started at the
     # next login would still get the old LANGUAGE (and speak the old language)
-    subprocess.run(["systemctl", "daemon-reload"], capture_output=True, env=C, timeout=60)
+    try:
+        subprocess.run(["systemctl", "daemon-reload"], capture_output=True, env=C, timeout=60)
+    except subprocess.TimeoutExpired:
+        pass                        # saved: the reload only matters for services started later
     out(0, language=loc, formats=formats or loc)
 
 
@@ -119,8 +132,11 @@ def keyboard(layouts, variants=""):
             out(2, error=tr("Unknown keyboard layout: {name}").format(name=lay))
     options = "grp:alt_shift_toggle" if "," in layouts else ""
     # systemd-localed (console keymap; on Debian 13 it writes /etc/vconsole.conf)
-    subprocess.run(["localectl", "set-x11-keymap", layouts, "pc105", variants, options],
-                   capture_output=True, text=True, env=C, timeout=30)
+    try:
+        subprocess.run(["localectl", "set-x11-keymap", layouts, "pc105", variants, options],
+                       capture_output=True, text=True, env=C, timeout=30)
+    except subprocess.TimeoutExpired:
+        pass                        # /etc/default/keyboard below is what counts
     # /etc/default/keyboard is the file Debian, the installer, the login screen
     # and the ZETA desktop read: always written here, whatever localed did
     values = {"XKBMODEL": "pc105", "XKBLAYOUT": layouts, "XKBVARIANT": variants,

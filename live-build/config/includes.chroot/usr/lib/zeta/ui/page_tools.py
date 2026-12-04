@@ -9,21 +9,32 @@ import json
 import os
 import subprocess
 import threading
+import traceback
 
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+# Adw is imported where it is used: the screenshot tool (capture_ui) uses
+# bg() from here and does not need libadwaita loaded.
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 from i18n import language, tr  # noqa: E402
 
 
-def bg(work, done=None):
-    """Run work() in a thread, then done(result) in the UI thread."""
+def bg(work, done=None, pass_errors=True):
+    """Run work() in a thread, then done(result) in the UI thread.
+
+    The one helper for every Settings page and the screenshot tool. When
+    work() raises: with pass_errors, done receives the exception (the page
+    shows it); without, the error is printed and done is not called (for
+    callers that only know how to handle a normal result)."""
     def runner():
         try:
             res = work()
         except Exception as e:  # noqa: BLE001 - reported to the page, never lost
+            if not pass_errors:
+                traceback.print_exc()
+                return
             res = e
         if done:
             GLib.idle_add(lambda: (done(res), False)[1])
@@ -90,6 +101,7 @@ def pkexec_helper(helper, *argv, timeout=900):
 
 def scale_row(title, subtitle, lo, hi, step, value, on_change, marks=()):
     """An Adw.ActionRow with a slider; on_change(value) runs when it moves."""
+    from gi.repository import Adw
     row = Adw.ActionRow(title=title, subtitle=subtitle)
     scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step)
     scale.set_value(value)
@@ -106,6 +118,7 @@ def scale_row(title, subtitle, lo, hi, step, value, on_change, marks=()):
 
 
 def confirm(widget, heading, body, ok_label, on_ok, destructive=False):
+    from gi.repository import Adw
     dlg = Adw.AlertDialog(heading=heading, body=body)
     dlg.add_response("cancel", tr("Cancel"))
     dlg.add_response("ok", ok_label)

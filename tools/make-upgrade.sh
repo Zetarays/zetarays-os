@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the in-place upgrade files: a system installed from the previous
-# release (FROM, 3.0 by default; ZETA_UPGRADE_FROM sets another one) becomes
+# release (FROM, 3.5 by default; ZETA_UPGRADE_FROM sets another one) becomes
 # the current release (VERSION) without being reinstalled.
 #
 #   tools/make-upgrade.sh                 both architectures
@@ -21,7 +21,7 @@
 # How to use the result: docs/UPDATES.md.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FROM="${ZETA_UPGRADE_FROM:-3.0}"
+FROM="${ZETA_UPGRADE_FROM:-3.5}"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || true)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "VERSION missing or invalid: '$VERSION'" >&2; exit 1; }
 VERSION="${ZETA_UPGRADE_VERSION:-$VERSION}"
@@ -66,9 +66,14 @@ mkdir -p "$ROOT/out"
 for ARCH in "${ARCHES[@]}"; do
   OLLAMA="$ROOT/cache/ollama-linux-$ARCH.tar.zst"
   [ -s "$OLLAMA" ] || { echo "Ollama runtime not cached for $ARCH: $OLLAMA (build.sh downloads it)" >&2; exit 1; }
+  WANT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"][sys.argv[2]])' "$ROOT/tools/data/ollama.json" "$ARCH")
+  [ "$(shasum -a 256 "$OLLAMA" | cut -d' ' -f1)" = "$WANT" ] || \
+    { echo "Ollama runtime for $ARCH is not the version in tools/data/ollama.json: $OLLAMA" >&2; exit 1; }
   echo "== $ARCH"
+  BARS=()
+  [ -s "$ROOT/out/hyprbars-$ARCH.so" ] && BARS=(--hyprbars-so "$ROOT/out/hyprbars-$ARCH.so")
   python3 "$ROOT/tools/upgrade/make_bundle.py" --arch "$ARCH" --to "$VERSION" --from "$FROM" \
-      --old-config "$OLD" --ollama "$OLLAMA" \
+      --old-config "$OLD" --ollama "$OLLAMA" ${BARS[@]+"${BARS[@]}"} \
       --out "$ROOT/out/zetarays-$VERSION-upgrade-$ARCH.run" ${REL[@]+"${REL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"}
   EXTRA=()   # hooks accepted once
 done

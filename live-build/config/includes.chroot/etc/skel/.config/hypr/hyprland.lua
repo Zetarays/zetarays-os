@@ -23,10 +23,20 @@ end
 ---- MONITORS ----
 -------------------
 
--- Scale computed at startup by zeta-display-scale (real DPI from the EDID).
--- Hyprland's "auto" scale gets it wrong without an EDID (in VMs it picks 2x).
+-- Scale computed at login by zeta-display-scale from each screen's real DPI
+-- (EDID). zeta_monitor.lua is
+--   { scale = S, outputs = { ["eDP-1"] = 1.5, ["HDMI-A-1"] = 1 } }
+-- "scale" (the first screen's) is the general rule; a screen whose own scale
+-- is different gets a rule of its own, so a laptop with an external monitor
+-- no longer takes the external monitor's scale (or the other way round).
+-- Without "outputs" (scale chosen by hand in Settings › Appearance, or a file
+-- written by an older version) every screen uses "scale". Hyprland's "auto"
+-- scale gets it wrong without an EDID (in VMs it picks 2x).
+-- XWayland keeps its default scaling (no force_zero_scaling): X11 apps are
+-- drawn at the screen's scale by Hyprland.
 local mon_ok, mon = pcall(require, "zeta_monitor")
-local monitor_scale = (mon_ok and type(mon) == "table" and mon.scale) or 1
+local zeta_mon = (mon_ok and type(mon) == "table") and mon or {}
+local monitor_scale = tonumber(zeta_mon.scale) or 1
 
 hl.monitor({
     output   = "",
@@ -35,26 +45,99 @@ hl.monitor({
     scale    = monitor_scale,
 })
 
+-- output name -> scale given to it by a rule of its own (remembered so that
+-- the rule can be undone when the scale is chosen by hand later)
+local zeta_scaled = {}
+local function zeta_output_rules(t)
+    local general = tonumber(t.scale) or 1
+    local outputs = type(t.outputs) == "table" and t.outputs or {}
+    for name, value in pairs(outputs) do
+        local s = tonumber(value)
+        if type(name) == "string" and name:match("^[%w%-]+$") and s and s > 0
+           and (s ~= general or zeta_scaled[name]) then
+            hl.monitor({ output = name, mode = "preferred", position = "auto", scale = s })
+            zeta_scaled[name] = s
+        end
+    end
+    -- a screen with a rule of its own that no longer has a value of its own:
+    -- back to the general scale
+    for name in pairs(zeta_scaled) do
+        local s = tonumber(outputs[name])
+        if not (s and s > 0) then
+            hl.monitor({ output = name, mode = "preferred", position = "auto", scale = general })
+            zeta_scaled[name] = general
+        end
+    end
+end
+zeta_output_rules(zeta_mon)
+
 -- Settings › Displays: resolution, refresh rate, scale, rotation, position,
 -- mirroring and primary display, remembered per display (make, model, serial
 -- number). Rules for a specific display take precedence over the general one
--- above, which remains for displays that were never configured.
+-- above, which remains for displays that were never configured, and over the
+-- automatic scale of each screen: Hyprland uses the LAST rule that matches a
+-- screen, and these are always added after the automatic ones.
 -- The file exists only after the first "Keep" in Settings: Hyprland reports a
 -- require of a module that does not exist as a configuration error (red box)
 -- even inside pcall, so we check for the file first.
-local disp_file = io.open(os.getenv("HOME") .. "/.config/hypr/zeta_displays.lua", "r")
+local disp_path = os.getenv("HOME") .. "/.config/hypr/zeta_displays.lua"
+local disp_file = io.open(disp_path, "r")
 local disp_ok, apply_displays = false, nil
+-- the display chosen as primary in Settings › Displays (it hosts workspace
+-- 1): its selector, "desc:make model serial" or a connector name
+local zeta_primary_output
 if disp_file then
+    local text = disp_file:read("*a") or ""
     disp_file:close()
+    zeta_primary_output = text:match('workspace = "1", monitor = "([^"]+)"')
     disp_ok, apply_displays = pcall(require, "zeta_displays")
 end
 if disp_ok and type(apply_displays) == "function" then
     local ok_s, err_s = pcall(apply_displays)
     if not ok_s then hl.notification.create({ text = "zeta_displays: " .. tostring(err_s), timeout = 5000 }) end
-    -- at startup the displays are connected after the configuration is read:
-    -- mirroring, which needs the connector name, is reapplied when they appear
-    hl.on("monitor.added", function() pcall(apply_displays) end)
 end
+
+-- The scale again: the general rule, one rule per screen, then the Settings ›
+-- Displays rules (added last, so they still win). t is a table like the one
+-- in zeta_monitor.lua; without it the file is read again. zeta-appearance
+-- (scale changed in Settings) and "zeta-display-scale --refresh" (a screen
+-- plugged in) call zeta_apply_scale() through hyprctl eval.
+function zeta_apply_scale(t)
+    if type(t) ~= "table" then
+        t = nil
+        local path = os.getenv("HOME") .. "/.config/hypr/zeta_monitor.lua"
+        local f = io.open(path, "r")
+        if f then
+            f:close()
+            local ok_f, v = pcall(dofile, path)
+            if ok_f and type(v) == "table" then t = v end
+        end
+        if not t then return false end
+    end
+    zeta_mon = t
+    hl.monitor({ output = "", mode = "preferred", position = "auto", scale = tonumber(t.scale) or 1 })
+    zeta_output_rules(t)
+    if disp_ok and type(apply_displays) == "function" then pcall(apply_displays) end
+    return true
+end
+
+-- A screen plugged in after login has no scale of its own yet:
+-- "zeta-display-scale --refresh" computes it from its EDID, rewrites
+-- zeta_monitor.lua and calls zeta_apply_scale() (once per screen name, and
+-- never when the scale was chosen by hand: then there is no "outputs").
+-- The Settings › Displays rules are applied again too: at startup the
+-- displays are connected after the configuration is read, and mirroring
+-- needs the connector name, known only now.
+local zeta_scale_asked = {}
+hl.on("monitor.added", function(m)
+    local name = m and m.name
+    if type(zeta_mon.outputs) == "table" and type(name) == "string" and name:match("^[%w%-]+$")
+       and zeta_mon.outputs[name] == nil and not zeta_scale_asked[name] then
+        zeta_scale_asked[name] = true
+        hl.exec_cmd("zeta-display-scale --refresh")
+    end
+    if disp_ok and type(apply_displays) == "function" then pcall(apply_displays) end
+end)
 
 -------------------
 ---- STARTUP ----
@@ -181,7 +264,18 @@ hl.config({
         kb_layout    = kb.layout or "us",
         kb_variant   = kb.variant or "",
         kb_options   = kb.options or "",
-        follow_mouse = 1,
+        -- As on macOS: the keyboard stays with the window you clicked, while
+        -- the pointer (hover, scrolling) works on whatever window is under it
+        -- ("detached"). With 1 (focus follows the pointer) every pass of the
+        -- pointer over overlapping windows moved the keyboard focus, so their
+        -- borders and title bars flashed between the active and inactive
+        -- colors and typing could land in the window behind. Settings ›
+        -- Windows & Multitasking can still turn focus-follows-pointer on.
+        follow_mouse = 2,
+        -- and no exception when the pointer passes between a tiled window
+        -- (Super + Shift + V) and a floating one: by default (1) Hyprland
+        -- moves the focus there even with follow_mouse 2
+        float_switch_override_focus = 0,
         touchpad = {
             natural_scroll = true,
         },
@@ -201,6 +295,13 @@ for _, name in ipairs({ "zeta_input", "zeta_accessibility", "zeta_windows" }) do
         f:close()
         local ok_u, t = pcall(require, name)
         if ok_u and type(t) == "table" then
+            -- zeta_windows.lua written before 4.0 always carried the old
+            -- default (follow_mouse 1, or 0 for "off"): only a file with the
+            -- new "focus" key holds a real choice
+            if name == "zeta_windows" and t.focus == nil and type(t.config) == "table"
+                    and type(t.config.input) == "table" then
+                t.config.input.follow_mouse = nil
+            end
             zeta_user[name] = t
             if type(t.config) == "table" then pcall(hl.config, t.config) end
         end
@@ -320,10 +421,13 @@ hl.layer_rule({ name = "zeta-minimize-instant", match = { namespace = "^zeta-min
 -- the screenshot toolbar must vanish at once: the capture starts right after
 hl.layer_rule({ name = "zeta-screenshot-instant", match = { namespace = "^zeta-screenshot$" }, no_anim = true })
 
--- Floating, centered windows, as on macOS (Super + Shift + V to tile them), never
--- larger than the screen: on small screens nothing ends up under the bar.
-hl.window_rule({ name = "zeta-float-all", match = { class = ".*" }, float = true, center = true,
-                 max_size = "(monitor_w*0.92) (monitor_h*0.84)" })
+-- Floating, centered windows, as on macOS (Super + Shift + V to tile them).
+-- A window OPENS at most 92% x 84% of its screen, so on small screens nothing
+-- ends up under the bar (window.open below, zeta_open_size); afterwards the
+-- user can make it as large as they like (borders, Super + right-drag, snap
+-- layouts). No max_size here: it would also stop the user from resizing.
+-- Larger than the screen itself, the window guard shrinks it.
+hl.window_rule({ name = "zeta-float-all", match = { class = ".*" }, float = true, center = true })
 -- Mail: on first launch Thunderbird does not request a size and the main
 -- window opened tiny (250x300). Only main windows (title "... - Mozilla
 -- Thunderbird"), not dialogs; afterwards it remembers the size by itself.
@@ -451,10 +555,35 @@ local function zeta_snapshot(w)
     }
 end
 
+-- The primary display: the one hosting workspace 1; when workspace 1 does not
+-- exist right now, the one chosen in Settings › Displays. Windows left on a
+-- monitor that was unplugged come back there (window_guard.lua, area_for).
+local function zeta_primary_id(monitors)
+    local ok, id = pcall(function()
+        local ws = hl.get_workspace and hl.get_workspace(1)
+        local m = ws and ws.monitor
+        return m and m.id or nil
+    end)
+    if ok and id then return id end
+    local sel = zeta_primary_output
+    if not sel then return nil end
+    local desc = sel:match("^desc:%s*(.-)%s*$")
+    for _, m in ipairs(monitors) do
+        if desc then
+            if desc ~= "" and (m.description or ""):sub(1, #desc) == desc then return m.id end
+        elseif m.name == sel then
+            return m.id
+        end
+    end
+    return nil
+end
+
 -- Usable area of every monitor, in logical coordinates (like windows).
 local function zeta_areas()
     local out = {}
-    for _, m in ipairs(hl.get_monitors()) do
+    local monitors = hl.get_monitors()
+    local primary = zeta_primary_id(monitors)
+    for _, m in ipairs(monitors) do
         if not m.is_mirror then
             local ls = {}
             local ok, layers = pcall(hl.get_layers, { monitor = m })
@@ -465,6 +594,7 @@ local function zeta_areas()
                 end
             end
             out[#out + 1] = zg_lib.usable_area({ id = m.id, focused = m.focused,
+                primary = (m.id == primary),
                 x = m.x, y = m.y, width = m.width, height = m.height,
                 scale = m.scale, transform = m.transform }, ls)    -- nil: skipped
         end
@@ -652,15 +782,6 @@ if zs_lib then
             hl.timer(fn, { timeout = ms, type = "oneshot" })
         end,
         guard = zg_guard and function(addr) zg_guard.check_one(addr, "strict") end or nil,
-        -- zeta-float-all limits every window to 92% x 84% of the screen; a
-        -- zone may be taller (a half is the whole usable height). If this
-        -- property cannot be set the window is just a little shorter.
-        allow_size = function(s, W, H)
-            pcall(function()
-                hl.dispatch(hl.dsp.window.set_prop({ prop = "max_size",
-                    value = string.format("%d %d", W, H), window = s.ref }))
-            end)
-        end,
     }, ZG_BAR)
 end
 
@@ -758,6 +879,28 @@ end
 -- checked by zeta-selftest (hyprctl eval)
 zeta_window_memory_ready = wm_store ~= nil
 
+-- The largest size a window opens at: 92% x 84% of its screen (logical
+-- size, like the "monitor_w"/"monitor_h" of the window rules). Only when it
+-- opens: the user can enlarge it afterwards. Centered in the usable area, the
+-- title bar below the top edge. True when the window was resized.
+local ZETA_OPEN_W, ZETA_OPEN_H = 0.92, 0.84
+local function zeta_open_size(w, m, a)
+    local sc = (m.scale and m.scale > 0) and m.scale or 1
+    local mw, mh = m.width / sc, m.height / sc
+    if (m.transform or 0) % 2 == 1 then mw, mh = mh, mw end
+    local cw, ch = math.floor(mw * ZETA_OPEN_W), math.floor(mh * ZETA_OPEN_H)
+    local W, H = w.size.x, w.size.y
+    -- a pixel or two over (rounding of the size rules): not worth a resize
+    if W <= cw + 2 and H <= ch + 2 then return false end
+    local nw, nh = math.min(W, cw), math.min(H, ch)
+    local top = a.y0 + ZG_BAR
+    local nx = math.floor(a.x0 + math.max(0, (a.x1 - a.x0 - nw) / 2))
+    local ny = math.floor(top + math.max(0, (a.y1 - top - nh) / 2))
+    hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = w }))
+    hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = w }))
+    return true
+end
+
 hl.on("window.open", function(w)
     -- Blender on Wayland draws a smaller interface at fractional scales: a
     -- Blender just started on Wayland (downloaded from blender.org and run
@@ -783,16 +926,24 @@ hl.on("window.open", function(w)
         end
     end
 
-    if not w.floating or w.fullscreen ~= 0 or w.class == "" then return end
-    for _, p in ipairs(ZETA_DO_NOT_ENLARGE) do
-        if w.class:find(p) then return end
-    end
+    if not w.floating or w.fullscreen ~= 0 then return end
     local m = w.monitor
     if not m then return end
     local a = zeta_area(m)
     if not a then return end
+    local class = w.class or ""
+    local enlarge = class ~= ""
+    if enlarge then
+        for _, p in ipairs(ZETA_DO_NOT_ENLARGE) do
+            if class:find(p) then enlarge = false; break end
+        end
+    end
     -- the size and place this program had when it was last closed
-    if zeta_memory_place(w, m, a) then return end
+    if enlarge and zeta_memory_place(w, m, a) then return end
+    -- too large to open with the bar in view: 92% x 84% of the screen (every
+    -- window, dialogs included; X11 menus and tooltips place themselves)
+    if not (w.xwayland and (w.title or "") == "") and zeta_open_size(w, m, a) then return end
+    if not enlarge then return end
     local mw, mh = a.x1 - a.x0, a.y1 - a.y0
     local W, H = w.size.x, w.size.y
     if W * H >= mw * mh * 0.42 then return end           -- already large

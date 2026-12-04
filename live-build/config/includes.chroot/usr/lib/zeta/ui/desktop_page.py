@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Settings > Desktop & Icons.
 
-Everything about the icons on the wallpaper: whether they are shown, their
-size, the names under them (size, lines, color, shadow or band), the
-spacing, the grid, where new icons go, the order, and whether one click or
-two opens a file. The values are written to ~/.config/zeta/desktop-look.json
+Everything about the icons on the wallpaper: whether they are shown (Home,
+Trash, icons hidden one by one), their size, the names under them (size,
+font, lines, color, shadow or band), the spacing, the grid, where new icons
+go, the order, and whether one click or two opens a file. The values are written to ~/.config/zeta/desktop-look.json
 (system/desktop_look.py); the desktop watches that file and changes at once,
 without restarting. "Show desktop icons" stays a zeta-appearance key, as in
 earlier versions, because zeta-session reads it to start the desktop.
@@ -17,9 +17,9 @@ import os
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
-from i18n import tr  # noqa: E402
+from i18n import ntr, tr  # noqa: E402
 from system import desktop_look  # noqa: E402
 from ui.page_tools import bg, confirm, run_quiet, toast  # noqa: E402
 
@@ -40,6 +40,8 @@ class DesktopPage(Adw.PreferencesPage):
         self.look = desktop_look.load()
         self._timer = None
         self._rows = {}
+        self._dirty = set()          # keys changed here, written on the next save
+        self._quiet = False          # True while rows are set from code
 
         # --- showing
         g = Adw.PreferencesGroup(title=tr("Desktop"))
@@ -49,7 +51,17 @@ class DesktopPage(Adw.PreferencesPage):
             active=_appearance("desktop-icons", "1") == "1")
         self.show.connect("notify::active", self._on_show)
         g.add(self.show)
+        self._switch(g, "show_home", tr("Show Home"), "")
+        self._switch(g, "show_trash", tr("Show Trash"), "")
+        self.hidden_row = Adw.ActionRow(title=tr("Show hidden icons"))
+        b = Gtk.Button(label=tr("Show"), valign=Gtk.Align.CENTER)
+        b.connect("clicked", self._on_show_hidden)
+        self.hidden_row.add_suffix(b)
+        self.hidden_button = b
+        g.add(self.hidden_row)
         self.add(g)
+        # icons may be hidden on the desktop while this page is open
+        self.connect("map", lambda *_: self._update_hidden())
 
         # --- icons
         g = Adw.PreferencesGroup(title=tr("Icons"))
@@ -78,9 +90,12 @@ class DesktopPage(Adw.PreferencesPage):
         self._combo(g, "label_lines", tr("Lines"), tr("Longer names are shortened with …"),
                     ["1", "2", "3", "4"], [1, 2, 3, 4])
         self._switch(g, "label_bold", tr("Bold"), "")
+        self._font_row(g)
         self._combo(g, "label_color", tr("Text color"), "",
-                    [tr("Automatic (follows the theme)"), tr("White"), tr("Black"), tr("Accent color")],
+                    [tr("Automatic (follows the theme)"), tr("White"), tr("Black"), tr("Accent color"),
+                     tr("Custom color")],
                     list(desktop_look.LABEL_COLORS))
+        self._color_row(g)
         self._combo(g, "label_effect", tr("Contrast"),
                     tr("Keeps names readable on any wallpaper"),
                     [tr("Soft shadow"), tr("Band behind the text"), tr("None")],
@@ -95,6 +110,8 @@ class DesktopPage(Adw.PreferencesPage):
         self._combo(g, "order", tr("Sort by (when arranging)"), "",
                     [tr("Name"), tr("Type"), tr("Date Modified"), tr("Size")],
                     list(desktop_look.ORDERS))
+        self._switch(g, "order_reverse", tr("Reverse order"),
+                     tr("Z to A, oldest first, smallest first"))
         arrange = Adw.ActionRow(title=tr("Arrange icons now"),
                                 subtitle=tr("Puts every icon in order, by the criterion above"))
         b = Gtk.Button(label=tr("Arrange"), valign=Gtk.Align.CENTER)
@@ -108,9 +125,93 @@ class DesktopPage(Adw.PreferencesPage):
         reset.add_suffix(b)
         g.add(reset)
         self.add(g)
+        self._update_hidden()
         self._sensitivity()
 
     # ------------------------------------------------------------ rows
+    def _font_row(self, group):
+        """Font of the names: a font family, or the system font."""
+        row = Adw.ActionRow(title=tr("Font"))
+        self.font_button = Gtk.FontDialogButton(
+            dialog=Gtk.FontDialog(title=tr("Font of the names")),
+            level=Gtk.FontLevel.FAMILY, valign=Gtk.Align.CENTER)
+        self.font_button.connect("notify::font-desc", self._on_font)
+        default = Gtk.Button(label=tr("Default"), valign=Gtk.Align.CENTER)
+        default.connect("clicked", lambda *_: self._set_font(""))
+        row.add_suffix(self.font_button)
+        row.add_suffix(default)
+        group.add(row)
+        self.font_row = row
+        self._show_font()
+
+    def _show_font(self):
+        family = self.look["label_font"]
+        self.font_row.set_subtitle(family or tr("Default (the system font)"))
+        self._quiet = True
+        self.font_button.set_font_desc(Pango.FontDescription.from_string(family or "Roboto"))
+        self._quiet = False
+
+    def _on_font(self, button, _p):
+        if self._quiet:
+            return
+        desc = button.get_font_desc()
+        family = desc.get_family() if desc is not None else None
+        self._set_font(family or "")
+
+    def _set_font(self, family):
+        clean = desktop_look.clean({"label_font": family})["label_font"]
+        self._set("label_font", clean)
+        self._show_font()
+
+    def _color_row(self, group):
+        """Custom text color (#RRGGBB): picking one selects "Custom color"."""
+        row = Adw.ActionRow(title=tr("Custom text color"))
+        self.color_button = Gtk.ColorDialogButton(
+            dialog=Gtk.ColorDialog(title=tr("Text color"), with_alpha=False),
+            valign=Gtk.Align.CENTER)
+        self.color_button.connect("notify::rgba", self._on_color)
+        row.add_suffix(self.color_button)
+        group.add(row)
+        self.color_row = row
+        self._show_color()
+
+    def _show_color(self):
+        rgba = Gdk.RGBA()
+        rgba.parse(self.look["label_color_hex"])
+        self._quiet = True
+        self.color_button.set_rgba(rgba)
+        self._quiet = False
+
+    def _on_color(self, button, _p):
+        if self._quiet:
+            return
+        c = button.get_rgba()
+        value = "#%02X%02X%02X" % tuple(max(0, min(255, round(v * 255)))
+                                         for v in (c.red, c.green, c.blue))
+        self._set("label_color_hex", value)
+        if self.look["label_color"] != "custom":
+            row, values = self._rows["label_color"]
+            row.set_selected(values.index("custom"))      # also saves it
+
+    def _update_hidden(self):
+        n = len(desktop_look.load()["hidden"])
+        if n:
+            self.hidden_row.set_subtitle(ntr(
+                "{n} icon hidden with right-click › Hide from Desktop",
+                "{n} icons hidden with right-click › Hide from Desktop", n).format(n=n))
+        else:
+            self.hidden_row.set_subtitle(tr("No hidden icons. Right-click an icon › Hide from Desktop"))
+        self.hidden_button.set_sensitive(n > 0 and self.show.get_active())
+
+    def _on_show_hidden(self, *_a):
+        try:
+            desktop_look.update(hidden=[])
+        except OSError as e:
+            toast(self, tr("Not saved: {error}").format(error=e))
+            return
+        self.look["hidden"] = []
+        self._update_hidden()
+        toast(self, tr("Hidden icons are back on the desktop"))
     def _combo(self, group, key, title, subtitle, labels, values):
         row = Adw.ComboRow(title=title, model=Gtk.StringList.new(labels))
         if subtitle:
@@ -142,12 +243,17 @@ class DesktopPage(Adw.PreferencesPage):
         on = self.show.get_active()
         for key, (row, _v) in self._rows.items():
             row.set_sensitive(on and (self.look["labels"] or not key.startswith("label_")))
+        names = on and self.look["labels"]
+        self.font_row.set_sensitive(names)
+        self.color_row.set_sensitive(names and self.look["label_color"] == "custom")
+        self._update_hidden()
 
     # ------------------------------------------------------------ actions
     def _set(self, key, value):
-        if self.look.get(key) == value:
+        if self._quiet or self.look.get(key) == value:
             return
         self.look[key] = value
+        self._dirty.add(key)
         self._sensitivity()
         # a short pause: dragging a value through several steps writes once
         if self._timer:
@@ -156,8 +262,15 @@ class DesktopPage(Adw.PreferencesPage):
 
     def _save(self):
         self._timer = None
+        # only what was changed here: the desktop writes the same file (View
+        # menu, Hide from Desktop) and its changes must not be undone
         try:
-            desktop_look.save(self.look)
+            current = desktop_look.load()
+            for key in self._dirty:
+                current[key] = self.look[key]
+            self._dirty.clear()
+            desktop_look.save(current)
+            self.look = desktop_look.clean(current)
         except OSError as e:
             toast(self, tr("Not saved: {error}").format(error=e))
         return False
@@ -190,8 +303,13 @@ class DesktopPage(Adw.PreferencesPage):
 
     def _on_reset(self, *_a):
         def go():
+            if self._timer:
+                GLib.source_remove(self._timer)
+                self._timer = None
+            self._dirty.clear()
             desktop_look.reset()
             self.look = desktop_look.load()
+            self._quiet = True
             for key, (row, values) in self._rows.items():
                 v = self.look[key]
                 if values is not None:
@@ -200,8 +318,12 @@ class DesktopPage(Adw.PreferencesPage):
                     row.set_value(v)
                 else:
                     row.set_active(bool(v))
+            self._quiet = False
+            self._show_font()
+            self._show_color()
             self._sensitivity()
             toast(self, tr("Desktop options reset"))
         confirm(self, tr("Reset the desktop options?"),
-                tr("Size, names, spacing, grid and click go back to default. Where the icons sit is kept."),
+                tr("Size, names, spacing, grid and click go back to default. Where the icons sit, "
+                   "and the icons you hid, are kept."),
                 tr("Reset"), go)

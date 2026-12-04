@@ -1,5 +1,29 @@
 [
  {
+  "en": "/etc/fstab lists {path} twice ({first} and {second}): the system uses only one line, so the disk may never be mounted there. Keep only the right line (make a copy of the file first) and run the upgrade again.",
+  "it": "/etc/fstab elenca {path} due volte ({first} e {second}): il sistema usa una sola riga, quindi il disco potrebbe non venire mai montato lì. Tieni solo la riga giusta (prima fai una copia del file) e rilancia l'aggiornamento."
+ },
+ {
+  "en": "Add --yes to run without questions.",
+  "it": "Aggiungi --yes per procedere senza domande."
+ },
+ {
+  "en": "Administrator rights needed: run it with sudo.",
+  "it": "Servono i permessi di amministratore: avvialo con sudo."
+ },
+ {
+  "en": "Administrator rights needed: the password is asked by sudo.",
+  "it": "Servono i permessi di amministratore: la password viene chiesta da sudo."
+ },
+ {
+  "en": "after the rollback",
+  "it": "dopo il ripristino"
+ },
+ {
+  "en": "after the upgrade",
+  "it": "dopo l'aggiornamento"
+ },
+ {
   "en": "AI engine (Ollama)",
   "it": "Motore AI (Ollama)"
  },
@@ -18,18 +42,6 @@
  {
   "en": "AI: your current model keeps working. Settings > AI recommends the model of this release ({models}) and downloads it with one click.",
   "it": "AI: il modello attuale continua a funzionare. Impostazioni > AI consiglia il modello di questa versione ({models}) e lo scarica con un click."
- },
- {
-  "en": "Add --yes to run without questions.",
-  "it": "Aggiungi --yes per procedere senza domande."
- },
- {
-  "en": "Administrator rights needed: run it with sudo.",
-  "it": "Servono i permessi di amministratore: avvialo con sudo."
- },
- {
-  "en": "Administrator rights needed: the password is asked by sudo.",
-  "it": "Servono i permessi di amministratore: la password viene chiesta da sudo."
  },
  {
   "en": "Another program is installing software ({what}): wait until it finishes.",
@@ -84,6 +96,18 @@
   "it": "Copie dei file che cambieranno: {dir}"
  },
  {
+  "en": "Data disk still mounted: {path}",
+  "it": "Disco dati ancora montato: {path}"
+ },
+ {
+  "en": "Data disk {path} ({source}) is not connected now: it is not touched either way",
+  "it": "Il disco dati {path} ({source}) ora non è collegato: non viene toccato in nessun caso"
+ },
+ {
+  "en": "Data disk {path}: more than {n} items, only checked to stay mounted (it is never written)",
+  "it": "Disco dati {path}: più di {n} elementi, controllo solo che resti montato (non viene mai scritto)"
+ },
+ {
   "en": "Finishing",
   "it": "Completamento"
  },
@@ -124,8 +148,24 @@
   "it": "Lasciati come sono, come chiede /etc/zeta/upgrade-keep (la versione nuova è salvata accanto, .dpkg-dist):"
  },
  {
+  "en": "local filesystem",
+  "it": "file system locale"
+ },
+ {
   "en": "Log: /var/log/zeta-rays-upgrade.log",
   "it": "Registro: /var/log/zeta-rays-upgrade.log"
+ },
+ {
+  "en": "Media server left exactly as it is during the upgrade: {names}",
+  "it": "Server multimediale lasciato esattamente com'è durante l'aggiornamento: {names}"
+ },
+ {
+  "en": "Media server {unit}: {before} before, {now} now",
+  "it": "Server multimediale {unit}: prima {before}, ora {now}"
+ },
+ {
+  "en": "network filesystem",
+  "it": "file system di rete"
  },
  {
   "en": "Network: the package servers answer",
@@ -184,10 +224,6 @@
   "it": "Apri un terminale ed esegui:"
  },
  {
-  "en": "PROTECTED DATA CHANGED ({where}): {problem}",
-  "it": "DATI PROTETTI CAMBIATI ({where}): {problem}"
- },
- {
   "en": "Package source for ZETA RAYS updates",
   "it": "Sorgente dei pacchetti per gli aggiornamenti di ZETA RAYS"
  },
@@ -202,6 +238,10 @@
  {
   "en": "Press Enter to close this window.",
   "it": "Premi Invio per chiudere questa finestra."
+ },
+ {
+  "en": "PROTECTED DATA CHANGED ({where}): {problem}",
+  "it": "DATI PROTETTI CAMBIATI ({where}): {problem}"
  },
  {
   "en": "Protected data intact: {path} ({n} items unchanged)",
@@ -272,6 +312,10 @@
   "it": "Saltato (al suo posto c'è una cartella o un file speciale): {path}"
  },
  {
+  "en": "SSH stays open from the internet as before; from there a password login now needs at least 8 characters (or a key).",
+  "it": "SSH resta aperto da internet come prima; da lì per entrare con la password ora servono almeno 8 caratteri (oppure una chiave)."
+ },
+ {
   "en": "System: ZETA RAYS {version}",
   "it": "Sistema: ZETA RAYS {version}"
  },
@@ -298,6 +342,10 @@
  {
   "en": "The Debian updates could not be installed: the ZETA RAYS files were not changed.",
   "it": "Non è stato possibile installare gli aggiornamenti Debian: i file di ZETA RAYS non sono stati cambiati."
+ },
+ {
+  "en": "The disk for {path} ({source}) is connected but not mounted: whatever is saved in {path} goes to the system disk. Mount it (sudo mount {path}) and run the upgrade again.",
+  "it": "Il disco di {path} ({source}) è collegato ma non montato: tutto quello che salvi in {path} finisce sul disco di sistema. Montalo (sudo mount {path}) e rilancia l'aggiornamento."
  },
  {
   "en": "The file could not be unpacked: is there free space in /var/tmp?",
@@ -376,6 +424,14 @@
   "it": "Cosa cambierà"
  },
  {
+  "en": "y",
+  "it": "s"
+ },
+ {
+  "en": "yes",
+  "it": "sì"
+ },
+ {
   "en": "Your settings are brought up to date at your next login.",
   "it": "Le tue impostazioni vengono aggiornate al prossimo accesso."
  },
@@ -400,30 +456,6 @@
   "it": "ZETA RAYS {version} è installato."
  },
  {
-  "en": "after the rollback",
-  "it": "dopo il ripristino"
- },
- {
-  "en": "after the upgrade",
-  "it": "dopo l'aggiornamento"
- },
- {
-  "en": "local filesystem",
-  "it": "file system locale"
- },
- {
-  "en": "network filesystem",
-  "it": "file system di rete"
- },
- {
-  "en": "y",
-  "it": "s"
- },
- {
-  "en": "yes",
-  "it": "sì"
- },
- {
   "en": "{n} files installed",
   "it": "{n} file installati"
  },
@@ -434,5 +466,9 @@
  {
   "en": "{path}: {gone} missing, {changed} changed (first: {first})",
   "it": "{path}: {gone} mancanti, {changed} cambiati (il primo: {first})"
+ },
+ {
+  "en": "{unit} was running before the upgrade and is not now: sudo systemctl start {unit}",
+  "it": "{unit} era attivo prima dell'aggiornamento e ora no: sudo systemctl start {unit}"
  }
 ]

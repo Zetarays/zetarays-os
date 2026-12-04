@@ -38,16 +38,22 @@ python3 "$ROOT/tools/i18n.py" compile
 # did not work, and the build still reported success. Now the runtime is
 # downloaded ONCE into cache/ and goes into the image from there; the network
 # is only needed the first time.
+# The version is fixed and the file is checked against the checksum Ollama
+# publishes for it (tools/data/ollama.json): a new version is a deliberate
+# change, never whatever "latest" is on the day of the build.
+OLLAMA_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/tools/data/ollama.json")
+OLLAMA_SHA256=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"][sys.argv[2]])' "$ROOT/tools/data/ollama.json" "$ARCH")
 OLLAMA_CACHE="$ROOT/cache/ollama-linux-$ARCH.tar.zst"
 OLLAMA_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/ollama-runtime.tar.zst"
-if [ ! -s "$OLLAMA_CACHE" ]; then
-  echo "Ollama runtime not cached for $ARCH: downloading it once…"
+ollama_ok() { [ -s "$1" ] && [ "$( (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | cut -d' ' -f1)" = "$OLLAMA_SHA256" ]; }
+if ! ollama_ok "$OLLAMA_CACHE"; then
+  echo "Ollama $OLLAMA_VERSION runtime not cached for $ARCH: downloading it once…"
   mkdir -p "$ROOT/cache"
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors --max-time 1800 \
        -o "$OLLAMA_CACHE.tmp" \
-       "https://github.com/ollama/ollama/releases/latest/download/ollama-linux-$ARCH.tar.zst" \
-    && mv "$OLLAMA_CACHE.tmp" "$OLLAMA_CACHE" \
-    || { rm -f "$OLLAMA_CACHE.tmp"; echo "ERROR: could not obtain the Ollama runtime for $ARCH." >&2; exit 1; }
+       "https://github.com/ollama/ollama/releases/download/v$OLLAMA_VERSION/ollama-linux-$ARCH.tar.zst" \
+    && ollama_ok "$OLLAMA_CACHE.tmp" && mv "$OLLAMA_CACHE.tmp" "$OLLAMA_CACHE" \
+    || { rm -f "$OLLAMA_CACHE.tmp"; echo "ERROR: could not obtain the Ollama $OLLAMA_VERSION runtime for $ARCH (download or checksum)." >&2; exit 1; }
 fi
 mkdir -p "$(dirname "$OLLAMA_DEST")"
 cp -f "$OLLAMA_CACHE" "$OLLAMA_DEST"
@@ -264,6 +270,9 @@ docker run --rm --privileged \
       done
     fi
     cp -v *.iso /out/zetarays-$ZETA_VERSION-$ZETA_ARCH.iso
+    # the title bars plugin of this image: the upgrade file carries it built
+    # (tools/upgrade/make_bundle.py --hyprbars-so)
+    cp -v chroot/usr/lib/zeta/hypr/hyprbars.so /out/hyprbars-$ZETA_ARCH.so
   '
 
 # --- Final check: the version from VERSION is the one in the image ---
@@ -271,6 +280,15 @@ if ! grep -q "ZETA RAYS: version $ZETA_VERSION written to os-release" "$OUT/buil
   echo "ERROR: hook 0100 did not write version $ZETA_VERSION into the $ARCH image." >&2
   exit 1
 fi
+
+# --- Final check: the title bars carry the fix for overlapping windows ---
+# (hook 0400: without it a covered title bar steals the clicks meant for the
+# window in front of it)
+if ! grep -q "fix for covered title bars applied" "$OUT/build-$ARCH.log" 2>/dev/null; then
+  echo "ERROR: the $ARCH title bars were built without the overlapping windows fix." >&2
+  exit 1
+fi
+[ -s "$OUT/hyprbars-$ARCH.so" ] || { echo "ERROR: out/hyprbars-$ARCH.so missing (the upgrade file needs it)." >&2; exit 1; }
 
 # --- Final check: the installer must be able to start ---
 # Without the branding logo, Calamares exits immediately with an error and the

@@ -82,7 +82,7 @@ write("usr/share/zeta/brand/zeta-wallpaper.svg.in",
 ICONS["shield"] = '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
 ICONS["core"] = '<circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="7.5" stroke-opacity="0.5"/><circle cx="12" cy="4.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="19" cy="14" r="0.9" fill="currentColor" stroke="none"/><circle cx="5.5" cy="15" r="0.9" fill="currentColor" stroke="none"/>'
 ICONS["install"] = '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M5 20h14"/>'
-ICONS["gauge"] = '<path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-4"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/><path d="M4 15h1.5M18.5 15H20M12 7v1.5"/>'
+ICONS["gauge"] = '<path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-4"/><circle cx="12" cy="15" r="1.3" fill="#EDEDEA" stroke="none"/><path d="M4 15h1.5M18.5 15H20M12 7v1.5"/>'
 ICONS["assistant"] = '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M9 10h0M12 10h0M15 10h0"/>'
 
 # --- "zeta" icon theme: dark tiles with a light glyph ---
@@ -90,7 +90,7 @@ def tile(glyph):
     # 64x64 tile, 24x24 glyph scaled to 34px in the center
     return ('<svg %s width="64" height="64" viewBox="0 0 64 64">'
             '<rect x="0.5" y="0.5" width="63" height="63" rx="17" fill="#19191C" stroke="#FFFFFF" stroke-opacity="0.08"/>'
-            '<g transform="translate(15 15) scale(1.4167)" fill="none" stroke="#EDEDEA" stroke-width="1.5" '
+            '<g transform="translate(15 15) scale(1.4167)" fill="none" stroke="#EDEDEA" color="#EDEDEA" stroke-width="1.5" '
             'stroke-linecap="round" stroke-linejoin="round">%s</g></svg>\n' % (XMLNS, glyph))
 
 
@@ -140,6 +140,35 @@ ICONS["usb"] = ('<path d="M8.5 3.5h7v5h-7z"/><rect x="6" y="8.5" width="12" heig
                 '<path d="M10.5 6h.01M13.5 6h.01"/>')
 ICONS["optical"] = '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 6a6 6 0 0 0-6 6"/>'
 
+# Software Update in the Dock: the glyph of Settings > Software Update on the
+# same dark tile as the other Dock icons (without it the circle filled the
+# whole slot and looked larger than its neighbours).
+ICONS["update"] = ('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v3.6h-3.6"/>'
+                   '<path d="M12 8.5v6.5M9.2 12.3L12 15.1l2.8-2.8"/>')
+# System apps that showed the colored Adwaita/GNOME icons, redrawn in the
+# system style. Backups (Deja Dup, personal files): an archive box with an
+# arrow going in.
+ICONS["backups"] = ('<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/>'
+                    '<path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/>'
+                    '<path d="M12 11.5v5.3M9.6 14.6l2.4 2.4 2.4-2.4"/>')
+# Disks (GNOME Disks): a drive with its platter and the activity light
+ICONS["disks"] = ('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/>'
+                  '<circle cx="12" cy="11" r="4.5"/><circle cx="12" cy="11" r="1" fill="#EDEDEA" stroke="none"/>'
+                  '<path d="M15 17.2h2.2M7 17.2h.01"/>')
+# Disk Usage Analyzer (baobab): a ring split into used and free space
+ICONS["disk-usage"] = ('<circle cx="12" cy="12" r="8.5"/>'
+                       '<path d="M12 12V3.5A8.5 8.5 0 0 1 20.5 12z" fill="#EDEDEA" fill-opacity="0.3"/>'
+                       '<path d="M12 12l-6 6"/>')
+# Document Scanner (simple-scan): a sheet inside scan corners, crossed by
+# the scanning line
+ICONS["scanner"] = ('<path d="M3.5 7.5V5A1.5 1.5 0 0 1 5 3.5h2.5M16.5 3.5H19A1.5 1.5 0 0 1 20.5 5v2.5'
+                    'M20.5 16.5V19a1.5 1.5 0 0 1-1.5 1.5h-2.5M7.5 20.5H5A1.5 1.5 0 0 1 3.5 19v-2.5"/>'
+                    '<path d="M8 7h8M8 9.5h5M8 14.5h8M8 17h6"/>'
+                    '<path d="M3 12h18"/>')
+# Timeshift (system snapshots): a clock turning back in time
+ICONS["timeshift"] = ('<path d="M4.6 13.2A7.5 7.5 0 1 0 6.3 6.6"/><path d="M4.3 4.5v3.6h3.6"/>'
+                      '<path d="M12 8.2V12l2.8 1.8"/>')
+
 APP_ICONS = {
     "computer": ["computer", "user-desktop-computer"],
     # not «user-desktop»: it is also the icon of the Desktop folder, which must
@@ -178,6 +207,12 @@ APP_ICONS = {
     # toolbars and must stay small and symbolic
     "printer": ["printer", "system-config-printer"],
     "server": ["zeta-server"],
+    "update": ["zeta-software-update"],
+    "backups": ["org.gnome.DejaDup", "deja-dup"],
+    "disks": ["org.gnome.DiskUtility", "gnome-disks"],
+    "disk-usage": ["org.gnome.baobab", "baobab"],
+    "scanner": ["org.gnome.SimpleScan", "simple-scan"],
+    "timeshift": ["timeshift"],
 }
 for glyph, names in APP_ICONS.items():
     for n in names:

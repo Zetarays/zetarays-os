@@ -35,6 +35,46 @@ class ConfirmationRequest:
     ok: bool = True
     output: str = ""
     needs_confirmation: bool = True
+    # set by the window when nobody answered in time: the dialog was closed
+    # and the action refused (a late «Allow» must not seem to work)
+    expired: bool = False
+
+
+class Consent:
+    """One answer to one confirmation request, given at most once.
+
+    The window shows the question on its own thread and calls answer() from
+    the buttons; the worker thread waits with wait(). After the timeout the
+    request expires: a late answer is ignored (answer() returns False, so the
+    window knows it must not look accepted) and the action is refused. The
+    lock makes «answered» and «expired» exclusive."""
+
+    def __init__(self):
+        import threading
+        self._lock = threading.Lock()
+        self._event = threading.Event()
+        self.ok = False
+        self.answered = False
+        self.expired = False
+
+    def answer(self, ok: bool) -> bool:
+        """Record the user's answer; False when it came too late (or twice)."""
+        with self._lock:
+            if self.expired or self.answered:
+                return False
+            self.answered = True
+            self.ok = bool(ok)
+        self._event.set()
+        return True
+
+    def wait(self, timeout: float) -> bool:
+        """The answer, waiting at most `timeout` seconds: False when refused
+        or when nobody answered in time (then `expired` is True)."""
+        if not self._event.wait(timeout):
+            with self._lock:
+                if not self.answered:
+                    self.expired = True
+        return self.ok and not self.expired
 
 
 def _log_call(name, args, outcome, origin):
@@ -69,7 +109,11 @@ def execute(name, args, confirm=None, origin="local", authorized=False) -> C.Out
         text = cap.preview(args) if cap.preview else cap.description
         r = ConfirmationRequest(preview=text, impact=tr("Your confirmation is needed."))
         if not (confirm and confirm(r)):
-            es = C.Outcome(False, tr("Canceled: nothing was done."))
+            if r.expired:
+                es = C.Outcome(False, tr("Nobody confirmed in time: the request expired and "
+                                         "nothing was done."))
+            else:
+                es = C.Outcome(False, tr("Canceled: nothing was done."))
             _log_call(name, args, es, origin)
             return es
     try:

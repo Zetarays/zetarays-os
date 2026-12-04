@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- ZETA RAYS: generic action of /usr/libexec/zeta-admin-copy, used when the
+     first argument is not one of the operations of org.zetarays.files.policy
+     (calls written before 4.0, with the language first). -->
 <policyconfig>
   <vendor>ZETA RAYS</vendor>
   <action id="org.zetarays.admin-copy">
-    <description>Copy files to a system folder</description>
-    <description xml:lang="it">Copiare file in una cartella di sistema</description>
-    <message>Enter your password to copy the files to a system folder.</message>
-    <message xml:lang="it">Inserisci la password per copiare i file in una cartella di sistema.</message>
+    <description>Change files in a system folder</description>
+    <description xml:lang="it">Modificare file in una cartella di sistema</description>
+    <message>Enter your password to copy, move or change files in a system folder.</message>
+    <message xml:lang="it">Inserisci la password per copiare, spostare o modificare file in una cartella di sistema.</message>
     <icon_name>system-file-manager</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

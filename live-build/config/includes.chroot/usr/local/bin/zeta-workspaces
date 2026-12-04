@@ -109,6 +109,56 @@ def _after(seconds, argv):
     return t
 
 
+class Running:
+    """The names of the open windows (dock running dots), kept in
+    $XDG_RUNTIME_DIR/zeta-running for zeta-dock-state. Recomputed only on
+    Hyprland events, from the command socket (no extra process)."""
+
+    def __init__(self):
+        self.names = None
+
+    def _clients(self):
+        his = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+        base = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(2)
+        try:
+            s.connect(os.path.join(base, "hypr", his or "", ".socket.sock"))
+            s.sendall(b"j/clients")
+            pieces = []
+            while True:
+                b = s.recv(65536)
+                if not b:
+                    break
+                pieces.append(b)
+            data = json.loads(b"".join(pieces).decode("utf-8", "replace"))
+            return data if isinstance(data, list) else None
+        except (OSError, ValueError):
+            return None
+        finally:
+            s.close()
+
+    def update(self, closed=None):
+        """Rewrite the file if the names changed. True if they did."""
+        clients = self._clients()
+        if clients is None:
+            return False
+        try:
+            from system import dock
+            names = dock.running_names(clients, skip={closed} if closed else ())
+            if names == self.names:
+                return False
+            dock.write_running(names)
+        except (OSError, ImportError):
+            return False
+        self.names = names
+        return True
+
+    def knows(self, window_class):
+        c = window_class.strip().lower()
+        return not c or self.names is None or c in self.names
+
+
 def _minimized_closed(addr):
     """A minimized app closed by itself: remove its thumbnail."""
     try:
@@ -142,6 +192,10 @@ def notify_bar():
     except OSError:
         return 1
     rest = b""
+    running = Running()
+    if running.update():
+        subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
+                       capture_output=True, check=False)
     try:
         while True:
             data = sock.recv(4096)
@@ -154,8 +208,21 @@ def notify_bar():
                 if text.startswith(INTERESTING_EVENTS):
                     _notify_bar()
                 if text.startswith(("openwindow>>", "closewindow>>")):
+                    # the dock dots: the file first, then the signal (Mail
+                    # reads its own state, so the signal goes out every time)
+                    closed = None
+                    if text.startswith("closewindow>>"):
+                        closed = "0x" + text.split(">>", 1)[1].strip()
+                    running.update(closed)
                     subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
                                    capture_output=True, check=False)
+                # a window that sets its class only after opening (some
+                # Electron and Java apps): seen when it gets the focus
+                elif text.startswith("activewindow>>") and \
+                        not running.knows(text.split(">>", 1)[1].split(",", 1)[0]):
+                    if running.update():
+                        subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
+                                       capture_output=True, check=False)
                 if text.startswith("closewindow>>"):
                     _minimized_closed("0x" + text.split(">>", 1)[1].strip())
                 # keyboard layout changed (Alt+Shift or the indicator): update the code in the bar

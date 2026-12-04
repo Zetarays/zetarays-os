@@ -1,10 +1,10 @@
 [Unit]
-Description=ZETA RAYS: health check every two minutes
+Description=ZETA RAYS: health check every five minutes
 
 [Timer]
 OnBootSec=3min
-OnUnitActiveSec=2min
-AccuracySec=20s
+OnUnitActiveSec=5min
+AccuracySec=30s
 # no catch-up at power on: a missed check does not need to run again
 Persistent=false
 

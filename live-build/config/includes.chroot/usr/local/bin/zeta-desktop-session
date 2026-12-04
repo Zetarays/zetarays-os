@@ -54,6 +54,9 @@ mkdir -p "$LOGDIR" "$HYPRCFG"
 # a home folder of an earlier version: added once, before Files can run
 [ -e "$HOME/.local/state/zeta/quicklook-thunar" ] || \
     /usr/local/bin/zeta-quicklook --setup-thunar >> "$LOGDIR/migration.log" 2>&1
+# 4.0 administrator actions (delete, new folder, permissions, restore): same way
+[ -e "$HOME/.local/state/zeta/admin-actions-thunar" ] || \
+    /usr/local/bin/zeta-admin-paste --setup-thunar >> "$LOGDIR/migration.log" 2>&1
 
 # --- 3D acceleration available? -------------------------------------------
 # The probe initializes the graphics card driver (0.1-0.5 s at every login):
@@ -97,11 +100,19 @@ printf 'return %s\n' "$is_vm" > "$HYPRCFG/zeta_vm.lua"
 # --- display scale ---------------------------------------------------------
 # The scale chosen by hand in Settings > Appearance takes precedence over the
 # one computed from DPI: otherwise it would be overwritten at every login.
+# Automatic: one scale per screen, each from its own DPI (zeta-display-scale
+# --lua writes { scale = main, outputs = { ["eDP-1"] = 1.5, ... } }).
 SCALE=$(cat "$HOME/.config/zeta/scale" 2>/dev/null)
 case "$SCALE" in
-    ''|auto|*[!0-9.]*) SCALE="$(zeta-display-scale 2>/dev/null || echo 1)" ;;
+    ''|auto|*[!0-9.]*)
+        MONITOR_LUA="$(zeta-display-scale --lua 2>/dev/null)"
+        case "$MONITOR_LUA" in
+            "return { scale = "*) ;;
+            *) MONITOR_LUA='return { scale = 1 }' ;;
+        esac ;;
+    *) MONITOR_LUA="return { scale = $SCALE }" ;;
 esac
-printf 'return { scale = %s }\n' "$SCALE" > "$HYPRCFG/zeta_monitor.lua"
+printf '%s\n' "$MONITOR_LUA" > "$HYPRCFG/zeta_monitor.lua"
 
 # --- keyboard: the layout chosen in the installer or in Settings -------------
 # /etc/default/keyboard is the system's choice (login screen, console); the

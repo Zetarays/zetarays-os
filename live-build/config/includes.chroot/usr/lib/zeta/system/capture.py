@@ -276,13 +276,6 @@ def select_region():
     return _slurp(["-d"])
 
 
-def select_window():
-    boxes = visible_window_rects()
-    if not boxes:
-        return None
-    return _slurp(["-r"], boxes)
-
-
 def select_for_recording():
     """A click picks a whole screen, a drag picks an area."""
     return _slurp(["-d", "-o"])

@@ -20,6 +20,7 @@ import json
 import shutil
 import sys
 import threading
+import time
 
 sys.path.insert(0, "/usr/lib/zeta")
 from ui import popup, theme  # noqa: E402
@@ -88,6 +89,65 @@ def profile_name(key):
     # short names: they fit under the tile title
     return {"power-saver": trc("power mode", "Saver"), "balanced": tr("Balanced"),
             "performance": tr("Performance")}.get(key, key)
+
+
+class EventWatch:
+    """A monitoring command (pactl subscribe, nmcli monitor...) that runs
+    only while its view is on screen: any output means something changed.
+    Gio.Subprocess reaps it; nothing is left running while the panel is
+    hidden."""
+
+    def __init__(self, argv, on_change):
+        self.argv = argv
+        self.on_change = on_change
+        self.proc = None
+        self.cancel = None
+
+    def start(self):
+        if self.proc is not None:
+            return True
+        try:
+            self.proc = Gio.Subprocess.new(
+                self.argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+        except GLib.Error:
+            self.proc = None
+            return False
+        self.cancel = Gio.Cancellable()
+        self._read(self.proc, self.cancel)
+        return True
+
+    def _read(self, proc, cancel):
+        proc.get_stdout_pipe().read_bytes_async(65536, GLib.PRIORITY_DEFAULT, cancel,
+                                                self._got, proc, cancel)
+
+    def _got(self, stream, result, proc, cancel):
+        try:
+            data = stream.read_bytes_finish(result)
+        except GLib.Error:
+            return                       # stopped (cancelled) or broken
+        if cancel.is_cancelled() or proc is not self.proc:
+            return
+        if data is None or data.get_size() == 0:
+            self.proc = None             # the command ended (service restarted)
+            return
+        self.on_change()
+        self._read(proc, cancel)
+
+    def stop(self):
+        if self.proc is not None:
+            self.cancel.cancel()
+            self.proc.force_exit()
+            self.proc = None
+
+
+def _audio_monitor():
+    """pactl subscribe (PipeWire's Pulse server) if installed, otherwise
+    pw-dump --monitor (always there with PipeWire)."""
+    if shutil.which("pactl"):
+        return ["pactl", "subscribe"]
+    if shutil.which("pw-dump"):
+        return ["pw-dump", "--monitor", "--no-colors"]
+    return None
 
 
 def caption(text):
@@ -167,6 +227,19 @@ class Control(Gtk.ApplicationWindow):
         self._updating = False
         self.view = view
         self._round = 0                  # discards data read for a previous view
+        # While visible, the audio and network views follow events (started
+        # on show, stopped on hide); the control view and a missing event
+        # command use a 3 s timer, also only while visible.
+        self._watch = {}
+        audio_cmd = _audio_monitor()
+        if audio_cmd:
+            self._watch["audio"] = EventWatch(audio_cmd, self._on_event)
+        if shutil.which("nmcli"):
+            self._watch["network"] = EventWatch(["nmcli", "monitor"], self._on_event)
+        self._timer = None
+        self._event_timer = None
+        self._local_change = 0.0         # a slider moved here: skip our own echo
+        self.connect("notify::visible", lambda *_a: self._update_watch())
 
         self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                             css_classes=["zeta-card"], halign=Gtk.Align.END, valign=Gtk.Align.END,
@@ -330,7 +403,6 @@ class Control(Gtk.ApplicationWindow):
         popup.close_on_outside(self, self.card, self.close_app)
         self.pending_ssid = None
         self.set_view(view)
-        GLib.timeout_add_seconds(3, self._periodic)
 
     # ---------- construction ----------
     def _volume_row(self, parent, icon_name, target):
@@ -376,6 +448,55 @@ class Control(Gtk.ApplicationWindow):
         if v == "network":
             # first the already known list (immediately), then a fresh network scan
             self.refresh_all(rescan=True)
+            self._after_scan()
+        self._update_watch()
+
+    # ---------- updates while visible ----------
+    def _update_watch(self):
+        """Event commands and timer only for the view on screen; nothing
+        while the panel is hidden."""
+        want = self.view if self.get_visible() else None
+        watching = False
+        for v, w in self._watch.items():
+            if v == want:
+                watching = w.start()
+            else:
+                w.stop()
+        need_timer = want is not None and not watching
+        if need_timer and self._timer is None:
+            self._timer = GLib.timeout_add_seconds(3, self._periodic)
+        elif not need_timer and self._timer is not None:
+            GLib.source_remove(self._timer)
+            self._timer = None
+        if want is None and self._event_timer is not None:
+            GLib.source_remove(self._event_timer)
+            self._event_timer = None
+
+    def _on_event(self):
+        # a burst of events (a volume drag, a connection coming up) = one read
+        if self._event_timer is None:
+            self._event_timer = GLib.timeout_add(400, self._event_refresh)
+
+    def _event_refresh(self):
+        self._event_timer = None
+        if not self.get_visible() or self.busy:
+            return False
+        if time.monotonic() - self._local_change < 0.8:
+            # the slider is being moved here: its own events would pull it back
+            self._event_timer = GLib.timeout_add(400, self._event_refresh)
+            return False
+        self.refresh_all(quick=False)
+        return False
+
+    def _after_scan(self):
+        """New Wi-Fi networks show up when the scan ends, which NetworkManager
+        does not announce: two reads shortly after, only while visible."""
+        def again():
+            if self.get_visible() and self.view == "network" and not self.busy:
+                self.refresh_all(quick=False)
+            return False
+        GLib.timeout_add_seconds(3, again)
+        GLib.timeout_add_seconds(7, again)
 
     # ---------- data ----------
     def refresh_all(self, rescan=False, quick=True):
@@ -462,8 +583,11 @@ class Control(Gtk.ApplicationWindow):
         GLib.idle_add(self._apply, data)
 
     def _periodic(self):
-        # while hidden (resident) nothing is read: no background work
-        if not self.busy and self.get_visible():
+        # runs only while visible (see _update_watch): hidden, nothing is read
+        if not self.get_visible():
+            self._timer = None
+            return False
+        if not self.busy:
             # the quick toggles are read when the panel opens and after a
             # click, not every 3 seconds (they start other programs)
             self.refresh_all(quick=False)
@@ -628,6 +752,7 @@ class Control(Gtk.ApplicationWindow):
         if self._updating:
             return
         v = scale.get_value() / 100
+        self._local_change = time.monotonic()
         audio.set_volume(v, scale.target)
         pct = self.out_pct if scale is self.out_scale else self.in_pct
         pct.set_text("%d%%" % round(v * 100))
@@ -652,6 +777,8 @@ class Control(Gtk.ApplicationWindow):
             return
         network.set_wifi(sw.get_active())
         GLib.timeout_add(800, lambda: (self.refresh_all(rescan=sw.get_active()), False)[1])
+        if sw.get_active():
+            self._after_scan()
 
     def toggle_wifi(self):
         if not network.has_wifi():

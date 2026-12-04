@@ -1,0 +1,19 @@
+[Unit]
+Description=ZETA RAYS: small journal in RAM in the live session
+Documentation=file:/usr/share/zeta/live/journald-live.conf
+# live session only (USB stick); installed systems keep a persistent journal
+ConditionPathIsDirectory=/run/live/medium
+# before journald reads its configuration: no restart of the journal needed
+DefaultDependencies=no
+Before=systemd-journald.service systemd-journal-flush.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/install -D -m 0644 /usr/share/zeta/live/journald-live.conf /run/systemd/journald.conf.d/zeta-live.conf
+# the journal is not running yet: nothing to write to it
+StandardOutput=null
+StandardError=kmsg
+
+[Install]
+WantedBy=sysinit.target

@@ -1,5 +1,140 @@
 # Changelog
 
+## 4.0 - 2026-12-02
+
+Upgrade from 3.5 without reinstalling: `zetarays-4.0-upgrade-{amd64,arm64}.run`.
+
+### Data protection during the upgrade
+- **The upgrade stops before changing anything** when `/etc/fstab` lists the
+  same folder twice, or when a data disk is connected but not mounted (files
+  would otherwise be written to the system disk under its mount point).
+- **Data disks are recorded on their own.** Every data disk mounted from
+  `/etc/fstab` is listed before and checked after the upgrade, also without
+  `/etc/zeta/protected-paths` (large disks get a light record: names, sizes,
+  dates).
+- **Media servers are left alone.** The upgrade never writes `/etc/fstab`,
+  `/etc/crypttab`, Samba, NFS, `.mount` units, or the data, settings and
+  services of Jellyfin, Plex and Emby; their packages are held while apt runs,
+  and the end of the upgrade says whether the server is still running.
+- Tests: `tools/tests/test_upgrade_guard.py`.
+
+### Security
+- **SSH.** A new installation turns SSH on for the local network only.
+  Settings › Firewall & SSH opens it to the internet too; from the internet a
+  password login then needs at least 8 characters (or a key), short passwords
+  keep working on the local network (`/etc/pam.d/zeta-ssh-internet`).
+- **Files as administrator.** A confirmation window lists what will happen
+  before the password. New right-click actions: Delete as Administrator
+  (into an administrator trash, restorable for 7 days), New Folder as
+  Administrator, Permissions as Administrator, Restore Items Deleted as
+  Administrator. The root helper removes setuid/setgid and write-for-everyone
+  from copied files, never follows links, and refuses system folders,
+  mounted disks, home folders and protected paths. Every operation is logged
+  (`journalctl -t zeta-admin`). One polkit action per operation.
+- **New home folders are private** (0700); existing ones are not changed.
+- **Monitor:** the location of IP addresses (which sends them to ipwho.is) is
+  now a choice, off by default.
+- **ZETA AI service sandboxed** (systemd: read-only system, no access to home
+  folders, no new privileges). The Ollama runtime is pinned to a version and
+  checked against its published SHA-256 at build.
+- **firejail and aide** are no longer preinstalled (they were never set up);
+  the Security app installs them with one click.
+- **ZETA WATCH alerts after a restart.** Each start of the service gave the
+  alert log back to root only, so after the first restart the desktop
+  notifier could no longer read it and alerts stopped appearing (they were
+  still recorded). The service now keeps the log readable by administrators.
+  Alerts that arrive while nobody is logged in are shown at the next login,
+  the latest ten plus a note with how many more.
+
+### Desktop
+- **Blue pyramid after the upgrade.** A desktop still on Circuit core (the
+  3.5 wallpaper, often saved as if chosen) moves once to the 4.0 wallpaper;
+  any other wallpaper the user chose is kept (`zeta-wallpaper`).
+- **No false graphics errors.** The health check no longer reports "The
+  graphics card had an error" for a monitor or TV that sleeps or switches off
+  (display link timeouts) or for video transcoding by a media server (Plex,
+  Jellyfin) on the video engines; these go to the journal only. A real hang
+  of the GPU that draws the desktop is still notified. Common on integrated
+  Intel graphics (N100).
+- **Overlapping windows**: a click on the window in front always goes to
+  that window. The title bar of the active window, even when another window
+  covered it, took the click and brought itself back to the front (fix from
+  the hyprbars project, applied to the 4.0 build). The keyboard now stays in
+  the window you clicked, as on macOS and Windows: passing the pointer over
+  other windows no longer moves it, so borders and title bars no longer flash
+  between active and inactive, and scrolling still works on any window.
+  Settings › Windows & Multitasking › "Focus follows the pointer" brings back
+  the previous behavior. The upgrade from 3.5 carries the title bars already
+  built: nothing is downloaded or compiled on the computer.
+- **New icons** in the ZETA RAYS style (dark tile, light stroke) for
+  Backups, Disks, Disk Usage Analyzer, Document Scanner and Timeshift, which
+  showed the colored GNOME ones. The Software Update icon in the Dock now has
+  the same tile and size as the others.
+- **Five new 4K wallpapers**: Blue, Purple, White, Green and Red pyramid,
+  in Settings › Appearance and on the website; ZETA finds them by name ("set
+  the white pyramid wallpaper"). The blue pyramid is the wallpaper of 4.0: the
+  desktop of anyone who never chose a wallpaper, after installing or after the
+  upgrade.
+- **Dock:** clicking an app that is already open brings it to the front
+  (restoring it if minimized) instead of opening another one; a dot under
+  every open app; Move Left / Move Right in the right-click menu; adjustable
+  space between icons. The calendar is readable in the light theme.
+- **ZETA RAYS menu:** Favorites, your own order by drag and drop, new
+  categories (Development, Games, Education & Science, Other), a grid that
+  fits the screen.
+- **Desktop icons:** label font and any color, reverse order, show or hide
+  Home and Trash, hide single icons; when the desktop is full the extra icons
+  go into one "+N" cell instead of piling up.
+- **Windows:** after a monitor is unplugged its windows move to the main
+  display; windows open at most at 92% x 84% of the screen but can then be
+  resized beyond it; every monitor gets its own scale.
+- **Settings:** a search field above the list of pages.
+- **Notifications:** per-app rules (normal, no sound, history only, muted);
+  the history is grouped by app and kept after a restart.
+- **Battery:** a warning at 10% and a critical notification at 5% (laptops).
+
+### Search and text recognition
+- **Search:** filters for type, date and size (chips or `type:pdf`,
+  `after:2026-01`, `size:>10M`), matches in bold, Space opens Quick Look,
+  Office documents indexed, near-real-time updates when a file changes (on AC
+  power only), a private index (0600), exclusions (`.noindex`,
+  `~/.config/zeta/search-exclude`), a faster first index.
+- **Text recognition (OCR):** picture and text side by side, export as a
+  searchable PDF (`ocrmypdf`), "Document photo" mode (straightens and cleans
+  phone pictures), Add Language, a Recognize Text button in Quick Look.
+- **Quick Look:** PDF pages, Office text, archive listings, audio playback.
+
+### ZETA AI
+- **Four memory tiers: 8, 16, 32 and 64 GB.** The memory limits of the AI
+  service follow the tier (they no longer block large models on 32 GB). 8 and
+  16 GB keep Granite 4.2 3B and Qwen3 4B Instruct; 32 and 64 GB offer larger
+  models as a one-click download.
+- Context size, reply length and cache type follow the tier and the model;
+  what a model can do (tools, reasoning, images) is read from Ollama.
+- Settings › AI shows whether the AI runs on the processor or the graphics
+  card, and the service memory limit.
+- Quick answers follow the language of the question more reliably: an Italian
+  question about memory got an English reply, and the Italian article "i" was
+  counted as the English "I".
+- "What processor do I have?" now names the processor, memory and graphics
+  card, instead of listing the programs using the CPU.
+- "Show me Files" (or another app) opens the app when it is closed, instead of
+  answering that it is not open.
+- Fixed: the confirmation window now closes when it expires (a late Allow did
+  nothing); replies were cut at 220 words on every computer.
+
+### Hardware
+- Bluetooth audio, audio profiles of recent laptops, Vulkan and hardware video
+  decoding (Mesa), more Wi-Fi firmware (MediaTek, Broadcom, Intel SOF),
+  exFAT tools, network scanners and Document Scanner, printer setup helpers.
+
+### Lighter
+- ZETA WATCH and its notifications wake up only when something happens
+  (inotify) instead of every 1-2 seconds; the health check runs every 5
+  minutes; the Control Center audio and network views update only while
+  open; the live session keeps a small journal in memory; timeouts on
+  external commands that could hang.
+
 ## 3.5 — 2026-11-27
 
 Upgrade from 3.0 without reinstalling: `zetarays-3.5-upgrade-{amd64,arm64}.run`.

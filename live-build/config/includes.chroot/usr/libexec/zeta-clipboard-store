@@ -22,6 +22,17 @@
 MAX=100
 drain() { cat >/dev/null; exit 0; }
 
+# The history is private: what cliphist creates is readable only by the user
+# (umask), and a database made by an earlier version is made private once
+# (a marker file avoids a chmod on every copy).
+umask 077
+hist="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist"
+if [ -d "$hist" ] && [ ! -e "$hist/.private" ]; then
+    chmod 0700 "$hist" 2>/dev/null
+    [ -f "$hist/db" ] && chmod 0600 "$hist/db" 2>/dev/null
+    : > "$hist/.private"
+fi
+
 conf="$HOME/.config/zeta/clipboard-history"
 if [ -r "$conf" ]; then
     enabled=

@@ -109,9 +109,11 @@ def notice(title, text=""):
     reg.spawn(["notify-send", "-a", "ZETA RAYS", "-i", "zeta-app", title, text])
 
 
-def app_entries(app, launch, after=None):
+def app_entries(app, launch, after=None, extra=()):
     """Menu entries for an app from the registry. launch: how to launch it from
-    here; after: called after every action (to close the app menu)."""
+    here; after: called after every action (to close the app menu); extra:
+    entries of the caller (the app menu's favorites and order), shown after
+    the first group and run as they are, without calling after."""
     def done(fn):
         def f():
             fn()
@@ -126,6 +128,8 @@ def app_entries(app, launch, after=None):
     entries = [(tr("Open"), done(lambda: launch(app))),
             (tr("Open file location"), done(lambda: reg.show_in_file_manager(reg.position(app)))),
             None]
+    if extra:
+        entries += list(extra) + [None]
     on_desktop = reg.on_desktop(app) or reg.appimage_on_desktop(app)
     if on_desktop:
         entries.append((tr("Already on the Desktop"),

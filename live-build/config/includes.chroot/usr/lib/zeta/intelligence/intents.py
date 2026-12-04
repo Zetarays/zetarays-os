@@ -450,6 +450,10 @@ def parse(text: str) -> Intent | None:
     if re.search(_W["system_info.1"], t):
         return Intent("system_info", {}, tr("Here's the system information."))
 
+    # "what processor do I have?": the hardware, not what is using the CPU now
+    if re.search(_W["hardware_info"], t):
+        return Intent("system_info", {}, tr("Here's the system information."))
+
     # --- system status ---
     if re.search(_W["cpu_usage"], t):
         return Intent("cpu_usage", {}, tr("Checking CPU usage."))

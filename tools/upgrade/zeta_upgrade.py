@@ -208,9 +208,116 @@ NETWORK_FS = ("nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "sshfs", "9p
 FINGERPRINT = 64 * 1024        # bytes read from the start and the end of each file
 
 
+# What the disks and the media servers depend on: how data disks are mounted
+# and shared, and the settings, databases and libraries of the media
+# servers. The upgrade never writes there either, whatever its manifest
+# says (their packages are also held during apt, see media_hold).
+PROTECTED_SYSTEM = (
+    "/etc/fstab", "/etc/crypttab", "/etc/exports", "/etc/exports.d", "/etc/samba",
+    "/etc/auto.master", "/etc/auto.master.d", "/etc/nfs.conf", "/etc/nfs.conf.d",
+    "/var/lib/plexmediaserver", "/usr/lib/plexmediaserver", "/etc/default/plexmediaserver",
+    "/etc/systemd/system/plexmediaserver.service", "/etc/systemd/system/plexmediaserver.service.d",
+    "/var/lib/jellyfin", "/var/cache/jellyfin", "/var/log/jellyfin", "/etc/jellyfin",
+    "/usr/lib/jellyfin", "/usr/share/jellyfin", "/etc/default/jellyfin",
+    "/etc/systemd/system/jellyfin.service", "/etc/systemd/system/jellyfin.service.d",
+    "/var/lib/emby", "/opt/emby-server", "/etc/emby-server.conf",
+)
+MEDIA_PACKAGES = ("plexmediaserver*", "jellyfin*", "emby-server*")
+# Mount points that belong to the system itself: any other line of
+# /etc/fstab is a data disk (a NAS, a second disk for films or backups)
+SYSTEM_MOUNTS = ("/", "/boot", "/boot/efi", "/efi", "/home", "/var", "/var/log", "/var/tmp",
+                 "/tmp", "/usr", "/opt", "/root", "/srv", "/mnt", "/media", "/swap")
+NOT_DISKS = ("swap", "tmpfs", "proc", "sysfs", "devpts", "devtmpfs", "efivarfs", "securityfs",
+             "cgroup", "cgroup2", "debugfs", "tracefs", "mqueue", "hugetlbfs", "configfs", "fusectl",
+             "pstore", "bpf", "autofs", "ramfs", "overlay", "squashfs", "binfmt_misc")
+AUTO_LIMIT = 300000            # items recorded for a data disk found in /etc/fstab
+
+
 def under_protected(path):
     p = os.path.normpath("/" + path.lstrip("/"))
-    return any(p == r or p.startswith(r + "/") for r in PROTECTED_ROOTS)
+    if any(p == r or p.startswith(r + "/") for r in PROTECTED_ROOTS + PROTECTED_SYSTEM):
+        return True
+    # mount units: systemd's other way of mounting a data disk
+    return p.startswith("/etc/systemd/system/") and p.endswith((".mount", ".automount"))
+
+
+def _unescape(field):
+    """fstab writes a space as \\040 (and a tab as \\011)."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), field)
+
+
+def fstab_entries():
+    """[(source, mount point, filesystem type, options)] of /etc/fstab."""
+    out = []
+    for line in _read(R("/etc/fstab")).splitlines():
+        f = line.split("#", 1)[0].split()
+        if len(f) < 3:
+            continue
+        target = _unescape(f[1])
+        if not target.startswith("/"):
+            continue                    # swap, none
+        out.append((_unescape(f[0]), os.path.normpath(target), f[2], f[3] if len(f) > 3 else "defaults"))
+    return out
+
+
+def data_mounts():
+    """The data disks of /etc/fstab (not the system's own mount points),
+    without the ones mounted only by hand (noauto)."""
+    return [e for e in fstab_entries()
+            if e[1] not in SYSTEM_MOUNTS and e[2] not in NOT_DISKS
+            and "noauto" not in e[3].split(",") and not e[1].startswith(("/proc", "/sys", "/dev", "/run"))]
+
+
+def source_present(source):
+    """True/False for a local disk (by UUID, LABEL, device...), None when it
+    cannot be known (a network share, a special filesystem)."""
+    kinds = {"UUID": "by-uuid", "LABEL": "by-label", "PARTUUID": "by-partuuid", "PARTLABEL": "by-partlabel"}
+    key, sep, value = source.partition("=")
+    if sep and key in kinds:
+        value = value.strip('"')
+        if key == "LABEL":
+            value = value.replace(" ", "\\x20")
+        return os.path.exists(R("/dev/disk/%s/%s" % (kinds[key], value)))
+    if source.startswith("/dev/"):
+        return os.path.exists(R(source))
+    return None
+
+
+def is_mounted(path):
+    """From /proc/self/mounts of the system being upgraded (in test mode,
+    the copy under the test root)."""
+    for line in _read(R("/proc/self/mounts")).splitlines():
+        f = line.split()
+        if len(f) >= 2 and os.path.normpath(_unescape(f[1])) == path:
+            return True
+    return False
+
+
+def fstab_problems():
+    """A data disk that is connected but not mounted makes every file saved
+    in its folder land on the system disk (and fill it); two lines for the
+    same folder make systemd ignore one of them. Both stop the upgrade
+    with the exact reason; a disk that is simply not connected is only noted."""
+    problems = []
+    seen = {}
+    for source, target, fstype, _opts in fstab_entries():
+        if fstype in ("swap",) or target in ("none",):
+            continue
+        if target in seen and source != seen[target]:
+            problems.append(_("/etc/fstab lists {path} twice ({first} and {second}): the system uses only one line, so the disk may never be mounted there. Keep only the right line (make a copy of the file first) and run the upgrade again.").format(
+                path=target, first=seen[target], second=source))
+        seen.setdefault(target, source)
+    for source, target, fstype, _opts in data_mounts():
+        if is_mounted(target):
+            continue
+        present = source_present(source)
+        if present:
+            problems.append(_("The disk for {path} ({source}) is connected but not mounted: whatever is saved in {path} goes to the system disk. Mount it (sudo mount {path}) and run the upgrade again.").format(
+                path=target, source=source))
+        else:
+            say("   " + _("Data disk {path} ({source}) is not connected now: it is not touched either way").format(
+                path=target, source=source))
+    return problems
 
 
 def keep_paths():
@@ -237,6 +344,14 @@ def protected_paths():
         if line.startswith("/") and line not in paths:
             paths.append(os.path.normpath(line))
     return paths
+
+
+def auto_protected_paths(explicit):
+    """The mounted data disks of /etc/fstab not already listed: recorded too,
+    by names, sizes, dates and owners (no fingerprint: a disk can hold
+    millions of files)."""
+    return [target for _s, target, _t, _o in data_mounts()
+            if target not in explicit and is_mounted(target)]
 
 
 def _real_system_path(path):
@@ -284,10 +399,15 @@ def _fingerprint(path, size):
         os.close(fd)
 
 
-def inventory(top):
+class TooLarge(Exception):
+    pass
+
+
+def inventory(top, fingerprint=True, limit=None):
     """Everything under top, without following symbolic links and without
     leaving its filesystem: {relative path: [type, size, mtime_ns, mode, uid,
-    gid, fingerprint]}. Raises OSError if anything cannot be read."""
+    gid, fingerprint]}. Raises OSError if anything cannot be read, TooLarge
+    past limit items. Without fingerprint the file contents are not read."""
     items = {}
     dev = os.lstat(top).st_dev
     stack = [top]
@@ -306,7 +426,7 @@ def inventory(top):
                         stack.append(e.path)
                 elif stat.S_ISREG(st.st_mode):
                     try:
-                        fp = _fingerprint(e.path, st.st_size)
+                        fp = _fingerprint(e.path, st.st_size) if fingerprint else ""
                     except FileNotFoundError:
                         continue
                     items[rel] = ["f", st.st_size, st.st_mtime_ns, st.st_mode, st.st_uid, st.st_gid, fp]
@@ -314,6 +434,8 @@ def inventory(top):
                     items[rel] = ["l", 0, 0, st.st_mode, st.st_uid, st.st_gid, os.readlink(e.path)]
                 else:
                     items[rel] = ["o", 0, 0, st.st_mode, st.st_uid, st.st_gid, ""]
+                if limit and len(items) > limit:
+                    raise TooLarge(top)
     return items
 
 
@@ -321,7 +443,9 @@ def protect_before():
     """Records the protected folders. Returns {path: record}; raises Failure
     when a folder that is present cannot be read completely."""
     records = {}
-    for top in protected_paths():
+    explicit = protected_paths()
+    for top in explicit + auto_protected_paths(explicit):
+        light = top not in explicit
         real = os.path.realpath(R(top))        # a listed link is checked where it leads
         if not os.path.isdir(real):
             records[top] = {"present": False}
@@ -329,13 +453,19 @@ def protect_before():
             continue
         target, source, fstype = mount_of(real)
         try:
-            items = inventory(real)
+            items = inventory(real, fingerprint=not light, limit=AUTO_LIMIT if light else None)
+        except TooLarge:
+            records[top] = {"present": True, "real": real, "mount": target, "source": source,
+                            "fstype": fstype, "too_large": True}
+            say("   " + _("Data disk {path}: more than {n} items, only checked to stay mounted (it is never written)").format(
+                path=top, n=AUTO_LIMIT))
+            continue
         except OSError as e:
             raise Failure(_("Safety stop: {path} cannot be read completely ({error}), so its integrity could not be checked after the upgrade. Nothing was changed: check the disk or the NAS connection and try again.").format(
                 path=top, error=e))
         files = [v for v in items.values() if v[0] == "f"]
         records[top] = {"present": True, "real": real, "mount": target, "source": source, "fstype": fstype,
-                        "network": fstype in NETWORK_FS, "items": items}
+                        "network": fstype in NETWORK_FS, "light": light, "items": items}
         say("   " + _("Protected data: {path}, {files} files, {size} ({kind} {fstype} mounted on {mount})").format(
             path=top, files=len(files), size=human(sum(v[1] for v in files)),
             kind=_("network filesystem") if fstype in NETWORK_FS else _("local filesystem"),
@@ -361,8 +491,11 @@ def protect_after(records, where):
             # same filesystem, folder gone: that is a loss
             problems.append(_("{path}: the folder is gone").format(path=top))
             continue
+        if rec.get("too_large"):
+            say("   " + _("Data disk still mounted: {path}").format(path=top))
+            continue
         try:
-            now = inventory(real)
+            now = inventory(real, fingerprint=not rec.get("light"))
         except OSError as e:
             problems.append("%s: %s" % (top, e))
             continue
@@ -429,6 +562,8 @@ def checks(args):
 
     if os.path.isdir(R("/run/live/medium")) or "boot=live" in _read(R("/proc/cmdline")):
         problems.append(_("This is the live session (USB stick): install ZETA RAYS first, or upgrade the installed system."))
+
+    problems += fstab_problems()
 
     need = m["space_needed"]
     free = shutil.disk_usage(R("/") if os.path.exists(R("/")) else "/").free
@@ -850,7 +985,48 @@ def raspi_firmware_step():
         run(["dpkg", "--purge", "raspi-firmware"], env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
 
 
+def media_hold():
+    """Holds the installed media server packages (Plex, Jellyfin, Emby) for
+    the time of the upgrade: an update from their own repository would
+    restart them and could change their settings. Returns the packages it
+    held, to release afterwards; ones the owner already held stay held."""
+    if C.test:
+        return []
+    out = capture(["dpkg-query", "-W", "-f=${Package} ${db:Status-Abbrev}\n"] + list(MEDIA_PACKAGES))
+    installed = [l.split()[0] for l in out.splitlines() if len(l.split()) > 1 and l.split()[1][:2] in ("ii", "hi")]
+    held = set(capture(["apt-mark", "showhold"]).split())
+    todo = [p for p in installed if p not in held]
+    if todo and run(["apt-mark", "hold"] + todo) == 0:
+        say("   " + _("Media server left exactly as it is during the upgrade: {names}").format(names=" ".join(todo)))
+        return todo
+    return []
+
+
+def media_release(held):
+    if held:
+        run(["apt-mark", "unhold"] + held)
+
+
+def media_services():
+    """{unit: state} of the media servers present, to show they keep running."""
+    if C.test:
+        return {}
+    states = {}
+    for unit in ("plexmediaserver.service", "jellyfin.service", "emby-server.service"):
+        if capture(["systemctl", "show", "-p", "LoadState", "--value", unit]).strip() == "loaded":
+            states[unit] = capture(["systemctl", "is-active", unit]).strip()
+    return states
+
+
 def packages_step(missing, hypr):
+    held = media_hold()
+    try:
+        _packages_step(missing, hypr)
+    finally:
+        media_release(held)
+
+
+def _packages_step(missing, hypr):
     raspi_firmware_step()
     if not C.test and capture(["dpkg", "--audit"]).strip():
         run(["dpkg", "--configure", "-a"], env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
@@ -1172,6 +1348,48 @@ def security_steps(changed, step):
         step(["rkhunter", "--propupd", "--nolog"], "rkhunter --propupd")
 
 
+def ssh_internet_step(bk):
+    """4.0, hook 0100: from the internet an SSH password login needs at least
+    8 characters (/etc/pam.d/zeta-ssh-internet, included by /etc/pam.d/sshd
+    before Debian's password check). The computer's SSH choice (on, off,
+    internet too) is not changed."""
+    path = "/etc/pam.d/sshd"
+    text = _read(R(path))
+    if not text or not os.path.exists(R("/etc/pam.d/zeta-ssh-internet")):
+        return
+    if not re.search(r"(?m)^@include zeta-ssh-internet", text):
+        new, n = re.subn(r"(?m)^@include common-auth", "@include zeta-ssh-internet\n@include common-auth", text, count=1)
+        if n:
+            # in the backup first: rollback.sh removes zeta-ssh-internet, so
+            # it must also put back the sshd file that includes it
+            bk.save(path)
+            bk.flush()
+            _write_text(R(path), new)
+    if "remote_access" in _read(R("/etc/nftables.d/zeta-ssh.nft")):
+        say("   " + _("SSH stays open from the internet as before; from there a password login now needs at least 8 characters (or a key)."))
+
+
+def home_mode_step(bk):
+    """4.0, hook 0100: home folders created from now on are private (0700).
+    useradd (installer, Settings > Users) reads HOME_MODE in /etc/login.defs,
+    adduser reads DIR_MODE in /etc/adduser.conf. Existing home folders are
+    not touched. Both files are saved for rollback.sh first."""
+    edits = (("/etc/login.defs", r"(?m)^#?[ \t]*HOME_MODE[ \t]+[0-7]+[ \t]*$", "HOME_MODE\t0700",
+              "\n# ZETA RAYS: new home folders are private\nHOME_MODE\t0700\n"),
+             ("/etc/adduser.conf", r"(?m)^#?[ \t]*DIR_MODE=[0-7]+.*$", "DIR_MODE=0700", "DIR_MODE=0700\n"))
+    for path, pattern, line, append in edits:
+        text = _read(R(path))
+        if not text:
+            continue
+        new, n = re.subn(pattern, line, text, count=1)
+        if not n:
+            new = text + ("" if text.endswith("\n") else "\n") + append
+        if new != text:
+            bk.save(path)
+            bk.flush()
+            _write_text(R(path), new)
+
+
 def enable_locales():
     """New languages of languages.json enabled in /etc/locale.gen (hook 0110,
     first half: the system language stays the one the user chose)."""
@@ -1301,6 +1519,7 @@ def main(argv):
             say(_("Cancelled: nothing was changed."))
             return 1
 
+    media_before = media_services()
     head(3, _("Backup"))
     bk = new_backup()
     save_state(status="in-progress", backup=bk.dir, started=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -1345,7 +1564,14 @@ def main(argv):
     head(6, _("Finishing"))
     changed = {p for p, a in actions.items() if a in ("new", "replace")} | set(removals)
     warnings = post_steps(changed, ollama_was_active, bool(ollama))
+    ssh_internet_step(bk)
+    home_mode_step(bk)
     damaged = protect_after(records, _("after the upgrade"))
+    for unit, state in media_services().items():
+        before = media_before.get(unit, "?")
+        say("   " + _("Media server {unit}: {before} before, {now} now").format(unit=unit, before=before, now=state))
+        if before == "active" and state != "active":
+            say("   !!! " + _("{unit} was running before the upgrade and is not now: sudo systemctl start {unit}").format(unit=unit))
     save_state(status="done", stage="done", finished=time.strftime("%Y-%m-%d %H:%M:%S"),
                protected_data="changed" if damaged else "intact")
 

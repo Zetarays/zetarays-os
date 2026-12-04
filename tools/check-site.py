@@ -16,7 +16,8 @@ Checks:
   has a target;
 - the downloads table lists the four images and the two upgrade files with
   64-character SHA-256 codes, and every download link shows its size (both
-  are written by tools/sync-site.sh at release time).
+  are written by tools/sync-site.sh at release time);
+- every wallpaper thumbnail is exactly as wide as the page says.
 
 Exit code 1 when a check fails.
 """
@@ -59,6 +60,31 @@ class Nesting(HTMLParser):
         else:
             self.errors.append("line %d: </%s> closes <%s>" % (
                 self.getpos()[0], tag, self.stack[-1][0] if self.stack else "nothing"))
+
+
+def jpeg_size(path):
+    """(width, height) of a JPEG from its frame header, or None."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return None
+    if data[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7 or marker == 0xFF:
+            i += 1 if marker == 0xFF else 2
+            continue
+        length = int.from_bytes(data[i + 2:i + 4], "big")
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            return (int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big"))
+        i += 2 + length
+    return None
 
 
 def main(argv):
@@ -107,6 +133,17 @@ def main(argv):
                          body):
         if not all(re.search(r" · \d+(?:[.,]\d)? (?:GB|MB)$", t) for t in (m.group(3), m.group(4))):
             problems.append("downloads: no size for %s: %r (run tools/sync-site.sh)" % (m.group(2), m.group(4)))
+
+    # A thumbnail smaller than the width the page gives it looks blurry (the
+    # 3.5 release wallpaper was once exported at 800 px for a 1600 px slot)
+    base = os.path.dirname(os.path.abspath(path))
+    for m in re.finditer(r'<img src="(wallpapers/thumbnails/[^"]+\.jpg)" width="(\d+)"', body):
+        size = jpeg_size(os.path.join(base, m.group(1)))
+        if size is None:
+            problems.append("wallpapers: %s is missing or not a JPEG" % m.group(1))
+        elif size[0] != int(m.group(2)):
+            problems.append("wallpapers: %s is %d px wide, the page expects %s px"
+                            % (m.group(1), size[0], m.group(2)))
 
     for line in problems:
         print("site: %s" % line)

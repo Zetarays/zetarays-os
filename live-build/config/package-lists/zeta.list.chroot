@@ -60,10 +60,37 @@ firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
+firmware-mediatek
+firmware-brcm80211
+firmware-sof-signed
+bluez-firmware
 #if ARCHITECTURES amd64
 firmware-amd-graphics
 intel-microcode
 amd64-microcode
+#endif
+
+# --- Hardware support (4.0) ---
+# The build skips recommended packages, so these never came in on their own:
+# Bluetooth headphones and speakers (PipeWire), the sound profiles of modern
+# laptops (Intel SOF), Vulkan and hardware video decoding, battery and
+# dual-GPU information, exFAT cards, phones (MTP), printers and scanners
+# configured from the desktop.
+libspa-0.2-bluetooth
+alsa-ucm-conf
+mesa-vulkan-drivers
+mesa-va-drivers
+upower
+switcheroo-control
+exfatprogs
+libmtp-runtime
+system-config-printer-udev
+cups-pk-helper
+sane-airscan
+simple-scan
+#if ARCHITECTURES amd64
+intel-media-va-driver
+thermald
 #endif
 
 # --- Interface ---
@@ -225,12 +252,12 @@ hashcat
 # System defense
 nftables
 lynis
-aide
 rkhunter
 chkrootkit
 auditd
 clamav
-firejail
+# firejail (setuid) and aide (needs its own setup) are one click away in the
+# Security app, not installed by default
 # Development
 git
 build-essential
@@ -280,7 +307,6 @@ mtr-tiny
 calamares
 calamares-settings-debian
 qt6-wayland
-qml6-module-qtquick
 qml6-module-qtquick-controls
 qml6-module-qtquick-layouts
 qml6-module-qtquick-templates
@@ -288,8 +314,8 @@ qml6-module-qtquick-window
 qml6-module-qtqml-workerscript
 rsync
 x11-xserver-utils
-# needed by the installer: extract the system, register the UEFI boot entry
-squashfs-tools
+# needed by the installer: register the UEFI boot entry (squashfs-tools, to
+# extract the system, is listed above)
 efibootmgr
 os-prober
 # hwclock: the installer's "hwclock" step looks for it to sync the computer's
@@ -325,10 +351,17 @@ tesseract-ocr
 tesseract-ocr-ita
 tesseract-ocr-eng
 imagemagick
+# 4.0: searchable PDF export from OCR, near-real-time search index updates
+ocrmypdf
+inotify-tools
+# 4.0: notification sound (off by default, Settings > Notifications)
+sound-theme-freedesktop
+# 4.0: Quick Look listings of 7z/rar/iso and audio playback
+libarchive-tools
+libgtk-4-media-gstreamer
 # vosk (voice) and ollama (local AI) are installed by hooks 0200/0300
 python3-pip
 python3-venv
-curl
 unzip
 zstd
 

@@ -140,8 +140,10 @@ def required_actions_available():
               "network_status", "ip_address", "system_info", "list_windows",
               "lock_screen", "log_out", "suspend", "reboot", "power_off",
               "set_volume", "set_brightness", "create_folder", "trash_file",
-              "empty_trash", "install_package", "remove_package", "wifi_toggle",
-              "propose_command"]
+              "empty_trash", "wifi_toggle", "propose_command"]
+    # installing and removing programs: only the agent (with confirmation),
+    # checked by agent_no_root_and_confirmations; the old engine's
+    # «pkexec apt-get» path was removed in 4.0
     missing = [a for a in expected if a not in e.actions]
     return not missing, ", ".join(missing) or tr(
         "{n} required actions, {total} available").format(n=len(expected), total=len(e.actions))
@@ -216,7 +218,7 @@ def proportional_preload():
     pre = resources.preload_allowed()
     # an 8 GB machine (the kernel sees ~7.7) must count as 8
     expected_preload = gb >= resources.PRELOAD_THRESHOLD
-    ok = (pre == expected_preload) and ka in ("1m", "2m", "5m", "10m", "2h")
+    ok = (pre == expected_preload) and ka in ("1m", "2m", "5m", "10m", "30m", "2h")
     return ok, tr("{gb} GB nominal -> preload={preload} keep_alive={keep}").format(
         gb="%.0f" % gb, preload=pre, keep=ka)
 
@@ -1315,7 +1317,9 @@ def ai_model_profiles():
     for ram, cpu, want in ((16, "Intel(R) N100", "low-power"), (8, "Intel(R) N150", "low-power"),
                            (8, "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz", "8gb"),
                            (16, "AMD Ryzen 5 5600U with Radeon Graphics", "16gb"),
-                           (32, "Apple M2 (virtual)", "16gb")):
+                           (24, "AMD Ryzen 7 7840U", "16gb"),
+                           (32, "Apple M2 (virtual)", "32gb"),
+                           (64, "AMD Ryzen 9 7950X", "64gb")):
         if models.profile_for(ram, cpu) != want:
             wrong.append("%s/%d" % (cpu, ram))
     for profile in models.PROFILES:
@@ -1768,7 +1772,8 @@ def ai_ram_decisions():
         (8_000_000, 5_800_000, 0.0, False, "5m", True, False),     # 8 GB, normal use
         (8_000_000, 3_100_000, 0.0, False, "5m", False, False),    # 8 GB, busy: say so
         (3_900_000, 3_000_000, 2.0, False, "2m", True, False),     # 4 GB, small model
-        (16_100_000, 12_000_000, 0.0, True, "2h", True, False),    # 16 GB
+        (16_100_000, 12_000_000, 0.0, True, "30m", True, False),   # 16 GB
+        (32_600_000, 28_000_000, 0.0, True, "2h", True, False),    # 32 GB
         (16_100_000, 400_000, 0.0, True, "1m", False, False),      # 16 GB, memory short now
     ]
     old = R.MEMINFO
@@ -2541,7 +2546,7 @@ def safe_downloads():
 
 @test("system")
 def zeta_rays_wallpapers():
-    """The official wallpapers (9) with thumbnails, found by name, really applied
+    """The official wallpapers (19) with thumbnails, found by name, really applied
     to the desktop (the lock screen stays black); then the previous wallpaper is restored."""
     from system import wallpapers
     from intelligence.agent.understanding import understanding
@@ -4542,6 +4547,209 @@ def perf_update_guard_follows_setting():
     if on and enabled != "enabled":
         return False, tr("automatic updates on, guard {state}").format(state=enabled or "?")
     return True, "updates %s, guard %s/%s" % ("on" if on else "off", enabled or "?", active or "?")
+
+
+# --- Files: administrator operations (zeta-admin-copy, 4.0) -----------------
+_ADMIN_HELPER = "/usr/libexec/zeta-admin-copy"
+
+
+def _admin_helper(tmp):
+    """The root helper loaded as a module, working inside TMP (its own
+    administrator trash and protected list): its rules are tested as the
+    user, without pkexec and without touching the system."""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("zeta_admin_copy", _ADMIN_HELPER)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    module.TRASH_DIR = os.path.join(tmp, "trash")
+    module.PROTECTED_LIST = os.path.join(tmp, "protected-paths")
+    with open(module.PROTECTED_LIST, "w") as f:
+        f.write("%s/nas\n" % tmp)
+    module.log = lambda text: None
+    return module
+
+
+def _admin_tmp():
+    import tempfile
+    return tempfile.TemporaryDirectory(prefix="zeta-selftest-admin-", dir="/tmp")
+
+
+@test("system")
+def admin_files_setuid_stripped():
+    """What is copied as root loses setuid/setgid and write permission for
+    everyone; the polkit actions always ask for the password and the helper
+    refuses to run without pkexec."""
+    import xml.etree.ElementTree as ET
+    if not os.path.exists(_ADMIN_HELPER):
+        return False, _missing([_ADMIN_HELPER])
+    with _admin_tmp() as tmp:
+        tmp = os.path.realpath(tmp)
+        H = _admin_helper(tmp)
+        tool = os.path.join(tmp, "copied", "tool")
+        os.makedirs(os.path.join(tmp, "copied", "open"))
+        with open(tool, "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(tool, 0o4757)
+        os.chmod(os.path.join(tmp, "copied", "open"), 0o777)
+        H.safe_modes(os.path.join(tmp, "copied"))
+        modes = (os.stat(tool).st_mode & 0o7777, os.stat(os.path.join(tmp, "copied", "open")).st_mode & 0o7777)
+    if modes != (0o755, 0o775):
+        return False, "modes after copy: %o %o" % modes
+    problems = []
+    if os.geteuid() != 0:
+        c, _o, _e = _sh([_ADMIN_HELPER, "delete", "trash", "--", "/tmp/x"])
+        if c != 2:
+            problems.append("runs without pkexec (%d)" % c)
+    try:
+        actions = ET.parse("/usr/share/polkit-1/actions/org.zetarays.files.policy").getroot().findall("action")
+    except (OSError, ET.ParseError):
+        actions = []
+    ids = {a.get("id") for a in actions}
+    want = {"org.zetarays.files." + x for x in ("copy", "move", "delete", "restore", "mkdir", "chmod")}
+    if ids != want:
+        problems.append("polkit actions: %s" % ", ".join(sorted(want ^ ids)))
+    for a in actions:
+        values = {e.tag: e.text for e in a.find("defaults")}
+        if set(values.values()) != {"auth_admin"}:
+            problems.append("%s: %s" % (a.get("id"), values))
+    return not problems, "; ".join(problems) or "setuid and write for everyone removed, 6 actions auth_admin"
+
+
+@test("system")
+def admin_files_protected_refused():
+    """Delete, chmod, replace and move refuse protected folders
+    (/etc/zeta/protected-paths, also what is inside or holds them), the
+    system's own folders and the ZETA RAYS commands."""
+    if not os.path.exists(_ADMIN_HELPER):
+        return False, _missing([_ADMIN_HELPER])
+    wrong = []
+    with _admin_tmp() as tmp:
+        tmp = os.path.realpath(tmp)
+        H = _admin_helper(tmp)
+        movie = os.path.join(tmp, "nas", "movie.mkv")
+        os.makedirs(os.path.dirname(movie))
+        open(movie, "w").close()
+        if H.cannot_change(movie, deleting=True) is None or H.cannot_change(tmp, deleting=True) is None:
+            wrong.append("delete in a protected folder")
+        if H.cannot_replace(os.path.join(tmp, "nas")) is None:
+            wrong.append("replace of a protected folder")
+        code, data = H.do_delete("trash", [movie])
+        if code == 0 or not os.path.exists(movie):
+            wrong.append("protected file deleted")
+        code, data = H.do_chmod("600", [movie])
+        if code == 0:
+            wrong.append("chmod in a protected folder")
+    for path in ("/usr", "/etc/passwd", "/usr/bin/sudo", "/usr/local/bin", "/usr/local/bin/zeta-session",
+                 "/boot", "/home", "/proc/1"):
+        if H.cannot_change(path, deleting=True) is None:
+            wrong.append(path)
+    return not wrong, (tr("wrong: {names}").format(names=", ".join(wrong)) if wrong
+                       else "protected, system and ZETA RAYS paths refused")
+
+
+@test("system")
+def admin_files_move_of_usr_refused():
+    """A move never takes its originals from the system's own folders: a
+    "cut" of /usr or /etc on the clipboard cannot make root delete them."""
+    if not os.path.exists(_ADMIN_HELPER):
+        return False, _missing([_ADMIN_HELPER])
+    with _admin_tmp() as tmp:
+        tmp = os.path.realpath(tmp)
+        H = _admin_helper(tmp)
+        calls = []
+        H.copy_item = lambda *a, **k: (calls.append(a), (False, "not expected"))[1]
+        dest = os.path.join(tmp, "dest")
+        os.makedirs(dest)
+        accepted = []
+        for src in ("/usr", "/usr/share/doc", "/etc/hostname", "/boot", "/var/lib"):
+            code, data = H.do_copy("move", "skip", dest, [src])
+            if code != 1 or data.get("done"):
+                accepted.append(src)
+    if accepted or calls:
+        return False, "moved: %s" % ", ".join(accepted or ["(copy started)"])
+    return True, "/usr, /etc, /boot, /var refused before any copy"
+
+
+@test("system")
+def admin_files_replace_restored_on_failure():
+    """Replace sets the old item aside and puts it back when the copy
+    fails (disk full): nothing is lost, nothing is left behind."""
+    if not os.path.exists(_ADMIN_HELPER):
+        return False, _missing([_ADMIN_HELPER])
+    with _admin_tmp() as tmp:
+        tmp = os.path.realpath(tmp)
+        H = _admin_helper(tmp)
+        dest, src = os.path.join(tmp, "dest"), os.path.join(tmp, "src")
+        os.makedirs(dest)
+        os.makedirs(src)
+        for folder, text in ((dest, "old"), (src, "new")):
+            with open(os.path.join(folder, "a.txt"), "w") as f:
+                f.write(text)
+
+        def failing(src_fd, src_name, dst_fd, dst_name, archive=False):
+            fd = os.open(dst_name, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=dst_fd)
+            os.write(fd, b"ne")
+            os.close(fd)
+            return False, "No space left on device"
+        real = H.copy_item
+        H.copy_item = failing
+        code, _data = H.do_copy("copy", "replace", dest, [os.path.join(src, "a.txt")])
+        kept = open(os.path.join(dest, "a.txt")).read()
+        left = [n for n in os.listdir(dest) if "zeta-replaced" in n]
+        H.copy_item = real
+        code2, _data = H.do_copy("copy", "replace", dest, [os.path.join(src, "a.txt")])
+        replaced = open(os.path.join(dest, "a.txt")).read()
+    if code != 1 or kept != "old" or left:
+        return False, "after a failed copy: %r, left %r" % (kept, left)
+    if code2 != 0 or replaced != "new":
+        return False, "replace did not work (%d, %r)" % (code2, replaced)
+    return True, "old item back after a failure, replaced after a success"
+
+
+@test("system")
+def admin_files_trash_delete_restore():
+    """Delete as Administrator goes to the administrator trash (private,
+    with a restore list), restore puts it back and never overwrites, purge
+    removes only what is older than 7 days."""
+    if not os.path.exists(_ADMIN_HELPER):
+        return False, _missing([_ADMIN_HELPER])
+    wrong = []
+    with _admin_tmp() as tmp:
+        tmp = os.path.realpath(tmp)
+        H = _admin_helper(tmp)
+        app = os.path.join(tmp, "opt", "app")
+        os.makedirs(os.path.join(app, "bin"))
+        with open(os.path.join(app, "bin", "run"), "w") as f:
+            f.write("x")
+        code, data = H.do_delete("trash", [app])
+        if code != 0 or os.path.exists(app) or not data.get("trash"):
+            return False, "delete: %r" % data
+        eid = data["trash"][0]["id"]
+        if os.stat(H.TRASH_DIR).st_mode & 0o777 != 0o700:
+            wrong.append("trash not private")
+        days = os.listdir(H.TRASH_DIR)
+        if not days or app not in open(os.path.join(H.TRASH_DIR, days[0], "restore.list")).read():
+            wrong.append("restore list")
+        code, data = H.do_restore([eid])
+        if code != 0 or not os.path.exists(os.path.join(app, "bin", "run")):
+            wrong.append("restore")
+        code, data = H.do_delete("trash", [app])
+        eid = data["trash"][0]["id"] if data.get("trash") else ""
+        os.makedirs(app)
+        code, data = H.do_restore([eid])
+        if code == 0 or os.listdir(app):
+            wrong.append("restore overwrote")
+        if H.do_purge(now=time.time() + 6 * 86400)[1].get("removed") != 0:
+            wrong.append("purge too early")
+        if H.do_purge(now=time.time() + 8 * 86400)[1].get("removed") != 1:
+            wrong.append("purge")
+    _, timer, _ = _sh(["systemctl", "is-enabled", "zeta-admin-trash-purge.timer"])
+    if timer != "enabled":
+        wrong.append("zeta-admin-trash-purge.timer %s" % (timer or "?"))
+    return not wrong, (tr("wrong: {names}").format(names=", ".join(wrong)) if wrong
+                       else "deleted, restored, purged after 7 days")
 
 
 def _usage():

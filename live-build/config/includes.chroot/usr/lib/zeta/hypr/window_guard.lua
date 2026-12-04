@@ -12,7 +12,10 @@
 --   { address, x, y, w, h, mapped, floating, fullscreen, xwayland, title,
 --     has_workspace, special, monitor (id or nil) }
 -- An area is the usable part of one monitor (monitor minus the bar):
---   { id, x0, y0, x1, y1, focused }
+--   { id, x0, y0, x1, y1, focused, primary }
+-- "primary" marks the primary display: the one hosting workspace 1 (or the
+-- one chosen in Settings > Displays). Windows left on a monitor that is gone
+-- are brought back there.
 -- The title bar (hyprbars, "bar" pixels high) is drawn ABOVE the window
 -- position, with the buttons (close, minimize, maximize) on the left.
 
@@ -56,7 +59,7 @@ function M.usable_area(m, layers)
     -- a monitor being set up (no mode yet) is not a place for windows:
     -- shrinking windows to it would make them tiny
     if mw < 320 or mh < 240 then return nil end
-    local a = { id = m.id, focused = m.focused,
+    local a = { id = m.id, focused = m.focused, primary = m.primary,
                 x0 = m.x, y0 = m.y, x1 = m.x + mw, y1 = m.y + mh }
     for _, l in ipairs(layers or {}) do
         if l.mapped ~= false and l.namespace == "waybar" and l.w >= mw * 0.5 and l.h < mh * 0.3 then
@@ -138,7 +141,8 @@ end
 
 -- The area a window belongs to: its monitor's; when Hyprland no longer
 -- knows the monitor (unplugged, disabled) the one it overlaps most; when it
--- overlaps none, the focused one (or the first).
+-- overlaps none (it was entirely on the monitor that is gone), the primary
+-- display, then the focused one, then the first.
 function M.area_for(w, areas, bar)
     if w.monitor ~= nil then
         for _, a in ipairs(areas) do
@@ -151,6 +155,9 @@ function M.area_for(w, areas, bar)
         if n > best_n then best, best_n = a, n end
     end
     if best then return best end
+    for _, a in ipairs(areas) do
+        if a.primary then return a end
+    end
     for _, a in ipairs(areas) do
         if a.focused then return a end
     end

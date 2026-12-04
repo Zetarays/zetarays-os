@@ -191,8 +191,10 @@ class OllamaProvider(Provider):
         out.extend({"role": m.role, "content": m.content} for m in recent)
         return out
 
-    # Short replies: with a small model a long reply almost always rambles
-    # and makes the user wait for nothing.
+    # The longest reply when the profile is unknown. Each profile has its
+    # own (models.reply_tokens: 220 on 8 GB and low-power processors, where a
+    # small model rambles and the user waits, up to 1200 on 64 GB); the
+    # registry passes it in config.max_tokens.
     MAX_TOKEN = 220
 
     @property
@@ -209,8 +211,15 @@ class OllamaProvider(Provider):
 
     def load_options(self) -> dict:
         """The options that decide how the model is loaded (Ollama reloads the
-        model when they change): every request must send the same ones."""
-        return {"num_ctx": self.config.context} if self.config.context else {}
+        model when they change): every request must send the same ones.
+        The context never goes above what the model supports (Ollama's
+        /api/show, models.context_limit): the 64 GB profile asks for 32768
+        tokens, a model trained for 8192 would only fill memory with them."""
+        ctx = self.config.context
+        if not ctx:
+            return {}
+        limit = models.context_limit(self._model())
+        return {"num_ctx": min(ctx, limit) if limit > 0 else ctx}
 
     def _think(self) -> dict:
         """Models that reason before answering are asked not to: the trace

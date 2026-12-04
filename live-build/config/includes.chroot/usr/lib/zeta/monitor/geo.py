@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ZETA RAYS Monitor — IP geolocation (external requests, explicit and can be disabled).
+"""ZETA RAYS Monitor — IP geolocation (external requests, off until the user turns it on).
 
-Uses ipwho.is over HTTPS. Results are cached (memory + ~/.cache/zeta/geo.json)
+Uses ipwho.is over HTTPS: it receives this computer's public address and
+the public addresses of its connections. Off by default; the choice is
+kept in ~/.config/zeta/monitor.json. Results are cached (memory + ~/.cache/zeta/geo.json)
 so requests are not repeated. Private/local addresses never leave the machine.
 """
 import ipaddress
@@ -12,9 +14,37 @@ import time
 import urllib.request
 
 CACHE = os.path.expanduser("~/.cache/zeta/geo.json")
+SETTINGS = os.path.expanduser("~/.config/zeta/monitor.json")
 TTL = 7 * 24 * 3600
 _lock = threading.Lock()
 _mem = None
+
+
+def enabled():
+    """The user's choice (False until they turn it on)."""
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            return json.load(f).get("geolocation") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def set_enabled(on):
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+    data["geolocation"] = bool(on)
+    try:
+        os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+        with open(SETTINGS + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(SETTINGS + ".tmp", SETTINGS)
+    except OSError:
+        pass
 
 
 def _load():

@@ -113,14 +113,17 @@ Per farlo interroga **`ipwho.is`**, un servizio esterno, che dal tuo indirizzo
 IP pubblico ricava città, paese e operatore.
 
 - **Che cosa viene inviato**: il tuo indirizzo IP pubblico (implicitamente,
-  come in ogni connessione) o un indirizzo che chiedi tu esplicitamente.
+  come in ogni connessione) e gli indirizzi pubblici dei computer a cui il tuo
+  è collegato (fino a 30), per metterli sulla mappa.
 - **Che cosa non viene inviato**: nessun dato del computer, nessun nome
   utente, nessun contenuto.
-- **Quando**: solo quando apri il Monitor con quella funzione attiva.
+- **Quando**: solo dopo che hai acceso la funzione nel Monitor (è spenta
+  finché non lo fai, e la scelta resta in `~/.config/zeta/monitor.json`), e
+  solo mentre il Monitor è aperto.
 - **Memoria**: il risultato resta in `~/.cache/zeta/geo.json` per non ripetere
   la richiesta.
-- **Come fermarla**: la geolocalizzazione si disattiva dal Monitor stesso. Con
-  quella spenta, nessuna richiesta parte.
+- **Come fermarla**: spegnila di nuovo nel Monitor. Con quella spenta,
+  nessuna richiesta parte.
 
 Un `ping` verso un host che scrivi tu, sempre nel Monitor, contatta
 ovviamente quell'host: è il senso del comando.
@@ -173,4 +176,4 @@ sul disco del computer**: tutto sta in memoria e sparisce allo spegnimento.
 
 ---
 
-*Ultimo aggiornamento: con ZETA RAYS OS 3.5.*
+*Ultimo aggiornamento: con ZETA RAYS OS 4.0.*

@@ -1,7 +1,7 @@
 #!/bin/bash
 # shellcheck disable=SC2059  # printf formats come from the translations (gettext)
 # SPDX-License-Identifier: GPL-3.0-or-later
-# zeta-health — lightweight system health check, every two minutes.
+# zeta-health — lightweight system health check, every five minutes (zeta-health.timer).
 #
 # It only looks at things that cost next to nothing (files in /proc, a few
 # journal lines since the last check) and notifies the user when there is
@@ -14,6 +14,7 @@
 #   - graphics card errors in the kernel (GPU hung or reset)
 #   - processes stuck waiting on the disk for more than one check
 #   - the local model (Ollama) stopped when it should be running
+#   - battery low (10%) or almost empty (5%), on laptops only
 # Each notification repeats at most once an hour. Everything also goes to
 # the journal (journalctl -t zeta-health) and to /run/zeta-health.txt, which
 # zeta-diagnostics attaches to its report.
@@ -34,8 +35,12 @@ record() { REPORT+=("$1: $2"); logger -t zeta-health -- "$1: $2"; }
 sed_text() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 
 # Notify every open graphical session, at most once an hour per key.
+# $4 = "critical" for a notification that appears even with Do Not Disturb
+# and stays on screen until it is closed.
 notify() {
     local title="$2" text="$3" f="$STATE_DIR/notified/$1"   # $1 = notification key
+    local urgency=(-u normal)
+    [ "${4:-}" = critical ] && urgency=(-u critical -t 0)
     record "$title" "$text"
     if [ -f "$f" ] && [ $((NOW - $(cat "$f"))) -lt 3600 ]; then
         return
@@ -45,7 +50,7 @@ notify() {
         [ "$(loginctl show-session "$sid" -p Type --value 2>/dev/null)" = wayland ] || continue
         [ "$(loginctl show-session "$sid" -p Active --value 2>/dev/null)" = yes ] || continue
         runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
-            timeout 5 notify-send -a "ZETA RAYS" -i dialog-warning "$title" "$text" \
+            timeout 5 notify-send -a "ZETA RAYS" -i dialog-warning "${urgency[@]}" "$title" "$text" \
             >/dev/null 2>&1 || true
     done
 }
@@ -128,9 +133,30 @@ done < <(python3 -I /usr/lib/zeta/monitor/unitstate.py --health 2>/dev/null)
 find "$STATE_DIR/notified" -name 'service-*' -mtime +30 -delete 2>/dev/null
 
 # --- graphics card ---
-GPU=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null \
-      | grep -iE "GPU HANG|gpu hang|ring [a-z0-9_.]+ timeout|\*ERROR\* .*(reset|hang|timed out)|amdgpu.*(timeout|reset)|i915.*(reset|hang)|xe .*(reset|timeout)|nouveau.*(fault|timeout)" \
-      | grep -viE "vmw_(msg|host)" | tail -2 | cut -c1-160)
+# Only a hang of the GPU that draws the desktop is notified. Two kinds of
+# kernel lines matched before and are left out (recorded in the journal only):
+#  - the display link: a monitor or TV switched off, asleep or behind a KVM
+#    makes the driver log "flip_done timed out", AUX/DDI/PSR/HDCP timeouts.
+#    Nothing hung; on an integrated GPU (Intel N100) this is the usual case.
+#  - video transcoding: a hang of the video engines (Intel vcs/vecs, AMD
+#    vcn/uvd/vce) or in a media server's transcoder (Plex, Jellyfin's ffmpeg).
+#    The driver resets that engine; the desktop is not affected.
+GPU_ALL=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null \
+      | grep -iE "GPU HANG|gpu hang|ring [a-z0-9_.]+ timeout|\*ERROR\* .*(reset|hang|timed out)|amdgpu.*(timeout|reset)|i915.*(reset|hang)|xe [0-9a-f]{4}:.*(reset|timeout)|nouveau.*(fault|timeout)" \
+      | grep -viE "vmw_(msg|host)")
+GPU_DISPLAY='CRTC:|PLANE:|CONNECTOR:|flip_done|hw_done|commit wait|vblank|AUX [A-Z]|DDI [A-Z]|PHY [A-Z]|pipe [A-Z]([^a-z]|$)|PSR|HDCP|DPLL|link training'
+GPU_MEDIA='Plex Transcoder|Plex Media|ffmpeg|jellyfin|HandBrake|gst-launch|(^|[^a-z])v?ecs[0-9]|(^|[^a-z])vcs[0-9]|vcn_|(^|[^a-z])uvd|(^|[^a-z])vce[^a-z]|jpeg_dec'
+GPU=$(printf '%s\n' "$GPU_ALL" | grep -viE "$GPU_DISPLAY" | grep .)
+# a transcoder hang is followed by generic lines ("Resetting chip", the
+# GuC engine reset): with no hang of another program, the whole batch is media
+if printf '%s\n' "$GPU" | grep -qiE "$GPU_MEDIA" \
+   && ! printf '%s\n' "$GPU" | grep -iE "GPU HANG|context reset due to" | grep -qviE "$GPU_MEDIA"; then
+    GPU=""
+fi
+GPU=$(printf '%s\n' "$GPU" | grep -viE "$GPU_MEDIA" | grep . | tail -2 | cut -c1-160)
+if [ -z "$GPU" ] && [ -n "$GPU_ALL" ]; then
+    record "GPU (display link or video engine, not notified)" "$(printf '%s\n' "$GPU_ALL" | tail -1 | cut -c1-160)"
+fi
 if [ -n "$GPU" ]; then
     notify gpu "$(gettext "The graphics card had an error")" \
         "$(printf "$(gettext 'The kernel reported a GPU problem: it may explain frozen windows. For the full report: zeta-diagnostics. (%s)')" "$GPU")"
@@ -151,12 +177,85 @@ echo "$NOW_D" > "$STATE_DIR/d-state"
 STUCK=$(comm -12 <(echo "$PREV_D") <(echo "$NOW_D") | grep . | cut -d: -f2 | sort -u | paste -sd, -)
 if [ -n "$STUCK" ]; then
     notify disk-stuck "$(gettext "Apps stuck waiting for the disk")" \
-        "$(printf "$(gettext 'Not responding for more than two minutes: %s. The disk may be slow or failing.')" "$STUCK")"
+        "$(printf "$(gettext 'Still not responding after several minutes: %s. The disk may be slow or failing.')" "$STUCK")"
 fi
 HUNG=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -c "blocked for more than")
 if [ "${HUNG:-0}" -gt 0 ]; then
     notify hung "$(gettext "The system froze")" \
         "$(printf "$(gettext 'The kernel saw %s processes stuck for more than two minutes. For the report: zeta-diagnostics.')" "$HUNG")"
+fi
+
+# --- battery (laptops only) ---
+# A warning at 10% and a critical notification at 5%, only while running on
+# battery; each one once per discharge (plugging in the charger clears them).
+# A computer without a system battery (a desktop) is not checked at all:
+# upower is asked only when the kernel lists one, and the batteries of a
+# mouse or headphones (scope "Device", "power supply: no") do not count.
+has_system_battery() {
+    local d
+    for d in /sys/class/power_supply/*; do
+        [ "$(cat "$d/type" 2>/dev/null)" = Battery ] || continue
+        [ "$(cat "$d/scope" 2>/dev/null)" = Device ] && continue
+        return 0
+    done
+    return 1
+}
+# "PERCENT discharging|other" for all the system batteries together
+battery_upower() {
+    local dev
+    timeout 5 upower -e 2>/dev/null | grep '/battery_' | while read -r dev; do
+        LC_ALL=C timeout 5 upower -i "$dev" 2>/dev/null
+        echo "--"
+    done | awk '
+        /^--$/ {
+            if (ps == "yes" && present != "no" && pct != "") {
+                n++; sum += pct; e += en; ef += full
+                if (st == "discharging") dis = 1
+            }
+            ps = present = pct = st = ""; en = full = 0; next
+        }
+        $1 == "power" && $2 == "supply:" { ps = $3 }
+        $1 == "present:"     { present = $2 }
+        $1 == "percentage:"  { pct = $2 + 0 }
+        $1 == "state:"       { st = $2 }
+        $1 == "energy:"      { en = $2 + 0 }
+        $1 == "energy-full:" { full = $2 + 0 }
+        END {
+            if (!n) exit
+            p = (ef > 0) ? 100 * e / ef : sum / n
+            printf "%d %s\n", p, (dis ? "discharging" : "other")
+        }'
+}
+battery_sysfs() {
+    local d n=0 sum=0 dis=0 c
+    for d in /sys/class/power_supply/*; do
+        [ "$(cat "$d/type" 2>/dev/null)" = Battery ] || continue
+        [ "$(cat "$d/scope" 2>/dev/null)" = Device ] && continue
+        [ "$(cat "$d/present" 2>/dev/null || echo 1)" = 1 ] || continue
+        c=$(cat "$d/capacity" 2>/dev/null) || continue
+        n=$((n + 1)); sum=$((sum + c))
+        [ "$(cat "$d/status" 2>/dev/null)" = Discharging ] && dis=1
+    done
+    [ "$n" -gt 0 ] || return 0
+    echo "$((sum / n)) $([ "$dis" = 1 ] && echo discharging || echo other)"
+}
+BAT_PCT="" BAT_STATE=""
+if has_system_battery; then
+    BAT=""
+    command -v upower >/dev/null 2>&1 && BAT=$(battery_upower)
+    [ -n "$BAT" ] || BAT=$(battery_sysfs)
+    read -r BAT_PCT BAT_STATE <<< "$BAT"
+fi
+if [ -n "$BAT_PCT" ] && [ "$BAT_PCT" -ge 0 ] 2>/dev/null; then
+    if [ "$BAT_STATE" != discharging ]; then
+        rm -f "$STATE_DIR/notified/battery-low" "$STATE_DIR/notified/battery-critical"
+    elif [ "$BAT_PCT" -le 5 ]; then
+        notify battery-critical "$(gettext "Battery almost empty")" \
+            "$(printf "$(gettext 'Only %s%% left. Connect the charger now and save your work.')" "$BAT_PCT")" critical
+    elif [ "$BAT_PCT" -le 10 ]; then
+        notify battery-low "$(gettext "Battery low")" \
+            "$(printf "$(gettext '%s%% left. Connect the charger soon.')" "$BAT_PCT")"
+    fi
 fi
 
 # --- local AI ---
@@ -175,6 +274,7 @@ echo "$NOW" > "$STATE_DIR/last"
 {
     echo "last check: $(date '+%F %T')"
     echo "memory available: ${PERC:-?}%  memory pressure (full avg60): ${FULL:-?}%  load: $(cut -d' ' -f1-3 /proc/loadavg)"
+    [ -z "$BAT_PCT" ] || echo "battery: $BAT_PCT% ($BAT_STATE)"
     if [ ${#REPORT[@]} -eq 0 ]; then echo "no problems"; else printf '%s\n' "${REPORT[@]}"; fi
 } > /run/zeta-health.txt
 exit 0

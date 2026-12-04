@@ -1,32 +1,85 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ZETA RAYS — copy or move files into a system folder (/opt, /usr/local...).
+"""ZETA RAYS — file operations as administrator in system folders (/opt,
+/usr/local...).
 
-It only runs through pkexec, after an administrator's password (action
-org.zetarays.admin-copy). It does one thing only:
+It only runs through pkexec, after an administrator's password. Each
+operation has its own polkit action (org.zetarays.files.<operation>), which
+pkexec picks from the first argument, so the password prompt says what is
+about to happen:
 
-  zeta-admin-copy copy|move replace|keep-both|skip DEST -- SOURCE...
+  zeta-admin-copy copy|move [--lang=LL] replace|keep-both|skip DEST -- SOURCE...
+  zeta-admin-copy delete [--lang=LL] trash|trash-or-delete -- PATH...
+  zeta-admin-copy restore [--lang=LL] -- ID...
+  zeta-admin-copy mkdir [--lang=LL] PARENT NAME
+  zeta-admin-copy chmod [--lang=LL] MODE -- PATH...
+  zeta-admin-copy purge                 (daily timer, as root)
+
+The language may also come first ("--lang=LL copy ..."), as before 4.0:
+pkexec then uses the generic action org.zetarays.admin-copy.
+The result is one line of JSON on standard output: done, skipped, errors
+(plus trash, deleted, modes for the operations that have them).
 
 Copied files become owned by root, like everything else in the system
 folders (a program in /opt owned by the user could be modified by anything
 running under the user's name). Moving = copying and then removing the
 original, because the original is almost always on another disk (home) and
 this way the ownership stays correct.
+
+Safety rules (4.0):
+- what is copied as root loses setuid/setgid and write permission for
+  everyone: a user file must not become a root program anyone can change;
+- a move never takes its originals from the system's own folders (/etc,
+  /usr, /boot, /var...), from a mounted disk, a user's home folder or a
+  protected folder: a "cut" put on the clipboard by another program must not
+  be able to make root delete system files;
+- "replace" never removes a system folder, a mounted disk, a folder that
+  holds one, or a folder listed in /etc/zeta/protected-paths (or one that
+  holds it); the replaced item is renamed first and removed only after the
+  copy succeeded, otherwise it is put back;
+- "delete" moves items to the administrator trash
+  (/var/lib/zeta/admin-trash/<date>/, restore.list in each day), from where
+  "restore" puts them back; after 7 days "purge" removes them. An item on
+  another disk cannot go there: it is deleted for good only with
+  "trash-or-delete" (the user confirmed it). Delete and chmod refuse the
+  system's own folders (except /usr/local and /var/www), the files of ZETA
+  RAYS, mounted disks, protected folders and home folders (delete);
+- chmod sets read/write/run only (three octal digits): never setuid or
+  setgid, never write permission for everyone;
+- items are reached through their folder opened one component at a time
+  without following links (O_NOFOLLOW), and removed relative to that open
+  folder: a program running as the user cannot swap a folder for a link
+  between the checks and the removal and so redirect root to another file;
+- every operation is written to the system log (zeta-admin).
 """
+import errno
 import json
 import os
+import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import syslog
+import time
 
-# pkexec clears the environment: zeta-admin-paste passes the
-# message language as an optional first argument "--lang=CODE". Only a
-# well-formed language code is accepted (no paths), before loading i18n.
-if len(sys.argv) > 1 and sys.argv[1].startswith("--lang="):
-    _lang = sys.argv.pop(1)[len("--lang="):]
-    if re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", _lang):
-        os.environ["LANGUAGE"] = _lang
+
+def _take_lang(argv):
+    """pkexec clears the environment: zeta-admin-paste passes the message
+    language as "--lang=CODE", right after the operation (or first, as
+    before 4.0). Only a well-formed language code is accepted (no paths),
+    before loading i18n."""
+    for i in (1, 2):
+        if len(argv) > i and argv[i].startswith("--lang="):
+            lang = argv.pop(i)[len("--lang="):]
+            if re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", lang):
+                os.environ["LANGUAGE"] = lang
+            return
+
+
+if __name__ == "__main__":
+    _take_lang(sys.argv)
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
@@ -36,7 +89,139 @@ from i18n import tr  # noqa: E402
 UNTOUCHABLE = {"/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64",
                "/opt", "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/tmp",
                "/usr", "/usr/bin", "/usr/lib", "/usr/local", "/usr/sbin", "/usr/share",
-               "/var", "/efi", "/boot/efi"}
+               "/var", "/efi", "/boot/efi", "/mnt", "/media"}
+# the standard folders of /usr/local (where the ZETA RAYS commands live)
+LOCAL_FOLDERS = {"/usr/local/" + n for n in ("bin", "sbin", "lib", "libexec", "share", "etc",
+                                             "include", "src", "games", "man")}
+
+
+# Where a move may not take its originals from (the system's own folders)
+SYSTEM_TREES = ("/etc", "/usr", "/boot", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32",
+                "/dev", "/proc", "/sys", "/var", "/root", "/efi", "/snap")
+# inside SYSTEM_TREES, where delete and chmod are allowed
+EDITABLE_IN_SYSTEM = ("/usr/local", "/var/www")
+# the running system: no administrator file operation at all
+PSEUDO = ("/proc", "/sys", "/dev", "/run")
+# ZETA RAYS' own commands and data in /usr/local
+ZETA_OWN = re.compile(r"/usr/local/(?:(?:bin|sbin|libexec)/zeta-[^/]*|share/zeta[^/]*)(?:/.*)?")
+PROTECTED_LIST = "/etc/zeta/protected-paths"
+TRASH_DIR = "/var/lib/zeta/admin-trash"
+TRASH_DAYS = 7
+ID_RE = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9]+-[0-9]+")
+DAY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+O_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+
+
+def under(path, top):
+    return path == top or path.startswith(top.rstrip("/") + "/")
+
+
+def mount_points():
+    points = []
+    try:
+        with open("/proc/self/mounts", encoding="utf-8") as f:
+            for line in f:
+                fields = line.split()
+                if len(fields) > 1:
+                    points.append(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[1]))
+    except OSError:
+        pass
+    return points
+
+
+def protected_list():
+    paths = []
+    try:
+        with open(PROTECTED_LIST, encoding="utf-8") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if line.startswith("/"):
+                    paths.append(os.path.realpath(line))
+    except OSError:
+        pass
+    return paths
+
+
+def home_folders():
+    homes = set()
+    for p in pwd.getpwall():
+        if p.pw_dir and p.pw_dir != "/":
+            homes.add(os.path.normpath(p.pw_dir))
+    return homes
+
+
+def cannot_replace(real):
+    """Why this existing item must not be removed to make room, or None."""
+    if real in UNTOUCHABLE:
+        return tr("{name}: system folder, it cannot be replaced")
+    if any(under(m, real) for m in mount_points()):
+        return tr("{name}: it is (or holds) a mounted disk, it cannot be replaced")
+    if any(under(p, real) for p in protected_list()):
+        return tr("{name}: protected folder (/etc/zeta/protected-paths), it cannot be replaced")
+    return None
+
+
+def cannot_move_from(item, real):
+    """Why a move must not take (and then remove) this original, or None.
+    ITEM is the item itself, REAL where it leads if it is a link."""
+    if any(under(p, t) for p in (item, real) for t in SYSTEM_TREES) \
+            or item in UNTOUCHABLE or real in UNTOUCHABLE or item in LOCAL_FOLDERS:
+        return tr("{name}: it is in a system folder, it can be copied but not moved")
+    if any(under(m, item) for m in mount_points()):
+        return tr("{name}: it is (or holds) a mounted disk, it can be copied but not moved")
+    if any(under(item, p) or under(p, item) for p in protected_list()):
+        return tr("{name}: protected folder (/etc/zeta/protected-paths), it can be copied but not moved")
+    if item in home_folders():
+        return tr("{name}: a user's home folder, it can be copied but not moved")
+    return None
+
+
+def cannot_change(item, deleting=False):
+    """Why ITEM (a path without links in its folders) must not be deleted
+    or have its permissions changed, or None."""
+    if item in UNTOUCHABLE or item in LOCAL_FOLDERS:
+        return tr("{name}: system folder, it cannot be changed")
+    if any(under(item, p) for p in PSEUDO):
+        return tr("{name}: part of the running system, it cannot be changed")
+    if any(under(item, t) for t in SYSTEM_TREES) and not any(under(item, e) for e in EDITABLE_IN_SYSTEM):
+        return tr("{name}: it belongs to the system, it cannot be changed")
+    if ZETA_OWN.fullmatch(item):
+        return tr("{name}: part of ZETA RAYS, it cannot be changed")
+    if any(under(m, item) for m in mount_points()):
+        return tr("{name}: it is (or holds) a mounted disk, it cannot be changed")
+    if any(under(item, p) or under(p, item) for p in protected_list()):
+        return tr("{name}: protected folder (/etc/zeta/protected-paths), it cannot be changed")
+    if deleting and item in home_folders():
+        return tr("{name}: a user's home folder, it cannot be deleted")
+    return None
+
+
+def safe_modes(top):
+    """No setuid/setgid and no write permission for everyone in what was
+    just copied as root. Links are never followed."""
+    def fix(path, st):
+        mode = stat.S_IMODE(st.st_mode)
+        new = mode & ~stat.S_IWOTH
+        if stat.S_ISREG(st.st_mode):
+            new &= ~(stat.S_ISUID | stat.S_ISGID)
+        if new != mode:
+            os.chmod(path, new)
+    st = os.lstat(top)
+    if stat.S_ISLNK(st.st_mode):
+        return
+    fix(top, st)
+    if stat.S_ISDIR(st.st_mode):
+        for d, dirs, files in os.walk(top):
+            for n in dirs + files:
+                p = os.path.join(d, n)
+                st = os.lstat(p)
+                if not stat.S_ISLNK(st.st_mode):
+                    fix(p, st)
+
+
+def log(text):
+    syslog.openlog("zeta-admin", 0, syslog.LOG_AUTHPRIV)
+    syslog.syslog(syslog.LOG_NOTICE, "uid %s: %s" % (os.environ.get("PKEXEC_UID", "?"), text))
 
 
 def exit_with(code, **data):
@@ -44,83 +229,645 @@ def exit_with(code, **data):
     sys.exit(code)
 
 
-def unique_name(dest, name):
+# ------------------------------------------------------- without links
+def open_dir(real):
+    """A descriptor of the folder REAL (absolute, already without links),
+    opened one component at a time without following any link: if a
+    component was swapped for a link after REAL was checked, this fails
+    (ELOOP or ENOTDIR) instead of going somewhere else."""
+    fd = os.open("/", O_DIR)
+    try:
+        for part in [p for p in real.split("/") if p]:
+            nfd = os.open(part, O_DIR, dir_fd=fd)
+            os.close(fd)
+            fd = nfd
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
+
+
+def fd_path(fd, name=""):
+    """A path that reaches NAME inside the open folder FD (also from a
+    child process started with pass_fds)."""
+    return "/proc/self/fd/%d" % fd + ("/" + name if name else "")
+
+
+def split_item(path):
+    """(folder without links, name) of an absolute PATH; the item itself
+    is not resolved (a link stays a link). None for an invalid name."""
+    path = os.path.normpath(path)
+    name = os.path.basename(path)
+    if not name or name in (".", ".."):
+        return None
+    return os.path.realpath(os.path.dirname(path)), name
+
+
+def lexists_at(fd, name):
+    try:
+        os.stat(name, dir_fd=fd, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def remove_at(fd, name):
+    """Remove NAME inside the open folder FD: a folder with everything in
+    it (rmtree on descriptors, links never followed), anything else unlinked."""
+    st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+    if stat.S_ISDIR(st.st_mode):
+        shutil.rmtree(name, dir_fd=fd)
+    else:
+        os.unlink(name, dir_fd=fd)
+
+
+def unique_name_at(fd, name):
     base, ext = os.path.splitext(name)
-    if os.path.isdir(os.path.join(dest, name)):
-        base, ext = name, ""
+    try:
+        if stat.S_ISDIR(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode):
+            base, ext = name, ""
+    except OSError:
+        pass
     n = 2
     while True:
         cand = "%s (%d)%s" % (base, n, ext)
-        if not os.path.lexists(os.path.join(dest, cand)):
+        if not lexists_at(fd, cand):
             return cand
         n += 1
 
 
-def remove(path):
-    if os.path.isdir(path) and not os.path.islink(path):
-        shutil.rmtree(path)
-    else:
-        os.unlink(path)
+def copy_item(src_fd, src_name, dst_fd, dst_name, archive=False):
+    """cp as root from SRC_FD/SRC_NAME to DST_FD/DST_NAME: (ok, error text).
+    -R without -a: permissions and timestamps are kept, the owner becomes
+    root; -P copies links as links. With ARCHIVE (the administrator trash)
+    the owner is kept too."""
+    src, dst = fd_path(src_fd, src_name), fd_path(dst_fd, dst_name)
+    opts = ["-a"] if archive else ["-R", "-P", "--preserve=mode,timestamps,links"]
+    try:
+        r = subprocess.run(["cp"] + opts + ["--", src, dst], pass_fds=(src_fd, dst_fd),
+                           capture_output=True, text=True, timeout=24 * 3600)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    err = r.stderr.strip()
+    for fd in (src_fd, dst_fd):
+        try:
+            err = err.replace(fd_path(fd), os.readlink(fd_path(fd)))
+        except OSError:
+            pass
+    return r.returncode == 0, err
+
+
+def move_at(src_fd, src_name, dst_fd, dst_name):
+    """rename, or copy + remove across disks (the administrator trash)."""
+    try:
+        os.rename(src_name, dst_name, src_dir_fd=src_fd, dst_dir_fd=dst_fd)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+    ok, err = copy_item(src_fd, src_name, dst_fd, dst_name, archive=True)
+    if not ok:
+        if lexists_at(dst_fd, dst_name):
+            remove_at(dst_fd, dst_name)
+        raise OSError(errno.EIO, err or tr("copy failed"))
+    remove_at(src_fd, src_name)
+
+
+# ------------------------------------------------------- copy and move
+def do_copy(operation, conflict, dest, sources):
+    if not os.path.isabs(dest) or not os.path.isdir(dest):
+        return 2, {"error": "destination folder does not exist: %s" % dest}
+    dest = os.path.realpath(dest)
+    try:
+        dfd = open_dir(dest)
+    except OSError as e:
+        return 2, {"error": "%s: %s" % (dest, e.strerror)}
+    done, skipped, errors = [], [], []
+    try:
+        for src in sources:
+            if not os.path.isabs(src) or not os.path.lexists(src):
+                errors.append(tr("{name}: does not exist").format(name=src))
+                continue
+            parts = split_item(src)
+            if not parts:
+                errors.append(tr("{name}: invalid name").format(name=src))
+                continue
+            parent, name = parts
+            item = os.path.join(parent, name)
+            real_path = os.path.realpath(src)
+            if operation == "move":
+                why = cannot_move_from(item, real_path)
+                if not why and any(under(os.path.normpath(src), t) for t in SYSTEM_TREES):
+                    why = tr("{name}: it is in a system folder, it can be copied but not moved")
+                if why:
+                    errors.append(why.format(name=src))
+                    continue
+            if under(dest, real_path) or under(dest, item):
+                errors.append(tr("{name}: a folder cannot be copied into itself").format(name=name))
+                continue
+            if parent == dest:
+                skipped.append(name)          # already there: nothing to do
+                continue
+            try:
+                sfd = open_dir(parent)
+            except OSError as e:
+                errors.append("%s: %s" % (src, e.strerror))
+                continue
+            try:
+                if not lexists_at(sfd, name):
+                    errors.append(tr("{name}: does not exist").format(name=src))
+                    continue
+                target = name
+                old = None
+                if lexists_at(dfd, target):
+                    if conflict == "skip":
+                        skipped.append(name)
+                        continue
+                    if conflict == "keep-both":
+                        target = unique_name_at(dfd, name)
+                    else:
+                        why = cannot_replace(os.path.realpath(os.path.join(dest, name)))
+                        if why:
+                            errors.append(why.format(name=name))
+                            continue
+                        # set aside, removed only once the copy is complete
+                        old = ".%s.zeta-replaced-%d" % (name, os.getpid())
+                        try:
+                            os.rename(target, old, src_dir_fd=dfd, dst_dir_fd=dfd)
+                        except OSError as e:
+                            errors.append("%s: %s" % (name, e.strerror))
+                            continue
+                ok, err = copy_item(sfd, name, dfd, target)
+                if ok:
+                    try:
+                        safe_modes(fd_path(dfd, target))
+                    except OSError as e:
+                        ok, err = False, "%s: %s" % (tr("permissions"), e.strerror)
+                if not ok:
+                    try:
+                        if lexists_at(dfd, target):
+                            remove_at(dfd, target)
+                    except OSError:
+                        pass
+                    errors.append("%s: %s" % (name, err or tr("copy failed")))
+                    if old:
+                        try:
+                            # the replaced item comes back
+                            os.rename(old, target, src_dir_fd=dfd, dst_dir_fd=dfd)
+                        except OSError as e:
+                            errors.append(tr("{name}: the replaced item could not be put back, it is kept as {kept}")
+                                          .format(name=name, kept=os.path.join(dest, old)) + " (%s)" % e.strerror)
+                    log("%s %s -> %s FAILED" % (operation, src, os.path.join(dest, target)))
+                    continue
+                if old:
+                    try:
+                        remove_at(dfd, old)
+                    except OSError as e:
+                        errors.append(tr("{name}: copied, but the replaced copy could not be removed ({error})").format(
+                            name=name, error=e.strerror))
+                log("%s %s -> %s%s" % (operation, src, os.path.join(dest, target), " (replaced)" if old else ""))
+                if operation == "move":
+                    try:
+                        remove_at(sfd, name)
+                    except OSError as e:
+                        errors.append(tr("{name}: copied, but the original could not be removed ({error})").format(
+                            name=name, error=e.strerror))
+                done.append(target)
+            finally:
+                os.close(sfd)
+    finally:
+        os.close(dfd)
+    return (0 if not errors else 1), {"done": done, "skipped": skipped, "errors": errors}
+
+
+# ------------------------------------------------------- administrator trash
+def _read_info(efd):
+    fd = os.open("info.json", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=efd)
+    with os.fdopen(fd, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _write_file_at(fd, name, text):
+    tmp = name + ".tmp"
+    try:
+        os.unlink(tmp, dir_fd=fd)
+    except FileNotFoundError:
+        pass
+    wfd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+    with os.fdopen(wfd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.rename(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+
+
+def _entry_time(eid, efd=None):
+    if efd is not None:
+        try:
+            return float(_read_info(efd)["time"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    try:
+        return time.mktime(time.strptime(eid[:15], "%Y%m%d-%H%M%S"))
+    except ValueError:
+        return 0.0
+
+
+def write_restore_list(dayfd):
+    """restore.list of one day: what is there and where it came from (for
+    the administrator in a terminal); removes the day when it is empty."""
+    lines = []
+    for eid in sorted(os.listdir(dayfd)):
+        if not ID_RE.fullmatch(eid):
+            continue
+        try:
+            efd = os.open(eid, O_DIR, dir_fd=dayfd)
+        except OSError:
+            continue
+        try:
+            info = _read_info(efd)
+            lines.append("%s\t%s\t%s\t%s\n" % (eid, info.get("uid", "?"),
+                                                time.strftime("%Y-%m-%d %H:%M", time.localtime(info["time"])),
+                                                info["path"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        finally:
+            os.close(efd)
+    if lines:
+        _write_file_at(dayfd, "restore.list",
+                       "# id\tuser id\tdeleted\toriginal place "
+                       "(pkexec /usr/libexec/zeta-admin-copy restore -- ID)\n" + "".join(lines))
+        return True
+    try:
+        os.unlink("restore.list", dir_fd=dayfd)
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def open_trash_day(day, create=True):
+    if create and not os.path.isdir(TRASH_DIR):
+        os.makedirs(TRASH_DIR, mode=0o700, exist_ok=True)
+    tfd = open_dir(TRASH_DIR)
+    try:
+        st = os.fstat(tfd)
+        if create and stat.S_IMODE(st.st_mode) != 0o700:
+            os.chmod(tfd, 0o700)
+        if create:
+            try:
+                os.mkdir(day, 0o700, dir_fd=tfd)
+            except FileExistsError:
+                pass
+        return tfd, os.open(day, O_DIR, dir_fd=tfd)
+    except OSError:
+        os.close(tfd)
+        raise
+
+
+def do_delete(mode, paths):
+    done, deleted, errors, trash = [], [], [], []
+    day = time.strftime("%Y-%m-%d")
+    tfd = dayfd = None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    try:
+        for n, path in enumerate(paths):
+            if not os.path.isabs(path) or not os.path.lexists(path):
+                errors.append(tr("{name}: does not exist").format(name=path))
+                continue
+            parts = split_item(path)
+            if not parts:
+                errors.append(tr("{name}: invalid name").format(name=path))
+                continue
+            parent, name = parts
+            item = os.path.join(parent, name)
+            why = cannot_change(item, deleting=True)
+            if why:
+                errors.append(why.format(name=path))
+                continue
+            try:
+                pfd = open_dir(parent)
+            except OSError as e:
+                errors.append("%s: %s" % (path, e.strerror))
+                continue
+            try:
+                st = os.stat(name, dir_fd=pfd, follow_symlinks=False)
+                if dayfd is None:
+                    tfd, dayfd = open_trash_day(day)
+                eid = "%s-%d-%d" % (stamp, os.getpid(), n)
+                os.mkdir(eid, 0o700, dir_fd=dayfd)
+                efd = os.open(eid, O_DIR, dir_fd=dayfd)
+                try:
+                    info = {"id": eid, "path": item, "parent": parent, "name": name,
+                            "time": int(time.time()), "uid": os.environ.get("PKEXEC_UID", ""),
+                            "kind": "folder" if stat.S_ISDIR(st.st_mode) else
+                                    "link" if stat.S_ISLNK(st.st_mode) else "file"}
+                    _write_file_at(efd, "info.json", json.dumps(info, ensure_ascii=False))
+                    try:
+                        os.rename(name, "data", src_dir_fd=pfd, dst_dir_fd=efd)
+                        moved = True
+                    except OSError as e:
+                        if e.errno != errno.EXDEV:
+                            raise
+                        moved = False
+                    if moved:
+                        trash.append({"id": eid, "path": item, "time": info["time"]})
+                        done.append(name)
+                        log("delete %s -> %s/%s/%s" % (item, TRASH_DIR, day, eid))
+                        continue
+                    # another disk: the trash cannot take it without copying it all
+                    if mode != "trash-or-delete":
+                        errors.append(tr("{name}: it is on another disk and cannot go to the administrator trash; "
+                                         "it was not deleted").format(name=path))
+                    else:
+                        remove_at(pfd, name)
+                        deleted.append(name)
+                        log("delete %s (for good: another disk)" % item)
+                finally:
+                    os.close(efd)
+                    if not lexists_at_dir(dayfd, eid, "data"):
+                        shutil.rmtree(eid, dir_fd=dayfd, ignore_errors=True)
+            except OSError as e:
+                errors.append("%s: %s" % (path, e.strerror or e))
+            finally:
+                os.close(pfd)
+        if dayfd is not None:
+            write_restore_list(dayfd)
+    finally:
+        for fd in (dayfd, tfd):
+            if fd is not None:
+                os.close(fd)
+    return (0 if not errors else 1), {"done": done, "deleted": deleted, "skipped": [],
+                                      "errors": errors, "trash": trash}
+
+
+def lexists_at_dir(dayfd, eid, name):
+    try:
+        efd = os.open(eid, O_DIR, dir_fd=dayfd)
+    except OSError:
+        return False
+    try:
+        return lexists_at(efd, name)
+    finally:
+        os.close(efd)
+
+
+def do_restore(ids):
+    done, errors, restored, gone = [], [], [], []
+    for eid in ids:
+        if not ID_RE.fullmatch(eid):
+            errors.append(tr("{name}: invalid name").format(name=eid))
+            continue
+        day = "%s-%s-%s" % (eid[0:4], eid[4:6], eid[6:8])
+        try:
+            tfd, dayfd = open_trash_day(day, create=False)
+        except OSError:
+            gone.append(eid)
+            errors.append(tr("{name}: no longer in the administrator trash (items stay there for 7 days)")
+                          .format(name=eid))
+            continue
+        try:
+            try:
+                efd = os.open(eid, O_DIR, dir_fd=dayfd)
+            except OSError:
+                gone.append(eid)
+                errors.append(tr("{name}: no longer in the administrator trash (items stay there for 7 days)")
+                              .format(name=eid))
+                continue
+            try:
+                info = _read_info(efd)
+                parent, name, path = info["parent"], info["name"], info["path"]
+                if not lexists_at(efd, "data"):
+                    raise FileNotFoundError(errno.ENOENT, "data")
+            except (OSError, ValueError, KeyError, TypeError):
+                os.close(efd)
+                gone.append(eid)
+                errors.append(tr("{name}: no longer in the administrator trash (items stay there for 7 days)")
+                              .format(name=eid))
+                continue
+            try:
+                try:
+                    pfd = open_dir(parent)
+                except OSError:
+                    errors.append(tr("{name}: its folder {folder} is no longer there").format(
+                        name=name, folder=parent))
+                    continue
+                try:
+                    if lexists_at(pfd, name):
+                        errors.append(tr("{name}: something with this name is already in {folder}").format(
+                            name=name, folder=parent))
+                        continue
+                    move_at(efd, "data", pfd, name)
+                finally:
+                    os.close(pfd)
+                os.unlink("info.json", dir_fd=efd)
+            except OSError as e:
+                errors.append("%s: %s" % (path, e.strerror or e))
+                continue
+            finally:
+                os.close(efd)
+            try:
+                os.rmdir(eid, dir_fd=dayfd)
+            except OSError:
+                pass
+            log("restore %s (%s)" % (path, eid))
+            done.append(path)
+            restored.append(eid)
+            if not write_restore_list(dayfd):
+                try:
+                    os.rmdir(day, dir_fd=tfd)
+                except OSError:
+                    pass
+        finally:
+            os.close(dayfd)
+            os.close(tfd)
+    return (0 if not errors else 1), {"done": done, "skipped": [], "errors": errors,
+                                      "restored": restored, "gone": gone}
+
+
+def do_purge(now=None):
+    """Remove what has been in the administrator trash for more than 7 days."""
+    limit = (now or time.time()) - TRASH_DAYS * 86400
+    removed = 0
+    if not os.path.isdir(TRASH_DIR):
+        return 0, {"done": [], "skipped": [], "errors": []}
+    tfd = open_dir(TRASH_DIR)
+    errors = []
+    try:
+        for day in sorted(os.listdir(tfd)):
+            if not DAY_RE.fullmatch(day):
+                continue
+            try:
+                dayfd = os.open(day, O_DIR, dir_fd=tfd)
+            except OSError:
+                continue
+            try:
+                for eid in sorted(os.listdir(dayfd)):
+                    if not ID_RE.fullmatch(eid):
+                        continue
+                    try:
+                        efd = os.open(eid, O_DIR, dir_fd=dayfd)
+                    except OSError:
+                        continue
+                    try:
+                        when = _entry_time(eid, efd)
+                    finally:
+                        os.close(efd)
+                    if when < limit:
+                        try:
+                            shutil.rmtree(eid, dir_fd=dayfd)
+                            removed += 1
+                        except OSError as e:
+                            errors.append("%s: %s" % (eid, e.strerror))
+                empty = not write_restore_list(dayfd)
+            finally:
+                os.close(dayfd)
+            if empty:
+                try:
+                    os.rmdir(day, dir_fd=tfd)
+                except OSError:
+                    pass
+    finally:
+        os.close(tfd)
+    if removed:
+        log("purge: %d item(s) older than %d days removed from the administrator trash" % (removed, TRASH_DAYS))
+    return (0 if not errors else 1), {"done": [], "removed": removed, "skipped": [], "errors": errors}
+
+
+# ------------------------------------------------------- new folder, permissions
+def valid_name(name):
+    return bool(name) and name not in (".", "..") and "/" not in name and "\0" not in name \
+        and len(name.encode("utf-8", "surrogateescape")) <= 255
+
+
+def do_mkdir(parent, name):
+    if not valid_name(name):
+        return 2, {"error": "invalid folder name"}
+    if not os.path.isabs(parent) or not os.path.isdir(parent):
+        return 2, {"error": "folder does not exist: %s" % parent}
+    real = os.path.realpath(parent)
+    if any(under(real, p) for p in PSEUDO):
+        return 1, {"done": [], "skipped": [], "errors": [
+            tr("{name}: part of the running system, it cannot be changed").format(name=real)]}
+    try:
+        pfd = open_dir(real)
+    except OSError as e:
+        return 1, {"done": [], "skipped": [], "errors": ["%s: %s" % (real, e.strerror)]}
+    try:
+        if lexists_at(pfd, name):
+            return 1, {"done": [], "skipped": [], "errors": [
+                tr("{name}: already exists in {folder}").format(name=name, folder=real)]}
+        os.mkdir(name, 0o755, dir_fd=pfd)
+        # the new folder belongs to whoever owns the folder it is in
+        st = os.fstat(pfd)
+        if st.st_uid != 0 or st.st_gid != 0:
+            os.chown(name, st.st_uid, st.st_gid, dir_fd=pfd, follow_symlinks=False)
+    except OSError as e:
+        return 1, {"done": [], "skipped": [], "errors": ["%s: %s" % (name, e.strerror)]}
+    finally:
+        os.close(pfd)
+    log("mkdir %s" % os.path.join(real, name))
+    return 0, {"done": [os.path.join(real, name)], "skipped": [], "errors": []}
+
+
+def new_mode(old_mode, rwx, is_dir):
+    """The mode chmod sets: the nine rwx bits given; a folder keeps its
+    setgid and sticky bits, a file loses setuid and setgid (like chmod 755)."""
+    keep = (old_mode & (stat.S_ISGID | stat.S_ISVTX)) if is_dir else 0
+    return rwx | keep
+
+
+def do_chmod(mode_text, paths):
+    if not re.fullmatch(r"[0-7]{3}", mode_text or ""):
+        return 2, {"error": "invalid permissions (three octal digits)"}
+    rwx = int(mode_text, 8)
+    if rwx & stat.S_IWOTH:
+        return 2, {"error": "write permission for everyone is not allowed"}
+    done, errors, modes = [], [], []
+    o_path = getattr(os, "O_PATH", None)
+    for path in paths:
+        if not os.path.isabs(path) or not os.path.lexists(path):
+            errors.append(tr("{name}: does not exist").format(name=path))
+            continue
+        parts = split_item(path)
+        if not parts:
+            errors.append(tr("{name}: invalid name").format(name=path))
+            continue
+        parent, name = parts
+        item = os.path.join(parent, name)
+        why = cannot_change(item)
+        if why:
+            errors.append(why.format(name=path))
+            continue
+        try:
+            pfd = open_dir(parent)
+        except OSError as e:
+            errors.append("%s: %s" % (path, e.strerror))
+            continue
+        try:
+            if o_path is None:
+                raise OSError(errno.ENOTSUP, "O_PATH")
+            fd = os.open(name, o_path | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=pfd)
+            try:
+                st = os.fstat(fd)
+                if stat.S_ISLNK(st.st_mode):
+                    errors.append(tr("{name}: it is a link, change the item it points to").format(name=path))
+                    continue
+                if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
+                    errors.append(tr("{name}: only files and folders").format(name=path))
+                    continue
+                old = stat.S_IMODE(st.st_mode)
+                new = new_mode(old, rwx, stat.S_ISDIR(st.st_mode))
+                if new != old:
+                    os.chmod(fd_path(fd), new)
+                log("chmod %s %04o -> %04o" % (item, old, new))
+                modes.append({"path": item, "old": "%03o" % old, "new": "%03o" % new})
+                done.append(name)
+            finally:
+                os.close(fd)
+        except OSError as e:
+            errors.append("%s: %s" % (path, e.strerror or e))
+        finally:
+            os.close(pfd)
+    return (0 if not errors else 1), {"done": done, "skipped": [], "errors": errors, "modes": modes}
+
+
+# ------------------------------------------------------- arguments
+def run(argv):
+    """(exit code, result) for the arguments after the program name."""
+    if not argv:
+        return 2, {"error": "invalid arguments"}
+    op = argv[0]
+    if op in ("copy", "move"):
+        if len(argv) < 5 or argv[1] not in ("replace", "keep-both", "skip") or argv[3] != "--":
+            return 2, {"error": "invalid arguments"}
+        return do_copy(op, argv[1], argv[2], argv[4:])
+    if op == "delete":
+        if len(argv) < 4 or argv[1] not in ("trash", "trash-or-delete") or argv[2] != "--":
+            return 2, {"error": "invalid arguments"}
+        return do_delete(argv[1], argv[3:])
+    if op == "restore":
+        if len(argv) < 3 or argv[1] != "--":
+            return 2, {"error": "invalid arguments"}
+        return do_restore(argv[2:])
+    if op == "mkdir":
+        if len(argv) != 3:
+            return 2, {"error": "invalid arguments"}
+        return do_mkdir(argv[1], argv[2])
+    if op == "chmod":
+        if len(argv) < 4 or argv[2] != "--":
+            return 2, {"error": "invalid arguments"}
+        return do_chmod(argv[1], argv[3:])
+    if op == "purge":
+        if len(argv) != 1:
+            return 2, {"error": "invalid arguments"}
+        return do_purge()
+    return 2, {"error": "invalid arguments"}
 
 
 def main(argv):
     if os.geteuid() != 0:
         exit_with(2, error="pkexec required")
-    if len(argv) < 5 or argv[0] not in ("copy", "move") or \
-            argv[1] not in ("replace", "keep-both", "skip") or argv[3] != "--":
-        exit_with(2, error="invalid arguments")
-    operation, conflict, dest, sources = argv[0], argv[1], argv[2], argv[4:]
-    if not os.path.isabs(dest) or not os.path.isdir(dest):
-        exit_with(2, error="destination folder does not exist: %s" % dest)
-    dest = os.path.realpath(dest)
-    done, skipped, errors = [], [], []
-    for src in sources:
-        if not os.path.isabs(src) or not os.path.lexists(src):
-            errors.append(tr("{name}: does not exist").format(name=src))
-            continue
-        src = os.path.normpath(src)
-        name = os.path.basename(src)
-        if not name or name in (".", ".."):
-            errors.append(tr("{name}: invalid name").format(name=src))
-            continue
-        real_path = os.path.realpath(src)
-        if dest == real_path or dest.startswith(real_path.rstrip("/") + "/"):
-            errors.append(tr("{name}: a folder cannot be copied into itself").format(name=name))
-            continue
-        if os.path.dirname(real_path) == dest and os.path.basename(real_path) == name:
-            skipped.append(name)          # already there: nothing to do
-            continue
-        target = os.path.join(dest, name)
-        if os.path.lexists(target):
-            if conflict == "skip":
-                skipped.append(name)
-                continue
-            if conflict == "keep-both":
-                target = os.path.join(dest, unique_name(dest, name))
-            else:
-                if os.path.realpath(target) in UNTOUCHABLE:
-                    errors.append(tr("{name}: system folder, it cannot be replaced").format(name=name))
-                    continue
-                try:
-                    remove(target)
-                except OSError as e:
-                    errors.append("%s: %s" % (name, e.strerror))
-                    continue
-        # -R without -a: permissions and timestamps are kept, the owner
-        # becomes root; -P copies symlinks as symlinks
-        r = subprocess.run(["cp", "-R", "-P", "--preserve=mode,timestamps,links",
-                            "--", src, target], capture_output=True, text=True)
-        if r.returncode != 0:
-            errors.append("%s: %s" % (name, r.stderr.strip() or tr("copy failed")))
-            continue
-        if operation == "move":
-            try:
-                remove(src)
-            except OSError as e:
-                errors.append(tr("{name}: copied, but the original could not be removed ({error})").format(
-                    name=name, error=e.strerror))
-        done.append(os.path.basename(target))
-    exit_with(0 if not errors else 1, done=done, skipped=skipped, errors=errors)
+    os.umask(0o022)
+    code, data = run(argv)
+    exit_with(code, **data)
 
 
 if __name__ == "__main__":

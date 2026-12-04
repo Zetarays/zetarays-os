@@ -17,7 +17,9 @@ from system import applications as reg  # noqa: E402
 
 
 def usage():
-    return tr("""  zeta-app launch ID           start it as from the menu (used by the Dock)
+    return tr("""  zeta-app launch ID           start it as from the menu
+  zeta-app launch --focus ID   its window to the front (restored if minimized),
+                               or start it when it has none (used by the Dock)
   zeta-app find NAME [--json]  where a program is: apps, commands, packages,
                                versions, desktop entries, services
   zeta-app info ID             information window: source, version, paths
@@ -98,6 +100,29 @@ def notice(title, text="", icon="zeta-app"):
                        timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def focus_launch(args):
+    """zeta-app launch --focus ID [--command CMD] (Dock click): the app's
+    window to the front, restored if minimized; started only without one."""
+    command = None
+    if "--command" in args:
+        k = args.index("--command")
+        command = args[k + 1] if k + 1 < len(args) else None
+        args = args[:k] + args[k + 2:]
+    if not args:
+        print(usage())
+        return 2
+    a = reg.find(args[0])
+    if a is None:
+        if command:            # the app is gone but the old command may still work
+            subprocess.Popen(["sh", "-c", command], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return 0
+        app_or_exit(args[0])                    # prints the error and exits
+    ok, _what = reg.focus_or_launch(a, command=command, wait=True)
+    return 0 if ok else 1
 
 
 def app_or_exit(key):
@@ -727,6 +752,8 @@ def main(argv):
         return 0
     if cmd == "install" and rest:
         return install_window(rest[0])
+    if cmd == "launch" and rest and rest[0] == "--focus":
+        return focus_launch(rest[1:])
     if not rest:
         print(usage())
         return 2

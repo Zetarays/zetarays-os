@@ -60,8 +60,11 @@ def _load():
 
 def _notify_bar():
     """Refresh the counter in the bar right away (SIGRTMIN+9)."""
-    subprocess.run(["pkill", "-RTMIN+9", "-x", "waybar"],
-                   capture_output=True, check=False)
+    try:
+        subprocess.run(["pkill", "-RTMIN+9", "-x", "waybar"],
+                       capture_output=True, check=False, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def _save(d):

@@ -161,6 +161,18 @@ do
     w.monitor, w.x = 7, 3000
     a = G.area_for(w, areas, 32)
     eq("unknown id: overlap wins", a.id, 2)
+    -- monitor unplugged, two left: the primary display (workspace 1), not the focused one
+    local P = G.usable_area({ id = 3, primary = true, x = -1920, y = 0, width = 1920, height = 1080,
+                              scale = 1, transform = 0 }, {})
+    check("usable area keeps the primary flag", P.primary == true and not A1.primary)
+    a = G.area_for(win { x = 9000, y = 300, w = 600, h = 400, monitor = false }, { A1, B, P }, 32)
+    eq("unplugged: primary display, not the focused one", a.id, 3)
+    -- overlapping a monitor still wins over the primary one
+    a = G.area_for(win { x = 3000, y = 300, w = 600, h = 400, monitor = 7 }, { A1, B, P }, 32)
+    eq("unplugged: overlap before primary", a.id, 2)
+    -- the window's own monitor always wins
+    a = G.area_for(win { x = 100, y = 300, w = 600, h = 400, monitor = 2 }, { A1, B, P }, 32)
+    eq("own monitor before primary", a.id, 2)
 end
 
 ---------------------------------------------------------------- the guard with a fake Hyprland
@@ -313,6 +325,29 @@ do
     local g = G.new(F.adapter, 32)
     g.reset(); g.check_all("strict")
     check("unplugged monitor: window comes back", w.x == 1120 and w.y == 400, w.x .. "," .. w.y)
+end
+
+do
+    -- unplugged monitor with two left (focused left one, primary right one,
+    -- its bar at the bottom): the windows come back on the primary display
+    local P = G.usable_area({ id = 2, primary = true, focused = false, x = 1920, y = 0, width = 1920,
+                              height = 1080, scale = 1, transform = 0 },
+                            { { namespace = "waybar", x = 1932, y = 1008, w = 1896, h = 60, mapped = true } })
+    local F = fake { areas = { A1, P } }
+    local w = F.add { x = 5000, y = 400, w = 800, h = 600, monitor = false }
+    local d = F.add { address = "0x2", x = 4200, y = 2000, w = 400, h = 300, monitor = false }
+    local g = G.new(F.adapter, 32)
+    g.reset(); g.check_all("strict")
+    check("unplugged monitor: window on the primary display", w.x == 3040 and w.y == 400,
+          w.x .. "," .. w.y)
+    check("unplugged monitor: dialog on the primary display", d.x == 3440 and d.y == 708,
+          d.x .. "," .. d.y)
+    -- no primary known (no workspace 1, nothing chosen): the focused one, as before
+    local F2 = fake { areas = { A1, G.usable_area({ id = 2, x = 1920, y = 0, width = 1920, height = 1080,
+                                                    scale = 1, transform = 0 }, {}) } }
+    local w2 = F2.add { x = 5000, y = 400, w = 800, h = 600, monitor = false }
+    G.new(F2.adapter, 32).check_all("strict")
+    check("unplugged monitor, no primary: focused one", w2.x == 1120, w2.x .. "," .. w2.y)
 end
 
 do

@@ -143,9 +143,11 @@ class Registry:
             model=opts.get("model", ""),
             endpoint=opts.get("endpoint", ""),
             temperature=float(opts.get("temperature", 0.7)),
-            # the local model answers briefly on purpose (fast even on slow
-            # computers): it stays that way unless the user chooses otherwise
-            max_tokens=int(opts.get("max_tokens", OllamaProvider.MAX_TOKEN)),
+            # the longest reply follows the machine's profile (220 tokens on
+            # 8 GB and slow processors, more where the computer can afford
+            # it: models.reply_tokens) unless the user chose a length
+            max_tokens=int(opts.get("max_tokens", 0) or models.reply_tokens()
+                           or OllamaProvider.MAX_TOKEN),
             timeout=float(opts.get("timeout", 0) or 0),
             stream=bool(opts.get("stream", True)),
             # the machine's profile decides the context unless the user did
@@ -190,4 +192,5 @@ class Registry:
         return [{"id": LOCAL, "label": "Ollama", "kind": "local", "ready": prov.available(),
                  "model": prov._model(), "endpoint": prov._base(),
                  "model_default": models.preferred()[0], "profile": m.profile,
+                 "context": models.context_size(), "reply_tokens": models.reply_tokens(),
                  "local_models": prov.list_models()}]

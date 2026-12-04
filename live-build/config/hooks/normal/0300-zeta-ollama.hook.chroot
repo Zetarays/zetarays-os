@@ -90,6 +90,10 @@ Nice=5
 # The local model must not be able to freeze the whole computer: on machines
 # with little RAM, without these limits the system would swap and look frozen.
 # Here the model gets stopped instead of dragging the desktop down with it.
+# These are the limits of an 8 GB computer. At every boot the generator
+# /usr/lib/systemd/system-generators/zeta-ai-tier replaces them with those of
+# the computer's memory tier (up to 75% / 85% on 64 GB, where the larger
+# models need them) and picks the KV cache type: see that file.
 CPUWeight=30
 MemoryHigh=45%
 MemoryMax=60%
@@ -112,16 +116,52 @@ Environment="OLLAMA_MAX_LOADED_MODELS=1"
 # what a single-user computer needs.
 Environment="OLLAMA_NUM_PARALLEL=1"
 Environment="OLLAMA_MAX_QUEUE=64"
-# Compressed context memory (8 bits instead of 16): measured in a VM, same
-# speed (81 tokens/s) and about 60 MB less; it requires flash attention, which
-# is requested explicitly here instead of being left on "auto".
-Environment="OLLAMA_FLASH_ATTENTION=1"
-Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
+# The KV cache type (q8_0 or f16) and the flash attention are set by the
+# zeta-ai-tier generator: Ollama has one cache type for every model, and the
+# right one depends on the memory and on the installed models (q8_0 hurts
+# Gemma 4). Without the generator Ollama's defaults apply (f16, automatic).
+# The model runs on the processor: no GPU backend is switched on (the CUDA
+# and ROCm libraries are removed above; the Vulkan one of amd64 stays off).
+# The generator's experimental "gpu=vulkan" switch is the hook point for it.
+Environment="OLLAMA_VULKAN=0"
+
+# Sandbox. Ollama runs as its own user and only needs to write its home
+# (/usr/share/ollama: the models, its key, its caches) and a temporary folder;
+# it listens on 127.0.0.1 and downloads models only when the user asks.
+# Everything else is read-only or invisible to it. The "+" of ExecStartPre
+# runs that one step as root outside the sandbox (it fixes the ownership of
+# the folder). A custom OLLAMA_MODELS elsewhere needs its own ReadWritePaths.
+ProtectSystem=strict
+ReadWritePaths=/usr/share/ollama
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 systemctl enable ollama.service >/dev/null 2>&1
+# the generator that adapts the service to the memory (see above)
+chmod 0755 /usr/lib/systemd/system-generators/zeta-ai-tier 2>/dev/null
 
 # The models are already in the image: they live in
 # includes.chroot/usr/share/ollama/.ollama/models (put there by

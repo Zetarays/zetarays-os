@@ -71,6 +71,14 @@ def save(d):
     os.replace(tmp, CFG)
 
 
+def _output(argv, timeout=10):
+    """Standard output of a quick query ("" when it fails or does not answer)."""
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def _write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -137,8 +145,7 @@ def apply(d=None):
             'set -g window-status-current-format "#[bg=#%s,fg=#0C0C0E,bold] #I #W #[default]"\n'
             'set -g pane-active-border-style "fg=#%s"\n'
             'set -g menu-selected-style "bg=#%s,fg=#0C0C0E"\n' % (acc, acc, acc))
-    subprocess.run(["tmux", "source-file", "-q", os.path.join(CACHE, "tmux-colors.conf")],
-                   capture_output=True)
+    _output(["tmux", "source-file", "-q", os.path.join(CACHE, "tmux-colors.conf")])
     return 0
 
 
@@ -150,19 +157,18 @@ def _system_font_size():
 
 
 def shells():
-    out = subprocess.run(["zeta-terminal", "shells"], capture_output=True, text=True).stdout
+    out = _output(["zeta-terminal", "shells"])
     return [r.split(" ", 1) for r in out.splitlines() if " " in r]
 
 
 def sessions():
-    r = subprocess.run(["tmux", "list-sessions", "-F",
-                        "#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_created}"],
-                       capture_output=True, text=True)
+    listing = _output(["tmux", "list-sessions", "-F",
+                       "#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_created}"])
     out = []
-    for line in r.stdout.splitlines():
+    for line in listing.splitlines():
         n, att, win, _cr = line.split("\t")
-        cmd = subprocess.run(["tmux", "list-panes", "-s", "-t", "=" + n, "-F",
-                              "#{pane_current_command}"], capture_output=True, text=True).stdout.split()
+        cmd = _output(["tmux", "list-panes", "-s", "-t", "=" + n, "-F",
+                       "#{pane_current_command}"]).split()
         out.append((n, att != "0", int(win), cmd))
     return out
 
@@ -279,7 +285,10 @@ def main(a):
             print(tr("No detached sessions."))
             return 0
         if os.environ.get("TMUX"):
-            return subprocess.call(["tmux", "switch-client", "-t", "=" + name])
+            try:
+                return subprocess.call(["tmux", "switch-client", "-t", "=" + name], timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                return 1
         os.execvp("tmux", ["tmux", "attach-session", "-t", "=" + name])
     elif cmd == "help":
         print(usage())

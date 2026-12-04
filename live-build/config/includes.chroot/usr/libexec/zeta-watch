@@ -41,6 +41,7 @@ import threading
 import time
 
 sys.path.insert(0, "/usr/lib/zeta")
+from security import filewatch as FW  # noqa: E402
 from security import watch_rules as W  # noqa: E402
 
 CONFIG = "/etc/zeta/watch.json"
@@ -100,6 +101,16 @@ def capture(cmd, timeout=30):
         return ""
 
 
+def command(cmd, timeout=30):
+    """Exit code of a command run quietly; 124 when it did not end in time."""
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        return 124
+    except OSError:
+        return 127
+
+
 # ------------------------------------------------------------------ output
 
 class Writer:
@@ -112,6 +123,15 @@ class Writer:
         self.seq = int(time.time() * 1000)
         os.makedirs(LOG_DIR, exist_ok=True)
         self._perms(LOG_DIR, 0o750)
+        # systemd's LogsDirectory= gives everything in the folder back to
+        # root:root at each start of the service (the folder's group differs
+        # from the service's, so it changes it recursively). The events must
+        # stay readable by the administrators: otherwise the notifier in the
+        # session can no longer read them and, after the first restart, no
+        # alert reached the desktop.
+        for path in (EVENTS, EVENTS + ".1"):
+            if os.path.exists(path):
+                self._perms(path, 0o640)
 
     @staticmethod
     def _perms(path, mode):
@@ -250,9 +270,8 @@ class Blocker:
         if key in self.connected_addresses():
             return
         fam = "watch_block6" if ip.version == 6 else "watch_block4"
-        rc = subprocess.run(["nft", "add", "element", "inet", "zeta", fam,
-                             "{ %s timeout %dm }" % (key, self.cfg["block_minutes"])],
-                            capture_output=True).returncode
+        rc = command(["nft", "add", "element", "inet", "zeta", fam,
+                      "{ %s timeout %dm }" % (key, self.cfg["block_minutes"])], timeout=10)
         if rc == 0:
             self.writer.emit(W.ev("address_blocked", "warning", "ssh", key, address=key,
                                   minutes=self.cfg["block_minutes"], attempts=len(times)))
@@ -275,10 +294,9 @@ def unblock(target):
             return 2
     for fam in ("watch_block4", "watch_block6"):
         if target == "all":
-            subprocess.run(["nft", "flush", "set", "inet", "zeta", fam], capture_output=True)
+            command(["nft", "flush", "set", "inet", "zeta", fam], timeout=10)
         elif (":" in target) == (fam == "watch_block6"):
-            subprocess.run(["nft", "delete", "element", "inet", "zeta", fam, "{ %s }" % target],
-                           capture_output=True)
+            command(["nft", "delete", "element", "inet", "zeta", fam, "{ %s }" % target], timeout=10)
     return 0
 
 
@@ -312,39 +330,29 @@ def follow_journal(writer, blocker, stop):
         time.sleep(2)
 
 
-def _tail(path, stop, poll=1.0):
-    """Lines appended to a file, following rotation (like tail -F)."""
-    f, ino = None, None
+def _tail(path, stop, timeout=None):
+    """Batches of lines appended to a file, following rotation, truncation
+    and a file that appears later (like tail -F). Event driven (inotify):
+    nothing runs while the file does not change. An empty batch means
+    `timeout` seconds passed without new lines."""
+    follower = FW.Follower(path, from_end=True)
     while not stop.is_set():
-        if f is None:
-            try:
-                f = open(path, encoding="utf-8", errors="replace")
-                ino = os.fstat(f.fileno()).st_ino
-                f.seek(0, os.SEEK_END)
-            except OSError:
-                time.sleep(10)
-                continue
-        line = f.readline()
-        if line:
-            yield line
-            continue
-        time.sleep(poll)
-        try:
-            st = os.stat(path)
-            if st.st_ino != ino or st.st_size < f.tell():
-                f.close()
-                f = open(path, encoding="utf-8", errors="replace")
-                ino = os.fstat(f.fileno()).st_ino
-        except OSError:
-            pass
+        yield follower.lines(timeout() if callable(timeout) else timeout)
+
+
+AUDIT_GATHER = 2                    # seconds to wait for the rest of one audit event
 
 
 def follow_audit(writer, stop):
     pending = {}                     # serial -> (first seen, [(type, fields)])
-    for line in _tail(AUDIT_LOG, stop):
-        rec = W.parse_audit_line(line)
+    # while records wait for the end of their event, wake up to send them
+    # anyway; otherwise wait for the next line as long as needed
+    for lines in _tail(AUDIT_LOG, stop, timeout=lambda: AUDIT_GATHER + 0.5 if pending else None):
         now = time.time()
-        if rec:
+        for line in lines:
+            rec = W.parse_audit_line(line)
+            if not rec:
+                continue
             t, serial, fields = rec
             pending.setdefault(serial, (now, []))[1].append((t, fields))
             if t == "PROCTITLE" or t == "EOE":
@@ -352,33 +360,41 @@ def follow_audit(writer, stop):
                 for e in W.from_audit(recs):
                     writer.emit(e)
         for serial, (first, recs) in list(pending.items()):
-            if now - first > 2:
+            if now - first > AUDIT_GATHER:
                 pending.pop(serial)
                 for e in W.from_audit(recs):
                     writer.emit(e)
 
 
 def follow_suricata(writer, cfg, stop):
-    for line in _tail(SURICATA_LOG, stop, poll=2.0):
+    for lines in _tail(SURICATA_LOG, stop):
         if not cfg["suricata"]:
             continue
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
-        if e.get("event_type") != "alert":
-            continue
-        a = e.get("alert", {}) if isinstance(e, dict) else {}
-        try:
-            sev = int(a.get("severity", 3) or 3)
-        except (TypeError, ValueError, AttributeError):
-            continue
-        if sev > 2:
-            continue
-        writer.emit(W.ev("ids_alert", "critical" if sev == 1 else "warning", "ids",
-                         a.get("signature", "?"), signature=a.get("signature", "?"),
-                         source=e.get("src_ip", "?"), target=e.get("dest_ip", "?"),
-                         port=e.get("dest_port", 0)))
+        for line in lines:
+            alert = suricata_event(line)
+            if alert:
+                writer.emit(alert)
+
+
+def suricata_event(line):
+    """The event for one line of Suricata's eve.json, or None."""
+    try:
+        e = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(e, dict) or e.get("event_type") != "alert":
+        return None
+    a = e.get("alert", {})
+    try:
+        sev = int(a.get("severity", 3) or 3)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if sev > 2:
+        return None
+    return W.ev("ids_alert", "critical" if sev == 1 else "warning", "ids",
+                a.get("signature", "?"), signature=a.get("signature", "?"),
+                source=e.get("src_ip", "?"), target=e.get("dest_ip", "?"),
+                port=e.get("dest_port", 0))
 
 
 # ------------------------------------------------------------------ snapshots
@@ -638,13 +654,14 @@ def config_cmd(args):
     with open(CONFIG + ".tmp", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=1)
     os.replace(CONFIG + ".tmp", CONFIG)
+    # the setting is saved: a unit slow to start or stop is not an error here
     if key == "scans":
-        subprocess.run(["systemctl", "enable" if value else "disable", "--now", "zeta-watch-scan.timer"],
-                       capture_output=True)
+        command(["systemctl", "enable" if value else "disable", "--now", "zeta-watch-scan.timer"],
+                timeout=60)
     if key == "suricata":
-        subprocess.run(["systemctl", "enable" if value else "disable", "--now", "suricata.service"],
-                       capture_output=True)
-    subprocess.run(["systemctl", "try-restart", "zeta-watch.service"], capture_output=True)
+        command(["systemctl", "enable" if value else "disable", "--now", "suricata.service"],
+                timeout=120)
+    command(["systemctl", "try-restart", "zeta-watch.service"], timeout=60)
     return 0
 
 

@@ -73,7 +73,7 @@
  "system_status.3": "\\b(?:batteria|battery)\\b",
  "system_status.4": "\\b(?:uso della cpu|quanto (?:lavora|e carico) il processore|cpu)\\b",
  "system_status.5": "\\bstato del (?:sistema|computer)\\b|\\bcome sta il computer\\b|\\bcome va il (?:sistema|computer)\\b",
- "list_processes.3": "\\bprocess|\\bchi (?:usa|consuma)|\\bcosa (?:sta usando|consuma|usa)\\b",
+ "list_processes.3": "\\bprocess(?!or)|\\bchi (?:usa|consuma)|\\bcosa (?:sta usando|consuma|usa)\\b",
  "list_processes.4": "memoria|ram|memory",
  "dest": "(?:in|nella|nel|nei|negli|sulla|sul|su|dentro|alla|al|to|into|inside|onto|on)\\s+(?:(?:the|my)\\s+)?(?:cartella\\s+)?",
  "open_url.1": "\\s+(?:il sito(?: web)?|la pagina(?: web)?|il link|l'indirizzo|the (?:web)?site|the (?:web ?)?page|the link|the address|(?:the )?website)|vai su|vai a|visita|naviga su|portami su|go to|visit|browse to|navigate to|take me to)\\s+",

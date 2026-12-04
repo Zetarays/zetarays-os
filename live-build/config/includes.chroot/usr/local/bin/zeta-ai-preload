@@ -7,7 +7,8 @@ asks the first question would wait all that time. Here it is loaded shortly
 after login, at low priority, so the first answer is immediate.
 
 It does nothing if:
-  • the computer does not have plenty of memory (the default model takes ~3.7 GB);
+  • the computer does not have plenty of memory (the default model takes ~3.7 GB),
+    or the model in use would take more than 45% of it (resources.PRELOAD_SHARE);
   • Ollama is not running;
   • the user disabled preloading (~/.config/zeta/ai-preload = 0).
 
@@ -47,6 +48,13 @@ def main():
     except Exception:  # noqa: BLE001
         return 0
     if prov is None or not hasattr(prov, "preload"):
+        return 0
+    try:
+        # a model that would hold most of the memory from the first minute
+        # (the 26B model of a 32 GB computer) waits until ZETA is opened
+        if choice != "1" and not resources.preload_allowed(prov._model_gb()):
+            return 0
+    except Exception:  # noqa: BLE001
         return 0
     try:
         if not prov.available():

@@ -153,5 +153,8 @@ def main(argv):
 if __name__ == "__main__":
     if shutil.which("ionice"):
         # the copy must not make the desktop sluggish
-        subprocess.run(["ionice", "-c", "3", "-p", str(os.getpid())], capture_output=True)
+        try:
+            subprocess.run(["ionice", "-c", "3", "-p", str(os.getpid())], capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
     main(sys.argv[1:])

@@ -13,7 +13,8 @@ Preferences (Settings › ZETA WATCH), ~/.config/zeta/watch-notify.json:
   level      "warning"   lowest level shown: notice, warning or critical
 Where it stopped reading is kept in ~/.local/state/zeta/watch-notify.pos,
 so a new login shows what happened while nobody was logged in (at most the
-last ten alerts) and never the same alert twice.
+last ten alerts, and a note with how many more) and never the same alert
+twice.
 """
 import html
 import json
@@ -23,7 +24,9 @@ import sys
 import time
 
 sys.path.insert(0, "/usr/lib/zeta")
+from security import filewatch  # noqa: E402
 from security import watch_text  # noqa: E402
+from i18n import ntr  # noqa: E402
 
 EVENTS = "/var/log/zeta-watch/events.jsonl"
 PREFS = os.path.expanduser("~/.config/zeta/watch-notify.json")
@@ -89,51 +92,101 @@ def show(e, p):
             pass
 
 
+def summary(more, p):
+    """One notification for the alerts not shown one by one."""
+    if not p["desktop"]:
+        return
+    try:
+        subprocess.run(["notify-send", "-a", "ZETA WATCH", "-i", "zeta-shield", "-u", "normal",
+                        "ZETA WATCH",
+                        ntr("{n} more alert: the full list is in Settings › ZETA WATCH.",
+                            "{n} more alerts: the full list is in Settings › ZETA WATCH.", more).format(n=more)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def read_lines(path, off, ino=None):
+    """Whole lines of `path` from byte `off` and the offset after them
+    (the last line may still be being written: it waits). With `ino`, only
+    if the file is still that one (a rotated file is checked by inode)."""
+    with open(path, "rb") as f:
+        if ino is not None and os.fstat(f.fileno()).st_ino != ino:
+            return [], off
+        f.seek(off)
+        data = f.read()
+    end = data.rfind(b"\n") + 1
+    return data[:end].decode("utf-8", errors="replace").splitlines(), off + end
+
+
+def new_lines(ino, off):
+    """(lines, ino, off): what was added to the events file since (ino, off).
+    When the file was rotated (zeta-watch renames it to events.jsonl.1 and
+    starts a new one), the end of the old file is read first, then the new
+    file from its start; a truncated file is read again from its start."""
+    st = os.stat(EVENTS)
+    lines = []
+    if st.st_ino != ino or st.st_size < off:
+        if ino is not None and st.st_ino != ino:
+            try:
+                lines, _ = read_lines(EVENTS + ".1", off, ino)
+            except OSError:
+                pass
+        ino, off = st.st_ino, 0
+    if st.st_size != off:
+        more, off = read_lines(EVENTS, off)
+        lines += more
+    return lines, ino, off
+
+
 def main():
     if not os.access(EVENTS, os.R_OK) and not os.access(os.path.dirname(EVENTS), os.R_OK):
         return 0                            # not an administrator: nothing to show
+    # woken by the kernel (inotify) when the events file changes: nothing
+    # runs while there are no alerts
+    watch = filewatch.Watch(EVENTS, fallback=2.0)
     ino, off = read_pos()
     never_ran = ino is None
-    first = True
     while True:
         try:
-            st = os.stat(EVENTS)
+            lines, new_ino, new_off = new_lines(ino, off)
         except OSError:
-            time.sleep(10)
+            watch.wait()                    # not there yet, or not readable
             continue
-        if st.st_ino != ino or st.st_size < off:
-            # a new or rotated file: read it from the start; the very first
-            # time this user runs, only the latest alerts are shown
-            ino, off = st.st_ino, 0
-        if st.st_size != off:
+        if lines or (new_ino, new_off) != (ino, off):
             p = prefs()
-            try:
-                with open(EVENTS, "rb") as f:
-                    f.seek(off)
-                    data = f.read()
-                # only whole lines: the last one may still be being written
-                end = data.rfind(b"\n") + 1
-                off += end
-                lines = data[:end].decode("utf-8", errors="replace").splitlines()
-            except OSError:
-                time.sleep(5)
-                continue
-            if first or never_ran:
+            if never_ran:
+                # the very first time this user runs: only the latest lines,
+                # not the whole history of the computer
                 lines = lines[-MAX_BACKLOG:]
             never_ran = False
             minimum = LEVELS.index(p["level"])
+            due = []
             for line in lines:
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(e, dict):
+                    continue
                 sev = e.get("severity", "info")
                 if (sev in LEVELS and LEVELS.index(sev) >= minimum) or e.get("code") == "watch_test":
-                    show(e, p)
-                    time.sleep(0.3)
-            write_pos(ino, off)
-        first = False
-        time.sleep(2)
+                    due.append(e)
+            # many at once (alerts that waited, a burst during an attack):
+            # the latest ones, and one note for the rest, never a flood
+            if len(due) > MAX_BACKLOG:
+                more = len(due) - MAX_BACKLOG
+                due = due[-MAX_BACKLOG:]
+                summary(more, p)
+            for e in due:
+                show(e, p)
+                time.sleep(0.3)
+            ino, off = new_ino, new_off
+            try:
+                write_pos(ino, off)
+            except OSError:
+                pass
+        watch.wait()
 
 
 if __name__ == "__main__":

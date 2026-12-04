@@ -90,11 +90,14 @@ def restore_desktop():
     """Bar, notifications, wallpaper and icons restart (their watchdog in
     zeta-session restarts them); Hyprland reloads its configuration."""
     uid = str(os.getuid())
-    for name in ("waybar", "mako", "swaybg"):
-        subprocess.run(["pkill", "-u", uid, "-x", name], capture_output=True)
-    subprocess.run(["pkill", "-u", uid, "-f", "^/usr/bin/python3 /usr/local/bin/zeta-desktop$"],
-                   capture_output=True)
-    subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
+    # each step on its own: one that hangs must not stop the others
+    for argv in [["pkill", "-u", uid, "-x", name] for name in ("waybar", "mako", "swaybg")] + [
+            ["pkill", "-u", uid, "-f", "^/usr/bin/python3 /usr/local/bin/zeta-desktop$"],
+            ["hyprctl", "reload"]]:
+        try:
+            subprocess.run(argv, capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
     GLib.timeout_add(1500, lambda: (_launch(["zeta-wallpaper", "apply"]), False)[1])
 
 

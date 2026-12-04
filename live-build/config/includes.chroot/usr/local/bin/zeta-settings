@@ -20,7 +20,9 @@ import time  # noqa: E402
 
 from i18n import language, tr  # noqa: E402
 from i18n_data import load  # noqa: E402
+from search import keywords  # noqa: E402
 from system import dock as dockmod  # noqa: E402
+from system import notifications as notif  # noqa: E402
 from system import wallpapers  # noqa: E402
 from ui import accent, theme  # noqa: E402
 
@@ -156,6 +158,7 @@ class Window(Adw.ApplicationWindow):
         self.current = None
 
         # --- Sidebar ---
+        self.query = ""                  # text of the search field (below)
         listbox = Gtk.ListBox(css_classes=["navigation-sidebar"])
         # Each row carries its page key. The row -> page mapping is derived
         # from SECTIONS: a separate, hand-maintained list went out of sync as
@@ -171,17 +174,38 @@ class Window(Adw.ApplicationWindow):
                 row.append(Gtk.Label(label=TITLES.get(key, key), xalign=0))
                 lrow = Gtk.ListBoxRow(child=row)
                 lrow.key = key
+                # what the search field looks at: the title and the same
+                # words as the universal search (search/keywords.py)
+                lrow.words = "%s %s" % (TITLES.get(key, key), keywords.page_words(key))
                 # a heading (or a separator) above the first row of each section
                 lrow.section = section if first and self.row_keys else None
                 first = False
                 listbox.append(lrow)
                 self.row_keys.append(key)
         listbox.set_header_func(self._sidebar_header)
+        listbox.set_filter_func(self._sidebar_filter)
+        listbox.set_placeholder(Gtk.Label(label=tr("No settings found"), wrap=True,
+                                          margin_top=24, css_classes=["dim-label"]))
         listbox.connect("row-activated", lambda _lb, r: self._activate(r.key))
         self.listbox = listbox
 
+        # Search field above the list: it filters the entries by title and
+        # keywords; Enter opens the first one left, Esc empties it, Ctrl+F
+        # reaches it from anywhere in the window.
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Search settings"), margin_start=8,
+                                      margin_end=8, margin_top=4, margin_bottom=6)
+        self.search.connect("search-changed", self._search_changed)
+        self.search.connect("activate", self._search_activate)
+        self.search.connect("stop-search", lambda e: e.set_text(""))
+        keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
+        keys.add_shortcut(Gtk.Shortcut(
+            trigger=Gtk.ShortcutTrigger.parse_string("<Control>f"),
+            action=Gtk.CallbackAction.new(lambda *_: self.search.grab_focus() or True)))
+        self.add_controller(keys)
+
         side_view = Adw.ToolbarView()
         side_view.add_top_bar(Adw.HeaderBar())
+        side_view.add_top_bar(self.search)
         # the list scrolls: without that, its entries forced a minimum window
         # height (704 px) that does not fit on a short screen (1366x768,
         # 1280x800 with the bar) and the title bar ended up off screen
@@ -198,15 +222,30 @@ class Window(Adw.ApplicationWindow):
         # the page opened by default is Appearance (not the first row, Account),
         # unless the command line asks for another one (App._open)
 
-    @staticmethod
-    def _sidebar_header(row, _before):
-        if row.section is None:
+    def _sidebar_header(self, row, _before):
+        # no headings while searching: the results are one short list
+        if row.section is None or self.query:
             row.set_header(None)
         elif row.section:
             row.set_header(Gtk.Label(label=row.section, xalign=0, margin_start=12, margin_top=12,
                                      margin_bottom=2, css_classes=["caption-heading", "dim-label"]))
         else:
             row.set_header(Gtk.Separator(margin_top=6, margin_bottom=6, margin_start=8, margin_end=8))
+
+    def _sidebar_filter(self, row):
+        return keywords.matches(self.query, row.words)
+
+    def _search_changed(self, entry):
+        self.query = entry.get_text().strip()
+        self.listbox.invalidate_filter()
+        self.listbox.invalidate_headers()
+
+    def _search_activate(self, _entry):
+        for i in range(len(self.row_keys)):
+            row = self.listbox.get_row_at_index(i)
+            if row is not None and self._sidebar_filter(row):
+                self._activate(row.key)
+                return
 
     def _activate(self, key):
         if key in EXTERNAL:
@@ -560,6 +599,9 @@ class Window(Adw.ApplicationWindow):
         g.add(line)
         g.add(self._spin(tr("Duration"), tr("seconds before the notification disappears"),
                          "notification-duration", 1, 60))
+        if notif.sound_file():
+            g.add(self._switch(tr("Sound"), tr("Play a sound for each new notification"),
+                               "notification-sound"))
         test = Adw.ActionRow(title=tr("Try a notification"),
                               subtitle=tr("To see position and duration"))
         b = Gtk.Button(label=tr("Try"), valign=Gtk.Align.CENTER)
@@ -568,6 +610,7 @@ class Window(Adw.ApplicationWindow):
         test.add_suffix(b)
         g.add(test)
         page.add(g)
+        page.add(self._notification_rules_group())
 
         # History: recent notifications (zeta-dnd) and clipboard (zeta-clipboard)
         h = Adw.PreferencesGroup(title=tr("History"))
@@ -585,6 +628,67 @@ class Window(Adw.ApplicationWindow):
         h.add(clip)
         page.add(h)
         return page
+
+    def _notification_rules_group(self):
+        """One row per app that sent notifications: show, no sound, history
+        only or mute (system/notifications.py; zeta-appearance writes them
+        into mako's configuration)."""
+        self._rule_modes = [("show", tr("Show"))]
+        if notif.sound_file():
+            self._rule_modes.append(("silent", tr("No sound")))
+        self._rule_modes += [("history", tr("History only")), ("mute", tr("Mute"))]
+        group = Adw.PreferencesGroup(
+            title=tr("Apps"),
+            description=tr("History only: never on screen, listed in Recent notifications. "
+                           "Mute: discarded. Critical ones, such as a battery almost empty, "
+                           "always appear."))
+        self._rule_group = group
+        self._rule_rows = {}
+        self._rule_empty = Adw.ActionRow(
+            title=tr("Apps appear here after their first notification."),
+            css_classes=["dim-label"])
+        group.add(self._rule_empty)
+        self._add_rule_rows(notif.known_apps(notif.load_history(), notif.load_rules()))
+        # mako's notifications not saved yet (the reading also saves them)
+        try:
+            from ui.notification_view import MakoReader
+            self._mako_reader = MakoReader()
+            self._mako_reader.read_history(
+                lambda entries, _newest, _pid: self._add_rule_rows(
+                    notif.known_apps(entries, notif.load_rules())))
+        except Exception:  # noqa: BLE001 - the saved apps are enough
+            pass
+        return group
+
+    def _add_rule_rows(self, apps):
+        rules = notif.load_rules()
+        ids = [m for m, _label in self._rule_modes]
+        for app in apps:
+            if app in self._rule_rows:
+                continue
+            row = Adw.ComboRow(title=app, use_markup=False,
+                               model=Gtk.StringList.new([label for _m, label in self._rule_modes]))
+            mode = rules.get(app, "show")
+            row.set_selected(ids.index(mode) if mode in ids else 0)
+            row.connect("notify::selected", self._rule_changed, app)
+            self._rule_group.add(row)
+            self._rule_rows[app] = row
+        self._rule_empty.set_visible(not self._rule_rows)
+        return False
+
+    def _rule_changed(self, row, _param, app):
+        idx = row.get_selected()
+        if not 0 <= idx < len(self._rule_modes):
+            return
+        try:
+            notif.save_rules(notif.set_rule(notif.load_rules(), app, self._rule_modes[idx][0]))
+        except OSError as e:
+            print("zeta-settings: notification rules not saved: %s" % e, file=sys.stderr)
+            self.toast(tr("Could not save the notification rules"))
+            return
+        self._slow_command(["zeta-appearance", "apply-notifications"],
+                           tr("Notification rules applied"),
+                           tr("Could not apply the notification rules"))
 
     def _switch(self, heading, below, key):
         row = Adw.SwitchRow(title=heading, subtitle=below)
@@ -878,7 +982,7 @@ class Window(Adw.ApplicationWindow):
         group = Adw.PreferencesGroup(
             title=tr("Apps in the dock"),
             description=tr("Drag an app to move it. Right-click a dock icon for: "
-                           "Open, Remove from Dock, Options, App Settings."))
+                           "Open, Move Left, Move Right, Remove from Dock, Options, App Settings."))
         n = len(self.dock_entries)
         for i, entry in enumerate(self.dock_entries):
             row = Adw.ActionRow(title=entry.get("name") or entry.get("cmd", ""),
@@ -923,6 +1027,12 @@ class Window(Adw.ApplicationWindow):
         position.add(line)
         position.add(self._spin(tr("Icon size"), tr("Dock icons"),
                                  "icon-size", 28, 64))
+        space = Adw.SpinRow(title=tr("Space between icons"), subtitle=tr("Dock, in pixels"),
+                            adjustment=Gtk.Adjustment(lower=0, upper=16, step_increment=1,
+                                                      page_increment=4))
+        space.set_value(dockmod.spacing())
+        space.connect("notify::value", lambda r, _p: self._dock_spacing(int(r.get_value())))
+        position.add(space)
         self.dock_page.add(position)
         self._dock_groups.append(position)
 
@@ -938,6 +1048,19 @@ class Window(Adw.ApplicationWindow):
         actions.add(reset)
         self.dock_page.add(actions)
         self._dock_groups.append(actions)
+
+    def _dock_spacing(self, value):
+        """Spacing chosen: applied when the spinning stops (one bar reload)."""
+        if getattr(self, "_dock_space_timer", None):
+            GLib.source_remove(self._dock_space_timer)
+
+        def apply():
+            self._dock_space_timer = None
+            if value != dockmod.spacing():
+                dockmod.set_spacing(value)
+                dockmod.apply()
+            return False
+        self._dock_space_timer = GLib.timeout_add(600, apply)
 
     def _dock_save(self):
         dockmod.save_dock(self.dock_entries)
@@ -1041,7 +1164,7 @@ class Window(Adw.ApplicationWindow):
             model_gb = models.loaded_gb(models.preferred()[0])
         except Exception:  # noqa: BLE001 - only a label: never break the page
             model_gb = resources.MODEL_GB
-        if resources.preload_allowed():
+        if resources.preload_allowed(model_gb):
             below = tr("Automatic on this computer ({gb} GB): keeps the model ready")
         elif resources.preload_on_open(model_gb):
             below = tr("Automatic on this computer ({gb} GB): loads it when you open ZETA")

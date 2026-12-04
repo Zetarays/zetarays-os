@@ -31,8 +31,30 @@ LOCK_WALLPAPER = os.path.join(CFG, "lock-wallpaper")
 OFFICIAL_WALLPAPERS = "/usr/share/zeta/wallpapers/"
 # system/wallpapers.py DEFAULT (kept here as a path: this runs at login and
 # must not import the catalog with its translations)
-RELEASE_WALLPAPER = OFFICIAL_WALLPAPERS + "zeta-circuit-core.jpg"
+RELEASE_WALLPAPER = OFFICIAL_WALLPAPERS + "zeta-pyramid-blue.jpg"
 MODES = ("fill", "fit", "center", "tile", "stretch")
+# The release wallpapers of earlier versions (3.5: Circuit core). A desktop
+# upgraded from 3.5 often has it saved as an explicit choice, so after the
+# upgrade it kept the 3.5 look. Once per release, a saved old release
+# wallpaper is dropped and the desktop moves to the new one; anything else
+# the user chose is kept, and choosing an old one again afterwards sticks.
+RELEASE = "4.0"
+OLD_RELEASE_WALLPAPERS = {OFFICIAL_WALLPAPERS + "zeta-circuit-core.jpg"}
+
+
+def migrate(d):
+    """One-time move from an earlier release wallpaper to this release's."""
+    if d.get("release") == RELEASE:
+        return d
+    if d.get("path") in OLD_RELEASE_WALLPAPERS:
+        d.pop("path", None)
+        d.pop("name", None)
+    d["release"] = RELEASE
+    try:
+        save(d)
+    except OSError:
+        pass
+    return d
 
 
 def load():
@@ -40,7 +62,7 @@ def load():
         with open(CONF) as f:
             d = json.load(f)
         if isinstance(d, dict):
-            return d
+            return migrate(d)
     except (OSError, ValueError):
         pass
     return {}
@@ -63,7 +85,7 @@ def current():
         mode = "fill"
     if path and os.path.isfile(path):
         return path, mode
-    # nothing chosen: the release wallpaper (3.5), else the one generated
+    # nothing chosen: the release wallpaper (4.0), else the one generated
     # from the accent color as before
     if os.path.isfile(RELEASE_WALLPAPER):
         return RELEASE_WALLPAPER, mode
@@ -101,7 +123,10 @@ def apply():
     if not shutil.which("swaybg"):
         return 1
     # only this user's (as root it would close other sessions' wallpaper)
-    subprocess.run(["pkill", "-x", "-u", str(os.getuid()), "swaybg"], check=False)
+    try:
+        subprocess.run(["pkill", "-x", "-u", str(os.getuid()), "swaybg"], check=False, timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
     subprocess.Popen(["swaybg"] + swaybg_options(path, mode),
                      start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

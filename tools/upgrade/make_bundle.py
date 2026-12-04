@@ -28,6 +28,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zeta_files as zf  # noqa: E402
+from zeta_upgrade import under_protected  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -38,17 +39,13 @@ I18N_IT = os.path.join(HERE, "data", "it.json")
 # Data folders every computer gets recorded and checked around the upgrade.
 # None by default: each computer lists its own in /etc/zeta/protected-paths
 # (private paths never go into a public file). The upgrade never writes
-# under PROTECTED_ROOTS at all.
+# under the protected roots, nor in what disks and media servers depend on
+# (zeta_upgrade.under_protected, the same check the upgrade itself makes).
 PROTECTED_DATA = []
-PROTECTED_ROOTS = ("/home", "/root", "/srv", "/mnt", "/media", "/run/media")
-
-
-def under_protected(path):
-    p = os.path.normpath("/" + path.lstrip("/"))
-    return any(p == r or p.startswith(r + "/") for r in PROTECTED_ROOTS)
 
 # The patched Hyprland that each release installed (hook 0350, «+zeta2»).
-HYPRLAND_RELEASED = {"2.5": "0.55.2+ds-1~bpo13+1+zeta2", "3.0": "0.55.2+ds-1~bpo13+1+zeta2"}
+HYPRLAND_RELEASED = {"2.5": "0.55.2+ds-1~bpo13+1+zeta2", "3.0": "0.55.2+ds-1~bpo13+1+zeta2",
+                     "3.5": "0.55.2+ds-1~bpo13+1+zeta2"}
 # GPU libraries the Ollama hook removes (0300): never bundled
 OLLAMA_GPU = re.compile(r"^lib/ollama/(cuda_|rocm|.*jetpack)")
 
@@ -102,6 +99,47 @@ def check_hooks(accept):
             f.write("\n")
         print("hooks accepted: " + ", ".join(changed))
     return reviewed
+
+
+# ------------------------------------------------------------ title bars
+
+HYPRBARS_SO = "/usr/lib/zeta/hypr/hyprbars.so"
+ELF_MACHINE = {"amd64": 62, "arm64": 183}
+
+
+def same_hook(old_config, name):
+    a = os.path.join(old_config, "hooks", "normal", name)
+    return os.path.exists(a) and file_sha(a) == file_sha(os.path.join(CONFIG, "hooks", "normal", name))
+
+
+def hyprbars_prebuilt(a, old_config):
+    """The title bars plugin as a ready file, when only hook 0400 changed.
+
+    Hook 0400 compiles hyprbars in the image. When Hyprland itself is the
+    one FROM installed (same version, same hook 0350), the plugin built for
+    the new image loads on the upgraded computer as it is: it travels in the
+    bundle like any ZETA RAYS file, so the computer does not have to download
+    the build tools and the plugin source and compile them (network needed,
+    minutes, and one more way for the upgrade to stop). Returns the file
+    entry, or None when the hooks are unchanged or Hyprland changes too."""
+    if same_hook(old_config, "0400-zeta-hyprbars.hook.chroot"):
+        return None
+    if not same_hook(old_config, "0350-zeta-hyprland-patched.hook.chroot"):
+        return None
+    hdir = os.path.join(a.hypr_cache, a.arch)
+    debs = sorted(os.listdir(hdir)) if os.path.isdir(hdir) else []
+    hdeb = [d for d in debs if re.match(r"hyprland_.*_%s\.deb$" % a.arch, d)]
+    if hdeb and hdeb[0].split("_")[1] != HYPRLAND_RELEASED.get(a.from_):
+        return None
+    if not a.hyprbars_so:
+        die("hook 0400 changed: pass --hyprbars-so with the plugin of the new %s image "
+            "(out/hyprbars-%s.so, written by build.sh)" % (a.arch, a.arch))
+    data = open(a.hyprbars_so, "rb").read()
+    if data[:4] != b"\x7fELF" or int.from_bytes(data[18:20], "little") != ELF_MACHINE[a.arch]:
+        die("%s is not a %s library" % (a.hyprbars_so, a.arch))
+    print("Title bars: built plugin bundled (%d KB), nothing compiled on the computer" % (len(data) // 1024))
+    return {"type": "file", "policy": "zeta", "mode": 0o644, "size": len(data),
+            "sha256": sha(data), "data": data}
 
 
 # ------------------------------------------------------------ files
@@ -214,12 +252,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", required=True, choices=("amd64", "arm64"))
     ap.add_argument("--to", required=True)
-    ap.add_argument("--from", dest="from_", default="3.0")
+    ap.add_argument("--from", dest="from_", default="3.5")
     ap.add_argument("--old-config", default="")
     ap.add_argument("--out", required=True)
     ap.add_argument("--ollama", default="")
     ap.add_argument("--hypr-cache", default=os.path.join(ROOT, "cache", "hyprland-zeta"))
     ap.add_argument("--release-deb", default="")
+    ap.add_argument("--hyprbars-so", default="",
+                    help="hyprbars.so of the new image (out/hyprbars-ARCH.so, written by build.sh)")
     ap.add_argument("--accept-hooks", action="store_true")
     a = ap.parse_args()
     old_config = a.old_config or os.path.join(ROOT, ".cache", "src-%s-release-config" % a.from_)
@@ -232,6 +272,9 @@ def main():
 
     new = all_files(CONFIG, a.to)
     old = all_files(old_config, a.from_)
+    prebuilt_bars = hyprbars_prebuilt(a, old_config)
+    if prebuilt_bars:
+        new[HYPRBARS_SO] = prebuilt_bars
     if "/etc/systemd/system/ollama.service" not in new:
         die("the ollama.service text was not found in hook 0300 (cat > ... <<'UNIT')")
     files_manifest, removed = {}, {}
@@ -300,9 +343,10 @@ def main():
         hdeb = [d for d in debs if re.match(r"hyprland_.*_%s\.deb$" % a.arch, d)]
         hver = hdeb[0].split("_")[1] if hdeb else HYPRLAND_FROM
         hooks_same = all(
-            os.path.exists(os.path.join(old_config, "hooks", "normal", h)) and
-            file_sha(os.path.join(old_config, "hooks", "normal", h)) == file_sha(os.path.join(hooks_dir, h))
+            same_hook(old_config, h)
             for h in ("0350-zeta-hyprland-patched.hook.chroot", "0400-zeta-hyprbars.hook.chroot"))
+        if prebuilt_bars:
+            hooks_same = True     # only the title bars changed: they travel built
         if hver != HYPRLAND_FROM or not hooks_same:
             want = [d for d in debs if re.match(
                 r"(hyprland|hyprland-dev|libaquamarine10|libaquamarine-dev|libhyprutils-dev)_.*_%s\.deb$" % a.arch, d)]

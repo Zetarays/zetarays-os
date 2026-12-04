@@ -114,14 +114,17 @@ from. To do so it queries **`ipwho.is`**, an external service, which derives
 city, country and provider from your public IP address.
 
 - **What is sent**: your public IP address (implicitly, as with any
-  connection) or an address you explicitly ask about.
+  connection) and the public addresses of the computers yours is connected
+  to (up to 30), to place them on the map.
 - **What is not sent**: no data about the computer, no user name, no
   content.
-- **When**: only when you open the Monitor with that feature turned on.
+- **When**: only after you turn the feature on in the Monitor (it is off
+  until then, and the choice is remembered in `~/.config/zeta/monitor.json`),
+  and only while the Monitor is open.
 - **Caching**: the result is kept in `~/.cache/zeta/geo.json` so the request
   is not repeated.
-- **How to stop it**: geolocation can be turned off in the Monitor itself.
-  With it off, no request is made.
+- **How to stop it**: turn it off again in the Monitor. With it off, no
+  request is made.
 
 A `ping` to a host you type, also in the Monitor, obviously contacts that
 host: that is the point of the command.
@@ -174,4 +177,4 @@ when you shut down.
 
 ---
 
-*Last updated: with ZETA RAYS OS 3.5.*
+*Last updated: with ZETA RAYS OS 4.0.*

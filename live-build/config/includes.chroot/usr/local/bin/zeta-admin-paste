@@ -1,30 +1,50 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ZETA RAYS — "Paste Here as Administrator" and "Open as Administrator".
+"""ZETA RAYS — file operations as administrator, from the file manager.
 
 The file manager cannot write to /opt, /usr/local and the other system
-folders: until now the only way was the terminal. Here:
+folders, and it never runs as root. Here:
 
-  zeta-admin-paste paste FOLDER       paste the copied files (Ctrl+C,
-                                                 from the desktop or the file
-                                                 manager), asking for the password
-  zeta-admin-paste open FOLDER        open the folder in the file
-                                                 manager with administrator
-                                                 rights (admin://)
+  zeta-admin-paste paste FOLDER      paste the copied files (Ctrl+C, from the
+                                     desktop or the file manager)
+  zeta-admin-paste open FOLDER       open the folder in the file manager with
+                                     administrator rights (admin://)
+  zeta-admin-paste delete PATH...    move to the administrator trash (7 days)
+  zeta-admin-paste restore           put back items deleted as administrator
+  zeta-admin-paste mkdir FOLDER      new folder as administrator
+  zeta-admin-paste chmod PATH...     permissions as administrator (read,
+                                     write, run; never setuid)
+  zeta-admin-paste --setup-thunar    at login, once: adds these right-click
+                                     actions to the file manager of a home
+                                     folder made by an earlier version
 
-The actual copy is done by /usr/libexec/zeta-admin-copy through
-pkexec: the system asks for the password, this program never sees it.
+Each operation first shows what is about to happen (the files and where they
+go, the items to delete, the old and new permissions). Only after the user
+confirms does the system ask for the password (pkexec, one polkit action per
+operation, org.zetarays.files.*), and /usr/libexec/zeta-admin-copy does the
+work: this program never sees the password.
 """
+import importlib.machinery
+import importlib.util
 import json
 import os
+import re
+import stat
 import subprocess
 import sys
+import time
 from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import language, ntr, tr  # noqa: E402
 
 HELPER = "/usr/libexec/zeta-admin-copy"
+TRASH_DAYS = 7
+# the items this user deleted as administrator (ids of the administrator
+# trash, which only root can read): shown by "restore"
+USER_LIST = os.path.expanduser("~/.local/state/zeta/admin-trash.json")
+SETUP_STAMP = os.path.expanduser("~/.local/state/zeta/admin-actions-thunar")
+NEW_ACTIONS = ("zeta-admin-delete", "zeta-admin-mkdir", "zeta-admin-chmod", "zeta-admin-restore")
 
 USAGE = tr("""ZETA RAYS — “Paste Here as Administrator” and “Open as Administrator”.
 
@@ -34,6 +54,11 @@ USAGE = tr("""ZETA RAYS — “Paste Here as Administrator” and “Open as Adm
   zeta-admin-paste open FOLDER      open the folder in the file
                                                manager with administrator
                                                rights (admin://)
+""") + tr("""  zeta-admin-paste delete PATH...   move to the administrator trash
+                                    (it can be restored for 7 days)
+  zeta-admin-paste restore          put back items deleted as administrator
+  zeta-admin-paste mkdir FOLDER     create a folder as administrator
+  zeta-admin-paste chmod PATH...    change permissions as administrator
 """)
 
 
@@ -46,6 +71,12 @@ def notify(title, text="", error=False):
         subprocess.run(cmd, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def local_path(arg):
+    if arg.startswith("file://"):
+        arg = unquote(urlparse(arg).path)
+    return os.path.normpath(os.path.abspath(arg))
 
 
 def clipboard():
@@ -75,43 +106,135 @@ def clipboard():
     return None, []
 
 
-def ask_conflict(dest, names):
-    """Replace / Keep Both / Cancel, with a simple dialog."""
+def helper_checks():
+    """The root helper's own rules (which items it refuses), to say so
+    before asking for the password. None if it cannot be loaded."""
+    sys.dont_write_bytecode = True
+    try:
+        loader = importlib.machinery.SourceFileLoader("zeta_admin_copy", HELPER)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        return module
+    except Exception:  # noqa: BLE001 - only a courtesy: the helper checks again
+        return None
+
+
+# ------------------------------------------------------- dialogs
+def ask(heading, body, responses, default, build=None, look=None):
+    """One dialog. RESPONSES: [(id, label)], the first one closes it.
+    BUILD(Gtk, dialog) -> (widget, getter) adds content under the text.
+    Returns (response id, getter() or None)."""
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio
-    choice = {"r": None}
+    from gi.repository import Adw, Gio, Gtk
+    result = {"r": responses[0][0], "v": None}
     app = Adw.Application(application_id="org.zetarays.AdminPaste",
                           flags=Gio.ApplicationFlags.NON_UNIQUE)
 
     def activate(a):
-        listing = ", ".join(tr("“{name}”").format(name=n) for n in names[:4])
-        if len(names) > 4:
-            listing = tr("{names} and others").format(names=listing)
-        d = Adw.AlertDialog(
-            heading=tr("Already exists in {folder}").format(folder=dest),
-            body=ntr("{names} is already in this folder. What do you want to do?",
-                     "{names} are already in this folder. What do you want to do?",
-                     len(names)).format(names=listing))
-        d.add_response("cancel", tr("Cancel"))
-        d.add_response("keep-both", tr("Keep Both"))
-        d.add_response("replace", tr("Replace"))
-        d.set_response_appearance("replace", Adw.ResponseAppearance.DESTRUCTIVE)
-        d.set_default_response("keep-both")
-        d.set_close_response("cancel")
+        d = Adw.AlertDialog(heading=heading, body=body)
+        for rid, label in responses:
+            d.add_response(rid, label)
+        for rid, kind in (look or {}).items():
+            d.set_response_appearance(rid, Adw.ResponseAppearance.DESTRUCTIVE if kind == "destructive"
+                                      else Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response(default)
+        d.set_close_response(responses[0][0])
+        getter = None
+        if build:
+            child, getter = build(Gtk, d)
+            d.set_extra_child(child)
 
         def answer(_d, r):
-            choice["r"] = r
+            result["r"] = r
+            if getter:
+                result["v"] = getter()
             a.quit()
         d.connect("response", answer)
         a.hold()
         d.present(None)
     app.connect("activate", activate)
     app.run([])
-    return choice["r"] or "cancel"
+    return result["r"], result["v"]
 
 
+def item_list(Gtk, lines, limit=200):
+    """A scrolling list of paths (or other short lines)."""
+    from gi.repository import Pango
+    box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+    box.add_css_class("boxed-list")
+    for text in lines[:limit]:
+        label = Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE,
+                          margin_top=6, margin_bottom=6, margin_start=10, margin_end=10,
+                          tooltip_text=text)
+        box.append(label)
+    if len(lines) > limit:
+        n = len(lines) - limit
+        box.append(Gtk.Label(label=ntr("and {n} more item", "and {n} more items", n).format(n=n),
+                             xalign=0, margin_top=6, margin_bottom=6, margin_start=10))
+    sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+                            max_content_height=220)
+    sw.set_child(box)
+    return sw
+
+
+def heading_label(Gtk, text, error=False):
+    label = Gtk.Label(label=text, xalign=0, wrap=True)
+    label.add_css_class("heading")
+    if error:
+        label.add_css_class("error")
+    return label
+
+
+def note_label(Gtk, text):
+    label = Gtk.Label(label=text, xalign=0, wrap=True)
+    label.add_css_class("dim-label")
+    return label
+
+
+def vbox(Gtk):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+
+
+# ------------------------------------------------------- the root helper
+def run_helper(args, canceled=None, failed=None):
+    """pkexec /usr/libexec/zeta-admin-copy OPERATION --lang=LL ARGS...: the
+    result, or None (the user was already told why)."""
+    canceled = canceled or (tr("Canceled"), tr("Without the password, nothing was changed."))
+    failed = failed or tr("The operation failed")
+    try:
+        # the operation comes first: pkexec picks the polkit action from it;
+        # pkexec clears the environment, so the language is passed too
+        r = subprocess.run(["pkexec", HELPER, args[0], "--lang=" + language()] + args[1:],
+                           capture_output=True, text=True)
+    except OSError as e:
+        notify(failed, str(e), error=True)
+        return None
+    if r.returncode == 126 and not r.stdout.strip():
+        notify(*canceled)
+        return None
+    if r.returncode == 127 and not r.stdout.strip():
+        notify(tr("Could not ask for the password"),
+               (r.stderr or tr("pkexec did not respond")).strip()[:300], error=True)
+        return None
+    try:
+        outcome = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        notify(failed, (r.stderr or tr("unknown error")).strip()[:200], error=True)
+        return None
+    if outcome.get("error") and "errors" not in outcome:
+        notify(failed, str(outcome["error"])[:200], error=True)
+        return None
+    return outcome
+
+
+def names_of(items, limit=6):
+    return ", ".join(items[:limit]) + (" …" if len(items) > limit else "")
+
+
+# ------------------------------------------------------- paste
 def paste(dest):
     dest = os.path.realpath(dest)
     if not os.path.isdir(dest):
@@ -127,48 +250,411 @@ def paste(dest):
         notify(tr("The copied files no longer exist"), error=True)
         return 1
     duplicates = [os.path.basename(s.rstrip("/")) for s in sources
-             if os.path.lexists(os.path.join(dest, os.path.basename(s.rstrip("/"))))
-             and os.path.dirname(os.path.realpath(s)) != dest]
-    conflict = "keep-both"
-    if duplicates:
-        conflict = ask_conflict(dest, duplicates)
-        if conflict == "cancel":
-            return 1
-    try:
-        # pkexec clears the environment: the message language is passed separately
-        r = subprocess.run(["pkexec", HELPER, "--lang=" + language(),
-                            operation, conflict, dest, "--"] + sources,
-                           capture_output=True, text=True)
-    except OSError as e:
-        notify(tr("Copy failed"), str(e), error=True)
+                  if os.path.lexists(os.path.join(dest, os.path.basename(s.rstrip("/"))))
+                  and os.path.dirname(os.path.realpath(s)) != dest]
+    move = operation == "move"
+    n = len(sources)
+    body = (ntr("{n} item goes to {folder}.", "{n} items go to {folder}.", n).format(n=n, folder=dest)
+            + (" " + tr("The originals are removed after the copy.") if move else "")
+            + "\n" + tr("Then the system asks for the administrator password."))
+
+    def build(Gtk, _d):
+        box = vbox(Gtk)
+        box.append(item_list(Gtk, sources))
+        buttons = {}
+        if duplicates:
+            listing = ", ".join(tr("“{name}”").format(name=x) for x in duplicates[:4])
+            if len(duplicates) > 4:
+                listing = tr("{names} and others").format(names=listing)
+            box.append(heading_label(Gtk, tr("Already exists in {folder}").format(folder=dest)))
+            box.append(Gtk.Label(label=ntr("{names} is already in this folder. What do you want to do?",
+                                           "{names} are already in this folder. What do you want to do?",
+                                           len(duplicates)).format(names=listing), xalign=0, wrap=True))
+            first = None
+            for key, label in (("keep-both", tr("Keep Both")), ("replace", tr("Replace")), ("skip", tr("Skip"))):
+                b = Gtk.CheckButton(label=label)
+                if first:
+                    b.set_group(first)
+                else:
+                    first = b
+                    b.set_active(True)
+                buttons[key] = b
+                box.append(b)
+            box.append(note_label(Gtk, tr("The choice applies to all of them. A replaced item is removed "
+                                          "only after the copy has succeeded.")))
+
+        def chosen():
+            for key, b in buttons.items():
+                if b.get_active():
+                    return key
+            return "keep-both"
+        return box, chosen
+
+    r, conflict = ask(tr("Move as Administrator?") if move else tr("Copy as Administrator?"), body,
+                      [("cancel", tr("Cancel")), ("go", tr("Move") if move else tr("Copy"))],
+                      "go", build, {"go": "suggested"})
+    if r != "go":
         return 1
-    if r.returncode == 126 and not r.stdout.strip():
-        notify(tr("Copy canceled"), tr("Without the password, the files were not copied."))
-        return 1
-    if r.returncode == 127 and not r.stdout.strip():
-        notify(tr("Could not ask for the password"),
-               (r.stderr or tr("pkexec did not respond")).strip()[:300], error=True)
-        return 1
-    try:
-        outcome = json.loads(r.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        notify(tr("Copy failed"), (r.stderr or tr("unknown error")).strip()[:200], error=True)
+    outcome = run_helper([operation, conflict or "keep-both", dest, "--"] + sources,
+                         canceled=(tr("Copy canceled"), tr("Without the password, the files were not copied.")),
+                         failed=tr("Copy failed"))
+    if outcome is None:
         return 1
     done, errors = outcome.get("done", []), outcome.get("errors", [])
     if done:
-        if operation == "move":
+        if move:
             title = ntr("Moved to {folder}", "Moved to {folder}", len(done)).format(folder=dest)
         else:
             title = ntr("Copied to {folder}", "Copied to {folder}", len(done)).format(folder=dest)
-        notify(title, ", ".join(done[:6]) + (" …" if len(done) > 6 else ""))
+        notify(title, names_of(done))
     if errors:
         notify(tr("Some files were not copied"), "\n".join(errors[:5]), error=True)
-    if operation == "move" and done:
+    if move and done:
         # the clipboard points to files that no longer exist
         subprocess.run(["wl-copy", "--clear"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 0 if not errors else 1
 
 
+# ------------------------------------------------------- delete and restore
+def load_user_list(now=None):
+    """This user's recent deletions as administrator (the last 7 days)."""
+    limit = (now or time.time()) - TRASH_DAYS * 86400
+    try:
+        with open(USER_LIST, encoding="utf-8") as f:
+            entries = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(entries, list):
+        return []
+    good = []
+    for e in entries:
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("path"), str) \
+                and isinstance(e.get("time"), (int, float)) and e["time"] >= limit:
+            good.append(e)
+    return good
+
+
+def save_user_list(entries):
+    os.makedirs(os.path.dirname(USER_LIST), exist_ok=True)
+    tmp = USER_LIST + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, USER_LIST)
+
+
+def trash_device():
+    for p in ("/var/lib/zeta", "/var/lib", "/var"):
+        try:
+            return os.stat(p).st_dev
+        except OSError:
+            continue
+    return None
+
+
+def delete(paths):
+    paths = [p for p in (local_path(a) for a in paths) if os.path.lexists(p)]
+    if not paths:
+        notify(tr("Nothing to delete"), error=True)
+        return 1
+    checks = helper_checks()
+    refused, ok = [], []
+    for p in paths:
+        why = None
+        if checks:
+            try:
+                item = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+                why = checks.cannot_change(item, deleting=True)
+            except Exception:  # noqa: BLE001
+                why = None
+        if why:
+            refused.append(why.format(name=p))
+        else:
+            ok.append(p)
+    if not ok:
+        notify(tr("Not deleted"), "\n".join(refused[:5]), error=True)
+        return 1
+    dev = trash_device()
+    other, unknown = [], []
+    for p in ok:
+        try:
+            if dev is not None and os.lstat(p).st_dev != dev:
+                other.append(p)
+        except OSError:
+            unknown.append(p)
+    to_trash = [p for p in ok if p not in other and p not in unknown]
+    n = len(ok)
+
+    def build(Gtk, _d):
+        box = vbox(Gtk)
+        if to_trash:
+            box.append(item_list(Gtk, to_trash))
+        if other:
+            box.append(heading_label(Gtk, tr("On another disk: deleted for good, this cannot be undone"), error=True))
+            box.append(item_list(Gtk, other))
+        if unknown:
+            box.append(heading_label(Gtk, tr("Could not be checked: deleted for good if on another disk"),
+                                     error=True))
+            box.append(item_list(Gtk, unknown))
+        if refused:
+            box.append(heading_label(Gtk, tr("These stay where they are")))
+            box.append(item_list(Gtk, refused))
+        return box, None
+
+    body = tr("They go to the administrator trash: for 7 days you can put them back with right-click on a "
+              "folder › Restore Items Deleted as Administrator.") + "\n" + \
+        tr("Then the system asks for the administrator password.")
+    r, _ = ask(ntr("Delete {n} item as administrator?", "Delete {n} items as administrator?", n).format(n=n),
+               body, [("cancel", tr("Cancel")), ("delete", tr("Delete"))], "cancel", build,
+               {"delete": "destructive"})
+    if r != "delete":
+        return 1
+    mode = "trash-or-delete" if (other or unknown) else "trash"
+    outcome = run_helper(["delete", mode, "--"] + ok)
+    if outcome is None:
+        return 1
+    entries = load_user_list()
+    entries += [e for e in outcome.get("trash", []) if isinstance(e, dict)]
+    try:
+        save_user_list(entries)
+    except OSError:
+        pass
+    done, deleted, errors = outcome.get("done", []), outcome.get("deleted", []), outcome.get("errors", [])
+    if done:
+        notify(ntr("Moved to the administrator trash", "Moved to the administrator trash", len(done)),
+               names_of(done) + "\n" + tr("You can put them back for 7 days: right-click on a folder › "
+                                          "Restore Items Deleted as Administrator."))
+    if deleted:
+        notify(ntr("Deleted for good", "Deleted for good", len(deleted)), names_of(deleted))
+    if errors or refused:
+        notify(tr("Some items were not deleted"), "\n".join((refused + errors)[:5]), error=True)
+    return 0 if not errors else 1
+
+
+def restore():
+    entries = load_user_list()
+    if not entries:
+        notify(tr("Nothing to restore"),
+               tr("Only items you deleted as administrator in the last 7 days can be put back."))
+        return 1
+    entries.sort(key=lambda e: -e["time"])
+
+    def build(Gtk, d):
+        from gi.repository import Pango
+        box = vbox(Gtk)
+        listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        listbox.add_css_class("boxed-list")
+        checks = []
+
+        def changed(*_a):
+            d.set_response_enabled("restore", any(c.get_active() for c, _e in checks))
+        for e in entries:
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(e["time"]))
+            c = Gtk.CheckButton(margin_top=4, margin_bottom=4, margin_start=8, margin_end=8,
+                                active=len(entries) == 1, tooltip_text=e["path"])
+            label = Gtk.Label(label="%s (%s)" % (e["path"], when), xalign=0,
+                              ellipsize=Pango.EllipsizeMode.MIDDLE)
+            c.set_child(label)
+            c.connect("toggled", changed)
+            checks.append((c, e))
+            listbox.append(c)
+        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+                                max_content_height=260)
+        sw.set_child(listbox)
+        box.append(sw)
+        changed()
+        return box, lambda: [e for c, e in checks if c.get_active()]
+
+    r, chosen = ask(tr("Restore Items Deleted as Administrator"),
+                    tr("Choose what to put back where it was. Items stay in the administrator trash for 7 days.")
+                    + "\n" + tr("Then the system asks for the administrator password."),
+                    [("cancel", tr("Cancel")), ("restore", tr("Restore"))], "restore", build,
+                    {"restore": "suggested"})
+    if r != "restore" or not chosen:
+        return 1
+    outcome = run_helper(["restore", "--"] + [e["id"] for e in chosen])
+    if outcome is None:
+        return 1
+    finished = set(outcome.get("restored", [])) | set(outcome.get("gone", []))
+    try:
+        save_user_list([e for e in load_user_list() if e["id"] not in finished])
+    except OSError:
+        pass
+    done, errors = outcome.get("done", []), outcome.get("errors", [])
+    if done:
+        notify(ntr("Put back where it was", "Put back where they were", len(done)), names_of(done))
+    if errors:
+        notify(tr("Some items were not put back"), "\n".join(errors[:5]), error=True)
+    return 0 if not errors else 1
+
+
+# ------------------------------------------------------- new folder
+def mkdir(folder):
+    folder = os.path.realpath(folder)
+    if not os.path.isdir(folder):
+        notify(tr("Folder not found"), folder, error=True)
+        return 1
+
+    def build(Gtk, d):
+        box = vbox(Gtk)
+        entry = Gtk.Entry(text=tr("New Folder"), activates_default=True,
+                          placeholder_text=tr("Folder name"))
+        problem = note_label(Gtk, "")
+
+        def changed(*_a):
+            name = entry.get_text().strip()
+            why = ""
+            if not name:
+                why = ""
+            elif name in (".", "..") or "/" in name or len(name.encode()) > 255:
+                why = tr("This name cannot be used.")
+            elif os.path.lexists(os.path.join(folder, name)):
+                why = tr("Something with this name is already here.")
+            problem.set_text(why)
+            problem.set_visible(bool(why))
+            d.set_response_enabled("create", bool(name) and not why)
+        entry.connect("changed", changed)
+        box.append(entry)
+        box.append(problem)
+        changed()
+        entry.grab_focus()
+        return box, lambda: entry.get_text().strip()
+
+    r, name = ask(tr("New Folder as Administrator"),
+                  tr("In {folder}.").format(folder=folder) + "\n"
+                  + tr("Then the system asks for the administrator password."),
+                  [("cancel", tr("Cancel")), ("create", tr("Create"))], "create", build,
+                  {"create": "suggested"})
+    if r != "create" or not name:
+        return 1
+    outcome = run_helper(["mkdir", folder, name])
+    if outcome is None:
+        return 1
+    if outcome.get("done"):
+        notify(tr("Folder created"), outcome["done"][0])
+    if outcome.get("errors"):
+        notify(tr("The folder was not created"), "\n".join(outcome["errors"][:3]), error=True)
+        return 1
+    return 0
+
+
+# ------------------------------------------------------- permissions
+def symbolic(mode):
+    out = ""
+    for shift in (6, 3, 0):
+        bits = (mode >> shift) & 7
+        out += ("r" if bits & 4 else "-") + ("w" if bits & 2 else "-") + ("x" if bits & 1 else "-")
+    return "%s (%03o)" % (out, mode & 0o777)
+
+
+def owner_names(st):
+    import grp
+    import pwd
+    try:
+        user = pwd.getpwuid(st.st_uid).pw_name
+    except KeyError:
+        user = str(st.st_uid)
+    try:
+        group = grp.getgrgid(st.st_gid).gr_name
+    except KeyError:
+        group = str(st.st_gid)
+    return user, group
+
+
+def chmod(paths):
+    paths = [p for p in (local_path(a) for a in paths) if os.path.lexists(p)]
+    links = [p for p in paths if os.path.islink(p)]
+    paths = [p for p in paths if p not in links]
+    if not paths:
+        notify(tr("Permissions not changed"),
+               tr("Links have no permissions of their own: change the item they point to.") if links else "",
+               error=True)
+        return 1
+    try:
+        stats = [os.lstat(p) for p in paths]
+    except OSError as e:
+        notify(tr("Permissions not changed"), str(e), error=True)
+        return 1
+    old = stat.S_IMODE(stats[0].st_mode) & 0o777
+    start = old & ~stat.S_IWOTH
+    user, group = owner_names(stats[0])
+    any_dir = any(stat.S_ISDIR(s.st_mode) for s in stats)
+    special = any(stat.S_ISREG(s.st_mode) and s.st_mode & (stat.S_ISUID | stat.S_ISGID) for s in stats)
+    n = len(paths)
+
+    def build(Gtk, d):
+        box = vbox(Gtk)
+        grid = Gtk.Grid(column_spacing=18, row_spacing=6, halign=Gtk.Align.CENTER)
+        for col, text in enumerate((tr("Read"), tr("Write"), tr("Run")), start=1):
+            grid.attach(heading_label(Gtk, text), col, 0, 1, 1)
+        boxes = {}
+        rows = ((6, tr("Owner ({name})").format(name=user)), (3, tr("Group ({name})").format(name=group)),
+                (0, tr("Everyone else")))
+        now = Gtk.Label(label=tr("Now: {mode}").format(mode=symbolic(old)), xalign=0)
+        new = Gtk.Label(label="", xalign=0)
+        new.add_css_class("heading")
+
+        def value():
+            mode = 0
+            for (shift, bit), b in boxes.items():
+                if b.get_active():
+                    mode |= bit << shift
+            return mode
+
+        def changed(*_a):
+            mode = value()
+            new.set_text(tr("New: {mode}").format(mode=symbolic(mode)))
+            d.set_response_enabled("change", n > 1 or mode != old)
+        for row, (shift, text) in enumerate(rows, start=1):
+            grid.attach(Gtk.Label(label=text, xalign=0), 0, row, 1, 1)
+            for col, bit in enumerate((4, 2, 1), start=1):
+                b = Gtk.CheckButton(active=bool(start & (bit << shift)), halign=Gtk.Align.CENTER)
+                if shift == 0 and bit == 2:
+                    b.set_sensitive(False)
+                    b.set_tooltip_text(tr("Not allowed: anyone could change it"))
+                b.connect("toggled", changed)
+                boxes[(shift, bit)] = b
+                grid.attach(b, col, row, 1, 1)
+        box.append(grid)
+        box.append(now)
+        box.append(new)
+        if any_dir:
+            box.append(note_label(Gtk, tr("For a folder, Run means that it can be opened.")))
+        if special:
+            box.append(note_label(Gtk, tr("The special permissions of files (setuid, setgid) are removed.")))
+        if old & stat.S_IWOTH:
+            box.append(note_label(Gtk, tr("Write permission for everyone is removed.")))
+        if links:
+            box.append(note_label(Gtk, tr("Links have no permissions of their own: change the item they "
+                                          "point to.")))
+        changed()
+        return box, value
+
+    if n == 1:
+        heading = tr("Permissions of “{name}”").format(name=os.path.basename(paths[0]) or paths[0])
+        body = paths[0]
+    else:
+        heading = ntr("Permissions of {n} item", "Permissions of {n} items", n).format(n=n)
+        body = tr("The boxes start from the first item; the new permissions apply to all of them.")
+    body += "\n" + tr("Then the system asks for the administrator password.")
+    r, mode = ask(heading, body, [("cancel", tr("Cancel")), ("change", tr("Change"))], "change", build,
+                  {"change": "suggested"})
+    if r != "change" or mode is None:
+        return 1
+    outcome = run_helper(["chmod", "%03o" % mode, "--"] + paths)
+    if outcome is None:
+        return 1
+    modes = outcome.get("modes", [])
+    if modes:
+        notify(tr("Permissions changed"),
+               "\n".join("%s: %s → %s" % (os.path.basename(m["path"]), m["old"], m["new"]) for m in modes[:6]))
+    if outcome.get("errors"):
+        notify(tr("Permissions not changed"), "\n".join(outcome["errors"][:5]), error=True)
+        return 1
+    return 0
+
+
+# ------------------------------------------------------- open
 def open_at(dest):
     dest = os.path.realpath(dest)
     try:
@@ -180,14 +666,64 @@ def open_at(dest):
     return 0
 
 
+# ------------------------------------------------------- login: right-click actions
+def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):
+    """A home folder made by an earlier version gets the new administrator
+    actions of the file manager (delete, new folder, permissions, restore),
+    placed after "Open as Administrator". New users already have them
+    (/etc/skel). Done once (a stamp file): an action the user removed
+    afterwards is never put back."""
+    home = home or os.path.expanduser("~")
+    stamp = os.path.join(home, ".local/state/zeta/admin-actions-thunar")
+    if os.path.exists(stamp):
+        return 0
+    uca = os.path.join(home, ".config/Thunar/uca.xml")
+    try:
+        with open(os.path.join(skel, "uca.xml"), encoding="utf-8") as f:
+            fresh = f.read()
+        with open(uca, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        text = None                 # no custom actions file: Thunar's defaults, left alone
+    if text is not None and "<actions>" in text:
+        blocks = ""
+        for uid in NEW_ACTIONS:
+            if "<unique-id>%s</unique-id>" % uid in text:
+                continue
+            m = re.search(r"<action>(?:(?!</action>).)*<unique-id>%s</unique-id>.*?</action>\n" % re.escape(uid),
+                          fresh, re.S)
+            if m:
+                blocks += m.group(0)
+        if blocks:
+            anchor = re.search(r"<action>(?:(?!</action>).)*<unique-id>zeta-admin-open</unique-id>.*?</action>\n",
+                               text, re.S)
+            if anchor:
+                text = text[:anchor.end()] + blocks + text[anchor.end():]
+            elif "</actions>" in text:
+                text = text.replace("</actions>", blocks + "</actions>", 1)
+            tmp = uca + ".zeta-tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, uca)
+            print("zeta-admin-paste: administrator actions added to %s" % uca)
+    os.makedirs(os.path.dirname(stamp), exist_ok=True)
+    with open(stamp, "w") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S\n"))
+    return 0
+
+
 def main(argv):
-    if len(argv) != 2 or argv[0] not in ("paste", "open"):
-        print(USAGE)
-        return 2
-    folder = argv[1]
-    if folder.startswith("file://"):
-        folder = unquote(urlparse(folder).path)
-    return paste(folder) if argv[0] == "paste" else open_at(folder)
+    if argv == ["--setup-thunar"]:
+        return setup_thunar()
+    if len(argv) == 2 and argv[0] in ("paste", "open", "mkdir"):
+        folder = local_path(argv[1])
+        return {"paste": paste, "open": open_at, "mkdir": mkdir}[argv[0]](folder)
+    if len(argv) >= 2 and argv[0] in ("delete", "chmod"):
+        return (delete if argv[0] == "delete" else chmod)(argv[1:])
+    if argv == ["restore"]:
+        return restore()
+    print(USAGE)
+    return 2
 
 
 if __name__ == "__main__":

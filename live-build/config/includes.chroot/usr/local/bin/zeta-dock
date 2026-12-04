@@ -2,11 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """zeta-dock — generates and reloads the ZETA RAYS dock from ~/.config/zeta/dock.json.
 
-  zeta-dock apply     regenerate the bar from the saved dock and reload it
-  zeta-dock generate  regenerate only, without reloading the bar
-  zeta-dock reset     restore the default dock
-  zeta-dock menu N    right-click menu for dock icon N
-  zeta-dock remove N  remove icon N from the dock
+  zeta-dock apply         regenerate the bar from the saved dock and reload it
+  zeta-dock generate      regenerate only, without reloading the bar
+  zeta-dock reset         restore the default dock
+  zeta-dock menu N        right-click menu for dock icon N
+  zeta-dock remove N      remove icon N from the dock
+  zeta-dock left N        move icon N one place to the left
+  zeta-dock right N       move icon N one place to the right
+  zeta-dock pin APP       pin an app to the dock (id, name or window class)
 """
 import subprocess
 import sys
@@ -43,7 +46,9 @@ def _notify(text):
 def _app_of_entry(entry):
     """The installed app behind a dock icon (to know whether it is open)."""
     from intelligence.agent import state
-    for app_name in (entry.get("cmd", "").split()[0] if entry.get("cmd") else "", entry.get("name", "")):
+    app_id = entry.get("app") or ""
+    for app_name in (app_id[:-8] if app_id.endswith(".desktop") else app_id,
+                     entry.get("cmd", "").split()[0] if entry.get("cmd") else "", entry.get("name", "")):
         a = state.find_app(app_name) if app_name else None
         if a:
             return a
@@ -63,6 +68,33 @@ def remove(i):
     dock.apply(entries)
     _notify(tr("Removed from the dock: {name}. Add it back in Settings › Dock.").format(name=app_name))
     return 0
+
+
+def move(i, step):
+    """Move icon i one place left (-1) or right (+1); the bar is
+    regenerated once."""
+    entries = dock.move(dock.load_dock(), i, step)
+    if entries is None:
+        return 1
+    dock.save_dock(entries)
+    return 0 if dock.apply(entries) else 1
+
+
+def pin(key):
+    """Pin an app to the dock: by id or name, or by the class of one of its
+    windows (from a window menu)."""
+    from system import applications as reg
+    a = reg.find(key)
+    if a is None:
+        from intelligence.agent import state
+        found = state.find_app(key)
+        a = reg.find(found.id) if found else None
+    if a is None:
+        print(tr("zeta-app: no application “{name}”").format(name=key), file=sys.stderr)
+        return 1
+    ok, msg = reg.add_to_dock(a)
+    _notify(msg)
+    return 0 if ok else 1
 
 
 def menu(i):
@@ -103,12 +135,20 @@ def menu(i):
             open_at()
             _notify(tr("{name} settings are in its own menu.").format(name=app_name))
 
-    lines = [(tr("Open"), open_at)]
+    # a click on the icon already brings an open app to the front: here the
+    # command runs again, for a new window
+    lines = [(tr("New Window") if is_open else tr("Open"), open_at)]
     for text, command in entry.get("actions", []):          # the app's own entries
         lines.append((text, lambda c=command: _spawn(["sh", "-c", c])))
     if is_open:
         lines.append((tr("Close"), close_window))
-    lines += [None, (tr("Remove from Dock"), lambda: remove(i)), (tr("Options"), options),
+    lines.append(None)
+    # order and pinning right on the dock (the drag stays in Settings > Dock)
+    if i > 0:
+        lines.append((tr("Move Left"), lambda: move(i, -1)))
+    if i < len(entries) - 1:
+        lines.append((tr("Move Right"), lambda: move(i, 1)))
+    lines += [(tr("Remove from Dock"), lambda: remove(i)), (tr("Options"), options),
               (tr("App Settings"), app_settings)]
 
     class Menu(Gtk.ApplicationWindow):
@@ -184,13 +224,20 @@ def main(argv):
         return 0 if dock.apply(reload=False) else 1
     if cmd in ("menu", "remove") and len(argv) > 2 and argv[2].isdigit():
         return (menu if cmd == "menu" else remove)(int(argv[2]))
+    if cmd in ("left", "right") and len(argv) > 2 and argv[2].isdigit():
+        return move(int(argv[2]), -1 if cmd == "left" else 1)
+    if cmd == "pin" and len(argv) > 2:
+        return pin(" ".join(argv[2:]))
     print(tr("""zeta-dock — generates and reloads the ZETA RAYS dock from ~/.config/zeta/dock.json.
 
-  zeta-dock apply     regenerate the bar from the saved dock and reload it
-  zeta-dock generate  regenerate only, without reloading the bar
-  zeta-dock reset     restore the default dock
-  zeta-dock menu N    right-click menu for dock icon N
-  zeta-dock remove N  remove icon N from the dock"""))
+  zeta-dock apply         regenerate the bar from the saved dock and reload it
+  zeta-dock generate      regenerate only, without reloading the bar
+  zeta-dock reset         restore the default dock
+  zeta-dock menu N        right-click menu for dock icon N
+  zeta-dock remove N      remove icon N from the dock
+  zeta-dock left N        move icon N one place to the left
+  zeta-dock right N       move icon N one place to the right
+  zeta-dock pin APP       pin an app to the dock (id, name or window class)"""))
     return 1
 
 

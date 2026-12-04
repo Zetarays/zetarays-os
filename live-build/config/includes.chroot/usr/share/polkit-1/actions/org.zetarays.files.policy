@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- ZETA RAYS: file operations as administrator (zeta-admin-paste, right-click
+     in Files). One action per operation: pkexec picks it from the first
+     argument of /usr/libexec/zeta-admin-copy (exec.argv1), so the password
+     prompt says what is about to happen. The password is asked every time
+     (auth_admin, never kept). Calls without a known operation first (the
+     language first, as before 4.0) use org.zetarays.admin-copy. -->
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <action id="org.zetarays.files.copy">
+    <description>Copy files to a system folder</description>
+    <description xml:lang="it">Copiare file in una cartella di sistema</description>
+    <message>Enter your password to copy the files you chose to a system folder. They become owned by the system.</message>
+    <message xml:lang="it">Inserisci la password per copiare i file scelti in una cartella di sistema. Diventano di proprietà del sistema.</message>
+    <icon_name>system-file-manager</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">copy</annotate>
+  </action>
+  <action id="org.zetarays.files.move">
+    <description>Move files to a system folder</description>
+    <description xml:lang="it">Spostare file in una cartella di sistema</description>
+    <message>Enter your password to move the files you chose to a system folder. The originals are removed after the copy.</message>
+    <message xml:lang="it">Inserisci la password per spostare i file scelti in una cartella di sistema. Gli originali vengono rimossi dopo la copia.</message>
+    <icon_name>system-file-manager</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">move</annotate>
+  </action>
+  <action id="org.zetarays.files.delete">
+    <description>Delete files as administrator</description>
+    <description xml:lang="it">Eliminare file come amministratore</description>
+    <message>Enter your password to delete the items you chose. They stay in the administrator trash for 7 days; items on another disk are deleted for good, as you confirmed.</message>
+    <message xml:lang="it">Inserisci la password per eliminare gli elementi scelti. Restano nel cestino dell'amministratore per 7 giorni; quelli su un altro disco sono eliminati per sempre, come hai confermato.</message>
+    <icon_name>user-trash</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">delete</annotate>
+  </action>
+  <action id="org.zetarays.files.restore">
+    <description>Restore items deleted as administrator</description>
+    <description xml:lang="it">Ripristinare elementi eliminati come amministratore</description>
+    <message>Enter your password to put the items you chose back where they were.</message>
+    <message xml:lang="it">Inserisci la password per rimettere gli elementi scelti dove si trovavano.</message>
+    <icon_name>user-trash</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restore</annotate>
+  </action>
+  <action id="org.zetarays.files.mkdir">
+    <description>Create a folder as administrator</description>
+    <description xml:lang="it">Creare una cartella come amministratore</description>
+    <message>Enter your password to create a new folder in a system folder.</message>
+    <message xml:lang="it">Inserisci la password per creare una nuova cartella in una cartella di sistema.</message>
+    <icon_name>folder-new</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">mkdir</annotate>
+  </action>
+  <action id="org.zetarays.files.chmod">
+    <description>Change permissions as administrator</description>
+    <description xml:lang="it">Cambiare i permessi come amministratore</description>
+    <message>Enter your password to change who can read, change and run the items you chose.</message>
+    <message xml:lang="it">Inserisci la password per cambiare chi può leggere, modificare ed eseguire gli elementi scelti.</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-admin-copy</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">chmod</annotate>
+  </action>
+</policyconfig>

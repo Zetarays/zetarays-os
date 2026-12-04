@@ -1,0 +1,20 @@
+{
+ "prefixes": {
+  "kind": ["tipo", "estensione"],
+  "after": ["dopo", "dal"],
+  "before": ["prima", "fino"],
+  "size": ["dimensione", "peso"]
+ },
+ "kinds": {
+  "document": ["documento", "documenti", "testo", "testi"],
+  "image": ["immagine", "immagini", "foto", "figura"],
+  "video": ["filmato", "filmati", "film"],
+  "audio": ["musica", "suono", "suoni", "canzone", "canzoni"],
+  "archive": ["archivio", "archivi", "compresso", "compressi"],
+  "folder": ["cartella", "cartelle"]
+ },
+ "dates": {
+  "today": ["oggi"],
+  "yesterday": ["ieri"]
+ }
+}

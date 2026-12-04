@@ -35,12 +35,27 @@ jobs:
         run: |
           sudo mkdir -p /etc/nftables.d
           sudo nft -c -f live-build/config/includes.chroot/etc/nftables.conf
-      - name: Unit tests (window guard, window memory, ZETA WATCH rules)
+      - name: Unit tests (windows, Hyprland config, ZETA WATCH, upgrade data protection, 4.0 features)
         run: |
           set -e
           lua5.4 tools/tests/test-window-guard.lua
           lua5.4 tools/tests/test-window-memory.lua
           python3 tools/tests/test_watch_rules.py
+          python3 tools/tests/test_upgrade_guard.py
+          lua5.4 tools/tests/test-window-snap.lua
+          lua5.4 tools/tests/test-hyprland-config.lua live-build/config/includes.chroot/etc/skel/.config/hypr live-build/config/includes.chroot/usr/lib/zeta/hypr/window_guard.lua bars
+          lua5.4 tools/tests/test-hyprland-config.lua live-build/config/includes.chroot/etc/skel/.config/hypr live-build/config/includes.chroot/usr/lib/zeta/hypr/window_guard.lua nobars
+          python3 tools/tests/test_admin_files.py
+          python3 tools/tests/test_ai_tiers.py
+          python3 tools/tests/test_app_menu_prefs.py
+          python3 tools/tests/test_desktop_look.py
+          python3 tools/tests/test_display_scale.py
+          python3 tools/tests/test_dock.py
+          python3 tools/tests/test_filewatch.py
+          python3 tools/tests/test_notifications.py
+          python3 tools/tests/test_search_query.py
+          python3 tools/tests/test_search_index.py
+          python3 tools/tests/test_ocr.py
       - name: Translations complete
         run: python3 tools/i18n.py check
       - name: English-only source and documentation

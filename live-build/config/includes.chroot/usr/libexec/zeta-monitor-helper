@@ -58,13 +58,21 @@ def auth():
                "+", "_COMM=su", "+", "_COMM=polkitd", "+", "_COMM=hyprlock", "+", "_COMM=pkexec"], 15))
 
 
+def code(cmd, timeout):
+    """Exit code of a command; 1 (failed) when it did not end in time."""
+    try:
+        return subprocess.run(cmd, timeout=timeout).returncode
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
 def firewall_set(on):
     if on:
-        r = subprocess.run(["systemctl", "enable", "--now", "nftables"])
+        rc = code(["systemctl", "enable", "--now", "nftables"], 60)
     else:
-        r = subprocess.run(["systemctl", "disable", "--now", "nftables"])
-        subprocess.run(["nft", "flush", "ruleset"])
-    sys.exit(r.returncode)
+        rc = code(["systemctl", "disable", "--now", "nftables"], 60)
+        code(["nft", "flush", "ruleset"], 30)
+    sys.exit(rc)
 
 
 def failed_logs():
@@ -103,7 +111,7 @@ def restart_unit(unit):
 def reset_failed(unit):
     if active_state(unit) != "failed":
         sys.exit(3)
-    sys.exit(subprocess.run(["systemctl", "reset-failed", "--", unit]).returncode)
+    sys.exit(code(["systemctl", "reset-failed", "--", unit], 30))
 
 
 ACTIONS = {"firewall": firewall, "sockets": sockets, "auth": auth, "failed-logs": failed_logs,

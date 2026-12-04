@@ -97,6 +97,60 @@
 	<directories/>
 </action>
 <action>
+	<icon>edit-delete</icon>
+	<name>Delete as Administrator</name>
+	<name xml:lang="it">Elimina come amministratore</name>
+	<unique-id>zeta-admin-delete</unique-id>
+	<command>zeta-admin-paste delete %F</command>
+	<description>Moves the items to the administrator trash (they can be restored for 7 days), asking for your password</description>
+	<description xml:lang="it">Sposta gli elementi nel cestino dell'amministratore (si possono ripristinare per 7 giorni) chiedendo la password</description>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>folder-new</icon>
+	<name>New Folder as Administrator</name>
+	<name xml:lang="it">Nuova cartella come amministratore</name>
+	<unique-id>zeta-admin-mkdir</unique-id>
+	<command>zeta-admin-paste mkdir %f</command>
+	<description>Creates a folder inside a system folder (/opt, /usr/local…), asking for your password</description>
+	<description xml:lang="it">Crea una cartella dentro una cartella di sistema (/opt, /usr/local...) chiedendo la password</description>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>document-properties</icon>
+	<name>Permissions as Administrator…</name>
+	<name xml:lang="it">Permessi come amministratore...</name>
+	<unique-id>zeta-admin-chmod</unique-id>
+	<command>zeta-admin-paste chmod %F</command>
+	<description>Changes who can read, change and run the items, asking for your password</description>
+	<description xml:lang="it">Cambia chi può leggere, modificare ed eseguire gli elementi, chiedendo la password</description>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>edit-undo</icon>
+	<name>Restore Items Deleted as Administrator…</name>
+	<name xml:lang="it">Ripristina elementi eliminati come amministratore...</name>
+	<unique-id>zeta-admin-restore</unique-id>
+	<command>zeta-admin-paste restore</command>
+	<description>Puts back what you deleted as administrator in the last 7 days</description>
+	<description xml:lang="it">Rimette a posto quello che hai eliminato come amministratore negli ultimi 7 giorni</description>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+<action>
 	<icon>emblem-zeta-folder-red</icon>
 	<name>Red</name>
 	<name xml:lang="it">Rosso</name>

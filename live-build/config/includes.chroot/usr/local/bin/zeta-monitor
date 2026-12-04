@@ -6,7 +6,7 @@ Overview · Traffic · Map · Network · VPN and proxy · Firewall · Connection
 Users · Security · Processes · Services · System
 
 Local-first: the only external requests are IP geolocation lookups (public
-IP and connection destinations), explicit and can be disabled.
+IP and connection destinations), off until the user turns them on.
 Data is collected in a separate thread: the interface never freezes.
 Data that needs privileges (firewall rules, connections of all processes,
 login records) comes from /usr/libexec/zeta-monitor-helper (read-only, see
@@ -255,7 +255,7 @@ class Monitor(Adw.ApplicationWindow):
         self.col = Collectors()
         self.pages = {}             # key -> (collect, apply)
         self.section = "overview"
-        self.geo_enabled = True
+        self.geo_enabled = geo.enabled()   # off until the user turns it on
         self.me = None              # location of the public IP
         self.dest = []              # geolocated destinations
         self.ping_targets = {}
@@ -692,9 +692,9 @@ class Monitor(Adw.ApplicationWindow):
         box = Gtk.Box(spacing=12)
         p = panel(tr("Connection map"), expand=True)
         row = Gtk.Box(spacing=8)
-        row.append(Gtk.Label(label=tr("IP geolocation (external request to ipwho.is)"),
+        row.append(Gtk.Label(label=tr("IP geolocation: sends your public address and those of your connections to ipwho.is"),
                              xalign=0, hexpand=True, css_classes=["dim"]))
-        self.geo_switch = Gtk.Switch(active=True, valign=Gtk.Align.CENTER)
+        self.geo_switch = Gtk.Switch(active=self.geo_enabled, valign=Gtk.Align.CENTER)
         self.geo_switch.connect("state-set", self._on_geo_toggle)
         row.append(self.geo_switch)
         p.head.append(row)
@@ -787,6 +787,7 @@ class Monitor(Adw.ApplicationWindow):
 
     def _on_geo_toggle(self, _sw, state):
         self.geo_enabled = state
+        geo.set_enabled(state)
         self._geo_apply()
         self._dest_apply()
         if state and not self.me:

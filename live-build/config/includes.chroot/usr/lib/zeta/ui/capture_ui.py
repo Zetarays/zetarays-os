@@ -16,10 +16,10 @@ The captures themselves are made by the command line (system/capture.py),
 started from here after the toolbar has disappeared from the screen.
 popup.preload_layer_shell() must have run before this module is imported.
 """
+import functools
 import os
 import shutil
 import sys
-import threading
 import time
 
 import gi
@@ -30,6 +30,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 from i18n import tr, trc  # noqa: E402
 from system import capture, spawn  # noqa: E402
 from ui import popup  # noqa: E402
+from ui.page_tools import bg  # noqa: E402
 
 try:
     gi.require_version("Gtk4LayerShell", "1.0")
@@ -83,12 +84,8 @@ def _separator():
     return Gtk.Box(css_classes=["zs-sep"])
 
 
-def _bg(work, done=None):
-    def runner():
-        res = work()
-        if done:
-            GLib.idle_add(lambda: (done(res), False)[1])
-    threading.Thread(target=runner, daemon=True).start()
+# the shared helper; an error is printed and done is not called
+_bg = functools.partial(bg, pass_errors=False)
 
 
 def _gdk_monitor(connector):

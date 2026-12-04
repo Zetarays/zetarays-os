@@ -1,17 +1,34 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Pick the scale factor of the main screen for Hyprland.
+"""Pick the scale factor of each screen for Hyprland.
 
 Hyprland's "auto" scale gets it wrong when the EDID is missing or invalid
 (typical of virtual machines: a 1280x800 screen ends up at 2x and everything
 looks huge). Here the scale is derived from the real DPI read from the EDID;
 without a valid EDID, 1 is used. The result is always a scale that divides
 the resolution exactly, so Hyprland shows no warnings.
+
+  zeta-display-scale            scale of the main screen (the first one connected)
+  zeta-display-scale --all      one line per connected screen: CONNECTOR SCALE
+  zeta-display-scale --lua      the content of ~/.config/hypr/zeta_monitor.lua:
+                                { scale = main, outputs = { ["eDP-1"] = 1.5, ... } }
+  zeta-display-scale --refresh  a screen was plugged in (hyprland.lua runs this):
+                                rewrite zeta_monitor.lua and apply it, unless the
+                                scale was chosen by hand in Settings > Appearance
 """
 import glob
+import os
+import re
+import subprocess
+import sys
 
 CANDIDATES = [2.0, 1.6, 1.5, 1.25, 1.0]
 EDID_HEADER = b"\x00\xff\xff\xff\xff\xff\xff\x00"
+# Hyprland's connector names: eDP-1, DP-2, HDMI-A-1, Virtual-1, DSI-1...
+NAME_RE = re.compile(r"^[A-Za-z0-9-]+$")
+HYPRCFG = os.path.expanduser("~/.config/hypr")
+SCALE_FILE = os.path.expanduser("~/.config/zeta/scale")
+DRM = "/sys/class/drm"
 
 
 def exact(w, h, s):
@@ -37,17 +54,89 @@ def scale_for(connector):
     return next(s for s in CANDIDATES if s <= want and exact(w, h, s))
 
 
-def main():
-    for connector in sorted(glob.glob("/sys/class/drm/card*-*")):
+def connector_name(path):
+    """/sys/class/drm/card0-eDP-1 -> eDP-1 (the name Hyprland uses)."""
+    return re.sub(r"^card\d+-", "", os.path.basename(path))
+
+
+def all_scales():
+    """[(connector, scale)] of the connected screens, in the order of sysfs."""
+    out, seen = [], set()
+    for connector in sorted(glob.glob(os.path.join(DRM, "card*-*"))):
+        try:
+            s = scale_for(connector)
+        except (OSError, ValueError):
+            continue
+        name = connector_name(connector)
+        if s is None or name in seen:
+            continue
+        seen.add(name)
+        out.append((name, s))
+    return out
+
+
+def lua_text(scales):
+    """zeta_monitor.lua: the main screen's scale and one per screen."""
+    main = scales[0][1] if scales else 1.0
+    outputs = ", ".join('["%s"] = %g' % (n, s) for n, s in scales if NAME_RE.match(n))
+    return "return { scale = %g, outputs = { %s } }\n" % (main, outputs)
+
+
+def chosen_by_hand():
+    """True when Settings > Appearance has a fixed scale (not "auto")."""
+    try:
+        with open(SCALE_FILE) as f:
+            v = f.read().strip()
+    except OSError:
+        return False
+    if not re.fullmatch(r"[0-9.]+", v):
+        return False
+    try:
+        return float(v) > 0
+    except ValueError:
+        return False
+
+
+def refresh():
+    if chosen_by_hand():
+        return 0
+    text = lua_text(all_scales())
+    os.makedirs(HYPRCFG, exist_ok=True)
+    path = os.path.join(HYPRCFG, "zeta_monitor.lua")
+    # replaced in one step: Hyprland never reads half a file
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    try:
+        subprocess.run(["hyprctl", "eval", "if zeta_apply_scale then zeta_apply_scale() end"],
+                       capture_output=True, timeout=8)
+    except (OSError, subprocess.SubprocessError):
+        return 1
+    return 0
+
+
+def main(argv):
+    if "--all" in argv:
+        for name, s in all_scales():
+            print(f"{name} {s:g}")
+        return 0
+    if "--lua" in argv:
+        sys.stdout.write(lua_text(all_scales()))
+        return 0
+    if "--refresh" in argv:
+        return refresh()
+    for connector in sorted(glob.glob(os.path.join(DRM, "card*-*"))):
         try:
             s = scale_for(connector)
         except (OSError, ValueError):
             continue
         if s is not None:
             print(f"{s:g}")
-            return
+            return 0
     print("1")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

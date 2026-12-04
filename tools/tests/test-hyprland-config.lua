@@ -32,13 +32,29 @@ local function redirect(p)
 end
 io.open = function(p, m) return real_open(redirect(p), m) end
 dofile = function(p) return real_dofile(redirect(p)) end
+-- a fake home with a Settings › Windows & Multitasking file: with title bars
+-- one written by 4.0 (focus = "pointer", a real choice that must be kept),
+-- without them one written before 4.0 (no "focus" key: its follow_mouse 1 was
+-- only the old default and must give way to the new one, 2)
+local FAKE_HOME = os.tmpname()
+os.remove(FAKE_HOME)
+os.execute("mkdir -p " .. FAKE_HOME .. "/.config/hypr")
+do
+    local f = real_open(FAKE_HOME .. "/.config/hypr/zeta_windows.lua", "w")
+    if WITH_BARS then
+        f:write('return {\n    memory = true,\n    focus = "pointer",\n    config = { input = { follow_mouse = 1 } },\n}\n')
+    else
+        f:write('return {\n    memory = true,\n    config = { input = { follow_mouse = 1 } },\n}\n')
+    end
+    f:close()
+end
 local real_getenv = os.getenv
 os.getenv = function(k)
     if k == "XDG_RUNTIME_DIR" then return RUNTIME end
-    if k == "HOME" then return "/nonexistent-home" end
+    if k == "HOME" then return FAKE_HOME end
     return real_getenv(k)
 end
-package.path = CONFIG_DIR .. "/?.lua;" .. package.path
+package.path = FAKE_HOME .. "/.config/hypr/?.lua;" .. CONFIG_DIR .. "/?.lua;" .. package.path
 
 -------------------------------------------------------------------- fake world
 local monitors = {
@@ -60,6 +76,9 @@ local function add_window(t)
 end
 
 local handlers, timers, binds, notes, dispatched = {}, {}, {}, {}, {}
+local rules, monitor_rules, commands = {}, {}, {}
+-- workspace 1 lives on this monitor (nil: workspace 1 does not exist)
+local ws1_monitor = monitors[1]
 
 local function descriptor(name)
     return function(args) return { dsp = name, args = args or {} } end
@@ -73,21 +92,33 @@ local dsp = setmetatable({}, { __index = function(t, k)
 end })
 
 local plugin = {}
+local follow_mouse      -- last input.follow_mouse passed to hl.config
 hl = {
     dsp = dsp,
     plugin = setmetatable({ load = function() end }, { __index = function(_, k)
         if k == "hyprbars" and WITH_BARS then return plugin.bars end
         return nil end }),
     notification = { create = function(n) notes[#notes + 1] = n.text end },
-    config = function() end, monitor = function() end, env = function() end,
+    config = function(c)
+        if type(c) == "table" and type(c.input) == "table" and c.input.follow_mouse ~= nil then
+            follow_mouse = c.input.follow_mouse
+        end
+    end,
+    env = function() end,
+    monitor = function(r) monitor_rules[#monitor_rules + 1] = r end,
     curve = function() end, animation = function() end, gesture = function() end,
-    layer_rule = function() end, window_rule = function() end, workspace_rule = function() end,
-    exec_cmd = function() end, define_submap = function(_, fn) fn() end,
+    layer_rule = function() end, workspace_rule = function() end,
+    window_rule = function(r) rules[r.name or ("#" .. (#rules + 1))] = r end,
+    exec_cmd = function(c) commands[#commands + 1] = c end, define_submap = function(_, fn) fn() end,
     bind = function(keys, fn, opts) binds[#binds + 1] = { keys = keys, fn = fn, opts = opts or {} } end,
     on = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
     timer = function(fn, o) timers[#timers + 1] = { fn = fn, repeating = o.type == "repeat", timeout = o.timeout } end,
     get_windows = function() return wins end,
     get_monitors = function() return monitors end,
+    get_workspace = function(id)
+        if id == 1 and ws1_monitor then return { id = 1, name = "1", monitor = ws1_monitor } end
+        return nil
+    end,
     get_layers = function(q)
         local out = {}
         for _, l in ipairs(layers) do if not q or not q.monitor or q.monitor.id == l.monitor then out[#out + 1] = l end end
@@ -129,6 +160,8 @@ end
 local ok, err = pcall(real_dofile, CONFIG_DIR .. "/hyprland.lua")
 check("hyprland.lua runs", ok, tostring(err))
 if not ok then print(string.format("hyprland config: %d passed, %d failed", passed, failed)); os.exit(1) end
+check("focus: Settings file of 4.0 kept, of 3.5 replaced by click-to-focus",
+      follow_mouse == (WITH_BARS and 1 or 2), tostring(follow_mouse))
 
 check("guard ready", zeta_window_guard_ready == true)
 check("no error notification", #notes == 0, table.concat(notes, " | "))
@@ -147,6 +180,53 @@ for _, b in ipairs(binds) do
 end
 for _, name in ipairs(want) do check("bind " .. name, have[name] ~= nil) end
 
+-------------------------------------------------------------------- rules
+-- every window floats; nothing limits how large the user can make it
+local fa = rules["zeta-float-all"]
+check("float-all rule", fa ~= nil and fa.float == true)
+check("float-all: no max_size (the user can resize freely)", fa ~= nil and fa.max_size == nil)
+for name, r in pairs(rules) do
+    check("rule " .. name .. ": no max_size", r.max_size == nil)
+end
+
+-------------------------------------------------------------------- scale per monitor
+-- the default zeta_monitor.lua ({ scale = 1 }): one general rule, nothing else
+check("scale: one general rule", #monitor_rules == 1 and monitor_rules[1].output == ""
+      and monitor_rules[1].scale == 1, tostring(#monitor_rules))
+local function rule_for(name)
+    local found
+    for _, r in ipairs(monitor_rules) do if r.output == name then found = r end end
+    return found
+end
+-- a laptop (1.5) with an external monitor (1): the external one is the
+-- main screen, the laptop gets a rule of its own; equal values get none
+monitor_rules = {}
+check("zeta_apply_scale", zeta_apply_scale({ scale = 1, outputs = { ["Virtual-1"] = 1, ["eDP-1"] = 1.5 } }))
+check("scale: general rule again", monitor_rules[1] and monitor_rules[1].output == "" and monitor_rules[1].scale == 1)
+check("scale: laptop screen gets its own", rule_for("eDP-1") and rule_for("eDP-1").scale == 1.5)
+check("scale: same as general, no rule", rule_for("Virtual-1") == nil)
+-- odd names never reach Hyprland
+monitor_rules = {}
+zeta_apply_scale({ scale = 1, outputs = { ["eDP-1"] = 1.5, ['x" })'] = 2 } })
+check("scale: odd name skipped", #monitor_rules == 2, tostring(#monitor_rules))
+-- a screen plugged in later: its scale is computed once, by name
+commands = {}
+fire("monitor.added", { id = 5, name = "DP-3" })
+fire("monitor.added", { id = 5, name = "DP-3" })
+fire("monitor.added", { id = 6, name = "eDP-1" })
+check("scale: refresh asked once for a new screen", #commands == 1 and commands[1] == "zeta-display-scale --refresh",
+      table.concat(commands, " | "))
+-- scale chosen by hand: every screen, the laptop's own rule undone
+monitor_rules = {}
+zeta_apply_scale({ scale = 1.25 })
+check("scale by hand: general rule", monitor_rules[1] and monitor_rules[1].scale == 1.25)
+check("scale by hand: own rule undone", rule_for("eDP-1") and rule_for("eDP-1").scale == 1.25)
+commands = {}
+fire("monitor.added", { id = 7, name = "DP-4" })
+check("scale by hand: nothing computed for a new screen", #commands == 0)
+-- no file to read (the fake home has none): nothing happens, no error
+check("zeta_apply_scale without a file", zeta_apply_scale() == false)
+
 -------------------------------------------------------------------- the guard at work
 -- the selftest's window: off screen and huge
 local w1 = add_window { address = "0x1", x = -400, y = -300, w = 2600, h = 1800 }
@@ -161,6 +241,34 @@ fire("window.open", w2)
 run_oneshots()
 check("window.open: dialog inside", w2.at.x == 1520 and w2.at.y == 708, w2.at.x .. "," .. w2.at.y)
 
+-- window.open: a window too large opens at 92% x 84% of the screen,
+-- centered in the usable area (title bar below the top edge)
+local big = add_window { address = "0xb1", x = 0, y = 0, w = 1910, h = 1070, class = "bigapp" }
+fire("window.open", big)
+run_oneshots()
+check("window.open: large window opens at 92% x 84%", big.size.x == 1766 and big.size.y == 907,
+      big.size.x .. "x" .. big.size.y)
+local top = BAR + math.floor((1008 - BAR - 907) / 2)
+check("window.open: large window centered", big.at.x == 77 and big.at.y == top, big.at.x .. "," .. big.at.y)
+-- afterwards the user may make it as large as the usable area: left alone
+big.at, big.size = { x = 0, y = BAR }, { x = 1920, y = 1008 - BAR }
+tick(); tick()
+check("user resize to the whole area kept", big.size.x == 1920 and big.size.y == 1008 - BAR,
+      big.size.x .. "x" .. big.size.y)
+big.mapped = false
+-- a dialog of a system program is capped too (the zeta- apps are never enlarged)
+local dlg = add_window { address = "0xb2", x = 0, y = 0, w = 1900, h = 1060, class = "zeta-settings" }
+fire("window.open", dlg)
+run_oneshots()
+check("window.open: system window capped", dlg.size.x == 1766 and dlg.size.y == 907, dlg.size.x .. "x" .. dlg.size.y)
+dlg.mapped = false
+-- untitled X11 windows (menus) place and size themselves
+local xmenu = add_window { address = "0xb3", x = 0, y = 0, w = 1900, h = 1060, xwayland = true, title = "", class = "" }
+fire("window.open", xmenu)
+run_oneshots()
+check("window.open: untitled X11 window not capped", xmenu.size.x == 1900, xmenu.size.x .. "x" .. xmenu.size.y)
+xmenu.mapped = false
+
 -- untitled X11 menu: never touched
 local menu = add_window { address = "0x3", x = -50, y = 900, w = 150, h = 400, xwayland = true, title = "" }
 tick(); tick()
@@ -172,6 +280,27 @@ w4.monitor = nil
 fire("monitor.removed", {})
 run_oneshots()
 check("monitor removed: window back", w4.at.x == 1120, w4.at.x .. "," .. w4.at.y)
+
+-- two monitors left, the focused one is not the primary (workspace 1 is on
+-- monitor 1): a window from the unplugged one comes back on monitor 1
+monitors[1].focused = false
+monitors[2] = { id = 2, name = "DP-2", focused = true, x = 1920, y = 0, width = 1920, height = 1080,
+                scale = 1, transform = 0, is_mirror = false }
+local w4b = add_window { address = "0x4b", x = 6000, y = 300, w = 800, h = 600 }
+w4b.monitor = nil
+fire("monitor.removed", {})
+run_oneshots()
+check("monitor removed: back on the primary display", w4b.at.x == 1120, w4b.at.x .. "," .. w4b.at.y)
+-- workspace 1 now on monitor 2: that is the primary one
+ws1_monitor = monitors[2]
+w4b.at = { x = 6000, y = 300 }
+fire("monitor.removed", {})
+run_oneshots()
+check("monitor removed: primary follows workspace 1", w4b.at.x == 3040, w4b.at.x .. "," .. w4b.at.y)
+w4b.mapped = false
+ws1_monitor = monitors[1]
+monitors[1].focused = true
+monitors[2] = nil
 
 -- scale change to 2: logical 960x540, bar moves to y=468
 monitors[1].scale = 2
@@ -241,6 +370,6 @@ snap_binds["left"].fn()       -- no active window in this fake world: nothing, n
 -- errors inside the guard are caught and shown as a notification
 check("no runtime errors", #notes == 0, table.concat(notes, " | "))
 
-os.execute("rm -rf " .. RUNTIME)
+os.execute("rm -rf " .. RUNTIME .. " " .. FAKE_HOME)
 print(string.format("hyprland config (%s): %d passed, %d failed", WITH_BARS and "title bars" or "no title bars", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -96,6 +96,8 @@ TOOLKIT = {
         ("lynis", "Lynis", tr("System security audit"), CLI, "lynis", "lynis audit system"),
         ("rkhunter", "rkhunter", tr("Rootkit detection"), CLI, "rkhunter", "rkhunter --check"),
         ("clamscan", "ClamAV", tr("Command-line antivirus"), CLI, "clamav", "clamscan --version"),
+        ("firejail", "Firejail", tr("Runs a program in a sandbox"), CLI, "firejail", "firejail --help"),
+        ("aide", "AIDE", tr("File integrity checker"), CLI, "aide", "aide --version"),
     ],
 }
 

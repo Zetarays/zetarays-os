@@ -65,12 +65,20 @@ def out(code, **data):
 
 def journal(text):
     who = os.environ.get("PKEXEC_UID", str(os.getuid()))
-    subprocess.run(["logger", "-t", "zeta-root-login", "-p", "authpriv.notice",
-                    "%s (requested by uid %s)" % (text, who)], check=False)
+    try:
+        subprocess.run(["logger", "-t", "zeta-root-login", "-p", "authpriv.notice",
+                        "%s (requested by uid %s)" % (text, who)], check=False, timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
-def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, env=C, **kw)
+def run(cmd, timeout=60, **kw):
+    """Quick account commands (dpkg-divert, passwd, chpasswd, usermod): one
+    that does not end in time counts as failed (exit code 124)."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, env=C, timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", "%s: timed out" % cmd[0])
 
 
 def pam_open():

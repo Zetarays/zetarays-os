@@ -22,30 +22,42 @@ try:
     from gi.repository import Gtk4LayerShell as LayerShell
 except (ValueError, ImportError):
     LayerShell = None
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
 
-CATEGORIES = [
-    (tr("All"), None),
-    (tr("System"), {"System", "Settings", "Monitor", "PackageManager", "TerminalEmulator", "FileManager"}),
-    (tr("Internet"), {"Network", "WebBrowser", "Email", "Chat"}),
-    (tr("Office"), {"Office", "TextEditor", "Viewer", "Calculator", "Utility", "Archiving", "Development"}),
-    (tr("Multimedia"), {"AudioVideo", "Audio", "Video", "Graphics", "Player", "Photography"}),
-]
-
 # The apps come from the single registry (system/applications): the same
 # names, icons and rules (service entries, apps removed from the menu) as the
-# Dock, search and the Desktop.
+# Dock, search and the Desktop. Favorites, the user's order and the category
+# sets live in system/app_menu_prefs (~/.config/zeta/app-menu.json).
 from system import applications as reg  # noqa: E402
+from system import app_menu_prefs as prefs_mod  # noqa: E402
 from ui import app_menu, popup  # noqa: E402
+
+# chips, in this order; "favorites" only when there are favorites, a category
+# only when at least one app is in it
+CATEGORIES = [
+    ("favorites", tr("Favorites")),
+    ("all", tr("All")),
+    ("system", tr("System")),
+    ("internet", tr("Internet")),
+    ("office", tr("Office")),
+    ("development", tr("Development")),
+    ("multimedia", tr("Multimedia")),
+    ("games", tr("Games")),
+    ("education", tr("Education & Science")),
+    ("other", tr("Other")),
+]
+
+TILE_STEP = 136          # one column: tile width + column spacing
+TILE_SPACING = 16
 
 CSS = """
 window.zeta-launcher { background: @scrim_strong; }
 .zeta-launcher * { font-family: "Roboto", sans-serif; color: @ink; }
 .zeta-search {
-  min-height: 46px; min-width: 520px; padding: 0 16px; font-size: 14px;
+  min-height: 46px; padding: 0 16px; font-size: 14px;
   border-radius: 16px; background: @hover;
   border: 1px solid @accent_line; box-shadow: 0 0 0 4px @accent_soft; outline: none;
 }
@@ -67,6 +79,8 @@ window.zeta-launcher { background: @scrim_strong; }
 flowboxchild, flowboxchild:selected { background: none; padding: 0; outline: none; }
 .zeta-app-icon { -gtk-icon-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 .zeta-app-label { font-size: 12px; color: @ink; }
+/* an app dragged over another: it will be placed before this one */
+.zeta-app.drop-before { box-shadow: inset 3px 0 0 @accent; background: @accent_soft; }
 .zeta-empty { color: @ink_dim; font-size: 14px; }
 scrolledwindow, viewport { background: none; }
 """
@@ -94,7 +108,11 @@ class Launcher(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Launcher", decorated=False)
         self.add_css_class("zeta-launcher")
-        self.category = None
+        self.category = "all"
+        self.prefs = prefs_mod.load()
+        self._ranks = prefs_mod.rank(self.prefs)
+        self._columns = 0
+        self._width = 0
 
         if LayerShell and LayerShell.is_supported():
             LayerShell.init_for_window(self)
@@ -112,29 +130,34 @@ class Launcher(Gtk.ApplicationWindow):
         # Search
         self.search = Gtk.SearchEntry(placeholder_text=tr("Search apps"), halign=Gtk.Align.CENTER)
         self.search.add_css_class("zeta-search")
+        self.search.set_size_request(520, -1)
         self.search.connect("search-changed", lambda *_: self.refilter())
         self.search.connect("activate", lambda *_: self.launch_first())
         self.search.connect("stop-search", lambda *_: self.hide_away())
         root.append(self.search)
 
-        # Categories
-        chips = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        # Categories: they wrap on a second line on a narrow screen
+        chips = Gtk.FlowBox(column_spacing=8, row_spacing=8, homogeneous=False,
+                            min_children_per_line=1, max_children_per_line=len(CATEGORIES),
+                            selection_mode=Gtk.SelectionMode.NONE,
+                            halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
+        self.chips = chips
         self.chip_buttons = []
-        for name, cats in CATEGORIES:
+        for key, name in CATEGORIES:
             b = Gtk.Button(label=name)
             b.add_css_class("zeta-chip")
-            b.cats = cats
+            b.cats = key
             b.connect("clicked", self.on_chip)
             chips.append(b)
             self.chip_buttons.append(b)
-        self.chip_buttons[0].add_css_class("active")
+        self._select_chip("all")
         root.append(chips)
 
-        # App grid
+        # App grid: as many columns as fit (see _on_width)
         self.flow = Gtk.FlowBox(max_children_per_line=6, min_children_per_line=6, homogeneous=True,
-                                column_spacing=16, row_spacing=20, selection_mode=Gtk.SelectionMode.NONE,
+                                column_spacing=TILE_SPACING, row_spacing=20,
+                                selection_mode=Gtk.SelectionMode.NONE,
                                 halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
-        self.flow.set_size_request(820, -1)
         self.flow.set_filter_func(self.filter_app)
         self.flow.set_sort_func(self._sort_order)
         self._fill()
@@ -156,7 +179,10 @@ class Launcher(Gtk.ApplicationWindow):
         # whole rows only: the last visible row came out cut in half (icons
         # without names) when the screen height was not an exact multiple of
         # the row height; the remaining rows are reached by scrolling
-        self.connect("map", lambda *_: GLib.idle_add(self._whole_rows))
+        self.connect("map", lambda *_: GLib.idle_add(self._on_width))
+        # the size of the screen (resolution, scale, another monitor): the
+        # number of columns follows it
+        self.connect("realize", self._follow_size)
 
         self.empty = Gtk.Label(label=tr("No apps found"), visible=False)
         self.empty.add_css_class("zeta-empty")
@@ -195,8 +221,64 @@ class Launcher(Gtk.ApplicationWindow):
             self.flow.remove(child)
             child = nxt
         reg.gtk_icons()
+        used = set()
         for app in reg.menu():
-            self.flow.append(self.make_tile(app))
+            tile = self.make_tile(app)
+            used |= tile.groups
+            self.flow.append(tile)
+        self._used_groups = used
+        self._update_chips()
+
+    def _chip_shown(self, key):
+        if key == "favorites":
+            ids = {c.app.id for c in self._tiles()}
+            return any(f in ids for f in self.prefs["favorites"])
+        return key == "all" or key in getattr(self, "_used_groups", set())
+
+    def _update_chips(self):
+        """Favorites only with favorites, a category only when it has apps."""
+        for b in self.chip_buttons:
+            b.get_parent().set_visible(self._chip_shown(b.cats))
+        if not self._chip_shown(self.category):
+            self._select_chip("all")
+
+    def _select_chip(self, key):
+        for b in self.chip_buttons:
+            if b.cats == key:
+                b.add_css_class("active")
+            else:
+                b.remove_css_class("active")
+        self.category = key
+
+    def _tiles(self):
+        child = self.flow.get_first_child()
+        while child:
+            if hasattr(child, "app"):
+                yield child
+            child = child.get_next_sibling()
+
+    # ---------------------------------------- size: columns and search width
+    def _follow_size(self, *_a):
+        surface = self.get_surface()
+        if surface is not None:
+            surface.connect("layout", lambda *_: GLib.idle_add(self._on_width))
+
+    def _on_width(self):
+        """columns = clamp(width / 136, 3, 8); the search field at most 520 px
+        and never wider than the screen. Also called when it appears."""
+        width = self.get_width()
+        if width > 0 and width != self._width:
+            self._width = width
+            cols = max(3, min(8, width // TILE_STEP))
+            if cols != self._columns:
+                self._columns = cols
+                self.flow.set_min_children_per_line(cols)
+                self.flow.set_max_children_per_line(cols)
+                self.flow.set_size_request(cols * TILE_STEP - TILE_SPACING, -1)
+            self.search.set_size_request(max(200, min(520, width - 64)), -1)
+        # the rows of chips and the tiles may have changed height
+        GLib.idle_add(self._whole_rows)
+        return False
 
     def _changed(self):
         self._needs_rebuild = True
@@ -238,15 +320,18 @@ class Launcher(Gtk.ApplicationWindow):
         return False
 
     def prepare(self):
-        """Every time it appears: empty search, all apps, scrolled to the top."""
+        """Every time it appears: empty search, favorites (or all apps when
+        there are none), scrolled to the top."""
+        # one small JSON read: favorites and order may have been changed by
+        # hand, or the file removed
+        self.prefs = prefs_mod.load()
+        self._ranks = prefs_mod.rank(self.prefs)
         if self._needs_rebuild:
             self._needs_rebuild = False
             self._fill()
         self.search.set_text("")
-        for b in self.chip_buttons:
-            b.remove_css_class("active")
-        self.chip_buttons[0].add_css_class("active")
-        self.category = self.chip_buttons[0].cats
+        self._update_chips()
+        self._select_chip("favorites" if self._chip_shown("favorites") else "all")
         self.refilter()
         self.scroller.get_vadjustment().set_value(0)
         self.search.grab_focus()
@@ -261,14 +346,15 @@ class Launcher(Gtk.ApplicationWindow):
                           adj.get_upper() - adj.get_page_size()))
 
     def _whole_rows(self):
-        first = self.flow.get_child_at_index(0)
+        # any tile on screen (Favorites may filter out the first one)
+        first = next((c for c in self._tiles() if c.get_child_visible() and c.get_height() > 0), None)
         h = self.get_height()
         if first is None or first.get_height() <= 0 or h <= 0:
             return False
         spacing = self.flow.get_row_spacing()
         row_step = first.get_height() + spacing
         above = (self._root.get_margin_top() + self._root.get_margin_bottom()
-                 + self.search.get_height() + self.chip_buttons[0].get_parent().get_height()
+                 + self.search.get_height() + self.chips.get_height()
                  + 2 * self._root.get_spacing())
         lines = max(1, (h - above + spacing) // row_step)
         height = lines * row_step - spacing
@@ -306,16 +392,87 @@ class Launcher(Gtk.ApplicationWindow):
         button.add_controller(right_click)
 
         child = Gtk.FlowBoxChild(child=button)
+        # drag-and-drop: a tile dropped on another goes before it (only in
+        # All, without a search: elsewhere the order shown is not the user's)
+        drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+        drag.connect("prepare", self._drag_prepare, child)
+        drag.connect("drag-begin", self._drag_begin, icon)
+        button.add_controller(drag)
+        drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        drop.connect("enter", self._drop_enter, button)
+        drop.connect("leave", lambda *_a, b=button: b.remove_css_class("drop-before"))
+        drop.connect("drop", self._drop, child)
+        child.add_controller(drop)
         child.app = app
         child.sort_key = GLib.utf8_collate_key(app.name.casefold(), -1)
         child.folded_name = app.name.casefold()
-        child.cats = set(app.categories)
+        child.groups = prefs_mod.groups_of(app.categories)
         child.haystack = " ".join([app.name, app.id, os.path.basename(app.executable),
                                    app.description] + app.keywords).casefold()
         return child
 
     def _open_menu(self, widget, x, y, app):
-        self.menu.open_at(widget, x, y, app_menu.app_entries(app, self.launch, self._after_menu))
+        if prefs_mod.is_favorite(self.prefs, app.id):
+            extra = [(tr("Remove from Favorites"), lambda: self._set_favorite(app, False))]
+        else:
+            extra = [(tr("Add to Favorites"), lambda: self._set_favorite(app, True))]
+        if prefs_mod.has_custom_order(self.prefs):
+            extra.append((tr("Reset order"), self._reset_order))
+        self.menu.open_at(widget, x, y, app_menu.app_entries(app, self.launch, self._after_menu,
+                                                             extra=extra))
+
+    # ---------------------------------------- favorites and order
+    def _store(self, prefs):
+        """Saved at once; in memory anyway if the disk refuses."""
+        self.prefs = prefs_mod.clean(prefs)
+        self._ranks = prefs_mod.rank(self.prefs)
+        try:
+            prefs_mod.save(self.prefs)
+        except OSError as e:
+            print("app menu preferences not saved: %s" % e, file=sys.stderr)
+
+    def _set_favorite(self, app, on):
+        # read again first: the file is the truth, not this process
+        self._store(prefs_mod.set_favorite(prefs_mod.load(), app.id, on))
+        self._update_chips()
+        self.refilter()
+
+    def _reset_order(self):
+        self._store(prefs_mod.reset_order(prefs_mod.load()))
+        self.refilter()
+
+    def _reorder_allowed(self):
+        return self.category == "all" and not self.search.get_text().strip()
+
+    def _drag_prepare(self, _source, _x, _y, child):
+        if not self._reorder_allowed() or self.menu.opened():
+            return None
+        return Gdk.ContentProvider.new_for_value(GObject.Value(GObject.TYPE_STRING, child.app.id))
+
+    def _drag_begin(self, source, _drag, icon):
+        try:
+            source.set_icon(Gtk.WidgetPaintable.new(icon), icon.get_width() // 2,
+                            icon.get_height() // 2)
+        except (TypeError, AttributeError):
+            pass
+
+    def _drop_enter(self, _target, _x, _y, button):
+        if not self._reorder_allowed():
+            return Gdk.DragAction(0)
+        button.add_css_class("drop-before")
+        return Gdk.DragAction.MOVE
+
+    def _drop(self, _target, value, _x, _y, child):
+        child.get_child().remove_css_class("drop-before")
+        if not self._reorder_allowed() or not isinstance(value, str):
+            return False
+        shown = [c.app.id for c in self.visible_children()]
+        order = prefs_mod.move_before(shown, value, child.app.id)
+        if order == shown:
+            return False
+        self._store(prefs_mod.with_order(prefs_mod.load(), order))
+        self.flow.invalidate_sort()
+        return True
 
     def _after_menu(self):
         # close right away; the list (app removed from the menu, new icon) is
@@ -344,14 +501,20 @@ class Launcher(Gtk.ApplicationWindow):
             return 3
         return 4
 
+    def _key(self, child):
+        """Relevance to the search first, then the user's order, then the name."""
+        return (self._relevance(child),) + prefs_mod.sort_key(self._ranks, child.app.id,
+                                                              child.sort_key)
+
     def _sort_order(self, a, b):
-        pa, pb = self._relevance(a), self._relevance(b)
-        if pa != pb:
-            return pa - pb
-        return (a.sort_key > b.sort_key) - (a.sort_key < b.sort_key)
+        ka, kb = self._key(a), self._key(b)
+        return (ka > kb) - (ka < kb)
 
     def filter_app(self, child):
-        if self.category and not (child.cats & self.category):
+        if self.category == "favorites":
+            if not prefs_mod.is_favorite(self.prefs, child.app.id):
+                return False
+        elif self.category not in (None, "all") and self.category not in child.groups:
             return False
         text = self.search.get_text().strip().casefold()
         return not text or all(word in child.haystack for word in text.split())
@@ -364,7 +527,7 @@ class Launcher(Gtk.ApplicationWindow):
             if child.get_child_visible() and self.filter_app(child):
                 children.append(child)
             child = child.get_next_sibling()
-        yield from sorted(children, key=lambda c: (self._relevance(c), c.sort_key))
+        yield from sorted(children, key=self._key)
 
     def refilter(self):
         self.flow.invalidate_filter()
@@ -372,10 +535,7 @@ class Launcher(Gtk.ApplicationWindow):
         self.empty.set_visible(next(self.visible_children(), None) is None)
 
     def on_chip(self, button):
-        for b in self.chip_buttons:
-            b.remove_css_class("active")
-        button.add_css_class("active")
-        self.category = button.cats
+        self._select_chip(button.cats)
         self.refilter()
 
     def launch_first(self):

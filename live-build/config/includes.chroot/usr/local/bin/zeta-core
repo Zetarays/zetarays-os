@@ -661,12 +661,28 @@ class Window(Gtk.ApplicationWindow):
             self.stop_voice()
             self._spoken()
 
+    CONFIRM_TIMEOUT = 120      # seconds; then the dialog closes and nothing is done
+
     def _confirm(self, res):
-        """Asks for confirmation (worker thread) by showing a dialog on the UI thread."""
-        ev = threading.Event()
-        out = {"ok": False}
+        """Asks for confirmation (worker thread) by showing a dialog on the UI thread.
+
+        Unanswered after CONFIRM_TIMEOUT seconds, the request expires: the
+        dialog is closed and the action refused (agent.Consent). Before 4.0
+        the dialog stayed open and a late «Allow» did nothing while looking
+        accepted."""
+        from intelligence.agent.agent import Consent
+        consent = Consent()
+        shown = {"dlg": None}
+
+        def close():
+            dlg, shown["dlg"] = shown["dlg"], None
+            if dlg is not None:
+                dlg.destroy()
+            return False
 
         def show():
+            if consent.expired:
+                return False
             dlg = Gtk.Window(transient_for=self, modal=True, title=tr("Confirm action"),
                              default_width=420)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
@@ -679,13 +695,19 @@ class Window(Gtk.ApplicationWindow):
             btns = Gtk.Box(spacing=8, halign=Gtk.Align.END)
             cancel = Gtk.Button(label=tr("Cancel"))
             ok = Gtk.Button(label=tr("Allow"), css_classes=["suggested-action"])
-            cancel.connect("clicked", lambda *_: (dlg.destroy(), ev.set()))
-            ok.connect("clicked", lambda *_: (out.__setitem__("ok", True), dlg.destroy(), ev.set()))
+            cancel.connect("clicked", lambda *_: (consent.answer(False), close()))
+            ok.connect("clicked", lambda *_: (consent.answer(True), close()))
             btns.append(cancel)
             btns.append(ok)
             box.append(btns)
             dlg.set_child(box)
-            dlg.connect("close-request", lambda *_: (ev.set(), False)[1])
+
+            def closing(*_):
+                consent.answer(False)
+                shown["dlg"] = None
+                return False
+            dlg.connect("close-request", closing)
+            shown["dlg"] = dlg
             dlg.present()
             # focus on «Cancel»: an accidental Enter authorizes nothing
             # (and the action text does not appear fully selected)
@@ -693,8 +715,14 @@ class Window(Gtk.ApplicationWindow):
             return False
 
         GLib.idle_add(_in_language(speaking_language(), show))
-        ev.wait(timeout=120)
-        return out["ok"]
+        allowed = consent.wait(self.CONFIRM_TIMEOUT)
+        if consent.expired:
+            try:
+                res.expired = True           # the agent says «expired», not «canceled»
+            except AttributeError:
+                pass
+            GLib.idle_add(close)
+        return allowed
 
     # ---------- model ----------
     def _prepare_model(self):

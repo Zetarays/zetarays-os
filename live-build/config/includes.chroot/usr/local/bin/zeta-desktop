@@ -90,6 +90,9 @@ window.zeta-desktop { background: transparent; }
 /* an app or folder icon under files being dragged: dropping opens them with
    the app, or puts them inside the folder */
 .desk-item.drop-target { background: @accent_soft; border: 1px solid @accent; }
+/* desktop full: the icons that do not fit wait in the last cell, with a count */
+.desk-badge { background: @accent; color: @accent_ink; border-radius: 10px; padding: 1px 7px;
+  font-size: 11px; font-weight: 700; }
 """
 
 SORT_MODES = [("name", tr("Name")), ("type", tr("Type")), ("date", tr("Date Modified")),
@@ -552,6 +555,9 @@ class DesktopWindow(Gtk.ApplicationWindow):
         self.dir = desktop_dir()
         self.state = load_state()
         self.items = []
+        self.overflow = []           # icons that do not fit: in the stack cell
+        self._stack = None           # the stack cell widget, when the desktop is full
+        self._stack_cell = None
         self.selection = []          # list of selected Items
         self.cut_paths = set()        # paths waiting for «paste» after a cut
         self.look = desktop_look.load()
@@ -615,17 +621,24 @@ class DesktopWindow(Gtk.ApplicationWindow):
 
     def _label_style(self):
         look = self.look
+        mode = look["label_color"]
+        custom = look["label_color_hex"]
         color = {"auto": "@ink", "light": "#F2F2EE", "dark": "#111114",
-                 "accent": "@accent"}[look["label_color"]]
-        halo = "#000000" if look["label_color"] in ("light", "accent") else (
-            "#FFFFFF" if look["label_color"] == "dark" else "@scrim_strong")
+                 "accent": "@accent", "custom": custom}[mode]
+        # dark text gets a light halo or band, light text a dark one
+        dark_text = mode == "dark" or (mode == "custom" and not desktop_look.is_light(custom))
+        halo = "#FFFFFF" if dark_text else (
+            "#000000" if mode in ("light", "accent", "custom") else "@scrim_strong")
         rules = ["font-size: %.1fpx;" % look["label_size"], "color: %s;" % color,
                  "font-weight: %s;" % ("700" if look["label_bold"] else "400")]
+        if look["label_font"]:
+            # clean() lets no quote or semicolon through
+            rules.append('font-family: "%s", "Roboto", sans-serif;' % look["label_font"])
         if look["label_effect"] == "shadow":
             rules.append("text-shadow: 0 1px 3px %s;" % halo)
         elif look["label_effect"] == "plate":
             rules += ["text-shadow: none;", "background: alpha(%s, 0.55);" % (
-                "#FFFFFF" if look["label_color"] == "dark" else "#000000"),
+                "#FFFFFF" if dark_text else "#000000"),
                 "border-radius: 6px;", "padding: 1px 5px;"]
         else:
             rules.append("text-shadow: none;")
@@ -757,12 +770,15 @@ class DesktopWindow(Gtk.ApplicationWindow):
     def read_dir(self):
         """Home, Trash and then the contents of the Desktop folder."""
         theme_home = "user-home"
-        out = [Item("::home", os.path.expanduser("~"), True,
-                    Gio.ThemedIcon.new(theme_home), tr("Home"), kind="home"),
-               Item("::trash", "trash:///", True,
-                    Gio.ThemedIcon.new("user-trash-full" if trash_count()
-                                       else "user-trash"),
-                    tr("Trash"), kind="trash")]
+        out = []
+        if self.look["show_home"]:
+            out.append(Item("::home", os.path.expanduser("~"), True,
+                            Gio.ThemedIcon.new(theme_home), tr("Home"), kind="home"))
+        if self.look["show_trash"]:
+            out.append(Item("::trash", "trash:///", True,
+                            Gio.ThemedIcon.new("user-trash-full" if trash_count()
+                                               else "user-trash"),
+                            tr("Trash"), kind="trash"))
 
         gdir = Gio.File.new_for_path(self.dir)
         attrs = ("standard::name,standard::display-name,standard::type,"
@@ -862,17 +878,22 @@ class DesktopWindow(Gtk.ApplicationWindow):
 
     def _sort_items(self, items):
         mode = self.look["order"]
+        reverse = self.look["order_reverse"]
         regular_items = [i for i in items if not i.special]
+        # reversed: Z to A, oldest first, smallest first; folders stay first
+        # where they are first (the sort is stable)
         if mode == "type":
-            regular_items.sort(key=lambda i: (not i.is_dir,
-                                        os.path.splitext(i.name)[1].lower(),
-                                        i.display.lower()))
+            regular_items.sort(key=lambda i: (os.path.splitext(i.name)[1].lower(),
+                                              i.display.lower()), reverse=reverse)
+            regular_items.sort(key=lambda i: not i.is_dir)
         elif mode == "date":
-            regular_items.sort(key=lambda i: -i.mtime)
+            regular_items.sort(key=lambda i: -i.mtime, reverse=reverse)
         elif mode == "size":
-            regular_items.sort(key=lambda i: (not i.is_dir, -i.size))
+            regular_items.sort(key=lambda i: -i.size, reverse=reverse)
+            regular_items.sort(key=lambda i: not i.is_dir)
         else:
-            regular_items.sort(key=lambda i: (not i.is_dir, i.display.lower()))
+            regular_items.sort(key=lambda i: i.display.lower(), reverse=reverse)
+            regular_items.sort(key=lambda i: not i.is_dir)
         return [i for i in items if i.special] + regular_items
 
     # ---------------------------------------- grid
@@ -936,7 +957,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
         # shown in the nearest free cell WITHOUT changing what is saved: with
         # the old resolution back, every icon is back where it was. Only an
         # icon that has no saved place yet gets one.
-        taken, displaced, pending = set(), [], []
+        taken, displaced, pending, overflow = set(), [], [], []
         for it in ordered:
             q = free_positions.get(it.name)
             if (not grid and isinstance(q, list) and len(q) == 2
@@ -958,8 +979,11 @@ class DesktopWindow(Gtk.ApplicationWindow):
                 pending.append(it)
         for it, p in displaced:
             free = [(c, r) for c in range(cols) for r in range(rows) if (c, r) not in taken]
+            if not free:
+                overflow.append(it)          # its saved place is kept
+                continue
             want = (min(p[0], cols - 1), min(p[1], rows - 1))
-            slot = min(free, key=lambda s: (s[0] - want[0]) ** 2 + (s[1] - want[1]) ** 2) if free else (0, 0)
+            slot = min(free, key=lambda s: (s[0] - want[0]) ** 2 + (s[1] - want[1]) ** 2)
             it.col, it.row = slot
             taken.add(slot)
             it.x, it.y = self._slot_xy(*slot)
@@ -972,10 +996,24 @@ class DesktopWindow(Gtk.ApplicationWindow):
                     pos[it.name] = list(slot)
                     break
             else:
-                it.col, it.row = 0, 0
+                # desktop full: no saved place yet, it gets one when there
+                # is room again (it used to be piled up on the first cell)
+                overflow.append(it)
+                continue
             it.x, it.y = self._slot_xy(it.col, it.row)
             if not grid:
                 free_positions[it.name] = [it.x, it.y]
+        self.overflow = []
+        self._stack_cell = None
+        if overflow:
+            # the last cell in fill order becomes a stack with a count: its
+            # icon joins the stack (its saved place is kept)
+            last = None
+            for last in self._free_cells(cols, rows):
+                pass
+            self._stack_cell = last
+            sitting = [i for i in items if i not in overflow and (i.col, i.row) == last]
+            self.overflow = sitting + overflow
 
     def _place_icons(self, names_xy):
         """Icons dropped at (x, y) by hand: in a cell, or right there."""
@@ -1003,8 +1041,17 @@ class DesktopWindow(Gtk.ApplicationWindow):
         for it in self.items:
             if it.widget is not None:
                 self.fixed.remove(it.widget)
-        self.items = self._sort_items(self.read_dir())
+        if self._stack is not None:
+            self.fixed.remove(self._stack)
+            self._stack = None
+        everything = self.read_dir()
+        present = [i for i in everything if desktop_look.shown(self.look, i.name, i.kind)]
+        self.items = self._sort_items(present)
         self._assign_slots(self.items, just_moved)
+        if self.overflow:
+            self.items = [i for i in self.items if i not in self.overflow]
+            self._stack = self._make_stack(self.overflow)
+            self.fixed.put(self._stack, *self._slot_xy(*self._stack_cell))
         self.selection = []
         for it in self.items:
             it.widget = self._make_item(it)
@@ -1014,7 +1061,8 @@ class DesktopWindow(Gtk.ApplicationWindow):
                 it.widget.add_css_class("selected")
             if it.path in self.cut_paths:
                 it.widget.add_css_class("cut")
-        self._forget_old(self.items)
+        # hidden icons and those in the stack keep their saved places
+        self._forget_old(everything)
         self._save_if_changed()
 
     # A file that disappears from the desktop for a while (a USB stick, a
@@ -1047,11 +1095,75 @@ class DesktopWindow(Gtk.ApplicationWindow):
             save_state(self.state)
 
     def rename_place(self, old, new):
-        """A file renamed on the desktop keeps its place."""
+        """A file renamed on the desktop keeps its place (and stays hidden)."""
         for key in ("positions", "free"):
             pos = self.state.get(key, {})
             if old in pos and new not in pos:
                 pos[new] = pos.pop(old)
+        if old in self.look["hidden"]:
+            self._set_look(hidden=[new if n == old else n for n in self.look["hidden"]])
+
+    # ---------------------------------------- desktop full: the stack cell
+    STACK_MENU_MAX = 30
+
+    def _make_stack(self, items):
+        """One cell for the icons that do not fit: a click lists them."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                      css_classes=["desk-item", "desk-stack"], width_request=self.cell_w)
+        over = Gtk.Overlay(halign=Gtk.Align.CENTER)
+        img = Gtk.Image.new_from_gicon(Gio.ThemedIcon.new_from_names(["folder-documents", "folder"]))
+        img.set_pixel_size(self.isize)
+        over.set_child(img)
+        badge = Gtk.Label(label="+%d" % len(items), css_classes=["desk-badge"],
+                          halign=Gtk.Align.END, valign=Gtk.Align.START)
+        over.add_overlay(badge)
+        box.append(over)
+        text = ntr("{n} more item", "{n} more items", len(items)).format(n=len(items))
+        if self.look["labels"]:
+            box.append(Gtk.Label(label=text, css_classes=["desk-name"], wrap=True,
+                                 justify=Gtk.Justification.CENTER))
+        box.set_tooltip_text(tr("The desktop is full: these icons do not fit. "
+                                "Make the icons smaller or move some files away."))
+        for button in (1, 3):
+            click = Gtk.GestureClick(button=button)
+            click.connect("pressed", self._stack_pressed)
+            box.add_controller(click)
+        return box
+
+    def _stack_pressed(self, gesture, _n, x, y):
+        # ours alone: no selection band, no desktop menu under it
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        self._stack_menu(gesture.get_widget(), x, y)
+
+    def _stack_menu(self, widget, x, y):
+        self._set_selection([])
+        entries = [(i.display.replace("_", "__"), lambda i=i: self.open(i))
+                   for i in self.overflow[:self.STACK_MENU_MAX]]
+        entries += [None, (tr("Show in File Manager"), self.open_folder)]
+        self._popover(widget, x, y, entries)
+
+    # ---------------------------------------- hiding single icons
+    def hide_items(self, items):
+        """Hide from Desktop: the file stays where it is, only its icon goes.
+        Home and Trash are switched off instead."""
+        changes = {}
+        names = list(self.look["hidden"])
+        for it in items:
+            if it.kind == "home":
+                changes["show_home"] = False
+            elif it.kind == "trash":
+                changes["show_trash"] = False
+            elif it.name not in names:
+                names.append(it.name)
+        changes["hidden"] = names
+        self._set_look(**changes)
+        self._set_selection([])
+        self.refresh()
+        if not self.state.get("hide_hint_shown"):
+            self.state["hide_hint_shown"] = True
+            save_state(self.state)
+            self._notice(tr("Hidden icons come back from Settings › Desktop & Icons › "
+                            "Show hidden icons."))
 
     def _make_item(self, it):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
@@ -2180,14 +2292,18 @@ class DesktopWindow(Gtk.ApplicationWindow):
     def _menu_for_item(self, it, widget, x, y):
         n = len(self.selection)
         many = n > 1
+        hide = (tr("Hide from Desktop"),
+                lambda: self.hide_items(list(self.selection) if it in self.selection else [it]))
         if it.kind == "home":
             entries = [(tr("Open Home Folder"), lambda: self.open(it)),
                     (tr("Open in Terminal"), lambda: self._launch("zeta-default-app", "terminal",
-                                                                cwd=os.path.expanduser("~")))]
+                                                                cwd=os.path.expanduser("~"))),
+                    None, hide]
         elif it.kind == "trash":
             entries = [(tr("Open Trash"), lambda: self.open(it)),
                     None,
-                    (tr("Empty Trash…"), self.empty_trash)]
+                    (tr("Empty Trash…"), self.empty_trash),
+                    None, hide]
         else:
             entries = [
                 (tr("Open") if not many
@@ -2229,6 +2345,9 @@ class DesktopWindow(Gtk.ApplicationWindow):
                                  lambda: self.restore_icon(it)))
                 entries += [(tr("Copy Path"), lambda: self.copy_path(it)),
                          (tr("Properties"), lambda: self.properties(it))]
+            if entries[-1] is not None:
+                entries.append(None)
+            entries.append(hide)
         self._popover(widget, x, y, entries)
 
     # ---------------------------------------- Open With
@@ -2372,6 +2491,8 @@ class DesktopWindow(Gtk.ApplicationWindow):
         current = self.look["order"]
         order = [("check", label, mode == current, lambda m=mode: self.set_order(m))
                   for mode, label in SORT_MODES]
+        order += [None, ("check", tr("Reverse Order"), self.look["order_reverse"],
+                         lambda: self.set_order(current, not self.look["order_reverse"]))]
         right_edge = self.look["side"] == "right"
         icon_size = self.look["icon_size"]
         view_menu = [
@@ -2426,11 +2547,14 @@ class DesktopWindow(Gtk.ApplicationWindow):
         self.look = desktop_look.clean(self.look)
         desktop_look.save(self.look)
 
-    def set_order(self, mode):
+    def set_order(self, mode, reverse=None):
         """Sort By: every icon is placed again, in that order."""
         self.state["positions"] = {}
         self.state["free"] = {}
-        self._set_look(order=mode)
+        if reverse is None:
+            self._set_look(order=mode)
+        else:
+            self._set_look(order=mode, order_reverse=bool(reverse))
         self.refresh()
 
     def set_grid(self, grid):

@@ -174,7 +174,8 @@ def cmd_add(name, full, kind):
     groups = [g for g in DEFAULT_GROUPS if _group_exists(g)]
     if kind == "admin":
         groups.append(ADMIN_GROUP)
-    r = subprocess.run(["useradd", "-m", "-s", "/bin/bash", "-c", clean_full_name(full),
+    # the home folder is private (0700), also where /etc/login.defs has no HOME_MODE
+    r = subprocess.run(["useradd", "-m", "-K", "HOME_MODE=0700", "-s", "/bin/bash", "-c", clean_full_name(full),
                         "-G", ",".join(groups), name], capture_output=True, text=True, env=C)
     if r.returncode != 0:
         return fail(r.stderr.strip() or "useradd failed")

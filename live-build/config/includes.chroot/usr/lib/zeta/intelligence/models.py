@@ -5,35 +5,48 @@ ZETA RAYS answers only with models that run on this computer (Ollama, which
 uses llama.cpp and listens on 127.0.0.1). One model does not fit every
 machine: an 8 GB computer needs room for the desktop and the voice, an Intel
 N-series mini PC (N100, N150, N200, N97) has four slow cores and one memory
-channel, a 16 GB computer can afford a bigger model. This module looks at
-the machine once and decides:
+channel, a 16 GB computer can afford more context, a 32 or 64 GB computer a
+much larger model. This module looks at the machine once and decides:
 
   profile     RAM / CPU                      preferred models (first installed wins)
   low-power   Intel N-series, any RAM        PROFILES["low-power"]
   8gb         below 12 GB                    PROFILES["8gb"]
-  16gb        12 GB and more                 PROFILES["16gb"]
-  large       24 GB and 8+ threads           PROFILES["large"]
+  16gb        12 to 27 GB                    PROFILES["16gb"]
+  32gb        28 to 55 GB                    PROFILES["32gb"]
+  64gb        56 GB and more                 PROFILES["64gb"]
+
+Each profile also sets the context (num_ctx), the longest reply (num_predict)
+and, through the systemd generator zeta-ai-tier, the memory limits and the KV
+cache type of the Ollama service (service_limits). The models of the 32 and
+64 GB profiles are not in the image: Settings › AI recommends them and
+downloads them only on the user's click; until then the bundled models
+answer.
 
 The choice in Settings › AI (a model the user picked) always wins. When the
 chosen model cannot be loaded (not enough free memory, file damaged), a
 smaller installed model answers that question instead, and ZETA says so: the
 fallback is always another local model, never an online service.
 
+What a model can do (reasoning, tools, vision, longest context) is asked to
+Ollama (/api/show, model_info); the name lists below are the fallback when
+Ollama cannot say.
+
 The model lists and the reasons for them are in docs/AI.md ("Choosing the
-model"), with the measurements they come from.
+model"), with the measurements and the sources they come from.
 """
 from __future__ import annotations
 
 import functools
 import os
 import re
+import time
 from dataclasses import dataclass
 
 from . import resources
 
 # Ollama names. Every profile lists its models best first; a model that is
 # not installed is skipped. The image ships DEFAULT_MODEL and SMALL_MODEL;
-# HIGH_MODEL is only recommended (download on click) to big computers.
+# the others are only recommended (download on click).
 # Measured on the same prompts, options and 4-core container (docs/AI.md,
 # November 2026, Ollama 0.40.16):
 #   qwen3:4b-instruct  3.1 GiB loaded, 15.1 tokens/s, the best Italian
@@ -41,42 +54,102 @@ from . import resources
 #                      commands; it thinks unless told not to (think: false)
 #   granite4.1:8b      5.6 GiB loaded, 6.9 tokens/s, the most fluent Italian of
 #                      the larger models, 10/10 commands (download on click)
+# Not measured here yet (vendor figures, docs/AI.md "4.0 tiers"; to be
+# confirmed by the bench before they are trusted):
+#   gemma4:26b-a4b-it-qat  mixture of experts, 25.2B total / 3.8B active,
+#                      16 GB file, Apache-2.0: CPU speed near a 4B model
+#   qwen3.6:35b-a3b    mixture of experts, 35B total / 3B active, 24 GB file,
+#                      Apache-2.0, the best tool-use scores that fit 64 GB
 DEFAULT_MODEL = "qwen3:4b-instruct"
 SMALL_MODEL = "granite4.2:3b"
 HIGH_MODEL = "granite4.1:8b"
+MODEL_32GB = "gemma4:26b-a4b-it-qat"
+MODEL_64GB = "qwen3.6:35b-a3b"
 # The small model of 2.5 (9/10 commands). Not in the 3.0 image any more, but
 # a computer that has it keeps using it until SMALL_MODEL is downloaded
 # (Settings › AI offers the download): it stays in every list, after the
 # models that replace it, so ZETA never goes silent after an upgrade.
 LEGACY_SMALL_MODEL = "granite4:micro-h"
 
+# context: num_ctx sent with every request (capped by what the model
+#   supports, context_size); reply: the longest reply in tokens (num_predict;
+#   Settings › AI › Maximum Reply Length overrides it).
 PROFILES = {
     # Intel N-series: speed matters most (4 slow cores, one memory channel);
     # short context, the faster and lighter model first
-    "low-power": {"models": [SMALL_MODEL, LEGACY_SMALL_MODEL, DEFAULT_MODEL], "context": 2048},
+    "low-power": {"models": [SMALL_MODEL, LEGACY_SMALL_MODEL, DEFAULT_MODEL],
+                  "context": 2048, "reply": 220},
     # 8 GB: room for the desktop, the browser and the voice first
-    "8gb": {"models": [SMALL_MODEL, LEGACY_SMALL_MODEL, DEFAULT_MODEL], "context": 4096},
-    # 12 GB and more: the best Italian and English
-    "16gb": {"models": [DEFAULT_MODEL, SMALL_MODEL, LEGACY_SMALL_MODEL], "context": 4096},
-    # 24 GB and 8 processor threads or more: a larger model is worth it
-    "large": {"models": [HIGH_MODEL, DEFAULT_MODEL, SMALL_MODEL, LEGACY_SMALL_MODEL],
-              "context": 8192},
+    "8gb": {"models": [SMALL_MODEL, LEGACY_SMALL_MODEL, DEFAULT_MODEL],
+            "context": 4096, "reply": 220},
+    # 12 GB and more: the best Italian and English among the measured models;
+    # a 9B dense model writes about 7 words per second on a processor, too
+    # slow to be the default (granite4.1:8b stays a download for who wants it)
+    "16gb": {"models": [DEFAULT_MODEL, HIGH_MODEL, SMALL_MODEL, LEGACY_SMALL_MODEL],
+             "context": 8192, "reply": 400},
+    # 28 GB and more: a mixture-of-experts model (few active parameters, so
+    # close to a 4B model in speed) with far more knowledge
+    "32gb": {"models": [MODEL_32GB, HIGH_MODEL, "ministral-3:14b", DEFAULT_MODEL,
+                        SMALL_MODEL, LEGACY_SMALL_MODEL],
+             "context": 16384, "reply": 800},
+    # 56 GB and more: the strongest open model for tools that still leaves
+    # half of the memory to the rest of the computer
+    "64gb": {"models": [MODEL_64GB, MODEL_32GB, HIGH_MODEL, DEFAULT_MODEL,
+                        SMALL_MODEL, LEGACY_SMALL_MODEL],
+             "context": 32768, "reply": 1200},
 }
+
+# Memory limits of ollama.service (cgroup v2, percent of the RAM) and its KV
+# cache, per profile tier. Written at boot by the systemd generator
+# /usr/lib/systemd/system-generators/zeta-ai-tier, which repeats these values
+# (tools/tests/test_ai_tiers.py checks that they agree). MemoryHigh is where
+# the kernel starts reclaiming the service's memory (the model file mapped in
+# memory counts too, so a model above it is reread from disk), MemoryMax where
+# it is stopped; the rest stays for the desktop. Before 4.0 every computer got
+# 45 % / 60 %: a 32 GB computer could not load a 24 GB model at all.
+SERVICE_LIMITS = {
+    "8gb": (45, 60),     # 8 GB: 3.6 / 4.8 GB; granite4.2:3b takes 2.65
+    "16gb": (55, 70),    # 16 GB: 8.8 / 11.2 GB; granite4.1:8b takes about 6
+    "32gb": (70, 80),    # 32 GB: 22.4 / 25.6 GB; gemma4:26b about 18.5
+    "64gb": (75, 85),    # 64 GB: 48 / 54 GB; qwen3.6:35b-a3b about 26.5
+}
+
+# KV cache (the model's memory of the conversation). q8_0 halves it with no
+# measurable loss on Qwen 3 and Granite (docs/AI.md: same speed, about 60 MB
+# less at 4096 tokens), but on Gemma 4 it hurts the answers (measured by a
+# third party: KL divergence 0.377 on Gemma-4-26B against 0.02-0.04 on
+# Qwen3.6, localbench, April 2026). Ollama has one KV type for the whole
+# service, so: f16 from 32 GB (the memory is there), and f16 on smaller
+# computers as soon as a model of these families is installed.
+F16_KV_FAMILIES = ("gemma",)
 
 # Models that think aloud unless asked not to: ZETA always asks them not to
 # (a reasoning trace costs seconds before the first useful word). Granite 4.2
-# thinks by default (Granite 4.0 and 4.1 do not).
-THINKING_FAMILIES = ("qwen3.5:", "qwen3:", "gemma4:", "deepseek-r1", "lfm2.5", "lfm3",
-                     "granite4.2:")
+# thinks by default (Granite 4.0 and 4.1 do not). Used together with what
+# Ollama reports (model_info): a listed model is asked not to think even if
+# its manifest does not declare it (granite4.2:3b ships without a template).
+THINKING_FAMILIES = ("qwen3.5:", "qwen3.6:", "qwen3:", "gemma4:", "deepseek-r1", "lfm2.5",
+                     "lfm3", "granite4.2:", "nemotron-3", "gpt-oss:")
+
+# Fallback when Ollama cannot say whether a model handles tools (function
+# calling): the families with the "tools" badge on ollama.com (December 2026).
+TOOL_FAMILIES = ("qwen3:", "qwen3.5:", "qwen3.6:", "granite4.1:", "granite4:", "ministral-3:",
+                 "gemma4:", "nemotron-3", "phi4-mini", "gpt-oss:", "llama3.1:", "llama3.2:",
+                 "mistral-small")
 
 # Memory a model really takes once loaded (GiB reported by `ollama ps`,
 # context 4096, q8_0 KV cache, Ollama 0.40.16; docs/AI.md). The estimate
 # from the file size (resources.LOADED_PER_FILE_GB) is kept for the others.
+# The two large models are ESTIMATES (file + f16 KV cache at the tier's
+# context + compute buffers), not measurements: the 1.45 rule of the small
+# models would overstate them by several GB.
 LOADED_GB = {
     "qwen3:4b-instruct": 3.15 * 1.074,
     "granite4.2:3b": 2.47 * 1.074,
     "granite4:micro-h": 2.29 * 1.074,
     "granite4.1:8b": 5.64 * 1.074,
+    MODEL_32GB: 18.5,
+    MODEL_64GB: 26.5,
 }
 
 # Intel low-power processors: "Intel(R) N100", "N150", "N200", "N97", "N95"
@@ -104,14 +177,29 @@ def _cpu_name() -> str:
     return ""
 
 
+def ram_tier(ram_gb: float) -> str:
+    """The memory tier alone ("8gb" ... "64gb"), whatever the processor: it
+    sets the limits of the Ollama service (service_limits)."""
+    if ram_gb < resources.TIER_16GB:
+        return "8gb"
+    if ram_gb < resources.TIER_32GB:
+        return "16gb"
+    if ram_gb < resources.TIER_64GB:
+        return "32gb"
+    return "64gb"
+
+
 def profile_for(ram_gb: float, cpu: str, cores: int = 0) -> str:
+    """The profile of a computer. `cores` is kept for the callers of 3.5: the
+    number of threads no longer decides (a mixture-of-experts model runs a
+    few billion parameters per word, so 4 cores are enough on 32 GB)."""
     if _LOW_POWER_CPU.search(cpu or ""):
         return "low-power"
-    if 0 < ram_gb < 12:
+    if 0 < ram_gb < resources.TIER_16GB:
         return "8gb"
-    if ram_gb >= 24 and cores >= 8:
-        return "large"
-    return "16gb"
+    if ram_gb <= 0:
+        return "16gb"           # unknown memory: the 3.5 default
+    return ram_tier(ram_gb)
 
 
 @functools.lru_cache(maxsize=1)
@@ -130,9 +218,128 @@ def context_size(profile: str | None = None) -> int:
     return int(PROFILES[profile or machine().profile]["context"])
 
 
-def thinks(model: str) -> bool:
-    """A model family that reasons before answering unless told not to."""
+def reply_tokens(profile: str | None = None) -> int:
+    """The longest reply of this profile, in tokens (num_predict). Before 4.0
+    every computer stopped at 220, which cut e-mails and explanations short
+    even where the computer could afford more."""
+    return int(PROFILES[profile or machine().profile]["reply"])
+
+
+def kv_cache_for(name: str) -> str:
+    """The KV cache type a model needs: "f16" for the families that lose
+    quality with q8_0 (F16_KV_FAMILIES), else "q8_0"."""
+    base = (name or "").split("/")[-1].lower()
+    return "f16" if base.startswith(F16_KV_FAMILIES) else "q8_0"
+
+
+def service_limits(ram_gb: float, installed=()) -> dict:
+    """What the systemd generator zeta-ai-tier writes for ollama.service on a
+    computer with this much (nominal) RAM and these models installed:
+    {"tier", "memory_high", "memory_max" (percent), "kv_cache", "flash_attention"}.
+    The flash attention is required by a quantized KV cache; with f16 it is
+    left to Ollama ("auto")."""
+    tier = ram_tier(ram_gb)
+    high, top = SERVICE_LIMITS[tier]
+    kv = "f16" if tier in ("32gb", "64gb") else "q8_0"
+    if any(kv_cache_for(n) == "f16" for n in installed):
+        kv = "f16"
+    return {"tier": tier, "memory_high": high, "memory_max": top, "kv_cache": kv,
+            "flash_attention": kv != "f16"}
+
+
+# --- what a model can do: asked to Ollama (/api/show) ------------------------
+# {name: (time, info)}; a failed answer (Ollama stopped, model not installed)
+# is asked again after NEGATIVE_TTL seconds, a good one is kept.
+_INFO: dict = {}
+NEGATIVE_TTL = 60.0
+
+
+def parse_show(data: dict) -> dict:
+    """The parts of Ollama's /api/show answer ZETA uses: capabilities
+    ("completion", "tools", "thinking", "vision", "embedding"...), the
+    longest context the model was trained for (model_info
+    "<architecture>.context_length") and the family."""
+    caps = data.get("capabilities") if isinstance(data, dict) else None
+    info = data.get("model_info") if isinstance(data, dict) else None
+    details = data.get("details") if isinstance(data, dict) else None
+    context = 0
+    if isinstance(info, dict):
+        for key, value in info.items():
+            if str(key).endswith(".context_length"):
+                try:
+                    context = int(value)
+                except (TypeError, ValueError):
+                    pass
+                break
+    return {"capabilities": frozenset(str(c) for c in caps) if isinstance(caps, list) else None,
+            "context": max(context, 0),
+            "family": str((details or {}).get("family", "")) if isinstance(details, dict) else ""}
+
+
+def _show(name: str):
+    from . import ollama_manager
+    return ollama_manager.show(name)
+
+
+def model_info(name: str, fetch=None) -> dict:
+    """What `name` can do: {"thinking", "tools", "vision" (bool), "context"
+    (int, 0 = unknown), "source" ("ollama" or "names")}. Asked to Ollama once
+    per model; when Ollama cannot answer, the name lists above decide.
+    `fetch(name)` returns the /api/show answer or None (the tests pass one)."""
+    if not name:
+        return {"thinking": False, "tools": False, "vision": False, "context": 0, "source": "names"}
+    now = time.monotonic()
+    hit = _INFO.get(name)
+    if hit and (hit[1]["source"] == "ollama" or now - hit[0] < NEGATIVE_TTL) and fetch is None:
+        return hit[1]
+    try:
+        data = (fetch or _show)(name)
+    except Exception:  # noqa: BLE001 - Ollama unreachable: the name lists decide
+        data = None
+    parsed = parse_show(data) if isinstance(data, dict) else None
+    if parsed and parsed["capabilities"] is not None:
+        caps = parsed["capabilities"]
+        info = {"thinking": "thinking" in caps, "tools": "tools" in caps,
+                "vision": "vision" in caps, "context": parsed["context"], "source": "ollama"}
+    else:
+        info = {"thinking": _thinks_by_name(name), "tools": _tools_by_name(name),
+                "vision": False, "context": parsed["context"] if parsed else 0, "source": "names"}
+    _INFO[name] = (now, info)
+    return info
+
+
+def _thinks_by_name(model: str) -> bool:
     return any(model.startswith(f) for f in THINKING_FAMILIES) and "instruct" not in model
+
+
+def _tools_by_name(model: str) -> bool:
+    return any(model.startswith(f) for f in TOOL_FAMILIES)
+
+
+def thinks(model: str, fetch=None) -> bool:
+    """A model that reasons before answering unless told not to. The measured
+    list answers first (no request for the models ZETA ships); any other
+    model is asked to Ollama, so a new reasoning family (nemotron, mimo, a
+    future qwen) is told not to think without a new release of ZETA."""
+    if not model:
+        return False
+    # a family on the measured list: the list decides (Ollama reports a
+    # "thinking" capability for some instruct variants that never reason,
+    # like qwen3:4b-instruct)
+    if any(model.startswith(f) for f in THINKING_FAMILIES):
+        return _thinks_by_name(model)
+    return bool(model_info(model, fetch)["thinking"])
+
+
+def supports_tools(model: str, fetch=None) -> bool:
+    """The model handles tools (function calling), as Ollama reports it."""
+    return bool(model and model_info(model, fetch)["tools"])
+
+
+def context_limit(model: str, fetch=None) -> int:
+    """The longest context the model supports (0 = unknown): num_ctx is never
+    sent above it (Ollama would fill the extra memory for nothing)."""
+    return int(model_info(model, fetch)["context"]) if model else 0
 
 
 def _base_name(name: str) -> str:
@@ -222,8 +429,10 @@ def reason(profile: str) -> str:
                         "answers in Italian and English"),
         "8gb": tr("good answers in Italian and English with room left for the desktop and the voice"),
         "16gb": tr("the best answers in Italian and English among the models tested"),
-        "large": tr("a larger model for computers with plenty of memory and processor: better "
-                    "answers, a little slower"),
+        "32gb": tr("a much larger model that stays fast on a processor (it uses a few billion "
+                   "parameters per word): better answers and actions; about 16 GB to download"),
+        "64gb": tr("the strongest open model for actions and long texts that fits this "
+                   "computer, with half of the memory left free; about 24 GB to download"),
     }.get(profile, "")
 
 

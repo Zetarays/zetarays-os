@@ -1,0 +1,8 @@
+{
+ "about": "Ollama runtime bundled in the image (build.sh) and in the upgrade files. sha256 = the values of sha256sum.txt in the GitHub release of this version.",
+ "version": "0.40.19",
+ "sha256": {
+  "amd64": "8eb99f9dd91c82f4c51a2c891415bfbdf07bd43f627d82514c47dfd613d2070f",
+  "arm64": "29e1dd8826628d73c49655b497c70cb3f3c40f7d0d43ca8f8a150a4e6e4dbc72"
+ }
+}

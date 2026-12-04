@@ -1,5 +1,6 @@
 // ZETA RAYS — bottom bar with dock
 {
+  "include": ["~/.config/waybar/clock-colors.json"],
   "layer": "top",
   "position": "bottom",
   "height": 60,
@@ -79,9 +80,8 @@
       "mode": "month",
       "weeks-pos": "",
       "format": {
-        "months": "<span color='#EDEDEA'><b>{}</b></span>",
-        "weekdays": "<span color='#8A8A8E'>{}</span>",
-        "today": "<span color='#3A8DFF'><b>{}</b></span>"
+        "months": "<b>{}</b>",
+        "weekdays": "<span color='#8A8A8E'>{}</span>"
       }
     },
     "on-click": "zeta-panel control"

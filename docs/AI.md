@@ -33,16 +33,32 @@ network at all (`websearch.technical_lookup`).
 
 ## Choosing the model
 
-`models.py` looks at the computer once and picks a profile; the first
+`models.py` looks at the computer once and picks a profile from its RAM
+(nominal: `MemTotal` rounded up to a whole GB) and its processor; the first
 installed model of the profile's list is used, unless the user picked one in
-Settings › AI.
+Settings › AI. The profile also sets the context sent with every request
+(`num_ctx`, never above what the model supports), the longest reply
+(`num_predict`; Settings › AI › Maximum Reply Length overrides it) and how
+long the model stays loaded.
 
-| Profile | When | Models, best first | Context |
-|---|---|---|---|
-| `low-power` | Intel N-series processor (N100, N150, N200, N97, N95) | `granite4.2:3b`, `granite4:micro-h` (2.5, if still installed), `qwen3:4b-instruct` | 2048 |
-| `8gb` | less than 12 GB of RAM | `granite4.2:3b`, `granite4:micro-h` (2.5, if still installed), `qwen3:4b-instruct` | 4096 |
-| `16gb` | 12 GB or more | `qwen3:4b-instruct`, `granite4.2:3b`, `granite4:micro-h` | 4096 |
-| `large` | 24 GB or more and 8 or more processor threads | `granite4.1:8b` (recommended, download on click), `qwen3:4b-instruct`, `granite4.2:3b`, `granite4:micro-h` | 8192 |
+| Profile | When | Models, best first | Context | Longest reply | Kept loaded |
+|---|---|---|---|---|---|
+| `low-power` | Intel N-series processor (N100, N150, N200, N97, N95), any RAM | `granite4.2:3b`, `granite4:micro-h` (2.5, if still installed), `qwen3:4b-instruct` | 2048 | 220 tokens | as the RAM below |
+| `8gb` | less than 12 GB | `granite4.2:3b`, `granite4:micro-h`, `qwen3:4b-instruct` | 4096 | 220 tokens | 5 min (10 with a small model), 1 min when memory is short |
+| `16gb` | 12 to 27 GB | `qwen3:4b-instruct`, `granite4.1:8b` (download), `granite4.2:3b`, `granite4:micro-h` | 8192 | 400 tokens | 10 min on 12-15 GB, 30 min from 16 GB |
+| `32gb` | 28 to 55 GB | `gemma4:26b-a4b-it-qat` (recommended, download), `granite4.1:8b`, `ministral-3:14b`, `qwen3:4b-instruct`, `granite4.2:3b`, `granite4:micro-h` | 16384 | 800 tokens | 2 h |
+| `64gb` | 56 GB or more | `qwen3.6:35b-a3b` (recommended, download), `gemma4:26b-a4b-it-qat`, `granite4.1:8b`, `qwen3:4b-instruct`, `granite4.2:3b`, `granite4:micro-h` | 32768 | 1200 tokens | 2 h |
+
+The thresholds leave room for the memory the integrated graphics keep: a
+32 GB computer whose graphics take 4 GB reports about 28 GB and still gets
+the `32gb` profile; one whose graphics take 8 GB reports 24 GB and gets
+`16gb`, because the 26B model would leave too little for the desktop. Only
+`granite4.2:3b` and `qwen3:4b-instruct` are in the image; until a larger
+model is downloaded, they answer on every profile, and they stay the
+fallback when free memory is short. The number of processor threads no
+longer decides (3.5 asked for 8 or more): the large models of 4.0 are
+mixtures of experts that run 3-4 billion parameters per word, so 4 cores
+are enough.
 
 When the first model of the profile is not installed, Settings › AI shows it
 as "Recommended for this computer" with a Download button: nothing is
@@ -64,10 +80,69 @@ smaller installed model answers that question and the answer says so
 (`models.fallback`); the next question goes back to the usual model. The
 fallback is always local.
 
-Thinking models (Granite 4.2, Qwen3.5, Gemma 4, Qwen3 hybrids) are asked not
-to think (`"think": false`, also by the action chooser): a reasoning trace costs seconds before the first useful
-word. Models that copy ZETA's note back into the answer have the copy
+Thinking models (Granite 4.2, Qwen3.5, Qwen3.6, Gemma 4, Qwen3 hybrids) are
+asked not to think (`"think": false`, also by the action chooser): a
+reasoning trace costs seconds before the first useful word. Since 4.0 what a
+model can do is asked to Ollama (`/api/show`: `capabilities` such as
+`thinking`, `tools`, `vision`, and `model_info` `<architecture>.context_length`,
+`models.model_info`), once per model; the name lists of `models.py`
+(`THINKING_FAMILIES`, `TOOL_FAMILIES`) are the fallback when Ollama cannot
+answer. A listed thinking family is asked not to think even when its
+manifest does not declare it (`granite4.2:3b` has no template layer). Settings
+› AI › Installed Models shows the context, tools, reasoning and images that
+Ollama reports for each model. Models that copy ZETA's note back into the answer have the copy
 removed, on screen and in the voice (`context.strip_note_echo`).
+
+### 4.0 (December 2026): tiers for 32 and 64 GB
+
+The 4.0 request asked for four configurations (8, 16, 32 and 64 GB) and for
+the best balance of intelligence, speed, memory and answer quality, not the
+largest model. Research done on 2 December 2026 (model pages on
+ollama.com/library and their `/tags` pages, accessed 2026-12-02; Hugging Face
+model cards; third-party tests named below). Evidence labels: **measured
+here** (the benchmarks below), **third party**, **vendor** (model card or
+Ollama page).
+
+| Tier | Default | Alternatives | Context / KV cache | Why |
+|---|---|---|---|---|
+| 8 GB and Intel N-series | `granite4.2:3b`, 2.2 GB, in the image | `qwen3:4b-instruct` | 4096 (N-series 2048) / q8_0 | measured here: 2.47 GiB loaded, 16.7 tokens/s, 0.81 s to the first word, 10/10 commands; leaves at least 5 GB to the desktop |
+| 16 GB | `qwen3:4b-instruct`, 2.5 GB, in the image | `granite4.1:8b` (5.3 GB, download) | 8192 / q8_0 | measured here: 1.0 s to the first word, the best Italian; a 9B dense model writes about 7 tokens/s on a processor |
+| 32 GB | `gemma4:26b-a4b-it-qat`, 16 GB, download | `granite4.1:8b`, `ministral-3:14b` (9.1 GB) | 16384 / f16 | vendor: 25.2B parameters, 3.8B active per word, MMMLU 86.3, Tau2 68.2 (Google, Gemma 4 announcement, 2 April 2026); Apache-2.0 |
+| 64 GB | `qwen3.6:35b-a3b`, 24 GB (q4_K_M), download | `gemma4:26b-a4b-it-qat` | 32768 / f16 | vendor: 35B parameters, 3B active, TAU3 67.2, MMLU-Pro 85.2 (Qwen, April 2026); the best tool-use scores among open models that fit; Apache-2.0 |
+
+- **Why the small tiers do not change.** Measured here (October 2026, method
+  below): Qwen3.5 4B reads the prompt at 61 tokens/s against 338-414 for the
+  models in use, so its first word comes after 5.8 s instead of about 1 s.
+  ZETA sends a system prompt and the action catalog with every request, so on
+  a processor that outweighs Qwen3.5's better scores (vendor: BFCL-V4 50.3 on
+  the Qwen3.5-4B model card, 2 March 2026; Qwen3 4B Instruct scores 35.7 on
+  the Berkeley leaderboard updated 2026-04-12). The plan for 4.0 is to measure Qwen3.5 again on a newer Ollama
+  before deciding otherwise.
+- **The KV cache.** A third-party test (localbench.substack.com, 24 April
+  2026) measured a KL divergence of 0.377 for a q8_0 KV cache on
+  Gemma-4-26B-A4B against 0.024-0.039 on Qwen3.6: Gemma 4 needs f16. Ollama
+  has one cache type for every model, so the service uses f16 from 32 GB and
+  below that as soon as a Gemma model is installed (see "The Ollama
+  service").
+- **Quantization.** Third party (edmcman.github.io autobench, May-June 2026,
+  Qwen3.5-2B): KL divergence against BF16 is 0.0012 at Q8_0, 0.0082 at
+  Q5_K_M, 0.0230 at Q4_K_M; perplexity 13.38 at BF16 and 13.79 at Q4_K_M.
+  Q4_K_M stays the right size for 8 and 16 GB; the large mixtures of experts
+  lose less at Q4.
+- **Not chosen.** `gpt-oss:20b`: weak Italian (third party: Evalita-LLM CPS
+  34.9 / 37.2, huggingface.co/datasets/evalitahf/evalita_llm_results,
+  2025-12-07). LFM models: a license with a revenue clause, and they leaked
+  their reasoning and chose 6/10 commands here. Dense 27-31B models
+  (`granite4.1:30b`, `qwen3.6:27b`, `gemma4:31b`): too slow on a processor.
+- **Runtime.** Ollama stays (it runs llama.cpp's `llama-server` on Linux since
+  0.30.0, May 2026); llama.cpp alone would not be faster on a processor and
+  is not packaged in Debian 13.
+- **Provisional.** No third-party Italian or tool-call scores exist for the
+  2026 small models, and the 32 and 64 GB defaults have not been measured
+  here yet: their memory figures in `models.LOADED_GB` (18.5 and 26.5 GB) are
+  estimates (file, f16 cache at the tier's context, buffers). The benchmark
+  below must be repeated on them, on amd64 and arm64, before they are
+  trusted. Every tag is a single GGUF used on both architectures.
 
 ### 3.5 (November 2026): the models stay
 
@@ -299,8 +374,10 @@ short note added to the question and kept with it in the history, so Ollama
 reuses everything it has already read (prefix cache). The history is
 shortened in blocks, not one turn at a time, and its size follows the speed
 measured on the computer (`~/.cache/zeta/ai-speed.json`). When the model is
-loaded in advance (at login with 16 GB, or when ZETA opens) the fixed prompt
-is read at the same time.
+loaded in advance (at login from 16 GB, or when ZETA opens) the fixed prompt
+is read at the same time. At login only when the model takes at most 45% of
+the RAM (`resources.PRELOAD_SHARE`): the 26B model of a 32 GB computer
+loads when ZETA opens instead, the 35B model of a 64 GB computer at login.
 
 How long the model stays loaded follows the memory (`resources.py`). On
 6-11 GB a model that takes at most 36% of the RAM once loaded is "small":
@@ -309,7 +386,9 @@ and kept 10 minutes after the last question instead of 5. That spares the
 reload and the reread of the fixed prompt (about 300 tokens, several
 seconds on an Intel N100) for a follow-up question; `qwen3:4b-instruct`
 (3.4 GB) on 8 GB keeps the 2.5 behaviour (loaded at the first question,
-released after 5 minutes). Never at login below 16 GB; the free memory is
+released after 5 minutes). From 16 GB the model stays loaded 30 minutes
+after the last question, from 28 GB two hours (a large model takes tens of
+seconds to load). Never at login below 16 GB; the free memory is
 checked before every load, and with less than 0.6 GB free the model is
 released one minute after the reply. The memory figures of the models ZETA
 ships are measured (`models.LOADED_GB`), the others estimated from the file
@@ -353,6 +432,8 @@ The AI never runs arbitrary shell commands. A request goes through one chain:
    (a JSON answer constrained to the action names; the arguments must appear
    in the request), only when the sentence talks about one;
 3. actions that need consent **ask first**, showing what will be touched;
+   a request nobody answers within 2 minutes expires: the dialog closes,
+   nothing is done and the answer says so (`agent.Consent`);
 4. every action **checks the real state** of the system afterwards: the
    answer is the result of that check, never a courtesy "done".
 
@@ -360,7 +441,10 @@ The catalog (`agent/capabilities.py`) has 58 actions on apps, windows,
 files and folders, settings, volume, brightness, Wi-Fi, Bluetooth, the Dock,
 processes, software and the location of installed programs, with risk
 levels read / normal / confirm. File operations are confined to the home
-folder and external drives. Every action is written to
+folder and external drives. Installing and removing programs exist only in
+the agent (risk "confirm", core packages protected, then the administrator
+password); the old engine's own `pkexec apt-get` path, unreachable since
+3.0, was removed in 4.0, so there is one authorization path to audit. Every action is written to
 `~/.local/share/zeta/actions.log`, with passwords, keys and tokens hidden.
 
 ## Command line
@@ -387,5 +471,58 @@ requests that are clearly illegal or harm other people; security work on
 the user's own or authorized systems is legitimate. ZETA has no action that
 attacks other systems, never acts on its own initiative, and asks for
 consent before anything destructive. The model runs as the `ollama` system
-user, with `Nice=5`, `CPUWeight=30`, `MemoryHigh=45%`, `MemoryMax=60%`: it
-can never take the desktop down with it.
+user, with `Nice=5`, `CPUWeight=30` and the memory limits of its tier, in a
+systemd sandbox (see "The Ollama service"): it can never take the desktop
+down with it.
+
+## The Ollama service
+
+`ollama.service` is written by the build hook `0300-zeta-ollama` (the
+in-place upgrade ships the same text). Its own limits are those of an 8 GB
+computer; at every boot, and at every `systemctl daemon-reload`, the systemd
+generator `/usr/lib/systemd/system-generators/zeta-ai-tier` writes
+`/run/systemd/generator/ollama.service.d/50-zeta-tier.conf` for the
+computer's memory:
+
+| Tier | Nominal RAM | MemoryHigh | MemoryMax | KV cache |
+|---|---|---|---|---|
+| 8gb | below 12 GB | 45% | 60% | q8_0, f16 if a Gemma model is installed |
+| 16gb | 12-27 GB | 55% | 70% | q8_0, f16 if a Gemma model is installed |
+| 32gb | 28-55 GB | 70% | 80% | f16 |
+| 64gb | 56 GB or more | 75% | 85% | f16 |
+
+Before 4.0 every computer got 45% / 60%: on 32 GB a 24 GB model could not
+load at all, and a 16 GB model was throttled (the model file mapped in
+memory counts towards the limit, so above `MemoryHigh` it is reread from
+disk). The same values are in `models.SERVICE_LIMITS`; Settings › AI ›
+Memory shows the limit in force, and a download that would not fit under it
+is refused before it starts. With a q8_0 cache the flash attention is
+switched on (q8_0 needs it); with f16 it is left to Ollama. The cache type
+chosen after a Gemma download applies from the next boot (Settings says so).
+To change a value, add a later drop-in such as
+`/etc/systemd/system/ollama.service.d/90-local.conf`.
+
+**Sandbox.** The service can write only `/usr/share/ollama` (its home: the
+models, its key, its caches) and a private `/tmp`: `ProtectSystem=strict`,
+`ReadWritePaths=/usr/share/ollama`, `ProtectHome=yes`, `PrivateTmp=yes`,
+`PrivateDevices=yes`, `NoNewPrivileges=yes`, no capabilities,
+`RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6` (it listens on 127.0.0.1
+and downloads models when asked), `SystemCallFilter=@system-service`,
+`ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`,
+`ProtectControlGroups`, `ProtectClock`, `ProtectHostname`,
+`ProtectProc=invisible`, `RestrictNamespaces`, `RestrictRealtime`,
+`RestrictSUIDSGID`, `LockPersonality`. The step that fixes the ownership of
+its folder at start runs as root outside the sandbox (`ExecStartPre=+`). A
+models folder moved elsewhere with `OLLAMA_MODELS` needs its own
+`ReadWritePaths`.
+
+**Processor, not graphics card.** The image removes the CUDA and ROCm
+libraries, the arm64 runtime has no Vulkan backend, and the amd64 one is
+switched off (`OLLAMA_VULKAN=0`, no `/dev/dri` in the sandbox): the model
+runs on the processor. Settings › AI and `zeta system ai` say where a loaded
+model runs from Ollama's own figures (`size_vram` of `/api/ps`), so they say
+"CPU" now and would say "GPU" only if video memory were really used. The
+hook point for a later, experimental Vulkan option is the line `gpu=vulkan`
+in `/etc/zeta/ai.conf`: the generator then gives the service `/dev/dri` and
+`OLLAMA_VULKAN=1`. It is not offered in Settings and was not tested in 4.0
+(it cannot be tested in a virtual machine).

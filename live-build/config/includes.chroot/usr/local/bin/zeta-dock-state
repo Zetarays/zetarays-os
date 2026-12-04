@@ -1,0 +1,77 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# zeta-dock-state: the image of one dock icon, with a dot while the app is open.
+#
+#   zeta-dock-state ICON TEMPLATE NAME...
+#       print ICON, or its copy with a dot when one of the NAMEs (window
+#       classes or programs of the app) is in $XDG_RUNTIME_DIR/zeta-running
+#   zeta-dock-state clock
+#       write the bar clock colors that follow the accent (Waybar include)
+#
+# Waybar runs it for each dock icon when the bar starts or reloads and on
+# SIGRTMIN+12, which "zeta-workspaces listen" sends when a window opens or
+# closes (it also writes zeta-running). POSIX sh, grep and, once per icon and
+# accent, sed: a few milliseconds, and nothing at all while idle.
+#
+# TEMPLATE is written by zeta-dock (system/dock.py) with "@DOT@" in place of
+# the dot color: the colored copy is made here, from the accent as drawn
+# (accent-rendered, written by zeta-accent), so a new accent or theme needs
+# no Python and no regeneration of the bar.
+
+CFG="${HOME}/.config/zeta"
+
+accent() {
+    acc=
+    [ -r "$CFG/accent-rendered" ] && IFS= read -r acc < "$CFG/accent-rendered"
+    case $acc in
+        \#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]) ;;
+        *) acc= ;;
+    esac
+}
+
+if [ "${1:-}" = clock ]; then
+    # The calendar "today" in the accent. Pango markup in the Waybar config
+    # cannot read the CSS colors, so the color lives in this small include
+    # instead of the generated config.jsonc. Without an accent the file is
+    # removed and Waybar uses its own bold underlined day.
+    accent
+    out="$HOME/.config/waybar/clock-colors.json"
+    if [ -z "$acc" ]; then
+        rm -f "$out"
+        exit 0
+    fi
+    mkdir -p "${out%/*}" || exit 1
+    printf '{"clock": {"calendar": {"format": {"today": "<span color='"'"'%s'"'"'><b>{}</b></span>"}}}}\n' \
+        "$acc" > "$out.$$" && mv -f "$out.$$" "$out" || { rm -f "$out.$$"; exit 1; }
+    exit 0
+fi
+
+[ $# -ge 2 ] || exit 2
+icon=$1
+tpl=$2
+shift 2
+run="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/zeta-running"
+
+# grep -e NAME for each name, without forking
+n=$#
+for name do
+    set -- "$@" -e "$name"
+done
+shift "$n"
+
+if [ $# -gt 0 ] && [ -s "$run" ] && [ -s "$tpl" ] && grep -qxF "$@" "$run" 2>/dev/null; then
+    accent
+    [ -n "$acc" ] || acc="#8A8A8E"
+    dot="${tpl%.in}-${acc#\#}.svg"
+    if [ ! -s "$dot" ]; then
+        if ! sed "s/@DOT@/$acc/g" "$tpl" > "$dot.$$" 2>/dev/null || ! mv -f "$dot.$$" "$dot"; then
+            rm -f "$dot.$$"
+            dot=
+        fi
+    fi
+    if [ -n "$dot" ]; then
+        printf '%s\n' "$dot"
+        exit 0
+    fi
+fi
+printf '%s\n' "$icon"

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* ZETA RAYS — bar style */
 @import "colors.css";
+/* dock spacing from Settings > Dock (written by zeta-dock) */
+@import "dock.css";
 
 * {
   font-family: "Roboto", sans-serif;
@@ -22,6 +24,11 @@ tooltip {
   background: @surface;
   border: 1px solid @line;
   border-radius: 10px;
+}
+/* the clock calendar: month and days in the theme ink (the markup of the
+   generated config has no color of its own, "today" excepted) */
+tooltip label {
+  color: @ink;
 }
 
 /* Launcher button: just the symbol, no box.
@@ -73,7 +80,7 @@ tooltip {
   color: @ink_dim;
 }
 
-/* Dock */
+/* Dock (the space between the icons is in dock.css: this is the default) */
 #dock image {
   margin: 0 4px;
   padding: 0;

@@ -16,7 +16,8 @@ afford. The goal: the whole system runs well on 8 GB.
                        only (*)        with a small    (8 GB machines)
                                        model (*)
   12-15    never       yes             10 minutes      check free memory
-  16+ GB   yes         yes             2 hours         check free memory
+  16-27    yes (**)    yes             30 minutes      check free memory
+  28+ GB   yes (**)    yes             2 hours         check free memory
 
 (*) "small": the model takes at most SMALL_SHARE of the RAM once loaded.
 granite4.2:3b, the 3.0 model of 8 GB computers, takes about 2.65 GB: a third
@@ -26,6 +27,12 @@ seconds on an Intel N100) for the next question, and loading it when ZETA
 opens hides that wait while the question is typed. The free memory is
 checked first in every case. qwen3:4b-instruct (3.4 GB) is not "small" on
 8 GB and keeps the 2.5 behaviour.
+
+(**) only when the model takes at most PRELOAD_SHARE of the RAM once loaded:
+qwen3:4b-instruct (3.4 GB) on 16 GB and qwen3.6:35b-a3b (about 26 GB) on
+64 GB are loaded at login; gemma4:26b (about 18.5 GB) on 32 GB is not (it
+would hold more than half of the memory from the first minute), it loads
+when ZETA opens.
 
 "Check free memory" = MemAvailable must hold the model plus a margin for the
 rest of the system; otherwise ZETA answers with a smaller installed model
@@ -51,8 +58,20 @@ MEMINFO = "/proc/meminfo"
 # it loads when ZETA is opened or asked (zeta-core starts it while the user
 # types) and is released after keep_alive().
 PRELOAD_THRESHOLD = 16.0    # below: the model is not loaded at login
-COMFORTABLE_THRESHOLD = 16.0  # from here: kept warm for two hours
+PRELOAD_SHARE = 0.45        # ... nor when it takes more than this share of the RAM
+LARGE_THRESHOLD = 28.0      # from here: kept warm for two hours
+COMFORTABLE_THRESHOLD = 16.0  # from here: thirty minutes
 ROOMY_THRESHOLD = 12.0      # from here: ten minutes
+
+# The tiers of models.py (nominal GB where each one starts). A 32 GB computer
+# whose integrated graphics keep 4 GB reports about 28; one that keeps 8 GB
+# (some AMD APUs) reports 24 and gets the 16 GB tier: its 26B model would
+# leave too little for the desktop. The same values are written in the
+# systemd generator /usr/lib/systemd/system-generators/zeta-ai-tier (memory
+# limits of ollama.service); tools/tests/test_ai_tiers.py keeps them equal.
+TIER_16GB = 12.0
+TIER_32GB = 28.0
+TIER_64GB = 56.0
 # Below this much RAM a model like the default one (3.7 GB loaded) leaves too
 # little for the desktop: it is unloaded almost right after use, and Settings
 # suggests a smaller model.
@@ -135,8 +154,12 @@ def keep_alive(model_gb: float = 0.0) -> str:
         return "10m" if small_for_machine(model_gb) else "5m"
     if gb < COMFORTABLE_THRESHOLD:
         return "10m"
-    # 16 GB and more: 3.7 GB are a small share, and a reload costs seconds
-    # of disk plus rereading the conversation on a slow processor
+    if gb < LARGE_THRESHOLD:
+        # 16 GB: 3.4 GB are a small share, and a reload costs seconds of disk
+        # plus rereading the conversation; half an hour covers a working
+        # session without holding the memory all afternoon
+        return "30m"
+    # 32 GB and more: the larger models take tens of seconds to load
     return "2h"
 
 
@@ -192,9 +215,14 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
         pass
 
 
-def preload_allowed() -> bool:
-    """Whether it is worth loading the model into memory right at login."""
-    return nominal_memory_gb() >= PRELOAD_THRESHOLD
+def preload_allowed(model_gb: float = 0.0) -> bool:
+    """Whether it is worth loading the model into memory right at login.
+    `model_gb`: what the model takes once loaded (0 = unknown: decided by
+    the RAM alone, as before 4.0)."""
+    gb = nominal_memory_gb()
+    if gb < PRELOAD_THRESHOLD:
+        return False
+    return model_gb <= 0 or model_gb <= gb * PRELOAD_SHARE
 
 
 def preload_on_open(model_gb: float = 0.0) -> bool:
@@ -263,6 +291,7 @@ def plan(model_gb: float = 0.0) -> dict:
     """The whole decision for this machine, now (Settings and the tests)."""
     need = model_gb or MODEL_GB
     return {"nominal_gb": nominal_memory_gb(), "available_gb": available_memory_gb(),
-            "preload_at_login": preload_allowed(), "preload_on_open": preload_on_open(model_gb),
+            "preload_at_login": preload_allowed(model_gb),
+            "preload_on_open": preload_on_open(model_gb),
             "keep_alive": keep_alive(model_gb),
             "can_load": memory_for_model(need), "advice": low_ram_advice(need)}

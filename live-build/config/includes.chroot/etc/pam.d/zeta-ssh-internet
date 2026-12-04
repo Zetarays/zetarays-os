@@ -1,0 +1,4 @@
+# ZETA RAYS: from the internet, SSH password logins need a password of at
+# least 8 characters (short passwords keep working from the local network;
+# keys are not affected). Included by /etc/pam.d/sshd before common-auth.
+auth requisite pam_exec.so quiet expose_authtok /usr/libexec/zeta-ssh-password-check

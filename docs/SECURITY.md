@@ -65,7 +65,7 @@ Preinstalled in the image:
 | Web | sqlmap, ffuf, gobuster |
 | Forensics | Sleuth Kit, foremost, binwalk, ExifTool |
 | Cryptography and passwords | OpenSSL, GnuPG, John the Ripper, hashcat |
-| Defense | nftables, Lynis, AIDE, rkhunter, chkrootkit, ClamAV, auditd, firejail |
+| Defense | nftables, Lynis, rkhunter, chkrootkit, ClamAV, auditd (Firejail and AIDE one click away) |
 
 The Security app lists its catalog by category (reconnaissance, network
 analysis, web security, passwords and authentication, wireless, sniffing and
@@ -84,8 +84,8 @@ selection is curated.
 
 - Nothing is ever run against a target unless the user asks: ZETA RAYS opens
   the tool, and its use is the responsibility of whoever launches it.
-- firejail is included to run untrusted programs in a sandbox instead of
-  directly on the host.
+- Firejail (one click away in the Security app) runs untrusted programs in
+  a sandbox instead of directly on the host.
 - ZETA, the assistant, has no action that attacks other systems, never
   bypasses security controls, and asks for consent before anything
   destructive.

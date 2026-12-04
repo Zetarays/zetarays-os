@@ -782,6 +782,58 @@ def launch(app, context=None, wait=False):
         return False
 
 
+def windows_of(app, clients=None):
+    """The app's Hyprland windows (minimized ones too), by class or by the
+    program that owns them, the most recently used first."""
+    from system import dock, windows
+    names = dock.app_names(app)
+    if not names:
+        return []
+    if clients is None:
+        clients = windows.clients()
+    found = [c for c in clients
+             if c.get("mapped", True) and c.get("address") and dock.window_names(c) & names]
+    found.sort(key=lambda c: c.get("focusHistoryID", 1 << 30))
+    return found
+
+
+def focus_or_launch(app, command=None, wait=False):
+    """Dock click: bring the app's window to the front instead of starting
+    it again. A visible window (on any workspace) gets the focus; if every
+    window is minimized, the most recently used one is restored by
+    zeta-minimize (with its animation). With no window the app starts:
+    through `command` when given (an old Dock entry), otherwise as from the
+    menu. Returns (ok, what) with what in "focus", "restore", "launch"."""
+    from system import windows
+    try:
+        found = windows_of(app)
+    except Exception:  # noqa: BLE001 - never lose the click: start the app instead
+        found = []
+    shown = [w for w in found
+             if str((w.get("workspace") or {}).get("name", "")) != windows.HIDDEN]
+    if shown:
+        return windows.focus(shown[0]["address"]), "focus"
+    if found:
+        addr = found[0]["address"]
+        try:
+            r = subprocess.run(["zeta-minimize", "restore", addr], timeout=8,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if r.returncode == 0:
+                return True, "restore"
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return windows.restore(addr), "restore"
+    if command:
+        try:
+            subprocess.Popen(["sh", "-c", command], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return True, "launch"
+        except OSError:
+            return False, "launch"
+    return launch(app, wait=wait), "launch"
+
+
 def hide_away(app, is_hidden=True):
     """Remove the app from the menu (does not uninstall it). Not protected ones."""
     if app.protected and is_hidden:

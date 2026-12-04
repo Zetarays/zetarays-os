@@ -217,7 +217,8 @@ opened to the internet. Install ZETA RAYS (or use the local network only: zeta-s
         status
         echo
         gettext "Protections: root cannot sign in; 4 attempts per connection; more than 10
-new connections per minute from the same address are dropped."; echo
+new connections per minute from the same address are dropped; from the internet a
+password needs at least 8 characters (shorter ones work from the local network only)."; echo
         local user
         user=$(real_user)
         local home

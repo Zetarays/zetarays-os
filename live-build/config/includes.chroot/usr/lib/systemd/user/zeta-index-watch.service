@@ -1,0 +1,20 @@
+[Unit]
+Description=ZETA RAYS: search index updates as files change (on AC power)
+# Started by zeta-index (the hourly zeta-index.service), never by itself at
+# login. On battery it does not start, and it stops at the next change once
+# the computer is on battery: the hourly update stays as the fallback.
+ConditionACPower=true
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/zeta-index --watch
+# Idle it only waits on inotify (no CPU); when files change it reads them
+# with the same limits as the hourly update.
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUWeight=10
+Environment=OMP_THREAD_LIMIT=1
+MemoryHigh=20%
+MemoryMax=35%
+Restart=no

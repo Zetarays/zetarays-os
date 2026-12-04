@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -305,18 +306,12 @@ class ActionEngine:
             lambda a: _simple(["sh", "-c", "gio trash --empty"], tr("Trash emptied."))))
 
         # --- programs ---
-        self.register(Action(
-            "install_package", 4, tr("Installs a program from the system repositories."),
-            {"type": "object",
-             "properties": {"name": {"type": "string"}},
-             "required": ["name"]},
-            lambda a: _package("install", a)))
-        self.register(Action(
-            "remove_package", 4, tr("Removes an installed program."),
-            {"type": "object",
-             "properties": {"name": {"type": "string"}},
-             "required": ["name"]},
-            lambda a: _package("remove", a)))
+        # Installing and removing programs is done by the agent only
+        # (agent/capabilities.py: risk "confirm", protected core packages,
+        # then the administrator password in a terminal). The old
+        # «pkexec apt-get -y» path of this engine was unreachable since 3.0
+        # (assistant._LEGACY_OK never let it run) and was removed in 4.0, so
+        # there is a single authorization path to audit.
 
         # --- network ---
         self.register(Action(
@@ -425,6 +420,57 @@ def _run(cmd: list[str], timeout: float = 15.0, env: dict | None = None) -> str:
         return tr("Command not available ({error}).").format(error=e)
 
 
+def _cpu_model() -> str:
+    """The processor's name: /proc/cpuinfo on PCs, lscpu on ARM (where
+    /proc/cpuinfo has no model name), else the board's name."""
+    try:
+        with open("/proc/cpuinfo") as f:
+            for line in f:
+                if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                    return re.sub(r"\s+", " ", line.split(":", 1)[1]).strip()
+    except OSError:
+        pass
+    vendor = model = ""
+    for line in _run(["lscpu"], timeout=5, env=_ENV_C).splitlines():
+        key, _, value = line.partition(":")
+        value = value.strip()
+        if key.strip() == "Vendor ID" and not vendor:
+            vendor = value
+        elif key.strip() == "Model name" and value not in ("", "-") and not model:
+            model = value
+    if model:
+        return "%s %s" % (vendor, model) if vendor and vendor not in model else model
+    try:
+        with open("/sys/firmware/devicetree/base/model") as f:
+            board = f.read().strip("\x00 \n")
+        if board:
+            return board
+    except OSError:
+        pass
+    return vendor                       # a virtual machine may report only the maker
+
+
+def _memory_total_gb() -> float:
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / 1e6
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0.0
+
+
+def _graphics_cards() -> list[str]:
+    """Display controllers as lspci names them (none on boards without PCI)."""
+    cards = []
+    for line in _run(["lspci"], timeout=5, env=_ENV_C).splitlines():
+        m = re.match(r"\S+ (?:VGA compatible controller|3D controller|Display controller): (.+)", line)
+        if m:
+            cards.append(re.sub(r"\s*\(rev [0-9a-f]+\)$", "", m.group(1)))
+    return cards[:3]
+
+
 def _system_info() -> str:
     info = {}
     try:
@@ -443,6 +489,14 @@ def _system_info() -> str:
         ("Kernel:", "Linux %s" % platform.release()),
         (tr("Environment:"), "ZETA RAYS Shell"),
     ]
+    cpu = _cpu_model()
+    if cpu:
+        lines.append(("CPU:", "%s (%d %s)" % (cpu, os.cpu_count() or 1, tr("threads"))))
+    mem = _memory_total_gb()
+    if mem:
+        lines.append((tr("Memory:"), "%.1f GB" % mem))
+    for gpu in _graphics_cards():
+        lines.append((tr("Graphics:"), gpu))
     width = max(15, max(len(k) for k, _v in lines) + 2)
     return "\n".join(k.ljust(width) + v for k, v in lines)
 
@@ -874,16 +928,6 @@ def _search_content(args: dict) -> ActionResult:
         return ActionResult(True, tr("No file contains “{text}”.").format(text=text))
     return ActionResult(True, ntr("Found in {n} file:", "Found in {n} files:", len(lines)).format(
         n=len(lines)) + "\n" + "\n".join(lines))
-
-
-def _package(operation: str, args: dict) -> ActionResult:
-    name = (args.get("name") or "").strip()
-    if not name or not all(c.isalnum() or c in ".+-" for c in name):
-        return ActionResult(False, tr("Invalid program name."))
-    if not shutil.which("pkexec"):
-        return ActionResult(False, tr("I can't ask for administrator permissions."))
-    done = tr("Installed {name}.") if operation == "install" else tr("Removed {name}.")
-    return _simple(["pkexec", "apt-get", "-y", operation, name], done.format(name=name))
 
 
 def _propose_command(args: dict) -> ActionResult:

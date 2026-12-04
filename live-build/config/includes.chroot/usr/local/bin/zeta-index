@@ -4,15 +4,37 @@
 
   zeta-index            incremental update (only the files that changed)
   zeta-index --full     rebuilds the index from scratch
-  zeta-index --search Q searches the index (for diagnostics)
+  zeta-index --search Q searches the index (for diagnostics; filters such
+                        as type:pdf after:2026-01 size:>1M are allowed)
+  zeta-index --watch    near real-time updates while files change (run by
+                        zeta-index-watch.service, only on AC power)
 
-Meant to run at low priority (nice/ionice) from a user timer.
+Meant to run at low priority (nice/ionice) from a user timer. When run by
+that timer (zeta-index.service), it also starts the watcher service; the
+watcher itself refuses to start on battery (ConditionACPower) and stops when
+the computer goes on battery.
 """
+import os
+import subprocess
 import sys
 
 sys.path.insert(0, "/usr/lib/zeta")
 from search import indexer  # noqa: E402
 from i18n import tr  # noqa: E402
+
+WATCH_UNIT = "zeta-index-watch.service"
+
+
+def _start_watcher():
+    """From the hourly service only (systemd sets INVOCATION_ID): an
+    interactive zeta-index never leaves a process behind."""
+    if not os.environ.get("INVOCATION_ID") or not indexer.on_ac_power():
+        return
+    try:
+        subprocess.run(["systemctl", "--user", "start", "--no-block", WATCH_UNIT],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def main(argv):
@@ -20,10 +42,15 @@ def main(argv):
         for r in indexer.search(" ".join(argv[2:])):
             print("%-9s %s\n          %s" % (r["kind"], r["path"], r["snippet"]))
         return 0
+    if len(argv) > 1 and argv[1] == "--watch":
+        from search import watcher
+        return watcher.run()
     full = "--full" in argv[1:]
-    stats = indexer.reindex(full=full)
+    with indexer.run_lock():
+        stats = indexer.reindex(full=full)
     print(tr("Index updated: {added} new, {updated} updated, {removed} removed.").format(
         added=stats["added"], updated=stats["updated"], removed=stats["removed"]))
+    _start_watcher()
     return 0
 
 

@@ -10,7 +10,8 @@ during the upgrade, or simply for peace of mind. Read-only.
 
 The comparison is the one the upgrade makes (zeta_upgrade.py, "protected
 data"): names, sizes, dates, permissions, owners and a fingerprint of the
-first and last 64 KB of every file.
+first and last 64 KB of every file (for data disks found in /etc/fstab and
+not listed by hand: everything but the fingerprint).
 """
 import glob
 import hashlib
@@ -42,7 +43,7 @@ def fingerprint(path, size):
         os.close(fd)
 
 
-def inventory(top):
+def inventory(top, with_fingerprint=True):
     items = {}
     dev = os.lstat(top).st_dev
     stack = [top]
@@ -61,7 +62,7 @@ def inventory(top):
                         stack.append(e.path)
                 elif stat.S_ISREG(st.st_mode):
                     try:
-                        fp = fingerprint(e.path, st.st_size)
+                        fp = fingerprint(e.path, st.st_size) if with_fingerprint else ""
                     except FileNotFoundError:
                         continue
                     items[rel] = ["f", st.st_size, st.st_mtime_ns, st.st_mode, st.st_uid, st.st_gid, fp]
@@ -97,8 +98,11 @@ def main(argv):
             print(tr("{path}: not reachable now (is the NAS connected and mounted?)").format(path=top))
             status = max(status, 1)
             continue
+        if rec.get("too_large"):
+            print(tr("{path}: mounted (too many items to compare one by one)").format(path=top))
+            continue
         try:
-            now = inventory(top_real)
+            now = inventory(top_real, with_fingerprint=not rec.get("light"))
         except OSError as e:
             print(tr("{path}: cannot be read completely: {error}").format(path=top, error=e))
             status = 2

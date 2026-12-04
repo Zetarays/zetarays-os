@@ -50,6 +50,15 @@ def _show_notice(text, wait=False):
         pass
 
 
+def _minimize(*args):
+    """zeta-minimize (it hands the command to its resident process and
+    returns at once): exit code, 1 when it does not answer in time."""
+    try:
+        return subprocess.call(["zeta-minimize"] + list(args), timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
 def _crosshair():
     """Ctrl+Alt+Esc: red crosshair, click on the window to close.
 
@@ -121,9 +130,9 @@ def cli():
         # with an address that window is minimized, not the active one;
         # zeta-minimize takes the snapshot for the bar and plays the animation
         # (and, if its process is not running, minimizes anyway without it)
-        return subprocess.call(["zeta-minimize", "minimize"] + sys.argv[2:3])
+        return _minimize("minimize", *sys.argv[2:3])
     if cmd == "restore" and len(sys.argv) > 2:
-        return subprocess.call(["zeta-minimize", "restore", sys.argv[2]])
+        return _minimize("restore", sys.argv[2])
     if cmd == "preview" and len(sys.argv) > 2:
         # for the bar: path of thumbnail N and tooltip
         # Empty slot: a path that does not exist. If nothing is printed,
@@ -153,9 +162,9 @@ def cli():
         except (ValueError, IndexError):
             return 1
         if cmd == "restore-n":
-            return subprocess.call(["zeta-minimize", "restore", addr])
+            return _minimize("restore", addr)
         if cmd == "menu-n":
-            return subprocess.call(["zeta-minimize", "menu", sys.argv[2]])
+            return _minimize("menu", sys.argv[2])
         windows.restore(addr)
         return 0 if windows.close(addr) else 1
     if cmd == "button":
@@ -557,8 +566,11 @@ class WindowList(Gtk.ApplicationWindow):
 
     def _outcome(self, text):
         """Show the outcome and close the panel."""
-        subprocess.run(["notify-send", "-a", "ZETA RAYS", tr("Force Quit Applications"), text],
-                       capture_output=True)
+        try:
+            subprocess.run(["notify-send", "-a", "ZETA RAYS", tr("Force Quit Applications"), text],
+                           capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
         self.close_app()
 
     def act(self, fn, addr):

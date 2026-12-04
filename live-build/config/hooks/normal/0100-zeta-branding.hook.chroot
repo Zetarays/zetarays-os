@@ -150,11 +150,20 @@ grep -q 'Unattended-Upgrade "0"' /etc/apt/apt.conf.d/52zeta-security-updates \
 systemctl disable unattended-upgrades.service >/dev/null 2>&1 || true
 chown root:root /usr/local/libexec/zeta-ssh-installed /etc/calamares/modules/shellprocess-ssh.conf
 chmod 0755 /usr/local/libexec/zeta-ssh-installed
-# SSH: server installed but off by default (turned on with «zeta-ssh on»)
-# and no server keys in the image: they would be the same on every computer.
+# SSH: off in the image (live session and OVAs, password "zeta"); the
+# installer turns it on for the local network only (zeta-ssh-installed).
+# No server keys in the image: they would be the same on every computer.
 # They are created on the first start of the service (ssh.service.d/zeta-host-keys).
 systemctl disable ssh.service ssh.socket >/dev/null 2>&1 || true
 rm -f /etc/ssh/ssh_host_*
+# From the internet a password login needs at least 8 characters (or a key):
+# /etc/pam.d/zeta-ssh-internet, included before Debian's password check.
+chown root:root /usr/libexec/zeta-ssh-password-check /etc/pam.d/zeta-ssh-internet
+chmod 0755 /usr/libexec/zeta-ssh-password-check
+chmod 0644 /etc/pam.d/zeta-ssh-internet
+grep -q '^@include zeta-ssh-internet' /etc/pam.d/sshd || \
+  sed -i '0,/^@include common-auth/s//@include zeta-ssh-internet\n@include common-auth/' /etc/pam.d/sshd
+grep -q '^@include zeta-ssh-internet' /etc/pam.d/sshd || { echo "pam: zeta-ssh-internet not included in /etc/pam.d/sshd" >&2; exit 1; }
 # Firefox start page and its policy: without them, Firefox would open the
 # error page when there is no network. The build stops if they are missing.
 for f in /usr/share/zetarays/start/index.html /usr/lib/firefox-esr/distribution/policies.json; do
@@ -330,14 +339,42 @@ update-initramfs -u -k all || true
 # zram adds compressed swap in RAM (decisive in virtual machines).
 systemctl enable earlyoom.service >/dev/null 2>&1 || true
 systemctl enable zramswap.service >/dev/null 2>&1 || true
-# lightweight system health check (zeta-health), every two minutes
+# lightweight system health check (zeta-health), every five minutes
 systemctl enable zeta-health.timer >/dev/null 2>&1 || true
+# Files › administrator actions (4.0): root helper and its polkit actions owned
+# by root and not writable by others; the administrator trash is emptied of
+# items older than 7 days once a day (the service does nothing until
+# something was deleted as administrator)
+chown root:root /usr/libexec/zeta-admin-copy /usr/share/polkit-1/actions/org.zetarays.files.policy \
+  /usr/share/polkit-1/actions/org.zetarays.admin-copy.policy
+chmod 0755 /usr/libexec/zeta-admin-copy
+chmod 0644 /usr/share/polkit-1/actions/org.zetarays.files.policy /usr/share/polkit-1/actions/org.zetarays.admin-copy.policy
+systemctl enable zeta-admin-trash-purge.timer >/dev/null 2>&1 || true
+# New home folders are private (0700): useradd (installer, Settings › Users)
+# reads HOME_MODE, adduser (the live user) DIR_MODE. Existing homes are not touched.
+if grep -qE '^#?[[:space:]]*HOME_MODE[[:space:]]+[0-7]+[[:space:]]*$' /etc/login.defs; then
+  sed -i -E 's/^#?[[:space:]]*HOME_MODE[[:space:]]+[0-7]+[[:space:]]*$/HOME_MODE\t0700/' /etc/login.defs
+else
+  printf '\n# ZETA RAYS: new home folders are private\nHOME_MODE\t0700\n' >> /etc/login.defs
+fi
+if [ -f /etc/adduser.conf ]; then
+  if grep -qE '^#?[[:space:]]*DIR_MODE=[0-7]+' /etc/adduser.conf; then
+    sed -i -E 's/^#?[[:space:]]*DIR_MODE=[0-7]+.*/DIR_MODE=0700/' /etc/adduser.conf
+  else
+    echo 'DIR_MODE=0700' >> /etc/adduser.conf
+  fi
+fi
+grep -qE '^HOME_MODE[[:space:]]+0700' /etc/login.defs \
+  || { echo "ZETA RAYS: ERROR - HOME_MODE not set in /etc/login.defs" >&2; exit 1; }
 # ZETA WATCH (3.5): security monitoring, the weekly malware/rootkit check,
 # and the rkhunter reference of this system's files (without it every check
 # would report the packages as changed). Not in the live session (the units
 # have ConditionPathIsDirectory=!/run/live/medium).
 systemctl enable zeta-watch.service zeta-watch-scan.timer >/dev/null 2>&1 || true
 systemctl enable auditd.service >/dev/null 2>&1 || true
+# live session only (each has a /run/live/medium condition): the journal in RAM
+# and small (zeta-live-journal), auditd not started (auditd.service.d/zeta-live.conf)
+systemctl enable zeta-live-journal.service >/dev/null 2>&1 || true
 # ClamAV: signatures through Debian's timer only (see
 # /etc/systemd/system/clamav-freshclam-once.service.d/zeta.conf)
 systemctl disable clamav-freshclam.service clamav-freshclam-once.service >/dev/null 2>&1 || true

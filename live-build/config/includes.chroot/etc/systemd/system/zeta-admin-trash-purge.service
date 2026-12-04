@@ -1,0 +1,13 @@
+[Unit]
+Description=ZETA RAYS: empty the administrator trash of items older than 7 days
+Documentation=file:/usr/libexec/zeta-admin-copy
+# nothing to do until something was deleted as administrator
+ConditionPathIsDirectory=/var/lib/zeta/admin-trash
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-admin-copy purge
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+TimeoutStartSec=30min

@@ -30,4 +30,23 @@ for a in amd64.iso arm64.iso amd64.ova arm64.ova upgrade-amd64.run upgrade-arm64
 done
 cp -f README.txt "$SITE/README.txt"
 rsync -a --delete --exclude index-original.html --exclude .DS_Store "$SITE/" "$DS/site-zetarays.org/"
+# The screenshots page exists only on the server (a copy is kept in
+# seo-zetarays/original-live): export it too, with the newest wallpapers added,
+# so uploading this folder also brings that page up to date.
+SHOTS="$ROOT/seo-zetarays/original-live/screenshots"
+if [ -f "$SHOTS/index.html" ]; then
+    rsync -a --delete --exclude .DS_Store "$SHOTS/" "$DS/site-zetarays.org/screenshots/"
+    python3 - "$ROOT/seo-zetarays/tools" "$DS/site-zetarays.org/screenshots/index.html" <<'EOF'
+import re
+import sys
+sys.path.insert(0, sys.argv[1])
+import build_optimized
+page = build_optimized.add_new_wallpapers(open(sys.argv[2], encoding="utf-8").read())
+# no dashes in the captions: "Blue · default accent, ..."
+page = re.sub(r"(<figcaption><span>[^<]+</span>) – ", r"\1 · ", page)
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    f.write(page)
+EOF
+    echo "site: screenshots page exported with the newest wallpapers"
+fi
 echo "site exported with README.txt, SHA256SUMS, sizes and checksums ($VERSION)"

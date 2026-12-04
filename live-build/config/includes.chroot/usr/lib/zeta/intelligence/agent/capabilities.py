@@ -261,6 +261,14 @@ def _display_name(a, w):
 @capabilities("focus_application", "Brings an open app to the front (switches to that app).",
           {"app": "app name"}, ["app"])
 def focus_application(args):
+    # "show me Files", "switch to the terminal" with the app closed: open it,
+    # instead of answering that it isn't open
+    if (args.get("app") or "").strip():
+        a, err = _app_or_error(args)
+        if err:
+            return err
+        if not S.windows_of(a):
+            return open_application({"app": a.id})
     a, w, err = _target_window(args)
     if err:
         return err
@@ -1064,7 +1072,8 @@ def set_theme(args):
 
 
 @capabilities("set_wallpaper", "Changes the wallpaper to an image, to one of the ZETA RAYS wallpapers "
-          "(Circuit core, Fortress, Watch, Goddess, Rays, Blue waves, Green circuits, Red waves, "
+          "(Blue/purple/white/green/red pyramid, Circuit core, Fortress, Watch, Goddess, Rays, "
+          "Blue waves, Green circuits, Red waves, "
           "Terminal, Blue/green/red/purple/white logo) "
           "or back to the ZETA RAYS default.",
           {"image": "image file, name of a ZETA RAYS wallpaper, or \"default\""}, ["image"])

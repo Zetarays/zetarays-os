@@ -79,8 +79,13 @@ def repair():
     """An interrupted installation leaves dpkg half-done: complete it first.
     The repair also goes through the simulation: "apt-get -f install" can
     remove packages, and system packages are never touched."""
-    if not subprocess.run(["dpkg", "--audit"], capture_output=True, text=True).stdout.strip():
+    try:
+        audit = subprocess.run(["dpkg", "--audit"], capture_output=True, text=True, timeout=120).stdout
+    except subprocess.TimeoutExpired:
+        audit = ""                  # the simulation below still refuses a broken state
+    if not audit.strip():
         return
+    # no timeout: stopping dpkg halfway would leave it worse than before
     subprocess.run(["dpkg", "--configure", "-a"], env=ENV, stdout=sys.stderr, stderr=sys.stderr)
     rc, via, _su, msg = simulate(["-f", "install"])
     if rc != 0:
@@ -138,8 +143,12 @@ def install(origin):
             shutil.rmtree(folder, ignore_errors=True)
             exit_with(1, error=tr("Can't copy the package: {error}").format(error=e.strerror))
     try:
-        r = subprocess.run(["dpkg-deb", "-f", deb, "Package", "Architecture"], capture_output=True, text=True)
-        if r.returncode != 0:
+        try:
+            r = subprocess.run(["dpkg-deb", "-f", deb, "Package", "Architecture"], capture_output=True,
+                               text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            r = None
+        if r is None or r.returncode != 0:
             exit_with(1, error=tr("The file is not a valid .deb package."))
         # only a genuine package becomes readable by _apt (which downloads dependencies)
         os.chmod(folder, 0o755)
@@ -147,7 +156,11 @@ def install(origin):
         name, arch = (r.stdout.split("\n") + ["", ""])[:2]
         name = name.split(":", 1)[-1].strip()
         arch = arch.split(":", 1)[-1].strip()
-        my_arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True).stdout.strip()
+        try:
+            my_arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
+                                     timeout=30).stdout.strip()
+        except subprocess.TimeoutExpired:
+            my_arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(os.uname().machine, "")
         if arch not in ("all", my_arch):
             exit_with(1, error=tr("The package is for {arch}, this computer is {mine}.").format(
                 arch=arch, mine=my_arch))

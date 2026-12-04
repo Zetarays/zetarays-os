@@ -204,14 +204,20 @@ def step_cred(s):
     log.append("re-encrypt %s -> %s" % (old, new))
     if DRY:
         return
-    dec = subprocess.run(["systemd-creds", "decrypt", "--user", "--name=" + s["old_name"], old, "-"],
-                         capture_output=True)
-    if dec.returncode != 0:
+    try:
+        dec = subprocess.run(["systemd-creds", "decrypt", "--user", "--name=" + s["old_name"], old, "-"],
+                             capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        dec = None
+    if dec is None or dec.returncode != 0:
         log.append("  could not decrypt (kept as it is)")
         return
-    enc = subprocess.run(["systemd-creds", "encrypt", "--user", "--name=" + s["new_name"], "-", new],
-                         input=dec.stdout, capture_output=True)
-    if enc.returncode != 0 or not os.path.exists(new):
+    try:
+        enc = subprocess.run(["systemd-creds", "encrypt", "--user", "--name=" + s["new_name"], "-", new],
+                             input=dec.stdout, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        enc = None
+    if enc is None or enc.returncode != 0 or not os.path.exists(new):
         log.append("  could not encrypt (old key kept)")
         return
     os.chmod(new, 0o600)

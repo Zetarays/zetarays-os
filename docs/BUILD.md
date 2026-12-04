@@ -78,7 +78,7 @@ These files are not in the repository because they are too large or generated:
 | File | Source | Check |
 |---|---|---|
 | AI models qwen3:4b-instruct (2.5 GB) and granite4.2:3b (2.2 GB) | official Ollama registry (`tools/download-ai-model.sh`) | SHA-256 from the manifests kept in the repository |
-| Ollama runtime 0.40.16 (`cache/ollama-linux-<arch>.tar.zst`) | GitHub, official Ollama releases | SHA-256 checked against the release's `sha256sum.txt` when the cache is renewed; installed and started in the image |
+| Ollama runtime, version pinned in `tools/data/ollama.json` (`cache/ollama-linux-<arch>.tar.zst`) | GitHub, official Ollama releases | SHA-256 pinned in `tools/data/ollama.json` (from the release's `sha256sum.txt`); the build stops on a mismatch |
 | Natural voice: Piper 2023.11.14-2, voices Paola (it) and Lessac (en) | GitHub and Hugging Face (`tools/download-voice.sh`) | SHA-256 pinned in the script |
 | Speech recognition: Vosk models (it, en) and Python packages | alphacephei.com and PyPI (`tools/download-voice.sh`) | SHA-256 pinned for the models; the build installs without network |
 | LocalSend (ZETA Share) | official LocalSend releases | SHA-256 pinned in `build.sh` |

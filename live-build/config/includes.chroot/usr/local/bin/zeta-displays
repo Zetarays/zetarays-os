@@ -98,7 +98,11 @@ def main(argv):
     if cmd == "list":
         return listing()
     if cmd == "recover":
-        return subprocess.call(["hyprctl", "eval", "zeta_recover()"], stdout=subprocess.DEVNULL)
+        try:
+            return subprocess.call(["hyprctl", "eval", "zeta_recover()"], stdout=subprocess.DEVNULL,
+                                   timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return 1
     if cmd == "":
         os.execvp("zeta-settings", ["zeta-settings", "displays"])
     print(__doc__.strip())

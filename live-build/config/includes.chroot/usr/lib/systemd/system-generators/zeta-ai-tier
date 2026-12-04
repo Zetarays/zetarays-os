@@ -1,0 +1,99 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS - systemd generator: limits of the local AI service per memory tier.
+#
+# systemd runs this at every boot and at every "systemctl daemon-reload"
+# (the 3.5 -> 4.0 upgrade runs one), before any unit starts. It reads the
+# installed RAM and writes a drop-in for ollama.service:
+#
+#   tier   nominal RAM   MemoryHigh  MemoryMax   KV cache
+#   8gb    below 12 GB   45%         60%         q8_0 (f16 if a Gemma model is installed)
+#   16gb   12-27 GB      55%         70%         q8_0 (f16 if a Gemma model is installed)
+#   32gb   28-55 GB      70%         80%         f16
+#   64gb   56 GB and up  75%         85%         f16
+#
+# Before 4.0 every computer got 45% / 60%: a 32 GB computer could not load
+# a 24 GB model and a 16 GB model was throttled. The same table is in
+# usr/lib/zeta/intelligence/models.py (SERVICE_LIMITS, service_limits) and
+# resources.py (TIER_*); tools/tests/test_ai_tiers.py runs this script and
+# checks that both agree. Nominal RAM = MemTotal rounded up to a whole GB, as
+# resources.nominal_memory_gb does (the kernel never sees all of it).
+#
+# Ollama has a single KV cache type for every model. q8_0 halves the cache
+# with no measurable loss on Qwen 3 and Granite, but hurts Gemma 4 answers
+# (docs/AI.md): f16 is used from 32 GB, and below as soon as a model of the
+# Gemma family is installed (it takes effect at the next boot or
+# daemon-reload; Settings says so after such a download). With f16 the flash
+# attention is left to Ollama; a q8_0 cache requires it.
+#
+# GPU: none by default. ollama.service has OLLAMA_VULKAN=0 and PrivateDevices
+# (no /dev/dri), so the model runs on the processor and Settings says "CPU".
+# Hook point for a later, experimental Vulkan option (amd64 only: the arm64
+# runtime has no Vulkan backend): the line "gpu=vulkan" in /etc/zeta/ai.conf
+# gives the service /dev/dri and OLLAMA_VULKAN=1. Not exposed in Settings
+# and not tested in 4.0.
+#
+# Generators must be quick and must not fail the boot: any problem leaves
+# the service with the limits of its own unit (those of the 8 GB tier).
+#
+# Environment overrides are for the tests only.
+
+out="${1:-/run/systemd/generator}"
+MEMINFO="${ZETA_MEMINFO:-/proc/meminfo}"
+MODELS="${ZETA_OLLAMA_MODELS:-/usr/share/ollama/.ollama/models}"
+CONF="${ZETA_AI_CONF:-/etc/zeta/ai.conf}"
+
+kb="$(awk '$1 == "MemTotal:" { print $2; exit }' "$MEMINFO" 2>/dev/null)"
+case "$kb" in
+    ''|*[!0-9]*) exit 0 ;;
+esac
+# ceil(kB / 1048576 - 0.05), as resources.nominal_memory_gb
+gb="$(awk -v kb="$kb" 'BEGIN { x = kb / 1048576 - 0.05; n = int(x); if (x > n) n++; print n }')"
+[ "${gb:-0}" -gt 0 ] 2>/dev/null || exit 0
+
+if [ "$gb" -lt 12 ]; then
+    tier=8gb; high=45; max=60; kv=q8_0
+elif [ "$gb" -lt 28 ]; then
+    tier=16gb; high=55; max=70; kv=q8_0
+elif [ "$gb" -lt 56 ]; then
+    tier=32gb; high=70; max=80; kv=f16
+else
+    tier=64gb; high=75; max=85; kv=f16
+fi
+
+# a Gemma model installed: f16 (manifests/<registry>/<namespace>/<model>/<tag>)
+if [ "$kv" = q8_0 ] && [ -d "$MODELS/manifests" ]; then
+    for d in "$MODELS"/manifests/*/*/gemma*; do
+        if [ -d "$d" ]; then
+            kv=f16
+            break
+        fi
+    done
+fi
+
+gpu=cpu
+if [ -r "$CONF" ] && grep -qx '[[:space:]]*gpu[[:space:]]*=[[:space:]]*vulkan[[:space:]]*' "$CONF" 2>/dev/null; then
+    gpu=vulkan
+fi
+
+dir="$out/ollama.service.d"
+mkdir -p "$dir" 2>/dev/null || exit 0
+{
+    echo "# Written at boot by /usr/lib/systemd/system-generators/zeta-ai-tier: do not edit."
+    echo "# $gb GB of RAM: tier $tier. To change a value, add a later drop-in in"
+    echo "# /etc/systemd/system/ollama.service.d/ (for example 90-local.conf)."
+    echo "[Service]"
+    echo "MemoryHigh=$high%"
+    echo "MemoryMax=$max%"
+    echo "Environment=\"OLLAMA_KV_CACHE_TYPE=$kv\""
+    if [ "$kv" = q8_0 ]; then
+        echo "Environment=\"OLLAMA_FLASH_ATTENTION=1\""
+    fi
+    if [ "$gpu" = vulkan ]; then
+        echo "# experimental: /etc/zeta/ai.conf asks for the Vulkan backend"
+        echo "PrivateDevices=no"
+        echo "DeviceAllow=char-drm rw"
+        echo "Environment=\"OLLAMA_VULKAN=1\""
+    fi
+} > "$dir/50-zeta-tier.conf.tmp" 2>/dev/null && mv -f "$dir/50-zeta-tier.conf.tmp" "$dir/50-zeta-tier.conf"
+exit 0

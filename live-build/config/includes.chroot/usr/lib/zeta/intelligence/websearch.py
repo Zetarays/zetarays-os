@@ -157,8 +157,10 @@ def make_query(text: str, max_words: int = 8) -> str:
 
 # Italian words that reveal an Italian question
 _IT_HINT = re.compile(_DATA["it_hint"])
+# "I" only as a capital: a lowercase "i" is also an Italian article
 _EN_HINT = re.compile(r"(?i)\b(?:who|what|which|how|when|where|why|is|are|the|of|today|current|"
-                      r"a|an|my|your|you|i|me|write|please|this|that|with|and|for|tell|can|do)\b")
+                      r"a|an|my|your|you|me|write|please|this|that|with|and|for|tell|can|do|"
+                      r"show|open|much|many|am|using|have|use)\b|\b(?-i:I)\b")
 
 
 def clear_language(text: str) -> str:

@@ -3,16 +3,22 @@
 """ZETA RAYS Quick Look: an instant preview of a file, like on macOS.
 
   zeta-quicklook FILE          preview window
+  zeta-quicklook --return-to-search FILE
+                               the same, opened from Search: closing it
+                               (Space, Esc) shows Search again
   zeta-quicklook --info FILE   what the preview would show, as JSON (tests)
   zeta-quicklook --setup-thunar   once per user: the file manager's Quick Look
                                action and Space shortcut (home folders of
                                earlier versions; run by zeta-desktop-session)
 
-  images        the picture, fitted to the window
-  PDF           the first page (pdftoppm), with the number of pages
+  images        the picture, fitted to the window ("Recognize Text": OCR)
+  PDF           one page at a time (pdftoppm): arrows or Left/Right change
+                page ("Recognize Text": OCR)
   text and code the first 200 KB, in a monospace font
+  office        the text of Word, LibreOffice and PowerPoint/Excel files
+  archives      the list of what is inside (zip, tar, tar.gz/bz2/xz)
   video         a still frame (the file manager's thumbnail or ffmpegthumbnailer)
-  audio         icon, type and size
+  audio         play / pause and position (GTK media), or icon, type and size
   folders       number of items and total size
   anything else icon, type, size and date
 
@@ -42,6 +48,11 @@ TEXT_TYPES = ("application/json", "application/xml", "application/javascript",
               "application/x-ruby", "application/x-python", "application/x-subrip",
               "application/x-wine-extension-ini", "application/x-trash", "application/ld+json",
               "application/x-m4", "application/x-awk", "application/x-desktop")
+OFFICE_SUFFIXES = (".docx", ".odt", ".ods", ".odp", ".pptx", ".xlsx")
+ARCHIVE_SUFFIXES = (".zip", ".jar", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz",
+                    ".tar.xz", ".txz", ".tar.zst", ".tzst", ".7z", ".rar", ".iso")
+ARCHIVE_LIMIT = 500              # entries listed
+ARCHIVE_BUDGET = 3.0             # seconds spent reading a compressed tar
 
 
 def _gio():
@@ -93,7 +104,12 @@ def classify(path):
         head = b""
     mime, _uncertain = Gio.content_type_guess(path, head)
     mime = Gio.content_type_get_mime_type(mime) or mime or "application/octet-stream"
-    if mime.startswith("image/"):
+    low = name.lower()
+    if low.endswith(OFFICE_SUFFIXES):
+        kind = "office"
+    elif low.endswith(ARCHIVE_SUFFIXES):
+        kind = "archive"
+    elif mime.startswith("image/"):
         kind = "image"
     elif mime == "application/pdf":
         kind = "pdf"
@@ -128,6 +144,11 @@ def _thumbnail_cache(path):
 
 def pdf_first_page(path, workdir, width=1400):
     """(png of page 1, number of pages); either may be None."""
+    return pdf_page(path, workdir, 1, width)
+
+
+def pdf_page(path, workdir, page=1, width=1400):
+    """(png of the page, number of pages); either may be None."""
     pages = None
     path = os.path.abspath(path)     # starts with "/": never taken for an option
     try:
@@ -138,9 +159,9 @@ def pdf_first_page(path, workdir, width=1400):
                 pages = int(line.split(":", 1)[1])
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
-    base = os.path.join(workdir, "page")
+    base = os.path.join(workdir, "page-%d" % page)
     try:
-        subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-png", "-singlefile",
+        subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-png", "-singlefile",
                         "-scale-to", str(width), path, base],
                        capture_output=True, timeout=15)
     except (OSError, subprocess.SubprocessError):
@@ -170,6 +191,51 @@ def read_text(path):
         data = f.read(TEXT_LIMIT + 1)
     truncated = len(data) > TEXT_LIMIT
     return data[:TEXT_LIMIT].decode("utf-8", errors="replace"), truncated
+
+
+def office_text(path):
+    """(text, truncated) of a Word / LibreOffice / PowerPoint / Excel file,
+    read from its XML (intelligence/reading.py: nothing is executed)."""
+    sys.path.insert(0, "/usr/lib/zeta")
+    from search import indexer
+    text = indexer.office_text(path)
+    return text[:TEXT_LIMIT], len(text) > TEXT_LIMIT
+
+
+def archive_listing(path, limit=ARCHIVE_LIMIT, budget=ARCHIVE_BUDGET):
+    """([(name, size, is_folder)], entries seen, complete) of an archive.
+    Only the list is read: nothing is extracted."""
+    import tarfile
+    import zipfile
+    out, seen, complete = [], 0, True
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+        for i in infos[:limit]:
+            out.append((i.filename, i.file_size, i.is_dir()))
+        return out, len(infos), True
+    try:
+        is_tar = tarfile.is_tarfile(path)
+    except (OSError, tarfile.TarError, EOFError):
+        is_tar = False
+    if is_tar:
+        deadline = time.monotonic() + budget
+        with tarfile.open(path, "r:*") as t:
+            for m in t:
+                seen += 1
+                if len(out) < limit:
+                    out.append((m.name, m.size, m.isdir()))
+                if time.monotonic() > deadline:
+                    complete = False
+                    break
+        return out, seen, complete
+    if shutil.which("bsdtar"):                  # 7z, rar, iso (libarchive-tools)
+        r = subprocess.run(["bsdtar", "-tf", os.path.abspath(path)], capture_output=True,
+                           text=True, errors="replace", timeout=budget + 5)
+        names = [n for n in r.stdout.splitlines() if n]
+        if r.returncode == 0 or names:
+            return [(n, None, n.endswith("/")) for n in names[:limit]], len(names), True
+    raise OSError("unsupported archive")
 
 
 def folder_summary(path, budget=FOLDER_BUDGET):
@@ -220,6 +286,18 @@ def info_json(path):
         elif out["kind"] == "folder":
             items, total, files, complete = folder_summary(path, 2.0)
             out.update(items=items, total=total, files=files, complete=complete)
+        elif out["kind"] == "office":
+            try:
+                text, truncated = office_text(path)
+                out.update(chars=len(text), truncated=truncated)
+            except Exception:  # noqa: BLE001 - damaged document: no text
+                out.update(chars=0, truncated=False)
+        elif out["kind"] == "archive":
+            try:
+                _items, entries, complete = archive_listing(path)
+                out.update(entries=entries, complete=complete)
+            except Exception:  # noqa: BLE001 - unreadable archive
+                out.update(entries=None, complete=False)
         elif out["kind"] == "image":
             try:
                 import gi
@@ -299,7 +377,7 @@ def cli():
     if args and args[0] == "--info" and len(args) == 2:
         print(json.dumps(info_json(args[1]), ensure_ascii=False))
         return 0
-    if not args or args[0] in ("-h", "--help"):
+    if not [a for a in args if a != "--return-to-search"] or args[0] in ("-h", "--help"):
         sys.path.insert(0, "/usr/lib/zeta")
         from i18n import tr
         print(tr("Usage: zeta-quicklook FILE\n"
@@ -332,6 +410,7 @@ window.zeta-quicklook { background: @surface; }
 .ql-big { font-size: 15px; font-weight: 500; }
 .ql-note { font-size: 11px; color: @ink_dim; padding: 4px 12px; }
 .ql-footer { padding: 10px 12px; border-top: 1px solid @line; }
+.ql-pager { padding: 4px 12px; }
 textview.ql-text, textview.ql-text text { background: transparent; color: @ink;
     font-family: "DejaVu Sans Mono", monospace; font-size: 12px; }
 """
@@ -365,11 +444,15 @@ def _icon(mime, size):
 
 
 class QuickLook(Gtk.ApplicationWindow):
-    def __init__(self, app, path):
+    def __init__(self, app, path, return_to_search=False):
         path = os.path.abspath(path)
         meta = classify(path)
         super().__init__(application=app, title=meta["name"])
         self.path, self.meta = path, meta
+        # opened from Search: closing goes back there (not after opening the file)
+        self.return_to_search = return_to_search
+        self.page, self.pages = 1, None
+        self.media = None
         self.add_css_class("zeta-quicklook")
         self.set_icon_name("zeta-quicklook")
         self.set_default_size(*self._size())
@@ -388,8 +471,25 @@ class QuickLook(Gtk.ApplicationWindow):
         # a preview still being prepared when the window is replaced by
         # another file's (or closed) is dropped
         self.alive = True
-        self.connect("destroy", lambda *_: setattr(self, "alive", False))
+        self.connect("destroy", lambda *_: self._gone())
+        self.connect("close-request", self._closing)
         self._fill()
+
+    def _gone(self):
+        self.alive = False
+        if self.media is not None:
+            self.media.set_playing(False)
+
+    def _closing(self, *_):
+        if self.return_to_search:
+            self.return_to_search = False
+            try:
+                subprocess.Popen(["gapplication", "action", "org.zetarays.Search", "restore"],
+                                 start_new_session=True, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+        return False
 
     # ---------------------------------------- size
     def _size(self):
@@ -407,7 +507,7 @@ class QuickLook(Gtk.ApplicationWindow):
             return min(900, maxw), min(640, maxh)
         if kind == "pdf":
             return min(int(maxh * 0.75), maxw, 820), maxh
-        if kind == "text":
+        if kind in ("text", "office", "archive"):
             return min(880, maxw), min(660, maxh)
         if kind == "video":
             return min(900, maxw), min(580, maxh)
@@ -433,6 +533,11 @@ class QuickLook(Gtk.ApplicationWindow):
                                  ellipsize=Pango.EllipsizeMode.END)
         text.append(self.details)
         bar.append(text)
+        if self.meta["kind"] in ("image", "pdf") and shutil.which("zeta-text-capture"):
+            ocr = Gtk.Button(label=tr("Recognize Text"), valign=Gtk.Align.CENTER,
+                             tooltip_text=tr("Read the text in this file (OCR, on this computer)"))
+            ocr.connect("clicked", lambda _b: self.recognize_text())
+            bar.append(ocr)
         app = _default_app(self.meta.get("mime"))
         label = tr("Open with {app}").format(app=app.get_display_name()) if app else tr("Open")
         self.open_button = Gtk.Button(label=label, css_classes=["zeta-primary"],
@@ -502,15 +607,19 @@ class QuickLook(Gtk.ApplicationWindow):
             self._work(self._load_image, self._show_image)
         elif kind == "pdf":
             self._spinner()
-            # a folder per preview: a window replaced while its page or frame
-            # is still being made must not overwrite the new one's file
-            self._work(lambda: pdf_first_page(self.path, tempfile.mkdtemp(dir=WORKDIR)), self._show_pdf)
+            self._load_pdf_page(1)
         elif kind == "video":
             self._spinner()
             self._work(lambda: video_frame(self.path, tempfile.mkdtemp(dir=WORKDIR)), self._show_video)
         elif kind == "text":
             self._spinner()
             self._work(lambda: read_text(self.path), self._show_text)
+        elif kind == "office":
+            self._spinner()
+            self._work(lambda: office_text(self.path), lambda r: self._show_text(r, wrap=True))
+        elif kind == "archive":
+            self._spinner()
+            self._work(lambda: archive_listing(self.path), self._show_archive)
         elif kind == "folder":
             self._center(_icon("inode/directory", 128))
             self.details.set_label(tr("Calculating size…"))
@@ -521,6 +630,7 @@ class QuickLook(Gtk.ApplicationWindow):
                 self.stage.append(self._picture(cover))
             else:
                 self._center(_icon(self.meta.get("mime"), 128))
+            self._audio_controls()
         else:
             self._center(_icon(self.meta.get("mime"), 128))
 
@@ -539,16 +649,80 @@ class QuickLook(Gtk.ApplicationWindow):
             return
         self._replace(self._picture(texture=Gdk.Texture.new_for_pixbuf(pixbuf)))
 
-    def _show_pdf(self, result):
+    def _load_pdf_page(self, page):
+        self.page = page
+        # a folder per preview: a window replaced while its page or frame
+        # is still being made must not overwrite the new one's file
+        self._work(lambda: pdf_page(self.path, tempfile.mkdtemp(dir=WORKDIR), page),
+                   lambda r, n=page: self._show_pdf(r, n))
+
+    def _show_pdf(self, result, page=1):
+        if page != self.page:
+            return                          # another page was asked meanwhile
         png, pages = result if result else (None, None)
+        self.pages = pages or self.pages
         if not png:
-            self._fallback(tr("The first page can't be shown. Open the document to read it."))
+            self._fallback(tr("The first page can't be shown. Open the document to read it.")
+                           if page == 1 else tr("This page can't be shown."))
             return
         widgets = [self._picture(png)]
-        if pages and pages > 1:
-            widgets.append(Gtk.Label(label=tr("Page 1 of {n}").format(n=pages),
-                                     css_classes=["ql-note"]))
+        if self.pages and self.pages > 1:
+            pager = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, css_classes=["ql-pager"])
+            back = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["flat"],
+                              tooltip_text=tr("Previous page (Left)"), sensitive=page > 1)
+            back.connect("clicked", lambda _b: self.turn(-1))
+            ahead = Gtk.Button(icon_name="go-next-symbolic", css_classes=["flat"],
+                               tooltip_text=tr("Next page (Right)"), sensitive=page < self.pages)
+            ahead.connect("clicked", lambda _b: self.turn(1))
+            pager.append(back)
+            text = (tr("Page 1 of {n}").format(n=self.pages) if page == 1
+                    else tr("Page {page} of {n}").format(page=page, n=self.pages))
+            pager.append(Gtk.Label(label=text, css_classes=["ql-note"]))
+            pager.append(ahead)
+            widgets.append(pager)
         self._replace(*widgets)
+
+    def turn(self, delta):
+        if self.meta["kind"] != "pdf" or not self.pages:
+            return
+        page = max(1, min(self.pages, self.page + delta))
+        if page != self.page:
+            self._load_pdf_page(page)
+
+    def _show_archive(self, result):
+        if not result:
+            self._fallback(tr("The contents of this archive can't be listed."))
+            return
+        items, entries, complete = result
+        lines = []
+        for name, size, folder in items:
+            size_text = "" if folder or size is None else GLib.format_size(size)
+            lines.append("%10s  %s" % (size_text, name))
+        view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
+                            wrap_mode=Gtk.WrapMode.NONE, css_classes=["ql-text"],
+                            left_margin=12, right_margin=12, top_margin=10, bottom_margin=10)
+        view.get_buffer().set_text("\n".join(lines))
+        scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        scroll.set_child(view)
+        count = ntr("{n} item", "{n} items", entries).format(n=entries)
+        if not complete:
+            count = tr("more than {count}").format(count=count)
+        note = count
+        if entries > len(items):
+            note = tr("{count}, the first {n} are listed").format(count=count, n=len(items))
+        self._replace(scroll, Gtk.Label(label=note, css_classes=["ql-note"], xalign=0))
+
+    def _audio_controls(self):
+        """Play / pause and position, with GTK's media backend (GStreamer);
+        without it the icon stays alone."""
+        try:
+            media = Gtk.MediaFile.new_for_filename(self.path)
+        except (GLib.Error, TypeError):
+            return
+        self.media = media
+        controls = Gtk.MediaControls(media_stream=media, hexpand=True, margin_start=16,
+                                     margin_end=16, margin_bottom=8)
+        self.stage.append(controls)
 
     def _show_video(self, frame):
         if not frame:
@@ -557,13 +731,14 @@ class QuickLook(Gtk.ApplicationWindow):
         self._replace(self._picture(frame),
                       Gtk.Label(label=tr("Open the video to play it."), css_classes=["ql-note"]))
 
-    def _show_text(self, result):
+    def _show_text(self, result, wrap=False):
         if result is None:
             self._fallback(tr("This file can't be read."))
             return
         text, truncated = result
-        view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
-                            wrap_mode=Gtk.WrapMode.NONE, css_classes=["ql-text"],
+        view = Gtk.TextView(editable=False, cursor_visible=False, monospace=not wrap,
+                            wrap_mode=Gtk.WrapMode.WORD_CHAR if wrap else Gtk.WrapMode.NONE,
+                            css_classes=["ql-text"],
                             left_margin=12, right_margin=12, top_margin=10, bottom_margin=10)
         view.get_buffer().set_text(text)
         scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
@@ -599,7 +774,21 @@ class QuickLook(Gtk.ApplicationWindow):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_ISO_Enter):
             self.open_file()
             return True
+        if self.meta["kind"] == "pdf" and keyval in (Gdk.KEY_Left, Gdk.KEY_Page_Up,
+                                                     Gdk.KEY_Right, Gdk.KEY_Page_Down):
+            self.turn(-1 if keyval in (Gdk.KEY_Left, Gdk.KEY_Page_Up) else 1)
+            return True
         return False
+
+    def recognize_text(self):
+        """The OCR window (zeta-text-capture) for this picture or PDF."""
+        try:
+            subprocess.Popen(["zeta-text-capture", self.path], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return
+        self.return_to_search = False
+        self.close()
 
     def open_file(self):
         if self.meta["kind"] == "missing":
@@ -613,6 +802,7 @@ class QuickLook(Gtk.ApplicationWindow):
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError:
                 return
+        self.return_to_search = False
         self.close()
 
 
@@ -627,6 +817,8 @@ class App(Gtk.Application):
 
     def do_command_line(self, cl):
         args = [a for a in cl.get_arguments()[1:] if a]
+        from_search = "--return-to-search" in args
+        args = [a for a in args if a != "--return-to-search"]
         if not args:
             return 1
         path = cl.create_file_for_arg(args[0]).get_path()
@@ -635,10 +827,16 @@ class App(Gtk.Application):
         current = self.props.active_window
         if current is not None:
             same = os.path.abspath(path) == current.path
-            current.destroy()
+            from_search = from_search or current.return_to_search
             if same:
-                return 0             # Space on the same file again: closed
-        QuickLook(self, path).present()
+                # Space on the same file again: closed (back to Search if
+                # it came from there)
+                current.return_to_search = from_search
+                current.close()
+                return 0
+            current.return_to_search = False
+            current.destroy()
+        QuickLook(self, path, from_search).present()
         return 0
 
 

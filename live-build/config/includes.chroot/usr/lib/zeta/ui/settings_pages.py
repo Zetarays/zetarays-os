@@ -5,10 +5,10 @@ They replace the generic windows (nm-connection-editor, blueman, pavucontrol)
 with the same look as the rest of ZETA RAYS. Slow commands run in threads; the
 UI is updated through GLib.idle_add and never blocks.
 """
+import functools
 import os
 import re
 import subprocess
-import threading
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -17,15 +17,12 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from i18n import tr, trc  # noqa: E402
 from system import audio, bluetooth, network, run, printers  # noqa: E402
+from ui import page_tools  # noqa: E402
 
 
-def bg(work, done=None):
-    """Run work() in a thread, then done(result) in the UI thread."""
-    def runner():
-        res = work()
-        if done:
-            GLib.idle_add(lambda: (done(res), False)[1])
-    threading.Thread(target=runner, daemon=True).start()
+# The shared helper (ui/page_tools.py). These pages only handle normal
+# results: an error is printed and the callback is not called, as before.
+bg = functools.partial(page_tools.bg, pass_errors=False)
 
 
 def clear_group(group, rows):
@@ -332,11 +329,13 @@ class NetworkPage(Adw.PreferencesPage):
             self.sw_ssh_remote.set_subtitle(
                 tr("Not available in the live session (its password “zeta” is known to everyone)."))
         elif enabled and remote:
-            self.sw_ssh_remote.set_subtitle(tr("Open from the internet too. Root cannot sign in; too many "
+            self.sw_ssh_remote.set_subtitle(tr("Open from the internet too: there a password needs at least 8 "
+                                               "characters, or use a key. Root cannot sign in; too many "
                                                "attempts from the same address are dropped."))
         else:
             self.sw_ssh_remote.set_subtitle(
-                tr("Off: local network only. Port 22 must also be forwarded on the router."))
+                tr("Off: local network only. To reach it from outside, turn this on and forward port 22 "
+                   "on the router; from the internet a password needs at least 8 characters."))
 
     def on_ssh_remote_switch(self, row, _p):
         if getattr(self, "_ssh_updating", False):

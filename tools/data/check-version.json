@@ -36,8 +36,13 @@
   ],
   [
    "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.5-0-defaults.json",
-   "ZETA RAYS 3.0 to 3.5:",
-   "the settings migration names the release it upgrades from on purpose"
+   "",
+   "a migration names the releases it migrates between"
+  ],
+  [
+   "live-build/config/includes.chroot/usr/share/zeta/migration/update-4.0-0-defaults.json",
+   "",
+   "a migration names the releases it migrates between"
   ]
  ],
  "page_patterns": [

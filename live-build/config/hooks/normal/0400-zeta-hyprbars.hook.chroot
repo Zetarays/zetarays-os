@@ -53,12 +53,25 @@ HDR_VER="$(pkg-config --modversion hyprland 2>/dev/null)"
 echo "ZETA RAYS: hyprland headers $HDR_VER"
 
 rm -rf /tmp/hyprland-plugins
+# Fix from hyprland-plugins master (1 December 2026), not in v0.55.0: the
+# title bar of the FOCUSED window accepted a click even when another window
+# covered it, so a click on the window in front, right where the focused
+# window's title bar lay underneath, brought the window behind to the front
+# instead (two overlapping programs: one of them always "won"). The bar now
+# takes a press only when its own window is under the pointer, or when no
+# window is (the bar sits above its window's edge).
+BAR_SRC=/tmp/hyprland-plugins/hyprbars/barDeco.cpp
+BAR_OLD='if (WINDOWATCURSOR != m_pWindow \&\& m_pWindow != window)'
+BAR_NEW='if (WINDOWATCURSOR != m_pWindow \&\& (m_pWindow != window || WINDOWATCURSOR))'
 if git clone --quiet --depth 1 --branch "$SRC_TAG" \
         https://github.com/hyprwm/hyprland-plugins.git /tmp/hyprland-plugins 2>/dev/null &&
+   grep -q 'if (WINDOWATCURSOR != m_pWindow && m_pWindow != window)' "$BAR_SRC" &&
+   sed -i "s/$BAR_OLD/$BAR_NEW/" "$BAR_SRC" &&
+   grep -q 'if (WINDOWATCURSOR != m_pWindow && (m_pWindow != window || WINDOWATCURSOR))' "$BAR_SRC" &&
    make -C /tmp/hyprland-plugins/hyprbars all >/tmp/hyprbars-build.log 2>&1 &&
    [ -f /tmp/hyprland-plugins/hyprbars/hyprbars.so ]; then
     install -Dm0644 /tmp/hyprland-plugins/hyprbars/hyprbars.so "$DEST/hyprbars.so"
-    echo "ZETA RAYS: hyprbars.so installed in $DEST"
+    echo "ZETA RAYS: hyprbars.so installed in $DEST (fix for covered title bars applied)"
 else
     echo "ZETA RAYS: ERROR, hyprbars build failed" >&2
     tail -15 /tmp/hyprbars-build.log 2>/dev/null

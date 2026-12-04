@@ -116,7 +116,8 @@ M.same = same
 --   move_dir(snap, dir)     move a tiled window in the layout ("l", "r", "u", "d")
 --   later(ms, fn)           run fn after ms milliseconds
 --   guard(addr)             window guard, strict check of that window (may be nil)
---   allow_size(snap, W, H)  lift the window's maximum size to W x H (may be nil)
+--   allow_size(snap, W, H)  lift the window's maximum size to W x H (may be nil;
+--                           only configurations older than 4.0 had a maximum size)
 -- }
 -------------------------------------------------------------------------
 
@@ -147,8 +148,10 @@ function M.new(adapter, bar)
     -- result is the one asked for (same as the window guard).
     local function place(w, r)
         if r.w ~= w.w or r.h ~= w.h then
-            -- the general "never larger than 92% x 84% of the screen" rule
-            -- (hyprland.lua) must not cut a half or a third short
+            -- an older hyprland.lua (before 4.0) limited every window to
+            -- 92% x 84% of the screen with max_size: that limit must not cut
+            -- a half or a third short. Current configurations pass no
+            -- allow_size: windows have no maximum size there.
             if s.ad.allow_size then s.ad.allow_size(w, r.w, r.h) end
             for _ = 1, 3 do
                 local rw, rh = s.ad.resize(w, r.w, r.h)

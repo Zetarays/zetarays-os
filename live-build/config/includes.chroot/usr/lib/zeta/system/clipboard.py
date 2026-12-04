@@ -167,11 +167,6 @@ def active_window():
         return ("", "")
 
 
-def active_class():
-    """Class of the focused window ("" when no window has the focus)."""
-    return active_window()[0]
-
-
 def paste_mods(window_class):
     """Modifiers of "paste" in a window of this class."""
     return "CTRL SHIFT" if window_class.lower() in TERMINALS else "CTRL"

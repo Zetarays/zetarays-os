@@ -571,7 +571,11 @@
    "circuits": "zeta-green-circuits.jpg",
    "Terminal": "zeta-terminal.jpg",
    "white logo": "zeta-white.jpg",
-   "blue": null
+   "blue": null,
+   "piramide blu": "zeta-pyramid-blue.jpg",
+   "white pyramid": "zeta-pyramid-white.jpg",
+   "piramide": null,
+   "pyramid": null
   },
   "phrases": [
    "metti lo sfondo onde rosse",
@@ -643,17 +647,50 @@
  },
  "ai_reading_requests": {
   "it": [
-   ["Cosa c'è sullo schermo?", "screen"],
-   ["Riassumi quello che sto guardando", "screen"],
-   ["traducimi questa pagina in inglese", "screen"],
-   ["spiegami cosa c'è in questa finestra", "screen"],
-   ["Riassumi il file “{path}”", "file"],
-   ["riassumi questo documento", "which_file"],
-   ["spegni lo schermo", null],
-   ["fai uno screenshot", null],
-   ["metti la finestra a schermo intero", null],
-   ["abbassa la luminosità dello schermo", null],
-   ["apri firefox", null]
+   [
+    "Cosa c'è sullo schermo?",
+    "screen"
+   ],
+   [
+    "Riassumi quello che sto guardando",
+    "screen"
+   ],
+   [
+    "traducimi questa pagina in inglese",
+    "screen"
+   ],
+   [
+    "spiegami cosa c'è in questa finestra",
+    "screen"
+   ],
+   [
+    "Riassumi il file “{path}”",
+    "file"
+   ],
+   [
+    "riassumi questo documento",
+    "which_file"
+   ],
+   [
+    "spegni lo schermo",
+    null
+   ],
+   [
+    "fai uno screenshot",
+    null
+   ],
+   [
+    "metti la finestra a schermo intero",
+    null
+   ],
+   [
+    "abbassa la luminosità dello schermo",
+    null
+   ],
+   [
+    "apri firefox",
+    null
+   ]
   ]
  }
 }
