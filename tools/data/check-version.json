@@ -1,51 +1,61 @@
 {
- "_comment": "tools/check-version.py: Italian names and texts it must know (file names, legal text lines, the web pages' word for version as a regex fragment).",
- "skip_files": [
-  "ZETA-RAYS-sito.zip"
- ],
- "allowed": [
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
-   "con ZETA RAYS OS 2.0.",
-   "legal text: the version in which the policy last changed"
+  "_comment": "tools/check-version.py: Italian names and texts it must know (file names, legal text lines, the web pages' word for version as a regex fragment).",
+  "skip_files": [
+    "ZETA-RAYS-sito.zip"
   ],
-  [
-   "docs/UPDATES.md",
-   "",
-   "the upgrade guide names the release it upgrades from and the file names of this release on purpose"
+  "allowed": [
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
+      "con ZETA RAYS OS 2.0.",
+      "legal text: the version in which the policy last changed"
+    ],
+    [
+      "docs/UPDATES.md",
+      "",
+      "the upgrade guide names the release it upgrades from and the file names of this release on purpose"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
+      "Since ZETA RAYS 2.5",
+      "legal text: the release that removed online AI services"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
+      "ZETA RAYS 2.5 no longer reads them",
+      "legal text: the release that stopped reading old API keys"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
+      "ZETA RAYS 2.5 non le legge più",
+      "testo legale: la versione che ha smesso di leggere le vecchie chiavi"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.5-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-4.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "seo-zetarays/tools/build_optimized.py",
+      "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
+      "the blue pyramid is the wallpaper of 4.0: its description names that release on purpose"
+    ],
+    [
+      "seo-zetarays/seo-optimized-4.5/screenshots/index.html",
+      "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
+      "the screenshots page describes the blue pyramid as the wallpaper of 4.0, on purpose"
+    ]
   ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.0-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
-   "Since ZETA RAYS 2.5",
-   "legal text: the release that removed online AI services"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
-   "ZETA RAYS 2.5 no longer reads them",
-   "legal text: the release that stopped reading old API keys"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
-   "ZETA RAYS 2.5 non le legge più",
-   "testo legale: la versione che ha smesso di leggere le vecchie chiavi"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.5-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-4.0-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
+  "page_patterns": [
+    "\\bversione? "
   ]
- ],
- "page_patterns": [
-  "\\bversione? "
- ]
 }

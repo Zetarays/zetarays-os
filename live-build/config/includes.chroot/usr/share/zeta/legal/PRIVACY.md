@@ -47,6 +47,16 @@ and has its own cloud features switched off (`OLLAMA_NO_CLOUD=1`): Ollama's
 "cloud" models, which would run on ollama.com, cannot be used, and ZETA
 refuses them.
 
+Since 4.5 the model is run by ZETA CORE, for your user only, on a private
+channel of this computer (a file only your account can open, with no network
+port); Ollama answers when ZETA CORE can't start. To answer faster after a
+pause, ZETA CORE keeps on disk the start of the conversation it has already
+read: only ZETA's own instructions, never your questions or answers, in a
+folder only your account can open (`~/.cache/zeta/engine`). Colibri, the
+experimental engine for large models, listens only on `127.0.0.1` with a key
+that only your account can read, and ZETA sends it nothing unless the port
+belongs to your own account.
+
 **Downloading another model (only if you ask).** *Settings › AI › Download a
 model* fetches the model files from `registry.ollama.ai` (the Ollama
 library). Only the name of the model is sent, as with any download. The
@@ -177,4 +187,4 @@ when you shut down.
 
 ---
 
-*Last updated: with ZETA RAYS OS 4.0.*
+*Last updated: with ZETA RAYS OS 4.5.*

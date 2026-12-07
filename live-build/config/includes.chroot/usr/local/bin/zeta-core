@@ -735,6 +735,14 @@ class Window(Gtk.ApplicationWindow):
         (Settings › AI) turns this off, «Always» forces it; the free memory
         is checked in any case."""
         def job():
+            # the first command understood used to take ~200 ms (the list of
+            # installed apps read and normalized): read it now, in the
+            # background, so the first «open firefox» answers at once
+            try:
+                from intelligence.agent import state
+                state.installed_apps()
+            except Exception:  # noqa: BLE001 - only a warm-up
+                pass
             choice = ""
             try:
                 with open(os.path.expanduser("~/.config/zeta/ai-preload")) as f:

@@ -105,7 +105,9 @@
   "text from image": "zeta-text-capture",
   "advanced printers": "system-config-printer",
   "printer settings": "system-config-printer",
-  "search": "zeta-search"
+  "search": "zeta-search",
+  "navegador": "firefox-esr",
+  "navigateur": "firefox-esr"
  },
  "roles": {
   "browser": "browser",
@@ -150,9 +152,11 @@
   "image viewer": "images",
   "photo viewer": "images",
   "pdf viewer": "pdf",
-  "pdf reader": "pdf"
+  "pdf reader": "pdf",
+  "navegador": "browser",
+  "navigateur": "browser"
  },
- "leading_articles": "^(?:(?:il|lo|la|i|gli|le|un|una|uno|the|a|an|my)\\s+|l'\\s*)",
+ "leading_articles": "^(?:(?:il|lo|la|i|gli|le|un|una|uno|the|a|an|my|el|los|las|les|der|die|das|den|meine?n?|mi|mon|ma|o|os)\\s+|l'\\s*)",
  "trailing_app_word": "\\s+(app|applicazione|programma|application|program)$",
  "leading_app_word": "^(app|applicazione|programma|application|program)\\s+",
  "description": "^(?:quel|quello|qualcosa|qualche|un|una|il|la|l')?\\s*(?:programma|app|applicazione|cosa|coso|roba)?\\s*(?:per|della|delle|dei|del|di|da)\\s+(?:(?:il|lo|la|l'|i|gli|le|un|una)\\s*)?(.+)$"

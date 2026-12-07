@@ -587,6 +587,18 @@ def window_at_point(x, y):
     return min(candidates, key=lambda c: c.get("focusHistoryID", 999))
 
 
+_AI_ENGINES = ("/usr/lib/ollama/llama-server", "/usr/lib/zeta-colibri/qwen36")
+
+
+def _ai_engine(pid):
+    """ZETA CORE's or Colibri's engine: listed on its own line, as the AI
+    model with Free Memory, not as an unknown program to force quit."""
+    try:
+        return os.readlink("/proc/%d/exe" % pid) in _AI_ENGINES
+    except OSError:
+        return False
+
+
 def heavy_processes(threshold_mb=250):
     """The user's windowless processes that use a lot of memory: a frozen
     window isn't the only way a program can bog down the computer."""
@@ -602,7 +614,7 @@ def heavy_processes(threshold_mb=250):
                 continue
         except OSError:
             continue
-        if pid in with_window or is_protected(pid):
+        if pid in with_window or is_protected(pid) or _ai_engine(pid):
             continue
         mb = memory_mb(pid)
         if mb >= threshold_mb:

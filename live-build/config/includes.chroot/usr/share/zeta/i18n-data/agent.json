@@ -47,6 +47,10 @@
   "set_default_app": "predefinit|default",
   "list_default_apps": "predefinit|default",
   "open_url": "sito|www|http|pagina|internet|site|web|page",
-  "download_file": "scaric|download"
+  "download_file": "scaric|download",
+  "empty_trash": "cestin|trash|recycle bin|bin\\b",
+  "go_to_workspace": "spazi[o ]|area di lavoro|desktop \\d|workspace",
+  "media_control": "musica|canzon|brano|tracc|pausa|riprend|music|song|track|pause|resume|skip|playback|podcast",
+  "night_light": "luce notturna|luce blu|night ?light|night shift|blue light|occhi stanchi|eye strain"
  }
 }

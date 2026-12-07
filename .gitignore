@@ -38,3 +38,4 @@ live-build/config/includes.chroot/usr/share/zeta/version
 /seo-zetarays/
 # built by build.sh from tools/make-zeta-debs.py, consumed by hook 9993
 /live-build/config/includes.chroot/usr/share/zeta/apt-release/
+live-build/config/includes.chroot/usr/share/zeta/colibri-runtime.tar.zst

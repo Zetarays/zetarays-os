@@ -19,7 +19,7 @@ from pathlib import Path
 
 from i18n import language, tr
 
-from . import models
+from . import engines, models
 from .providers.base import Provider, ProviderConfig
 from .providers.ollama import OllamaProvider
 
@@ -136,10 +136,10 @@ class Registry:
     def _options(self) -> dict:
         return self.settings.get("providers", {}).get(LOCAL, {})
 
-    def _config(self) -> ProviderConfig:
+    def _config(self, label: str = "Ollama") -> ProviderConfig:
         opts = self._options()
         return ProviderConfig(
-            name=LOCAL, label="Ollama", kind="local",
+            name=LOCAL, label=label, kind="local",
             model=opts.get("model", ""),
             endpoint=opts.get("endpoint", ""),
             temperature=float(opts.get("temperature", 0.7)),
@@ -156,9 +156,33 @@ class Registry:
         )
 
     def get(self, provider_id: str = LOCAL) -> Provider:
+        """The local model through the engine that answers here (ZETA CORE,
+        Ollama or Colibri: engines.resolve). Every engine uses Ollama's
+        models, so the id stays "ollama" for the settings and the tests."""
         if provider_id not in CATALOG:
             raise ValueError(tr("unknown provider: {name}").format(name=provider_id))
+        engine, _why = engines.resolve(self.settings)
+        if engine == engines.CORE:
+            from .providers.core import CoreProvider
+            return CoreProvider(self._config("ZETA CORE"))
+        if engine == engines.COLIBRI:
+            from .providers.colibri import ColibriProvider
+            return ColibriProvider(self._config("Colibri"))
         return OllamaProvider(self._config())
+
+    def engine(self) -> tuple[str, str]:
+        """(engine that answers, why), as Settings and `zeta --plan` show it."""
+        return engines.resolve(self.settings)
+
+    def set_engine(self, engine: str) -> None:
+        """Settings › AI › Engine: "auto", "core", "ollama" or "colibri"."""
+        s = dict(self.settings)
+        if engine in (None, "", engines.AUTO):
+            s.pop(engines.ENGINE_KEY, None)
+        elif engine in engines.CHOICES:
+            s[engines.ENGINE_KEY] = engine
+        save_settings(s)
+        self.settings = s
 
     def set_option(self, provider_id: str, key: str, value) -> None:
         """Saves an option of the local model (model, temperature...)."""
@@ -189,7 +213,9 @@ class Registry:
         """Status of the local model, for Settings and diagnostics."""
         prov = self.get(LOCAL)
         m = models.machine()
-        return [{"id": LOCAL, "label": "Ollama", "kind": "local", "ready": prov.available(),
+        engine, why = self.engine()
+        return [{"id": LOCAL, "label": prov.config.label, "kind": "local", "ready": prov.available(),
+                 "engine": engine, "engine_label": engines.label(engine), "engine_why": why,
                  "model": prov._model(), "endpoint": prov._base(),
                  "model_default": models.preferred()[0], "profile": m.profile,
                  "context": models.context_size(), "reply_tokens": models.reply_tokens(),

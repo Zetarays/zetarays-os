@@ -196,6 +196,23 @@ for manifest in sorted(glob.glob(MODELS_DIR + "/manifests/registry.ollama.ai/lib
         "(%s). License: %s (LICENSE.txt).\n" % (what, model, kind))
     print("ZETA RAYS: model license and notice in %s (%s)" % (docs, model))
 
+# Colibri (Apache-2.0): ZETA CORE's optional engine, installed by hook 0310.
+# Its own LICENSE, NOTICE and third-party notices are copied as shipped.
+COLIBRI_DIR = "/usr/lib/zeta-colibri"
+if os.path.isfile(COLIBRI_DIR + "/qwen36"):
+    os.makedirs(DEST + "/colibri", exist_ok=True)
+    for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
+        if os.path.isfile(COLIBRI_DIR + "/" + name):
+            shutil.copyfile(COLIBRI_DIR + "/" + name, DEST + "/colibri/" + name)
+    version = open(COLIBRI_DIR + "/VERSION").read().strip() if os.path.isfile(COLIBRI_DIR + "/VERSION") else "?"
+    open(DEST + "/colibri/README.txt", "w").write(
+        "ZETA RAYS OS includes the Colibri engine %s (https://github.com/JustVugg/colibri,\n"
+        "Apache License 2.0, LICENSE and NOTICE in this folder) in /usr/lib/zeta-colibri:\n"
+        "the qwen36 engine, its OpenAI-compatible gateway and the GGUF importer, built\n"
+        "unmodified from the release source by tools/build-colibri.sh. It runs only when\n"
+        "chosen in Settings > AI.\n" % version)
+    print("ZETA RAYS: Colibri license and notice in %s/colibri" % DEST)
+
 # Kokoro-82M (Apache-2.0): ZETA's Italian voice, installed by hook 0210
 KOKORO_DIR = "/usr/share/zeta/voices/kokoro"
 if os.path.isfile(KOKORO_DIR + "/kokoro-v1.0.int8.onnx"):

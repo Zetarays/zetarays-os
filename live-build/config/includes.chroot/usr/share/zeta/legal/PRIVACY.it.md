@@ -46,6 +46,16 @@ e ha le sue funzioni cloud spente (`OLLAMA_NO_CLOUD=1`): i modelli "cloud" di
 Ollama, che girerebbero su ollama.com, non si possono usare, e ZETA li
 rifiuta.
 
+Dalla 4.5 il modello lo fa girare ZETA CORE, solo per il tuo utente, su un
+canale privato di questo computer (un file che solo il tuo account può aprire,
+senza nessuna porta di rete); se ZETA CORE non può partire risponde Ollama.
+Per rispondere prima dopo una pausa, ZETA CORE tiene sul disco l'inizio della
+conversazione che ha già letto: solo le istruzioni di ZETA, mai le tue domande
+o le risposte, in una cartella che solo il tuo account può aprire
+(`~/.cache/zeta/engine`). Colibri, il motore sperimentale per i modelli
+grandi, ascolta solo su `127.0.0.1` con una chiave che solo il tuo account può
+leggere, e ZETA non gli manda nulla se la porta non appartiene al tuo account.
+
 **Scaricare un altro modello (solo se lo chiedi tu).** *Impostazioni › AI ›
 Scarica un modello* prende i file del modello da `registry.ollama.ai` (la
 libreria di Ollama). Parte solo il nome del modello, come in ogni download. I
@@ -176,4 +186,4 @@ sul disco del computer**: tutto sta in memoria e sparisce allo spegnimento.
 
 ---
 
-*Ultimo aggiornamento: con ZETA RAYS OS 4.0.*
+*Ultimo aggiornamento: con ZETA RAYS OS 4.5.*

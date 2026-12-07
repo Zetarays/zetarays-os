@@ -292,7 +292,7 @@ def cmd_ai(arg):
     from intelligence import ollama_manager as og
     reg = Registry()
     if arg and arg[0] == "test":
-        print("Ollama…", end=" ", flush=True)
+        print("%s…" % reg.resolve_default().config.label, end=" ", flush=True)
         ok, msg = reg.test()
         print("%s%s%s %s" % (V if ok else R, "✓" if ok else "✗", X, msg))
         return 0 if ok else 1
@@ -300,6 +300,9 @@ def cmd_ai(arg):
     activate = reg.resolve_default()
     m = models.machine()
     line(tr("in use now"), "%s · %s" % (activate.config.label, activate._model() or tr("default model")))
+    from intelligence import engines
+    _engine, why = reg.engine()
+    line(tr("engine"), "%s (%s) · zeta --plan, zeta --doctor" % (engines.label(_engine), why))
     line(tr("profile"), "%s (%s GB, %s)" % (m.profile, "%.0f" % m.ram_gb, m.cpu or "?"))
     line(tr("preferred models"), ", ".join(models.preferred()))
     line(tr("online AI services"), tr("none: everything runs on this computer"))
@@ -313,8 +316,10 @@ def cmd_ai(arg):
     for m in og.models():
         line(tr("model"), "%s  %.1f GB  %s" % (m["name"], m["gb"], m["parameters"]))
     loaded = og.loaded_models()
-    line(tr("in memory"), ", ".join("%s (%.1f GB, %s)" % (m["name"], m["gb"], m.get("processor", "CPU"))
-                                    for m in loaded) or tr("none"))
+    line(tr("in memory"), ", ".join("%s (%.1f GB, %s%s)" % (
+        m["name"], m["gb"], m.get("processor", "CPU"),
+        "" if m.get("engine", "ollama") == "ollama" else ", " + engines.label(m["engine"]))
+        for m in loaded) or tr("none"))
     res = og.process_resources()
     line(tr("Ollama processes"), tr("{size} of RAM").format(size=gb(res["ram_gb"] * 1e9)))
     print("\n  %s%s%s" % (D, tr("Test: zeta ai test [service] · Settings › AI to choose and configure"), X))

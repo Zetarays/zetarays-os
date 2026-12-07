@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA CORE: the local AI engine of one user (/usr/libexec/zeta-ai-engine).
+# Started by ZETA when a question needs the model, it stops by itself after
+# the idle time ZETA asked for. It listens only on a socket in the user's
+# runtime folder: no network at all. The memory limits are those of the
+# computer's tier (written at login by the user generator zeta-ai-tier).
+[Unit]
+Description=ZETA CORE local AI engine
+Documentation=file:/usr/libexec/zeta-ai-engine
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/zeta-ai-engine
+Restart=no
+TimeoutStopSec=15
+Nice=5
+CPUWeight=30
+IOWeight=50
+MemoryHigh=45%
+MemoryMax=60%
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native

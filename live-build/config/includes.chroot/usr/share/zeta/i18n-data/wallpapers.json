@@ -1,107 +1,114 @@
 {
- "search_names": {
-  "zeta-pyramid-blue.jpg": [
-   "blue pyramid",
-   "piramide blu",
-   "4.0",
-   "sfondo 4.0",
-   "wallpaper 4.0"
-  ],
-  "zeta-pyramid-purple.jpg": [
-   "purple pyramid",
-   "piramide viola"
-  ],
-  "zeta-pyramid-white.jpg": [
-   "white pyramid",
-   "piramide bianca"
-  ],
-  "zeta-pyramid-green.jpg": [
-   "green pyramid",
-   "piramide verde"
-  ],
-  "zeta-pyramid-red.jpg": [
-   "red pyramid",
-   "piramide rossa"
-  ],
-  "zeta-goddess.jpg": [
-   "goddess",
-   "zeta goddess",
-   "dea",
-   "dea cosmica"
-  ],
-  "zeta-blue-waves.jpg": [
-   "blue waves",
-   "onde blu"
-  ],
-  "zeta-green-circuits.jpg": [
-   "green circuits",
-   "circuiti verdi"
-  ],
-  "zeta-red-waves.jpg": [
-   "red waves",
-   "onde rosse"
-  ],
-  "zeta-terminal.jpg": [
-   "terminal",
-   "terminale"
-  ],
-  "zeta-blue.jpg": [
-   "blue logo",
-   "logo blu"
-  ],
-  "zeta-green.jpg": [
-   "green logo",
-   "logo verde"
-  ],
-  "zeta-purple.jpg": [
-   "purple logo",
-   "logo viola"
-  ],
-  "zeta-red.jpg": [
-   "red logo",
-   "logo rosso"
-  ],
-  "zeta-white.jpg": [
-   "white logo",
-   "logo bianco"
-  ],
-  "zeta-rays.jpg": [
-   "rays",
-   "raggi",
-   "prism",
-   "prisma",
-   "rainbow",
-   "arcobaleno"
-  ],
-  "zeta-circuit-core.jpg": [
-   "circuit core",
-   "core",
-   "3.5",
-   "nucleo",
-   "nucleo luminoso",
-   "sfondo 3.5"
-  ],
-  "zeta-fortress.jpg": [
-   "fortress",
-   "castle",
-   "fortezza",
-   "castello",
-   "fortino"
-  ],
-  "zeta-watch.jpg": [
-   "watch",
-   "guard",
-   "robots",
-   "city",
-   "sentinella",
-   "guardia",
-   "robot",
-   "città"
+  "search_names": {
+    "zeta-pyramid-black.jpg": [
+      "black pyramid",
+      "piramide nera",
+      "4.5",
+      "sfondo 4.5",
+      "wallpaper 4.5"
+    ],
+    "zeta-pyramid-blue.jpg": [
+      "blue pyramid",
+      "piramide blu",
+      "4.0",
+      "sfondo 4.0",
+      "wallpaper 4.0"
+    ],
+    "zeta-pyramid-purple.jpg": [
+      "purple pyramid",
+      "piramide viola"
+    ],
+    "zeta-pyramid-white.jpg": [
+      "white pyramid",
+      "piramide bianca"
+    ],
+    "zeta-pyramid-green.jpg": [
+      "green pyramid",
+      "piramide verde"
+    ],
+    "zeta-pyramid-red.jpg": [
+      "red pyramid",
+      "piramide rossa"
+    ],
+    "zeta-goddess.jpg": [
+      "goddess",
+      "zeta goddess",
+      "dea",
+      "dea cosmica"
+    ],
+    "zeta-blue-waves.jpg": [
+      "blue waves",
+      "onde blu"
+    ],
+    "zeta-green-circuits.jpg": [
+      "green circuits",
+      "circuiti verdi"
+    ],
+    "zeta-red-waves.jpg": [
+      "red waves",
+      "onde rosse"
+    ],
+    "zeta-terminal.jpg": [
+      "terminal",
+      "terminale"
+    ],
+    "zeta-blue.jpg": [
+      "blue logo",
+      "logo blu"
+    ],
+    "zeta-green.jpg": [
+      "green logo",
+      "logo verde"
+    ],
+    "zeta-purple.jpg": [
+      "purple logo",
+      "logo viola"
+    ],
+    "zeta-red.jpg": [
+      "red logo",
+      "logo rosso"
+    ],
+    "zeta-white.jpg": [
+      "white logo",
+      "logo bianco"
+    ],
+    "zeta-rays.jpg": [
+      "rays",
+      "raggi",
+      "prism",
+      "prisma",
+      "rainbow",
+      "arcobaleno"
+    ],
+    "zeta-circuit-core.jpg": [
+      "circuit core",
+      "core",
+      "3.5",
+      "nucleo",
+      "nucleo luminoso",
+      "sfondo 3.5"
+    ],
+    "zeta-fortress.jpg": [
+      "fortress",
+      "castle",
+      "fortezza",
+      "castello",
+      "fortino"
+    ],
+    "zeta-watch.jpg": [
+      "watch",
+      "guard",
+      "robots",
+      "city",
+      "sentinella",
+      "guardia",
+      "robot",
+      "città"
+    ]
+  },
+  "prefixes": [
+    "sfondo ",
+    "wallpaper ",
+    "background "
   ]
- },
- "prefixes": [
-  "sfondo ",
-  "wallpaper ",
-  "background "
- ]
 }

@@ -42,8 +42,8 @@ msgid "I couldn't change the wallpaper."
 msgstr "Non sono riuscito a cambiare lo sfondo."
 
 #: usr/lib/zeta/intelligence/actions.py:1039
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1092
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1086
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1100
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1094
 msgid "Wallpaper changed: {name}."
 msgstr "Sfondo cambiato: {name}."
 
@@ -56,14 +56,14 @@ msgid "Wallpaper changed to {name}."
 msgstr "Sfondo cambiato in {name}."
 
 #: usr/lib/zeta/intelligence/actions.py:1056
-#: usr/lib/zeta/intelligence/agent/capabilities.py:880
+#: usr/lib/zeta/intelligence/agent/capabilities.py:888
 #: usr/local/bin/zeta-search:48
 #: usr/local/bin/zeta-settings:29
 msgid "Appearance"
 msgstr "Aspetto"
 
 #: usr/lib/zeta/intelligence/actions.py:1056
-#: usr/lib/zeta/intelligence/agent/capabilities.py:881
+#: usr/lib/zeta/intelligence/agent/capabilities.py:889
 #: usr/lib/zeta/monitor/unitstate.py:171
 #: usr/lib/zeta/security/audit.py:135
 msgid "Network"
@@ -77,14 +77,14 @@ msgid "Security"
 msgstr "Sicurezza"
 
 #: usr/lib/zeta/intelligence/actions.py:1057
-#: usr/lib/zeta/intelligence/agent/capabilities.py:882
+#: usr/lib/zeta/intelligence/agent/capabilities.py:890
 #: usr/local/bin/zeta-control-center:432
 #: usr/local/bin/zeta-control-center:443
 msgid "Sound"
 msgstr "Audio"
 
 #: usr/lib/zeta/intelligence/actions.py:1058
-#: usr/lib/zeta/intelligence/agent/capabilities.py:882
+#: usr/lib/zeta/intelligence/agent/capabilities.py:890
 #: usr/local/bin/zeta-settings:34
 msgid "About"
 msgstr "Informazioni"
@@ -96,44 +96,44 @@ msgid "Packages"
 msgstr "Pacchetti"
 
 #: usr/lib/zeta/intelligence/actions.py:1059
-#: usr/lib/zeta/intelligence/agent/capabilities.py:884
+#: usr/lib/zeta/intelligence/agent/capabilities.py:892
 #: usr/local/bin/zeta-settings:38
 msgid "Date & Time"
 msgstr "Data e ora"
 
 #: usr/lib/zeta/intelligence/actions.py:1059
-#: usr/lib/zeta/intelligence/agent/capabilities.py:884
+#: usr/lib/zeta/intelligence/agent/capabilities.py:892
 #: usr/local/bin/zeta-settings:38
 msgid "Keyboard & Mouse"
 msgstr "Tastiera e mouse"
 
 #: usr/lib/zeta/intelligence/actions.py:1060
-#: usr/lib/zeta/intelligence/agent/capabilities.py:885
+#: usr/lib/zeta/intelligence/agent/capabilities.py:893
 #: usr/local/bin/zeta-settings:39
 msgid "Accessibility"
 msgstr "Accessibilità"
 
 #: usr/lib/zeta/intelligence/actions.py:1060
-#: usr/lib/zeta/intelligence/agent/capabilities.py:885
+#: usr/lib/zeta/intelligence/agent/capabilities.py:893
 #: usr/local/bin/zeta-settings:39
 msgid "Backup"
 msgstr "Backup"
 
 #: usr/lib/zeta/intelligence/actions.py:1060
-#: usr/lib/zeta/intelligence/agent/capabilities.py:885
+#: usr/lib/zeta/intelligence/agent/capabilities.py:893
 #: usr/local/bin/zeta-settings:39
 msgid "Storage"
 msgstr "Archiviazione"
 
 #: usr/lib/zeta/intelligence/actions.py:1061
-#: usr/lib/zeta/intelligence/agent/capabilities.py:886
+#: usr/lib/zeta/intelligence/agent/capabilities.py:894
 #: usr/lib/zeta/ui/power_page.py:77
 #: usr/local/bin/zeta-settings:37
 msgid "Power & Battery"
 msgstr "Alimentazione e batteria"
 
 #: usr/lib/zeta/intelligence/actions.py:1061
-#: usr/lib/zeta/intelligence/agent/capabilities.py:883
+#: usr/lib/zeta/intelligence/agent/capabilities.py:891
 #: usr/lib/zeta/system/dock.py:69
 #: usr/lib/zeta/ui/update_page.py:66
 msgid "Software Update"
@@ -163,97 +163,97 @@ msgid "Couldn't open Settings: {error}"
 msgstr "Impossibile aprire le Impostazioni: {error}"
 
 #: usr/lib/zeta/intelligence/actions.py:1084
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Friday"
 msgstr "venerdì"
 
 #: usr/lib/zeta/intelligence/actions.py:1084
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Monday"
 msgstr "lunedì"
 
 #: usr/lib/zeta/intelligence/actions.py:1084
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Thursday"
 msgstr "giovedì"
 
 #: usr/lib/zeta/intelligence/actions.py:1084
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Tuesday"
 msgstr "martedì"
 
 #: usr/lib/zeta/intelligence/actions.py:1084
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Wednesday"
 msgstr "mercoledì"
 
 #: usr/lib/zeta/intelligence/actions.py:1085
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1604
 msgid "Saturday"
 msgstr "sabato"
 
 #: usr/lib/zeta/intelligence/actions.py:1085
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1597
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1605
 msgid "Sunday"
 msgstr "domenica"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "April"
 msgstr "aprile"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "February"
 msgstr "febbraio"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "January"
 msgstr "gennaio"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "June"
 msgstr "giugno"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "March"
 msgstr "marzo"
 
 #: usr/lib/zeta/intelligence/actions.py:1086
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "May"
 msgstr "maggio"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1607
 msgid "August"
 msgstr "agosto"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1607
 msgid "December"
 msgstr "dicembre"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1598
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1606
 msgid "July"
 msgstr "luglio"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1607
 msgid "November"
 msgstr "novembre"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1607
 msgid "October"
 msgstr "ottobre"
 
 #: usr/lib/zeta/intelligence/actions.py:1087
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1607
 msgid "September"
 msgstr "settembre"
 
@@ -288,7 +288,7 @@ msgstr "Volume al {level}% (muto)."
 
 #: usr/lib/zeta/intelligence/actions.py:1127
 #: usr/lib/zeta/intelligence/actions.py:750
-#: usr/lib/zeta/intelligence/agent/capabilities.py:959
+#: usr/lib/zeta/intelligence/agent/capabilities.py:967
 msgid "Volume at {level}%."
 msgstr "Volume al {level}%."
 
@@ -485,7 +485,7 @@ msgid "Ends the session and returns to the login screen."
 msgstr "Chiude la sessione e torna alla schermata di accesso."
 
 #: usr/lib/zeta/intelligence/actions.py:224
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1023
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1031
 #: usr/lib/zeta/intelligence/intents.py:518
 msgid "Logging out."
 msgstr "Chiudo la sessione."
@@ -560,6 +560,7 @@ msgid "Empties the Trash. This can't be undone."
 msgstr "Svuota il cestino. Non si torna indietro."
 
 #: usr/lib/zeta/intelligence/actions.py:306
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1726
 msgid "Trash emptied."
 msgstr "Cestino svuotato."
 
@@ -874,7 +875,7 @@ msgid "Brightness goes from 0 to 100."
 msgstr "La luminosità va da 0 a 100."
 
 #: usr/lib/zeta/intelligence/actions.py:773
-#: usr/lib/zeta/intelligence/agent/capabilities.py:993
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1001
 msgid "Brightness at {level}%."
 msgstr "Luminosità al {level}%."
 
@@ -968,7 +969,7 @@ msgid "Screenshot saved in {folder}: {name}"
 msgstr "Schermata salvata in {folder}: {name}"
 
 #: usr/lib/zeta/intelligence/actions.py:918
-#: usr/lib/zeta/intelligence/agent/capabilities.py:754
+#: usr/lib/zeta/intelligence/agent/capabilities.py:762
 msgid "What should I search for?"
 msgstr "Che cosa devo cercare?"
 
@@ -1050,55 +1051,59 @@ msgstr "Mi fermo qui: le azioni successive non le ho fatte."
 msgid "I don't know how to do “{action}”."
 msgstr "Non so fare «{action}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1008
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1002
+msgid "I couldn't change the brightness: {error}"
+msgstr "Non ho potuto cambiare la luminosità: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1016
 msgid "I couldn't lock the screen."
 msgstr "Non sono riuscito a bloccare lo schermo."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1008
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1016
 msgid "Screen locked."
 msgstr "Schermo bloccato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1015
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1023
 msgid "Putting the computer to sleep."
 msgstr "Metto il computer in sospensione."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1016
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1024
 msgid "Sleep isn't safe here: I locked the screen and I'm turning it off."
 msgstr "Qui la sospensione non è sicura: ho bloccato lo schermo e lo spengo."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1020
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1028
 msgid "Log out: all apps will be closed"
 msgstr "Uscire dalla sessione: tutte le app vengono chiuse"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1023
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1031
 msgid "Hyprland didn't accept the logout."
 msgstr "Hyprland non ha accettato l'uscita dalla sessione."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1027
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1035
 msgid "Restart the computer: open apps will be closed"
 msgstr "Riavviare il computer: le app aperte vengono chiuse"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1029
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1037
 msgid "The computer is restarting."
 msgstr "Il computer si sta riavviando."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1033
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1041
 msgid "Shut down the computer: open apps will be closed"
 msgstr "Spegnere il computer: le app aperte vengono chiuse"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1035
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1043
 msgid "The computer is shutting down."
 msgstr "Il computer si sta spegnendo."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1047
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1055
 msgid "unknown reason"
 msgstr "motivo sconosciuto"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1049
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1057
 msgid "you need to be in the computer's local session (or have the administrator password)"
 msgstr "serve essere nella sessione locale del computer (o la password dell'amministratore)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1050
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1058
 msgid "The system refused: {reason}."
 msgstr "Il sistema non ha accettato: {reason}."
 
@@ -1106,230 +1111,230 @@ msgstr "Il sistema non ha accettato: {reason}."
 msgid " (the screen is locked: unlock it and try again)"
 msgstr " (lo schermo è bloccato: sbloccalo e riprova)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1062
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1070
 msgid "The theme didn't change."
 msgstr "Il tema non è cambiato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1063
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1071
 msgid "Dark theme on."
 msgstr "Tema scuro attivato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1063
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1071
 msgid "Light theme on."
 msgstr "Tema chiaro attivato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1076
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1084
 msgid "The ZETA RAYS wallpaper is back."
 msgstr "Rimesso lo sfondo di ZETA RAYS."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1087
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1095
 msgid "the wallpaper didn't change"
 msgstr "lo sfondo non è cambiato"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1093
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1077
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1087
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1101
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1085
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1095
 msgid "That didn't work: {error}"
 msgstr "Non riuscito: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1115
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1124
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1133
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1159
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1123
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1132
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1141
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1167
 msgid "This computer has no Wi-Fi adapter."
 msgstr "Questo computer non ha una scheda Wi-Fi."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1118
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1126
 msgid "I couldn't turn Wi-Fi on."
 msgstr "Non sono riuscito ad accendere il Wi-Fi."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1118
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1126
 msgid "Wi-Fi is on."
 msgstr "Wi-Fi acceso."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1127
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1135
 msgid "I couldn't turn Wi-Fi off."
 msgstr "Non sono riuscito a spegnere il Wi-Fi."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1127
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1135
 msgid "Wi-Fi is off."
 msgstr "Wi-Fi spento."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1135
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1143
 msgid "Wi-Fi is off: say “turn on Wi-Fi”."
 msgstr "Il Wi-Fi è spento: «accendi il Wi-Fi»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1143
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1151
 msgid "{name} ({signal}%)"
 msgstr "{name} ({signal}%)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1143
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1151
 msgid "{name} ({signal}%, open)"
 msgstr "{name} ({signal}%, aperta)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1147
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1155
 msgid "No Wi-Fi networks found nearby."
 msgstr "Nessuna rete Wi-Fi trovata qui intorno."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1148
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1156
 msgid "Wi-Fi networks: {list}."
 msgstr "Reti Wi-Fi: {list}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1164
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1172
 msgid "Connected to “{name}”."
 msgstr "Connesso a «{name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1166
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1174
 msgid "The password for “{name}” is wrong (or missing): tell me again, e.g. “connect to {name} with password …”."
 msgstr "La password di «{name}» non è giusta (o manca): dimmela di nuovo, es. «connettiti a {name} con password …»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1170
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1178
 msgid "I don't see any network called “{name}” nearby."
 msgstr "Non vedo nessuna rete chiamata «{name}» qui intorno."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1172
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1180
 msgid "I didn't connect to “{name}”: {reason}"
 msgstr "Non mi sono collegato a «{name}»: {reason}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1182
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1190
 msgid "Wi-Fi isn't connected to any network."
 msgstr "Il Wi-Fi non è collegato a nessuna rete."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1185
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1193
 msgid "Disconnected from “{name}”."
 msgstr "Scollegato da «{name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1186
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1194
 msgid "I couldn't disconnect."
 msgstr "Non sono riuscito a scollegarmi."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1201
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1209
 msgid "Cable"
 msgstr "Cavo"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1207
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1215
 msgid "{type}: connected to “{name}”, address {ip}"
 msgstr "{type}: collegato a «{name}», indirizzo {ip}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1209
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1217
 msgid "{type}: connected to “{name}”"
 msgstr "{type}: collegato a «{name}»"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1211
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1219
 msgid "not connected"
 msgstr "scollegato"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1211
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1219
 msgid "unavailable"
 msgstr "non disponibile"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1215
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1223
 msgid "Wi-Fi off"
 msgstr "Wi-Fi spento"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1218
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1226
 msgid "Internet: yes, via {gateway}"
 msgstr "Internet: sì, tramite {gateway}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1220
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1228
 msgid "Internet: no route"
 msgstr "Internet: nessuna uscita"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1249
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1257
 msgid "I don't know the role “{role}”: I can set browser, mail, files, terminal, editor, video, images or pdf."
 msgstr "Non conosco il ruolo «{role}»: posso impostare browser, posta, file, terminale, editor, video, immagini o pdf."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1255
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1263
 #: usr/lib/zeta/intelligence/agent/capabilities.py:99
 msgid "I can't find “{name}” among the installed apps."
 msgstr "Non trovo «{name}» tra le applicazioni installate."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1258
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1266
 msgid "{app} can't be used for: {role}."
 msgstr "{app} non si può usare per: {role}."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1272
-msgid "not set"
-msgstr "nessuna"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1273
-msgid "Default apps — {list}."
-msgstr "App predefinite — {list}."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:128
 msgid "I started {app} ({source})."
 msgstr "Ho avviato {app} ({source})."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1288
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1280
+msgid "not set"
+msgstr "nessuna"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1281
+msgid "Default apps — {list}."
+msgstr "App predefinite — {list}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1296
 msgid "This computer has no Bluetooth (or it's disabled in the BIOS)."
 msgstr "Questo computer non ha il Bluetooth (o è disattivato nel BIOS)."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1299
-msgid "Bluetooth is on."
-msgstr "Bluetooth acceso."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1299
-msgid "I couldn't turn Bluetooth on."
-msgstr "Non sono riuscito ad accendere il Bluetooth."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:130
 msgid "I can't start {app}."
 msgstr "Non riesco ad avviare {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1309
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1319
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1307
+msgid "Bluetooth is on."
+msgstr "Bluetooth acceso."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1307
+msgid "I couldn't turn Bluetooth on."
+msgstr "Non sono riuscito ad accendere il Bluetooth."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1317
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1327
 msgid "Bluetooth is off."
 msgstr "Il Bluetooth è spento."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1309
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1317
 msgid "I couldn't turn Bluetooth off."
 msgstr "Non sono riuscito a spegnere il Bluetooth."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1323
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1331
 msgid "No Bluetooth devices found."
 msgstr "Nessun dispositivo Bluetooth trovato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1324
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1332
 msgid "{name} (connected)"
 msgstr "{name} (collegato)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1325
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1333
 msgid "{name} (paired)"
 msgstr "{name} (associato)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1327
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1335
 msgid "Devices: {list}."
 msgstr "Dispositivi: {list}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1356
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1364
 msgid "I can't find “{name}”: turn it on and put it in pairing mode."
 msgstr "Non trovo «{name}»: accendilo e mettilo in modalità di associazione."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1359
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1367
 msgid "{name} is already connected."
 msgstr "{name} è già collegato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1362
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1370
 msgid "{name} connected."
 msgstr "{name} collegato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1363
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1371
 msgid "I couldn't connect {name}."
 msgstr "Non sono riuscito a collegare {name}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1373
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1381
 msgid "I can't find the device “{name}”."
 msgstr "Non trovo il dispositivo «{name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1375
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1383
 msgid "{name} isn't connected."
 msgstr "{name} non è collegato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1378
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1386
 msgid "{name} disconnected."
 msgstr "{name} scollegato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1379
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1387
 msgid "I couldn't disconnect {name}."
 msgstr "Non sono riuscito a scollegare {name}."
 
@@ -1337,56 +1342,56 @@ msgstr "Non sono riuscito a scollegare {name}."
 msgid "{app} was already open: I brought it to the front."
 msgstr "{app} era già aperto: l'ho portato in primo piano."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1399
-msgid "I can't find the menu entry for {app}."
-msgstr "Non trovo la voce del menu di {app}."
-
 #: usr/lib/zeta/intelligence/agent/capabilities.py:140
 msgid "{app} is open but I couldn't bring it to the front{reason}."
 msgstr "{app} è aperto ma non sono riuscito a portarlo in primo piano{reason}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1403
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1407
+msgid "I can't find the menu entry for {app}."
+msgstr "Non trovo la voce del menu di {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1411
 msgid "{app} is already in the dock."
 msgstr "{app} è già nel dock."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1405
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1413
 msgid "I added {app} to the dock."
 msgstr "Ho aggiunto {app} al dock."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1423
-msgid "“{app}” isn't in the dock."
-msgstr "«{app}» non è nel dock."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1427
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1418
-msgid "I removed {app} from the dock."
-msgstr "Ho tolto {app} dal dock."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:143
 msgid "{app} appears to be installed but its program ({program}) is missing."
 msgstr "{app} risulta installato ma il suo programma ({program}) manca."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1439
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1431
+msgid "“{app}” isn't in the dock."
+msgstr "«{app}» non è nel dock."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1435
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1426
+msgid "I removed {app} from the dock."
+msgstr "Ho tolto {app} dal dock."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1447
 msgid "CPU at {percent}% (load {load} on {cores} cores)"
 msgstr "CPU al {percent}% (carico {load} su {cores} core)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1443
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1451
 msgid "memory {used} GB used of {total} ({percent}%), {free} GB free"
 msgstr "memoria {used} GB usati su {total} ({percent}%), {free} GB liberi"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1448
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1456
 msgid "disk {free} GB free of {total} ({percent}% used)"
 msgstr "disco {free} GB liberi su {total} ({percent}% usato)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1453
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1461
 msgid "battery at {percent}%, charging"
 msgstr "batteria al {percent}% in carica"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1454
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1462
 msgid "battery at {percent}%"
 msgstr "batteria al {percent}%"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1456
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1464
 msgid "no battery (desktop computer or virtual machine)"
 msgstr "nessuna batteria (computer fisso o macchina virtuale)"
 
@@ -1394,15 +1399,15 @@ msgstr "nessuna batteria (computer fisso o macchina virtuale)"
 msgid "I can't start {app}: {error}"
 msgstr "Non riesco ad avviare {app}: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1484
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1492
 msgid "No program is using the CPU significantly: the computer is idle."
 msgstr "Nessun programma sta usando la CPU in modo significativo: il computer è a riposo."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1487
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1495
 msgid "Using the most memory: {list}."
 msgstr "Usano più memoria: {list}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1488
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1496
 msgid "Using the most CPU: {list}."
 msgstr "Usano più CPU: {list}."
 
@@ -1410,43 +1415,43 @@ msgstr "Usano più CPU: {list}."
 msgid "I started {app}."
 msgstr "Ho avviato {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1503
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1511
 msgid "ZETA — Installing {package}"
 msgstr "ZETA — installazione di {package}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1504
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1512
 msgid "Installed: {package}"
 msgstr "Installato: {package}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1504
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1512
 msgid "You can open it now."
 msgstr "Si può aprire da ora."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1505
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1513
 msgid "{package} was not installed"
 msgstr "{package} non è stato installato"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1506
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1514
 msgid "The installation failed or was canceled."
 msgstr "L'installazione non è andata a buon fine o è stata annullata."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1508
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1516
 msgid "ZETA — Removing {package}"
 msgstr "ZETA — rimozione di {package}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1509
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1517
 msgid "Removed: {package}"
 msgstr "Rimosso: {package}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1510
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1518
 msgid "{package} is still installed"
 msgstr "{package} è ancora installato"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1511
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1519
 msgid "The removal failed or was canceled."
 msgstr "La rimozione non è andata a buon fine o è stata annullata."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1521
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1529
 #: usr/lib/zeta/ui/firewall_page.py:141
 #: usr/lib/zeta/ui/watch_page.py:288
 #: usr/local/bin/zeta-mail:100
@@ -1457,102 +1462,187 @@ msgstr "Premi Invio per chiudere."
 msgid "{app} is open."
 msgstr "{app} è aperto."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1539
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1554
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1547
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1562
 msgid "“{name}” isn't a valid package name."
 msgstr "«{name}» non è un nome di pacchetto valido."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1543
-msgid "{package} is already installed (version {version})."
-msgstr "{package} è già installato (versione {version})."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1546
-msgid "{package} can't be installed: {reason}"
-msgstr "Non si può installare {package}: {reason}"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:155
 msgid "{app} has started; its window is still on the way."
 msgstr "{app} è partito, la finestra sta ancora arrivando."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1556
-msgid "{package} isn't installed: there's nothing to uninstall."
-msgstr "{package} non è installato: non c'è niente da disinstallare."
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1551
+msgid "{package} is already installed (version {version})."
+msgstr "{package} è già installato (versione {version})."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1558
-msgid "{package} is needed by the system: I won't uninstall it."
-msgstr "{package} serve al sistema: non lo disinstallo."
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1554
+msgid "{package} can't be installed: {reason}"
+msgstr "Non si può installare {package}: {reason}"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:156
 msgid "I tried to open {app} but it didn't start."
 msgstr "Ho provato ad aprire {app} ma non è partito."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1565
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1564
+msgid "{package} isn't installed: there's nothing to uninstall."
+msgstr "{package} non è installato: non c'è niente da disinstallare."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1566
+msgid "{package} is needed by the system: I won't uninstall it."
+msgstr "{package} serve al sistema: non lo disinstallo."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1573
 msgid "Install the package “{package}” (password required)"
 msgstr "Installare il pacchetto «{package}» (serve la password)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1573
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1581
 msgid "Installation of {package} started in the terminal: it will ask for your password, and a notification will tell you whether it succeeded."
 msgstr "Installazione di {package} avviata nel terminale: ti chiede la password, e alla fine una notifica dice se è andata a buon fine."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1580
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1588
 msgid "Uninstall the package “{package}” (password required)"
 msgstr "Disinstallare il pacchetto «{package}» (serve la password)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1588
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1596
 msgid "Uninstallation of {package} started in the terminal; a notification will tell you how it went."
 msgstr "Disinstallazione di {package} avviata nel terminale; una notifica dirà com'è andata."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1601
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1609
 msgid "It's {time} on {weekday}, {month} {day}, {year}."
 msgstr "Sono le {time} di {weekday} {day} {month} {year}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1609
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1617
 msgid "Screenshot {date}.png"
 msgstr "Schermata {date}.png"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1612
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1620
 msgid "Screenshot saved to {path}."
 msgstr "Schermata salvata in {path}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1613
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1621
 msgid "Screenshot failed: {error}"
 msgstr "Schermata non riuscita: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1618
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1626
 msgid "Close all windows (each app may ask to save)"
 msgstr "Chiudere tutte le finestre (ogni app può chiedere di salvare)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1627
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1635
 msgid "I closed {n} window."
 msgid_plural "I closed all {n} windows."
 msgstr[0] "Ho chiuso {n} finestra."
 msgstr[1] "Ho chiuso tutte le {n} finestre."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1628
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1636
 msgid "{n} is still open (it may be asking to save): {list}."
 msgid_plural "{n} are still open (they may be asking to save): {list}."
 msgstr[0] "Ne resta {n} aperta (forse chiede di salvare): {list}."
 msgstr[1] "Ne restano {n} aperte (forse chiedono di salvare): {list}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1637
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1645
 msgid "Which website?"
 msgstr "Quale sito?"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1641
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1649
 msgid "“{address}” doesn't look like a website address."
 msgstr "«{address}» non sembra l'indirizzo di un sito."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1649
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1657
 msgid "I can't open the website: {error}"
 msgstr "Non riesco ad aprire il sito: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1653
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1661
 msgid "I opened {address} in the browser."
 msgstr "Ho aperto {address} nel browser."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1654
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1662
 msgid "The browser didn't open."
 msgstr "Il browser non si è aperto."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1683
+#: usr/local/bin/zeta-desktop:3010
+msgid "The Trash is already empty."
+msgstr "Il cestino è già vuoto."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1688
+msgid "Empty the Trash: {n} item will be deleted for good"
+msgid_plural "Empty the Trash: {n} items will be deleted for good"
+msgstr[0] "Svuota il cestino: {n} elemento sarà eliminato per sempre"
+msgstr[1] "Svuota il cestino: {n} elementi saranno eliminati per sempre"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1727
+msgid "{n} item couldn't be deleted (it may belong to another user)."
+msgid_plural "{n} items couldn't be deleted (they may belong to another user)."
+msgstr[0] "{n} elemento non è stato eliminato (forse appartiene a un altro utente)."
+msgstr[1] "{n} elementi non sono stati eliminati (forse appartengono a un altro utente)."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1740
+msgid "Workspaces go from 1 to 10."
+msgstr "Gli spazi di lavoro vanno da 1 a 10."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1742
+msgid "Workspace {n}."
+msgstr "Spazio di lavoro {n}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1743
+msgid "Hyprland didn't switch the workspace."
+msgstr "Hyprland non ha cambiato spazio di lavoro."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1782
+msgid "I can play, pause, or go to the next or previous track."
+msgstr "Posso avviare, mettere in pausa o passare al brano successivo o precedente."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1785
+msgid "No music or video is open: start a player first."
+msgstr "Non c'è musica o video aperto: avvia prima un lettore."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1789
+msgid "Nothing is playing."
+msgstr "Non sta suonando niente."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1796
+msgid "The player didn't accept the command: {error}"
+msgstr "Il lettore non ha accettato il comando: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1799
+msgid "Play/pause: {app}."
+msgstr "Riproduci/pausa: {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1799
+msgid "Playing again: {app}."
+msgstr "Di nuovo in riproduzione: {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1800
+msgid "Next track: {app}."
+msgstr "Brano successivo: {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1800
+msgid "Paused: {app}."
+msgstr "In pausa: {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1801
+msgid "Previous track: {app}."
+msgstr "Brano precedente: {app}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1821
+msgid "I couldn't change the night light: {error}"
+msgstr "Non sono riuscito a cambiare la luce notturna: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1824
+msgid "Night light off."
+msgstr "Luce notturna spenta."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1826
+msgid "Night light on."
+msgstr "Luce notturna accesa."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1829
+msgid "Night light on: it warms the colors from {time}."
+msgstr "Luce notturna attiva: scalda i colori dalle {time}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1830
+msgid "Night light on: it warms the colors at sunset."
+msgstr "Luce notturna attiva: scalda i colori al tramonto."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:188
 msgid "{app} didn't close by itself. If it's stuck, say “force quit {name}”."
@@ -1602,364 +1692,364 @@ msgstr "{app} è stato riavviato."
 msgid "the window"
 msgstr "la finestra"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:269
+#: usr/lib/zeta/intelligence/agent/capabilities.py:277
 msgid "You're now on {app}."
 msgstr "Ora sei su {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:270
+#: usr/lib/zeta/intelligence/agent/capabilities.py:278
 msgid "I couldn't switch to {app}{reason}."
 msgstr "Non sono riuscito a passare a {app}{reason}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:282
+#: usr/lib/zeta/intelligence/agent/capabilities.py:290
 msgid "{app} is minimized."
 msgstr "{app} è ridotto a icona."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:283
+#: usr/lib/zeta/intelligence/agent/capabilities.py:291
 msgid "I couldn't minimize {app}{reason}."
 msgstr "Non sono riuscito a ridurre {app}{reason}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:305
+#: usr/lib/zeta/intelligence/agent/capabilities.py:313
 msgid "I couldn't maximize {app}."
 msgstr "Non sono riuscito a ingrandire {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:306
+#: usr/lib/zeta/intelligence/agent/capabilities.py:314
 msgid "{app} is maximized."
 msgstr "{app} è ingrandito."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:307
+#: usr/lib/zeta/intelligence/agent/capabilities.py:315
 msgid "{app} is back to its normal size."
 msgstr "{app} è tornato alla dimensione normale."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:322
+#: usr/lib/zeta/intelligence/agent/capabilities.py:330
 msgid "I couldn't toggle full screen for {app}."
 msgstr "Non sono riuscito a cambiare lo schermo intero di {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:323
+#: usr/lib/zeta/intelligence/agent/capabilities.py:331
 msgid "{app} is in full screen."
 msgstr "{app} è a schermo intero."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:324
+#: usr/lib/zeta/intelligence/agent/capabilities.py:332
 msgid "{app} is no longer in full screen."
 msgstr "{app} non è più a schermo intero."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:331
+#: usr/lib/zeta/intelligence/agent/capabilities.py:339
 #: usr/lib/zeta/intelligence/agent/capabilities.py:253
 msgid "There's no active window."
 msgstr "Non c'è nessuna finestra attiva."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:335
+#: usr/lib/zeta/intelligence/agent/capabilities.py:343
 msgid "I closed the {app} window."
 msgstr "Ho chiuso la finestra di {app}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:336
+#: usr/lib/zeta/intelligence/agent/capabilities.py:344
 msgid "The {app} window didn't close: it may be asking you to save."
 msgstr "La finestra di {app} non si è chiusa: forse chiede di salvare."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:346
+#: usr/lib/zeta/intelligence/agent/capabilities.py:354
 msgid "{app} (minimized)"
 msgstr "{app} (ridotta a icona)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:350
+#: usr/lib/zeta/intelligence/agent/capabilities.py:358
 msgid "No apps are open."
 msgstr "Non c'è nessuna applicazione aperta."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:351
+#: usr/lib/zeta/intelligence/agent/capabilities.py:359
 msgid "Open: {apps}."
 msgstr "Aperte: {apps}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:357
+#: usr/lib/zeta/intelligence/agent/capabilities.py:365
 msgid "{n} app: {apps}."
 msgid_plural "{n} apps: {apps}."
 msgstr[0] "{n} applicazione: {apps}."
 msgstr[1] "{n} applicazioni: {apps}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:367
+#: usr/lib/zeta/intelligence/agent/capabilities.py:375
 msgid "Yes, {app} is installed."
 msgstr "Sì, {app} è installato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:369
+#: usr/lib/zeta/intelligence/agent/capabilities.py:377
 msgid "Yes, the {command} command is installed ({path})."
 msgstr "Sì, il comando {command} è installato ({path})."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:371
+#: usr/lib/zeta/intelligence/agent/capabilities.py:379
 msgid "No, “{name}” isn't installed. You can look for it with “install {name}”."
 msgstr "No, «{name}» non è installato. Si può cercare con «installa {name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:391
+#: usr/lib/zeta/intelligence/agent/capabilities.py:399
 msgid "Which program?"
 msgstr "Quale programma?"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:394
+#: usr/lib/zeta/intelligence/agent/capabilities.py:402
 #: usr/local/bin/zeta-app:54
 msgid "Nothing called “{name}” is installed."
 msgstr "Non c'è niente di installato che si chiami «{name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:398
+#: usr/lib/zeta/intelligence/agent/capabilities.py:406
 msgid "{name} — app, {source}"
 msgstr "{name} — app, {source}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:399
+#: usr/lib/zeta/intelligence/agent/capabilities.py:407
 msgid "start: {command}"
 msgstr "avvio: {command}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:401
+#: usr/lib/zeta/intelligence/agent/capabilities.py:409
 msgid "program: {path}"
 msgstr "programma: {path}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:402
+#: usr/lib/zeta/intelligence/agent/capabilities.py:410
 msgid "desktop entry: {path}"
 msgstr "voce del menu: {path}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:404
+#: usr/lib/zeta/intelligence/agent/capabilities.py:412
 msgid "Flatpak ID: {id}"
 msgstr "ID Flatpak: {id}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:406
-#: usr/lib/zeta/intelligence/agent/capabilities.py:415
+#: usr/lib/zeta/intelligence/agent/capabilities.py:414
+#: usr/lib/zeta/intelligence/agent/capabilities.py:423
 msgid "package: {name} {version}"
 msgstr "pacchetto: {name} {version}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:408
+#: usr/lib/zeta/intelligence/agent/capabilities.py:416
 msgid "version: {version}"
 msgstr "versione: {version}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:410
+#: usr/lib/zeta/intelligence/agent/capabilities.py:418
 msgid "{name} — command"
 msgstr "{name} — comando"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:411
+#: usr/lib/zeta/intelligence/agent/capabilities.py:419
 msgid "path: {path}"
 msgstr "percorso: {path}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:413
+#: usr/lib/zeta/intelligence/agent/capabilities.py:421
 #: usr/local/bin/zeta-app:81
 msgid "not in your PATH: run it as {path}"
 msgstr "non è nel tuo PATH: avvialo come {path}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:417
+#: usr/lib/zeta/intelligence/agent/capabilities.py:425
 msgid "{name} — system service ({state})"
 msgstr "{name} — servizio di sistema ({state})"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:426
+#: usr/lib/zeta/intelligence/agent/capabilities.py:434
 msgid "There are no AppImages on this computer. Put them in the Applications or Downloads folder and they join the app menu by themselves."
 msgstr "Su questo computer non ci sono AppImage. Mettile nella cartella Applicazioni o Scaricati: entrano da sole nel menu delle app."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:428
+#: usr/lib/zeta/intelligence/agent/capabilities.py:436
 msgid "{n} AppImage:"
 msgid_plural "{n} AppImages:"
 msgstr[0] "{n} AppImage:"
 msgstr[1] "{n} AppImage:"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:430
+#: usr/lib/zeta/intelligence/agent/capabilities.py:438
 msgid "in the menu"
 msgstr "nel menu"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:430
+#: usr/lib/zeta/intelligence/agent/capabilities.py:438
 msgid "not in the menu"
 msgstr "non nel menu"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:461
+#: usr/lib/zeta/intelligence/agent/capabilities.py:469
 msgid "There are {n} installations: {list}. Which one? For example: “open {example}”."
 msgstr "Ci sono {n} installazioni: {list}. Quale? Per esempio: «apri {example}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:558
+#: usr/lib/zeta/intelligence/agent/capabilities.py:566
 msgid "I can't find “{name}” in {folder}."
 msgstr "Non trovo «{name}» in {folder}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:559
+#: usr/lib/zeta/intelligence/agent/capabilities.py:567
 msgid "I can't find “{name}”."
 msgstr "Non trovo «{name}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:562
+#: usr/lib/zeta/intelligence/agent/capabilities.py:570
 msgid "There's more than one “{name}”: {list}. Which one? Tell me the folder too."
 msgstr "Ci sono più «{name}»: {list}. Quale? Indica anche la cartella."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:588
+#: usr/lib/zeta/intelligence/agent/capabilities.py:596
 msgid "That folder name isn't valid."
 msgstr "Il nome della cartella non va bene."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:591
-#: usr/lib/zeta/intelligence/agent/capabilities.py:614
-#: usr/lib/zeta/intelligence/agent/capabilities.py:757
-#: usr/lib/zeta/intelligence/agent/capabilities.py:554
+#: usr/lib/zeta/intelligence/agent/capabilities.py:599
+#: usr/lib/zeta/intelligence/agent/capabilities.py:622
+#: usr/lib/zeta/intelligence/agent/capabilities.py:765
+#: usr/lib/zeta/intelligence/agent/capabilities.py:562
 msgid "I can't find the folder “{folder}”."
 msgstr "Non trovo la cartella «{folder}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:594
+#: usr/lib/zeta/intelligence/agent/capabilities.py:602
 msgid "I only create folders in your home folder or on external drives."
 msgstr "Creo cartelle solo nella tua cartella personale o nei dischi esterni."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:596
+#: usr/lib/zeta/intelligence/agent/capabilities.py:604
 msgid "The folder {path} already exists."
 msgstr "La cartella {path} esiste già."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:600
-#: usr/lib/zeta/intelligence/agent/capabilities.py:624
+#: usr/lib/zeta/intelligence/agent/capabilities.py:608
+#: usr/lib/zeta/intelligence/agent/capabilities.py:632
 msgid "I couldn't create {path}: {error}"
 msgstr "Non ho potuto creare {path}: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:601
+#: usr/lib/zeta/intelligence/agent/capabilities.py:609
 msgid "I created the folder {path}."
 msgstr "Ho creato la cartella {path}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:611
+#: usr/lib/zeta/intelligence/agent/capabilities.py:619
 msgid "That file name isn't valid."
 msgstr "Il nome del file non va bene."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:617
+#: usr/lib/zeta/intelligence/agent/capabilities.py:625
 msgid "I only create files in your home folder or on external drives."
 msgstr "Creo file solo nella tua cartella personale o nei dischi esterni."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:619
+#: usr/lib/zeta/intelligence/agent/capabilities.py:627
 msgid "{path} already exists: I won't overwrite it."
 msgstr "Esiste già {path}: non lo sovrascrivo."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:625
+#: usr/lib/zeta/intelligence/agent/capabilities.py:633
 msgid "I created {path}."
 msgstr "Ho creato {path}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:638
+#: usr/lib/zeta/intelligence/agent/capabilities.py:646
 msgid "That new name isn't valid."
 msgstr "Il nuovo nome non va bene."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:643
+#: usr/lib/zeta/intelligence/agent/capabilities.py:651
 msgid "I only rename things in your home folder or on external drives."
 msgstr "Rinomino solo nella tua cartella personale o nei dischi esterni."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:645
+#: usr/lib/zeta/intelligence/agent/capabilities.py:653
 msgid "{path} already exists."
 msgstr "Esiste già {path}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:649
+#: usr/lib/zeta/intelligence/agent/capabilities.py:657
 msgid "I couldn't rename it: {error}"
 msgstr "Non ho potuto rinominare: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:651
+#: usr/lib/zeta/intelligence/agent/capabilities.py:659
 msgid "I renamed {old} to {new}."
 msgstr "Ho rinominato {old} in {new}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:659
+#: usr/lib/zeta/intelligence/agent/capabilities.py:667
 msgid "I can't find the destination folder “{folder}”."
 msgstr "Non trovo la cartella di destinazione «{folder}»."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:661
+#: usr/lib/zeta/intelligence/agent/capabilities.py:669
 msgid "I only write to your home folder or to external drives."
 msgstr "Scrivo solo nella tua cartella personale o nei dischi esterni."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:682
+#: usr/lib/zeta/intelligence/agent/capabilities.py:690
 msgid "Copy failed: {error}"
 msgstr "Copia non riuscita: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:684
+#: usr/lib/zeta/intelligence/agent/capabilities.py:692
 msgid "I copied {name} to {path}."
 msgstr "Ho copiato {name} in {path}."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:700
+#: usr/lib/zeta/intelligence/agent/capabilities.py:708
 msgid "I only move files from your home folder or from external drives."
 msgstr "Sposto solo file della tua cartella personale o dei dischi esterni."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:702
-msgid "{name} is already in {path}."
-msgstr "{name} è già in {path}."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:707
-msgid "Move failed: {error}"
-msgstr "Spostamento non riuscito: {error}"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:709
-msgid "I moved {name} to {path}."
-msgstr "Ho spostato {name} in {path}."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:71
 msgid "the app name (e.g. firefox, mail, terminal, settings)"
 msgstr "nome dell'app, es. firefox, posta, terminale, impostazioni"
 
+#: usr/lib/zeta/intelligence/agent/capabilities.py:710
+msgid "{name} is already in {path}."
+msgstr "{name} è già in {path}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:715
+msgid "Move failed: {error}"
+msgstr "Spostamento non riuscito: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:717
+msgid "I moved {name} to {path}."
+msgstr "Ho spostato {name} in {path}."
+
 #: usr/lib/zeta/intelligence/agent/capabilities.py:72
 msgid "the name"
 msgstr "il nome"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:720
+#: usr/lib/zeta/intelligence/agent/capabilities.py:728
 msgid "I won't delete “{name}”: tell me the name of the file or folder."
 msgstr "Non elimino «{name}»: dimmi il nome del file o della cartella."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:727
-msgid "{path} can't be deleted from here."
-msgstr "{path} non si elimina da qui."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:73
 msgid "the file or folder"
 msgstr "il file o la cartella"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:735
-msgid "Move {name} to the trash"
-msgstr "Mettere nel cestino {name}"
+msgid "{path} can't be deleted from here."
+msgstr "{path} non si elimina da qui."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:74
 msgid "the new name"
 msgstr "il nuovo nome"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:744
-msgid "I moved {name} to the trash (it can be restored)."
-msgstr "Ho messo {name} nel cestino (si può ripristinare)."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:745
-msgid "I couldn't delete it: {error}"
-msgstr "Non sono riuscito a eliminarlo: {error}"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:745
-#: usr/lib/zeta/intelligence/agent/capabilities.py:994
-#: usr/lib/zeta/intelligence/providers/base.py:516
-#: usr/lib/zeta/ui/settings_pages.py:362
-msgid "error"
-msgstr "errore"
+#: usr/lib/zeta/intelligence/agent/capabilities.py:743
+msgid "Move {name} to the trash"
+msgstr "Mettere nel cestino {name}"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:75
 msgid "the destination folder"
 msgstr "la cartella di arrivo"
 
+#: usr/lib/zeta/intelligence/agent/capabilities.py:752
+msgid "I moved {name} to the trash (it can be restored)."
+msgstr "Ho messo {name} nel cestino (si può ripristinare)."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:753
+msgid "I couldn't delete it: {error}"
+msgstr "Non sono riuscito a eliminarlo: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:753
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1002
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1797
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1822
+msgid "error"
+msgstr "errore"
+
 #: usr/lib/zeta/intelligence/agent/capabilities.py:76
 msgid "what to search for"
 msgstr "che cosa cercare"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:769
-msgid "No files or folders matching “{text}”."
-msgstr "Nessun file o cartella con «{text}»."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:77
 msgid "the folder"
 msgstr "la cartella"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:770
+#: usr/lib/zeta/intelligence/agent/capabilities.py:777
+msgid "No files or folders matching “{text}”."
+msgstr "Nessun file o cartella con «{text}»."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:778
 msgid "No files or folders matching “{text}” in {folder}."
 msgstr "Nessun file o cartella con «{text}» in {folder}."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:774
-msgid "Found {n} (and more):"
-msgstr "Trovati {n} (e altri):"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:776
-msgid "Found {n}:"
-msgstr "Trovati {n}:"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:78
 msgid "the address"
 msgstr "l'indirizzo"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:785
-msgid "I can't open {item}: {error}"
-msgstr "Non riesco ad aprire {item}: {error}"
+#: usr/lib/zeta/intelligence/agent/capabilities.py:782
+msgid "Found {n} (and more):"
+msgstr "Trovati {n} (e altri):"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:787
-#: usr/lib/zeta/intelligence/agent/capabilities.py:789
-#: usr/lib/zeta/intelligence/agent/capabilities.py:1651
-msgid "I opened {item}."
-msgstr "Ho aperto {item}."
+#: usr/lib/zeta/intelligence/agent/capabilities.py:784
+msgid "Found {n}:"
+msgstr "Trovati {n}:"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:79
 msgid "light or dark"
 msgstr "chiaro o scuro"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:790
+#: usr/lib/zeta/intelligence/agent/capabilities.py:793
+msgid "I can't open {item}: {error}"
+msgstr "Non riesco ad aprire {item}: {error}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:795
+#: usr/lib/zeta/intelligence/agent/capabilities.py:797
+#: usr/lib/zeta/intelligence/agent/capabilities.py:1659
+msgid "I opened {item}."
+msgstr "Ho aperto {item}."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:798
 msgid "I asked to open {item} but no window appeared."
 msgstr "Ho chiesto di aprire {item} ma non è comparsa nessuna finestra."
 
@@ -1971,145 +2061,141 @@ msgstr "l'immagine o lo sfondo"
 msgid "the network name"
 msgstr "il nome della rete"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:810
+#: usr/lib/zeta/intelligence/agent/capabilities.py:818
 msgid "the trash"
 msgstr "il cestino"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:817
-msgid "the folder {path}"
-msgstr "la cartella {path}"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:82
 msgid "the role (browser, mail, files, terminal, editor, video, images or pdf)"
 msgstr "il ruolo (browser, posta, file, terminale, editor, video, immagini o pdf)"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:827
-msgid "the folder containing {name}"
-msgstr "la cartella che contiene {name}"
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:829
-msgid "{name} is in {folder}: I opened the folder."
-msgstr "{name} si trova in {folder}: ho aperto la cartella."
+#: usr/lib/zeta/intelligence/agent/capabilities.py:825
+msgid "the folder {path}"
+msgstr "la cartella {path}"
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:83
 msgid "the device name"
 msgstr "il nome del dispositivo"
 
+#: usr/lib/zeta/intelligence/agent/capabilities.py:835
+msgid "the folder containing {name}"
+msgstr "la cartella che contiene {name}"
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:837
+msgid "{name} is in {folder}: I opened the folder."
+msgstr "{name} si trova in {folder}: ho aperto la cartella."
+
 #: usr/lib/zeta/intelligence/agent/capabilities.py:84
 msgid "the package name"
 msgstr "il nome del pacchetto"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:841
+#: usr/lib/zeta/intelligence/agent/capabilities.py:849
 msgid "I need an address that starts with http:// or https://."
 msgstr "Serve un indirizzo che cominci con http:// o https://."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:844
+#: usr/lib/zeta/intelligence/agent/capabilities.py:852
 msgid "Invalid destination folder."
 msgstr "Cartella di destinazione non valida."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:845
+#: usr/lib/zeta/intelligence/agent/capabilities.py:853
 msgid "download"
 msgstr "scaricato"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:864
+#: usr/lib/zeta/intelligence/agent/capabilities.py:872
 #: usr/lib/zeta/system/download.py:203
 msgid "Download failed: {error}"
 msgstr "Download non riuscito: {error}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:866
+#: usr/lib/zeta/intelligence/agent/capabilities.py:874
 msgid "I downloaded {name} to {folder} ({size} MB)."
 msgstr "Ho scaricato {name} in {folder} ({size} MB)."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:880
+#: usr/lib/zeta/intelligence/agent/capabilities.py:888
 #: usr/lib/zeta/ui/displays_page.py:240
 msgid "Display"
 msgstr "Schermo"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:880
+#: usr/lib/zeta/intelligence/agent/capabilities.py:888
 #: usr/local/bin/zeta-dock:41
 #: usr/local/bin/zeta-search:49
 #: usr/local/bin/zeta-settings:31
 msgid "Dock"
 msgstr "Dock"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:881
+#: usr/lib/zeta/intelligence/agent/capabilities.py:889
 #: usr/lib/zeta/ui/notification_view.py:128
 #: usr/local/bin/zeta-settings:33
 #: usr/local/bin/zeta-settings:583
 msgid "Notifications"
 msgstr "Notifiche"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:882
+#: usr/lib/zeta/intelligence/agent/capabilities.py:890
 #: usr/lib/zeta/monitor/unitstate.py:177
 #: usr/local/bin/zeta-settings:34
 msgid "Printers"
 msgstr "Stampanti"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:883
+#: usr/lib/zeta/intelligence/agent/capabilities.py:891
 #: usr/local/bin/zeta-settings:35
 #: usr/local/bin/zeta-settings:304
 msgid "Default Apps"
 msgstr "App predefinite"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:910
+#: usr/lib/zeta/intelligence/agent/capabilities.py:918
 msgid "Its settings are in its own menu."
 msgstr "Le sue impostazioni sono nel suo menu."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:912
+#: usr/lib/zeta/intelligence/agent/capabilities.py:920
 msgid "I don't know the Settings page “{page}”."
 msgstr "Non conosco la pagina «{page}» delle Impostazioni."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:914
+#: usr/lib/zeta/intelligence/agent/capabilities.py:922
 msgid "Settings › {page}"
 msgstr "le Impostazioni › {page}"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:915
+#: usr/lib/zeta/intelligence/agent/capabilities.py:923
 msgid "the Settings app"
 msgstr "le Impostazioni"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:933
+#: usr/lib/zeta/intelligence/agent/capabilities.py:941
 msgid "I can't find the audio output."
 msgstr "Non trovo l'uscita audio."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:940
+#: usr/lib/zeta/intelligence/agent/capabilities.py:948
 msgid "Sound muted."
 msgstr "Audio silenziato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:940
+#: usr/lib/zeta/intelligence/agent/capabilities.py:948
 msgid "Sound unmuted."
 msgstr "Audio riattivato."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:945
+#: usr/lib/zeta/intelligence/agent/capabilities.py:953
 msgid "Invalid volume level."
 msgstr "Livello del volume non valido."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:950
+#: usr/lib/zeta/intelligence/agent/capabilities.py:958
 msgid "Invalid volume change."
 msgstr "Variazione non valida."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:952
-msgid "The volume is at {level}% (muted)."
-msgstr "Il volume è al {level}% (silenziato)."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:953
-msgid "The volume is at {level}%."
-msgstr "Il volume è al {level}%."
 
 #: usr/lib/zeta/intelligence/agent/capabilities.py:96
 msgid "Which app?"
 msgstr "Quale applicazione?"
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:980
+#: usr/lib/zeta/intelligence/agent/capabilities.py:960
+msgid "The volume is at {level}% (muted)."
+msgstr "Il volume è al {level}% (silenziato)."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:961
+msgid "The volume is at {level}%."
+msgstr "Il volume è al {level}%."
+
+#: usr/lib/zeta/intelligence/agent/capabilities.py:988
 msgid "This screen's brightness can't be adjusted from the computer (this happens with external monitors and virtual machines): use the monitor's buttons."
 msgstr "Questo schermo non ha una luminosità regolabile dal computer (succede con i monitor esterni e le macchine virtuali): usa i tasti del monitor."
 
-#: usr/lib/zeta/intelligence/agent/capabilities.py:988
+#: usr/lib/zeta/intelligence/agent/capabilities.py:996
 msgid "Brightness is at {level}%."
 msgstr "La luminosità è al {level}%."
-
-#: usr/lib/zeta/intelligence/agent/capabilities.py:994
-msgid "I couldn't change the brightness: {error}"
-msgstr "Non ho potuto cambiare la luminosità: {error}"
 
 #: usr/lib/zeta/intelligence/agent/state.py:43
 msgid "{cmd} is not installed"
@@ -2120,7 +2206,7 @@ msgid "timed out"
 msgstr "tempo scaduto"
 
 #: usr/lib/zeta/intelligence/assistant.py:110
-#: usr/lib/zeta/intelligence/ollama_manager.py:300
+#: usr/lib/zeta/intelligence/ollama_manager.py:348
 msgid "Operation canceled."
 msgstr "Operazione annullata."
 
@@ -2168,7 +2254,7 @@ msgid "I couldn't use the memory: {error}"
 msgstr "Non sono riuscito a usare la memoria: {error}"
 
 #: usr/lib/zeta/intelligence/assistant.py:268
-#: usr/local/bin/zeta:226
+#: usr/local/bin/zeta:266
 msgid "I'll remember it: {text}"
 msgstr "Lo ricorderò: {text}"
 
@@ -2177,7 +2263,7 @@ msgid "Updated: {text}"
 msgstr "Aggiornato: {text}"
 
 #: usr/lib/zeta/intelligence/assistant.py:272
-#: usr/local/bin/zeta:227
+#: usr/local/bin/zeta:267
 msgid "I already remember it: {text}"
 msgstr "Lo ricordo già: {text}"
 
@@ -2260,13 +2346,73 @@ msgstr "(La risposta si è interrotta.)"
 
 #: usr/lib/zeta/intelligence/assistant.py:620
 #: usr/lib/zeta/intelligence/providers/base.py:325
-#: usr/lib/zeta/intelligence/registry.py:182
+#: usr/lib/zeta/intelligence/registry.py:206
 msgid "Unexpected error: {error}"
 msgstr "Errore inatteso: {error}"
 
 #: usr/lib/zeta/intelligence/assistant.py:636
 msgid "The local model isn't responding. Check it in Settings › AI."
 msgstr "Il modello locale non risponde. Controllalo in Impostazioni › AI."
+
+#: usr/lib/zeta/intelligence/engines.py:104
+msgid "Colibri can't run {model} (only the Qwen 3 and Qwen 3.6 families)."
+msgstr "Colibri non può usare {model} (solo le famiglie Qwen 3 e Qwen 3.6)."
+
+#: usr/lib/zeta/intelligence/engines.py:113
+#: usr/lib/zeta/intelligence/engines.py:123
+#: usr/lib/zeta/intelligence/engines.py:129
+msgid "chosen in Settings"
+msgstr "scelto nelle Impostazioni"
+
+#: usr/lib/zeta/intelligence/engines.py:130
+msgid "as fast as Ollama, and it keeps the start of the conversation on disk: after a pause the first reply comes about three times sooner"
+msgstr "veloce quanto Ollama, e conserva su disco l'inizio della conversazione: dopo una pausa la prima risposta arriva circa tre volte prima"
+
+#: usr/lib/zeta/intelligence/engines.py:132
+msgid "the ZETA CORE engine isn't available"
+msgstr "il motore ZETA CORE non è disponibile"
+
+#: usr/lib/zeta/intelligence/engines.py:224
+msgid "{model}: its files can't be found."
+msgstr "{model}: i suoi file non si trovano."
+
+#: usr/lib/zeta/intelligence/engines.py:228
+msgid "{model}: the model file is missing."
+msgstr "{model}: manca il file del modello."
+
+#: usr/lib/zeta/intelligence/engines.py:230
+msgid "{model}: the model file is incomplete ({have} of {size} MB)."
+msgstr "{model}: il file del modello è incompleto ({have} di {size} MB)."
+
+#: usr/lib/zeta/intelligence/engines.py:58
+#: usr/local/bin/zeta-settings:522
+#: usr/local/bin/zeta-settings:1177
+msgid "Automatic"
+msgstr "Automatico"
+
+#: usr/lib/zeta/intelligence/engines.py:59
+msgid "Colibri (experimental)"
+msgstr "Colibri (sperimentale)"
+
+#: usr/lib/zeta/intelligence/engines.py:76
+msgid "Colibri needs a processor with AVX2."
+msgstr "Colibri richiede un processore con AVX2."
+
+#: usr/lib/zeta/intelligence/engines.py:78
+msgid "Colibri needs an ARM processor with dot-product instructions (ARMv8.2 or newer)."
+msgstr "Colibri richiede un processore ARM con le istruzioni dot-product (ARMv8.2 o più recente)."
+
+#: usr/lib/zeta/intelligence/engines.py:84
+msgid "Colibri helps with large models on computers with 32 GB of RAM or more, or with an NVIDIA card. On this computer ZETA CORE is faster."
+msgstr "Colibri aiuta con i modelli grandi sui computer con 32 GB di RAM o più, o con una scheda NVIDIA. Su questo computer ZETA CORE è più veloce."
+
+#: usr/lib/zeta/intelligence/engines.py:91
+msgid "The ZETA CORE runtime is missing: reinstall Ollama with the system update."
+msgstr "Manca il motore di ZETA CORE: reinstalla Ollama con l'aggiornamento di sistema."
+
+#: usr/lib/zeta/intelligence/engines.py:94
+msgid "Colibri isn't installed on this system."
+msgstr "Colibri non è installato su questo sistema."
 
 #: usr/lib/zeta/intelligence/intents.py:100
 msgid "Settings › Appearance › Theme: Dark or Light. Or tell me “open appearance settings”."
@@ -2645,90 +2791,346 @@ msgstr "un modello molto più grande che resta veloce sul processore (usa pochi 
 msgid "the strongest open model for actions and long texts that fits this computer, with half of the memory left free; about 24 GB to download"
 msgstr "il modello aperto più forte per azioni e testi lunghi che entra in questo computer, lasciando libera metà della memoria; circa 24 GB da scaricare"
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:183
+#: usr/lib/zeta/intelligence/ollama_manager.py:231
 msgid "Model {name} removed."
 msgstr "Modello {name} rimosso."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:185
-#: usr/lib/zeta/intelligence/ollama_manager.py:208
+#: usr/lib/zeta/intelligence/ollama_manager.py:233
+#: usr/lib/zeta/intelligence/ollama_manager.py:256
 msgid "Ollama refused: {reason}"
 msgstr "Ollama ha rifiutato: {reason}"
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:188
-#: usr/lib/zeta/intelligence/ollama_manager.py:211
+#: usr/lib/zeta/intelligence/ollama_manager.py:236
+#: usr/lib/zeta/intelligence/ollama_manager.py:259
 msgid "Ollama isn't responding ({error})."
 msgstr "Ollama non risponde ({error})."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:201
+#: usr/lib/zeta/intelligence/ollama_manager.py:249
 msgid "Invalid model name (example: qwen3:1.7b)."
 msgstr "Nome del modello non valido (esempio: qwen3:1.7b)."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:203
+#: usr/lib/zeta/intelligence/ollama_manager.py:251
 msgid "“{name}” is a cloud model: it would run on ollama.com, not on this computer. ZETA RAYS uses local models only."
 msgstr "«{name}» è un modello cloud: funzionerebbe su ollama.com, non su questo computer. ZETA RAYS usa solo modelli locali."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:217
+#: usr/lib/zeta/intelligence/ollama_manager.py:265
 msgid "Download stopped: resuming it picks up where it left off."
 msgstr "Download interrotto: riprendendolo riparte da dove era arrivato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:223
-#: usr/lib/zeta/ui/ai_page.py:242
-#: usr/lib/zeta/ui/ai_page.py:522
+#: usr/lib/zeta/intelligence/ollama_manager.py:271
+#: usr/lib/zeta/ui/ai_page.py:290
+#: usr/lib/zeta/ui/ai_page.py:362
+#: usr/lib/zeta/ui/ai_page.py:642
 msgid "Error: {error}"
 msgstr "Errore: {error}"
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:237
+#: usr/lib/zeta/intelligence/ollama_manager.py:285
 msgid "{status}  {percent} of {size} GB"
 msgstr "{status}  {percent} di {size} GB"
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:241
+#: usr/lib/zeta/intelligence/ollama_manager.py:289
 msgid "Model {name} downloaded."
 msgstr "Modello {name} scaricato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:245
+#: usr/lib/zeta/intelligence/ollama_manager.py:293
 msgid "It gives its best answers after the computer restarts: ZETA RAYS then adapts the AI service to this model."
 msgstr "Dà le risposte migliori dopo il riavvio del computer: ZETA RAYS adatta allora il servizio AI a questo modello."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:249
+#: usr/lib/zeta/intelligence/ollama_manager.py:297
 msgid "Download interrupted ({error})."
 msgstr "Download interrotto ({error})."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:252
+#: usr/lib/zeta/intelligence/ollama_manager.py:300
 msgid "Download not completed."
 msgstr "Download non completato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:269
+#: usr/lib/zeta/intelligence/ollama_manager.py:317
 msgid "Not enough disk space for this model: it needs {need} GB, {free} GB are free."
 msgstr "Non c'è abbastanza spazio su disco per questo modello: servono {need} GB, ne sono liberi {free}."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:274
+#: usr/lib/zeta/intelligence/ollama_manager.py:322
 msgid "This model is too large for this computer: it needs about {need} GB of memory, the computer has {ram} GB."
 msgstr "Questo modello è troppo grande per questo computer: gli servono circa {need} GB di memoria, il computer ne ha {ram}."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:280
+#: usr/lib/zeta/intelligence/ollama_manager.py:328
 msgid "This model is too large for this computer: it needs about {need} GB of memory, and the AI service may use at most {limit} GB here, so that the desktop stays responsive."
 msgstr "Questo modello è troppo grande per questo computer: gli servono circa {need} GB di memoria, e qui il servizio AI può usarne al massimo {limit} GB, perché il desktop resti reattivo."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:290
+#: usr/lib/zeta/intelligence/ollama_manager.py:338
 #: usr/lib/zeta/system/snapshots.py:97
 msgid "Unknown action."
 msgstr "Azione sconosciuta."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:297
+#: usr/lib/zeta/intelligence/ollama_manager.py:345
 msgid "Ollama started."
 msgstr "Ollama avviato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:297
+#: usr/lib/zeta/intelligence/ollama_manager.py:345
 msgid "Ollama stopped."
 msgstr "Ollama fermato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:298
+#: usr/lib/zeta/intelligence/ollama_manager.py:346
 msgid "Ollama restarted."
 msgstr "Ollama riavviato."
 
-#: usr/lib/zeta/intelligence/ollama_manager.py:301
+#: usr/lib/zeta/intelligence/ollama_manager.py:349
 msgid "Error"
 msgstr "Errore"
+
+#: usr/lib/zeta/intelligence/planner.py:368
+msgid "the whole model fits in RAM ({need} GB of {ram} GB)"
+msgstr "tutto il modello sta nella RAM ({need} GB su {ram} GB)"
+
+#: usr/lib/zeta/intelligence/planner.py:372
+msgid "too large for the RAM: Colibri keeps the most used parts in RAM and reads the others from the disk (slower)"
+msgstr "troppo grande per la RAM: Colibri tiene in RAM le parti più usate e legge le altre dal disco (più lento)"
+
+#: usr/lib/zeta/intelligence/planner.py:375
+msgid "too large for this computer: it needs about {need} GB of memory"
+msgstr "troppo grande per questo computer: servono circa {need} GB di memoria"
+
+#: usr/lib/zeta/intelligence/planner.py:380
+msgid "HOT · video memory"
+msgstr "HOT · memoria video"
+
+#: usr/lib/zeta/intelligence/planner.py:380
+msgid "WARM · RAM"
+msgstr "WARM · RAM"
+
+#: usr/lib/zeta/intelligence/planner.py:381
+msgid "COLD · disk"
+msgstr "COLD · disco"
+
+#: usr/lib/zeta/intelligence/planner.py:381
+msgid "does not fit"
+msgstr "non ci sta"
+
+#: usr/lib/zeta/intelligence/planner.py:387
+msgid "smooth"
+msgstr "fluido"
+
+#: usr/lib/zeta/intelligence/planner.py:389
+msgid "usable"
+msgstr "usabile"
+
+#: usr/lib/zeta/intelligence/planner.py:391
+msgid "slow"
+msgstr "lento"
+
+#: usr/lib/zeta/intelligence/planner.py:392
+msgid "about {n} words per second ({feel})"
+msgstr "circa {n} parole al secondo ({feel})"
+
+#: usr/lib/zeta/intelligence/planner.py:418
+msgid "Engine: {engine}, {why}."
+msgstr "Motore: {engine}, {why}."
+
+#: usr/lib/zeta/intelligence/planner.py:419
+msgid "Model: {model}, {why}."
+msgstr "Modello: {model}, {why}."
+
+#: usr/lib/zeta/intelligence/planner.py:420
+msgid "Memory: {where}; {tier}."
+msgstr "Memoria: {where}; {tier}."
+
+#: usr/lib/zeta/intelligence/planner.py:421
+msgid "Speed: {speed}, {source}."
+msgstr "Velocità: {speed}, {source}."
+
+#: usr/lib/zeta/intelligence/planner.py:423
+msgid "It stays in memory {keep} after the last question, then frees the RAM."
+msgstr "Resta in memoria {keep} dopo l'ultima domanda, poi libera la RAM."
+
+#: usr/lib/zeta/intelligence/planner.py:427
+msgid "Graphics card found ({vendor}): ZETA uses the processor, which is the tested path; the card stays free for games and video."
+msgstr "Scheda grafica trovata ({vendor}): ZETA usa il processore, la strada collaudata; la scheda resta libera per giochi e video."
+
+#: usr/lib/zeta/intelligence/planner.py:446
+msgid "chosen by you in Settings"
+msgstr "scelto da te nelle Impostazioni"
+
+#: usr/lib/zeta/intelligence/planner.py:447
+msgid "the best installed model for this computer"
+msgstr "il miglior modello installato per questo computer"
+
+#: usr/lib/zeta/intelligence/planner.py:451
+msgid "measured on this computer"
+msgstr "misurata su questo computer"
+
+#: usr/lib/zeta/intelligence/planner.py:452
+msgid "estimated from another model measured here"
+msgstr "stimata da un altro modello misurato qui"
+
+#: usr/lib/zeta/intelligence/planner.py:453
+msgid "estimated from the speed of the RAM"
+msgstr "stimata dalla velocità della RAM"
+
+#: usr/lib/zeta/intelligence/planner.py:454
+msgid "a rough estimate until ZETA has answered a few questions"
+msgstr "una stima approssimativa finché ZETA non avrà risposto a qualche domanda"
+
+#: usr/lib/zeta/intelligence/planner.py:472
+#: usr/lib/zeta/ui/ai_page.py:198
+#: usr/local/bin/zeta-monitor:920
+msgid "Engine"
+msgstr "Motore"
+
+#: usr/lib/zeta/intelligence/planner.py:475
+msgid "Engine chosen in Settings"
+msgstr "Motore scelto nelle Impostazioni"
+
+#: usr/lib/zeta/intelligence/planner.py:476
+msgid "{chosen} can't be used here, so {engine} answers."
+msgstr "{chosen} non si può usare qui, quindi risponde {engine}."
+
+#: usr/lib/zeta/intelligence/planner.py:481
+msgid "Ollama isn't installed."
+msgstr "Ollama non è installato."
+
+#: usr/lib/zeta/intelligence/planner.py:482
+msgid "Reinstall the system or the zeta-rays upgrade."
+msgstr "Reinstalla il sistema o l'aggiornamento zeta-rays."
+
+#: usr/lib/zeta/intelligence/planner.py:485
+msgid "The Ollama service isn't running."
+msgstr "Il servizio Ollama non è in esecuzione."
+
+#: usr/lib/zeta/intelligence/planner.py:486
+msgid "Settings › AI › Local Model: click Start."
+msgstr "Impostazioni › AI › Modello locale: fai click su Avvia."
+
+#: usr/lib/zeta/intelligence/planner.py:488
+#: usr/lib/zeta/intelligence/planner.py:481
+#: usr/lib/zeta/intelligence/planner.py:485
+msgid "AI service"
+msgstr "Servizio AI"
+
+#: usr/lib/zeta/intelligence/planner.py:488
+msgid "running, version {version}"
+msgstr "in esecuzione, versione {version}"
+
+#: usr/lib/zeta/intelligence/planner.py:492
+msgid "Models"
+msgstr "Modelli"
+
+#: usr/lib/zeta/intelligence/planner.py:492
+msgid "No model is installed."
+msgstr "Nessun modello è installato."
+
+#: usr/lib/zeta/intelligence/planner.py:493
+msgid "Settings › AI: download the recommended model."
+msgstr "Impostazioni › AI: scarica il modello consigliato."
+
+#: usr/lib/zeta/intelligence/planner.py:499
+msgid "Model in use"
+msgstr "Modello in uso"
+
+#: usr/lib/zeta/intelligence/planner.py:499
+msgid "{model} isn't installed."
+msgstr "{model} non è installato."
+
+#: usr/lib/zeta/intelligence/planner.py:500
+msgid "Settings › AI › Installed Models: click Use on another model."
+msgstr "Impostazioni › AI › Modelli installati: fai click su Usa su un altro modello."
+
+#: usr/lib/zeta/intelligence/planner.py:504
+#: usr/lib/zeta/intelligence/planner.py:507
+msgid "Model file"
+msgstr "File del modello"
+
+#: usr/lib/zeta/intelligence/planner.py:505
+msgid "Remove the model and download it again in Settings › AI."
+msgstr "Rimuovi il modello e scaricalo di nuovo in Impostazioni › AI."
+
+#: usr/lib/zeta/intelligence/planner.py:507
+msgid "{model}: complete"
+msgstr "{model}: completo"
+
+#: usr/lib/zeta/intelligence/planner.py:511
+#: usr/lib/zeta/intelligence/planner.py:513
+#: usr/lib/zeta/intelligence/planner.py:516
+#: usr/lib/zeta/ui/ai_page.py:312
+msgid "Memory"
+msgstr "Memoria"
+
+#: usr/lib/zeta/intelligence/planner.py:511
+msgid "the model is already in memory"
+msgstr "il modello è già in memoria"
+
+#: usr/lib/zeta/intelligence/planner.py:513
+msgid "{free} GB free, the model needs about {need} GB"
+msgstr "{free} GB liberi, il modello richiede circa {need} GB"
+
+#: usr/lib/zeta/intelligence/planner.py:517
+msgid "Close some apps, or choose a smaller model in Settings › AI."
+msgstr "Chiudi qualche app, o scegli un modello più piccolo in Impostazioni › AI."
+
+#: usr/lib/zeta/intelligence/planner.py:521
+msgid "AI service limit"
+msgstr "Limite del servizio AI"
+
+#: usr/lib/zeta/intelligence/planner.py:522
+msgid "The service may use {limit} GB, the model needs {need} GB."
+msgstr "Il servizio può usare {limit} GB, il modello ne richiede {need}."
+
+#: usr/lib/zeta/intelligence/planner.py:524
+msgid "Choose a smaller model: this limit keeps the desktop responsive."
+msgstr "Scegli un modello più piccolo: questo limite mantiene reattivo il desktop."
+
+#: usr/lib/zeta/intelligence/planner.py:532
+#: usr/lib/zeta/ui/storage_page.py:162
+#: usr/local/bin/zeta-accent:325
+msgid "Disk"
+msgstr "Disco"
+
+#: usr/lib/zeta/intelligence/planner.py:532
+msgid "only {free} GB free on the disk"
+msgstr "solo {free} GB liberi sul disco"
+
+#: usr/lib/zeta/intelligence/planner.py:533
+msgid "Free some space: the AI needs room for its cache and updates."
+msgstr "Libera un po' di spazio: l'AI ha bisogno di posto per la cache e gli aggiornamenti."
+
+#: usr/lib/zeta/intelligence/planner.py:541
+#: usr/lib/zeta/intelligence/planner.py:547
+msgid "Speed"
+msgstr "Velocità"
+
+#: usr/lib/zeta/intelligence/planner.py:542
+msgid "{got} words per second, this computer could reach about {expect}."
+msgstr "{got} parole al secondo, questo computer potrebbe arrivare a circa {expect}."
+
+#: usr/lib/zeta/intelligence/planner.py:544
+msgid "Check that the power mode isn't on energy saving and that the computer isn't too hot; plug in a laptop."
+msgstr "Controlla che la modalità energetica non sia su risparmio e che il computer non sia troppo caldo; collega il portatile alla corrente."
+
+#: usr/lib/zeta/intelligence/planner.py:550
+msgid "Swap"
+msgstr "Swap"
+
+#: usr/lib/zeta/intelligence/planner.py:550
+msgid "no swap on a computer with little RAM"
+msgstr "nessuno swap su un computer con poca RAM"
+
+#: usr/lib/zeta/intelligence/planner.py:551
+msgid "A swap file avoids hard freezes when memory runs out."
+msgstr "Un file di swap evita i blocchi totali quando la memoria finisce."
+
+#: usr/lib/zeta/intelligence/planner.py:564
+msgid "ZETA CORE plan for this computer"
+msgstr "Piano di ZETA CORE per questo computer"
+
+#: usr/lib/zeta/intelligence/planner.py:565
+msgid "{ram} GB of RAM ({free} GB free), {cpu}, {cores} cores, {vector}"
+msgstr "{ram} GB di RAM ({free} GB liberi), {cpu}, {cores} core, {vector}"
+
+#: usr/lib/zeta/intelligence/planner.py:569
+msgid "RAM bandwidth: {gbs} GB/s"
+msgstr "Banda della RAM: {gbs} GB/s"
+
+#: usr/lib/zeta/intelligence/planner.py:576
+msgid "ZETA CORE check"
+msgstr "Controllo di ZETA CORE"
 
 #: usr/lib/zeta/intelligence/providers/base.py:318
 msgid "Connected (model {model})."
@@ -2780,7 +3182,7 @@ msgstr "{name}: la risposta non è leggibile."
 
 #: usr/lib/zeta/intelligence/providers/base.py:488
 #: usr/lib/zeta/intelligence/providers/base.py:319
-#: usr/lib/zeta/ui/ai_page.py:177
+#: usr/lib/zeta/ui/ai_page.py:180
 msgid "default"
 msgstr "predefinito"
 
@@ -2799,6 +3201,31 @@ msgstr "{name}: errore del servizio o servizio sovraccarico, riprova più tardi.
 #: usr/lib/zeta/intelligence/providers/base.py:501
 msgid "error {code}"
 msgstr "errore {code}"
+
+#: usr/lib/zeta/intelligence/providers/colibri.py:260
+msgid "Colibri didn't load the model within {seconds} seconds."
+msgstr "Colibri non ha caricato il modello entro {seconds} secondi."
+
+#: usr/lib/zeta/intelligence/providers/colibri.py:345
+msgid "Colibri ready, model {model}. The first reply loads it."
+msgstr "Colibri pronto, modello {model}. La prima risposta lo carica."
+
+#: usr/lib/zeta/intelligence/providers/core.py:210
+#: usr/lib/zeta/intelligence/providers/core.py:625
+msgid "ZETA CORE can't find the file of {model}."
+msgstr "ZETA CORE non trova il file di {model}."
+
+#: usr/lib/zeta/intelligence/providers/core.py:324
+msgid "ZETA CORE didn't load the model within {seconds} seconds."
+msgstr "ZETA CORE non ha caricato il modello entro {seconds} secondi."
+
+#: usr/lib/zeta/intelligence/providers/core.py:627
+msgid "ZETA CORE ready, model {model} already in memory (instant replies)."
+msgstr "ZETA CORE pronto, modello {model} già in memoria (risposte immediate)."
+
+#: usr/lib/zeta/intelligence/providers/core.py:629
+msgid "ZETA CORE ready, model {model}. The first reply loads it into memory."
+msgstr "ZETA CORE pronto, modello {model}. La prima risposta lo carica in memoria."
 
 #: usr/lib/zeta/intelligence/providers/ollama.py:238
 msgid "The local model “{model}” isn't installed. Choose an installed one in Settings › AI."
@@ -2868,19 +3295,19 @@ msgstr "Non riesco a leggere “{name}”: {error}"
 msgid "I can only read text documents: plain text, PDF, Word and LibreOffice files. “{name}” is not one of them."
 msgstr "So leggere solo documenti di testo: testo semplice, PDF, file Word e LibreOffice. “{name}” non è uno di questi."
 
-#: usr/lib/zeta/intelligence/registry.py:160
+#: usr/lib/zeta/intelligence/registry.py:163
 msgid "unknown provider: {name}"
 msgstr "provider sconosciuto: {name}"
 
-#: usr/lib/zeta/intelligence/resources.py:259
+#: usr/lib/zeta/intelligence/resources.py:279
 msgid "This computer has {gb} GB of RAM: the local model would leave little for everything else. Choose a smaller model (for example {model}) in Settings › AI."
 msgstr "Questo computer ha {gb} GB di RAM: il modello locale lascerebbe poco a tutto il resto. Scegli un modello più piccolo (per esempio {model}) in Impostazioni › AI."
 
-#: usr/lib/zeta/intelligence/resources.py:279
+#: usr/lib/zeta/intelligence/resources.py:299
 msgid "There isn't enough free memory for the local model (it needs about {needed} GB, {free} GB free). Close some apps and try again."
 msgstr "Non c'è abbastanza memoria libera per il modello locale (servono circa {needed} GB, liberi {free} GB). Chiudi qualche applicazione e riprova."
 
-#: usr/lib/zeta/intelligence/resources.py:285
+#: usr/lib/zeta/intelligence/resources.py:305
 msgid "Or choose a smaller model in Settings › AI (for example {model})."
 msgstr "Oppure scegli un modello più piccolo in Impostazioni › AI (per esempio {model})."
 
@@ -4147,7 +4574,7 @@ msgid "Folder"
 msgstr "Cartella"
 
 #: usr/lib/zeta/system/applications.py:659
-#: usr/lib/zeta/ui/ai_page.py:195
+#: usr/lib/zeta/ui/ai_page.py:315
 #: usr/lib/zeta/ui/firewall_page.py:75
 #: usr/lib/zeta/ui/settings_pages.py:53
 msgid "Status"
@@ -4162,7 +4589,7 @@ msgid "“{name}” is already on the Desktop."
 msgstr "«{name}» è già sulla Scrivania."
 
 #: usr/lib/zeta/system/applications.py:904
-#: usr/local/bin/zeta:140
+#: usr/local/bin/zeta:174
 msgid "Can't read {path}: {error}"
 msgstr "Non riesco a leggere {path}: {error}"
 
@@ -4258,7 +4685,7 @@ msgid "Open Folder"
 msgstr "Apri la cartella"
 
 #: usr/lib/zeta/system/capture.py:466
-#: usr/lib/zeta/ui/ai_page.py:656
+#: usr/lib/zeta/ui/ai_page.py:776
 #: usr/lib/zeta/ui/capture_ui.py:300
 msgid "Save"
 msgstr "Salva"
@@ -5016,74 +5443,78 @@ msgid "Yesterday, {time}"
 msgstr "Ieri, {time}"
 
 #: usr/lib/zeta/system/wallpapers.py:31
+msgid "Black pyramid"
+msgstr "Piramide nera"
+
+#: usr/lib/zeta/system/wallpapers.py:32
 msgid "Blue pyramid"
 msgstr "Piramide blu"
 
-#: usr/lib/zeta/system/wallpapers.py:32
+#: usr/lib/zeta/system/wallpapers.py:33
 msgid "Purple pyramid"
 msgstr "Piramide viola"
 
-#: usr/lib/zeta/system/wallpapers.py:33
+#: usr/lib/zeta/system/wallpapers.py:34
 msgid "White pyramid"
 msgstr "Piramide bianca"
 
-#: usr/lib/zeta/system/wallpapers.py:34
+#: usr/lib/zeta/system/wallpapers.py:35
 msgid "Green pyramid"
 msgstr "Piramide verde"
 
-#: usr/lib/zeta/system/wallpapers.py:35
+#: usr/lib/zeta/system/wallpapers.py:36
 msgid "Red pyramid"
 msgstr "Piramide rossa"
 
-#: usr/lib/zeta/system/wallpapers.py:36
+#: usr/lib/zeta/system/wallpapers.py:37
 msgid "Circuit core"
 msgstr "Nucleo"
 
-#: usr/lib/zeta/system/wallpapers.py:37
+#: usr/lib/zeta/system/wallpapers.py:38
 msgid "Fortress"
 msgstr "Fortezza"
 
-#: usr/lib/zeta/system/wallpapers.py:38
+#: usr/lib/zeta/system/wallpapers.py:39
 msgid "Watch"
 msgstr "Sentinella"
 
-#: usr/lib/zeta/system/wallpapers.py:39
+#: usr/lib/zeta/system/wallpapers.py:40
 msgid "Goddess"
 msgstr "Dea"
 
-#: usr/lib/zeta/system/wallpapers.py:40
+#: usr/lib/zeta/system/wallpapers.py:41
 msgid "Rays"
 msgstr "Raggi"
 
-#: usr/lib/zeta/system/wallpapers.py:41
+#: usr/lib/zeta/system/wallpapers.py:42
 msgid "Blue waves"
 msgstr "Onde blu"
 
-#: usr/lib/zeta/system/wallpapers.py:42
+#: usr/lib/zeta/system/wallpapers.py:43
 msgid "Green circuits"
 msgstr "Circuiti verdi"
 
-#: usr/lib/zeta/system/wallpapers.py:43
+#: usr/lib/zeta/system/wallpapers.py:44
 msgid "Red waves"
 msgstr "Onde rosse"
 
-#: usr/lib/zeta/system/wallpapers.py:45
+#: usr/lib/zeta/system/wallpapers.py:46
 msgid "Blue logo"
 msgstr "Logo blu"
 
-#: usr/lib/zeta/system/wallpapers.py:46
+#: usr/lib/zeta/system/wallpapers.py:47
 msgid "Green logo"
 msgstr "Logo verde"
 
-#: usr/lib/zeta/system/wallpapers.py:47
+#: usr/lib/zeta/system/wallpapers.py:48
 msgid "Red logo"
 msgstr "Logo rosso"
 
-#: usr/lib/zeta/system/wallpapers.py:48
+#: usr/lib/zeta/system/wallpapers.py:49
 msgid "Purple logo"
 msgstr "Logo viola"
 
-#: usr/lib/zeta/system/wallpapers.py:49
+#: usr/lib/zeta/system/wallpapers.py:50
 msgid "White logo"
 msgstr "Logo bianco"
 
@@ -5285,9 +5716,9 @@ msgid "Repeat the password"
 msgstr "Ripeti la password"
 
 #: usr/lib/zeta/ui/account_page.py:239
-#: usr/lib/zeta/ui/ai_page.py:304
-#: usr/lib/zeta/ui/ai_page.py:557
-#: usr/lib/zeta/ui/ai_page.py:218
+#: usr/lib/zeta/ui/ai_page.py:424
+#: usr/lib/zeta/ui/ai_page.py:677
+#: usr/lib/zeta/ui/ai_page.py:338
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -5350,487 +5781,529 @@ msgstr "Colore"
 msgid "Or a plain circle in one of the system colors."
 msgstr "Oppure un cerchio pieno in uno dei colori del sistema."
 
-#: usr/lib/zeta/ui/ai_page.py:106
+#: usr/lib/zeta/ui/ai_page.py:107
 msgid "No action yet."
 msgstr "Ancora nessuna azione."
 
-#: usr/lib/zeta/ui/ai_page.py:130
+#: usr/lib/zeta/ui/ai_page.py:131
 #: usr/local/bin/zeta-settings:1210
 msgid "Intelligence"
 msgstr "Intelligenza"
 
-#: usr/lib/zeta/ui/ai_page.py:131
+#: usr/lib/zeta/ui/ai_page.py:132
 msgid "ZETA answers only with models that run on this computer. Your questions, memories and voice never go to an online AI service."
 msgstr "ZETA risponde solo con modelli che funzionano su questo computer. Domande, ricordi e voce non vanno mai a un servizio di AI online."
 
-#: usr/lib/zeta/ui/ai_page.py:133
+#: usr/lib/zeta/ui/ai_page.py:134
 msgid "In use now"
 msgstr "In uso adesso"
 
-#: usr/lib/zeta/ui/ai_page.py:136
+#: usr/lib/zeta/ui/ai_page.py:137
 msgid "low-power processor ({cpu})"
 msgstr "processore a basso consumo ({cpu})"
 
-#: usr/lib/zeta/ui/ai_page.py:137
+#: usr/lib/zeta/ui/ai_page.py:138
 msgid "{gb} GB of RAM"
 msgstr "{gb} GB di RAM"
 
-#: usr/lib/zeta/ui/ai_page.py:138
+#: usr/lib/zeta/ui/ai_page.py:139
 msgid "Chosen for this computer"
 msgstr "Scelti per questo computer"
 
-#: usr/lib/zeta/ui/ai_page.py:139
+#: usr/lib/zeta/ui/ai_page.py:140
 msgid "{profile}: {models}"
 msgstr "{profile}: {models}"
 
-#: usr/lib/zeta/ui/ai_page.py:145
+#: usr/lib/zeta/ui/ai_page.py:146
 msgid "Recommended for this computer"
 msgstr "Consigliato per questo computer"
 
-#: usr/lib/zeta/ui/ai_page.py:147
-#: usr/lib/zeta/ui/ai_page.py:216
+#: usr/lib/zeta/ui/ai_page.py:148
+#: usr/lib/zeta/ui/ai_page.py:336
 msgid "Download"
 msgstr "Download"
 
-#: usr/lib/zeta/ui/ai_page.py:163
+#: usr/lib/zeta/ui/ai_page.py:164
 msgid "{model}: {why}"
 msgstr "{model}: {why}"
 
-#: usr/lib/zeta/ui/ai_page.py:176
+#: usr/lib/zeta/ui/ai_page.py:179
 msgid "{name} · model {model}"
 msgstr "{name} · modello {model}"
 
-#: usr/lib/zeta/ui/ai_page.py:181
+#: usr/lib/zeta/ui/ai_page.py:184
 msgid "{model}, chosen earlier, is not installed: ZETA uses the best installed model instead."
 msgstr "{model}, scelto in precedenza, non è installato: ZETA usa il miglior modello installato."
 
-#: usr/lib/zeta/ui/ai_page.py:189
-msgid "Local Model · Ollama"
-msgstr "Modello locale · Ollama"
+#: usr/lib/zeta/ui/ai_page.py:194
+msgid "The engine that runs the local model. Automatic chooses the best one for this computer; the models stay the ones installed with Ollama."
+msgstr "Il motore che fa funzionare il modello locale. Automatico sceglie il migliore per questo computer; i modelli restano quelli installati con Ollama."
 
-#: usr/lib/zeta/ui/ai_page.py:190
-msgid "Free and private: your questions stay on this computer, and it works without internet."
-msgstr "Gratuito e privato: le tue domande restano su questo computer, e funziona senza internet."
+#: usr/lib/zeta/ui/ai_page.py:205
+msgid "Plan for this computer"
+msgstr "Piano per questo computer"
 
-#: usr/lib/zeta/ui/ai_page.py:192
-#: usr/lib/zeta/ui/ai_page.py:450
-#: usr/local/bin/zeta-monitor:1426
-#: usr/local/bin/zeta-settings:1214
-msgid "Memory"
-msgstr "Memoria"
+#: usr/lib/zeta/ui/ai_page.py:211
+msgid "Check-up"
+msgstr "Controllo"
 
-#: usr/lib/zeta/ui/ai_page.py:195
+#: usr/lib/zeta/ui/ai_page.py:212
+msgid "Checks the engine, the model file, the memory and the speed, with a fix for every problem"
+msgstr "Controlla il motore, il file del modello, la memoria e la velocità, con una soluzione per ogni problema"
+
+#: usr/lib/zeta/ui/ai_page.py:216
+#: usr/lib/zeta/ui/firewall_page.py:80
+msgid "Check"
+msgstr "Controlla"
+
+#: usr/lib/zeta/ui/ai_page.py:240
+msgid "{engine} answers from the next question"
+msgstr "{engine} risponde dalla prossima domanda"
+
+#: usr/lib/zeta/ui/ai_page.py:249
+msgid "calculating…"
+msgstr "calcolo in corso…"
+
+#: usr/lib/zeta/ui/ai_page.py:259
+#: usr/lib/zeta/ui/ai_page.py:544
+#: usr/lib/zeta/ui/ai_page.py:188
+msgid "can't be determined"
+msgstr "non determinabile"
+
+#: usr/lib/zeta/ui/ai_page.py:265
+msgid "In use: {engine}"
+msgstr "In uso: {engine}"
+
+#: usr/lib/zeta/ui/ai_page.py:271
+msgid "no model installed"
+msgstr "nessun modello installato"
+
+#: usr/lib/zeta/ui/ai_page.py:282
+#: usr/lib/zeta/ui/ai_page.py:315
 msgid "checking…"
 msgstr "controllo…"
 
-#: usr/lib/zeta/ui/ai_page.py:199
-#: usr/local/bin/zeta-windows:476
+#: usr/lib/zeta/ui/ai_page.py:295
+msgid "Everything is in order."
+msgstr "È tutto in ordine."
+
+#: usr/lib/zeta/ui/ai_page.py:296
+msgid "Problems: {bad} · warnings: {warn}"
+msgstr "Problemi: {bad} · avvisi: {warn}"
+
+#: usr/lib/zeta/ui/ai_page.py:309
+msgid "Local Model · Ollama"
+msgstr "Modello locale · Ollama"
+
+#: usr/lib/zeta/ui/ai_page.py:310
+msgid "Free and private: your questions stay on this computer, and it works without internet."
+msgstr "Gratuito e privato: le tue domande restano su questo computer, e funziona senza internet."
+
+#: usr/lib/zeta/ui/ai_page.py:319
+#: usr/local/bin/zeta-windows:500
+#: usr/local/bin/zeta-windows:505
+#: usr/local/bin/zeta-windows:509
 msgid "Free Memory"
 msgstr "Libera memoria"
 
-#: usr/lib/zeta/ui/ai_page.py:200
+#: usr/lib/zeta/ui/ai_page.py:320
 msgid "Unloads the model from memory: it stays installed and reloads with the next question"
 msgstr "Toglie il modello dalla memoria: resta installato e si ricarica alla prossima domanda"
 
-#: usr/lib/zeta/ui/ai_page.py:207
+#: usr/lib/zeta/ui/ai_page.py:327
 msgid "Installed Models"
 msgstr "Modelli installati"
 
-#: usr/lib/zeta/ui/ai_page.py:211
+#: usr/lib/zeta/ui/ai_page.py:331
 msgid "Download a model (e.g. {models})"
 msgstr "Scarica un modello (es. {models})"
 
-#: usr/lib/zeta/ui/ai_page.py:225
+#: usr/lib/zeta/ui/ai_page.py:345
 msgid "Checks the service, the model and the memory"
 msgstr "Controlla il servizio, il modello e la memoria"
 
-#: usr/lib/zeta/ui/ai_page.py:225
-#: usr/lib/zeta/ui/ai_page.py:401
+#: usr/lib/zeta/ui/ai_page.py:345
+#: usr/lib/zeta/ui/ai_page.py:521
 #: usr/lib/zeta/ui/watch_page.py:111
 msgid "Test"
 msgstr "Prova"
 
-#: usr/lib/zeta/ui/ai_page.py:245
+#: usr/lib/zeta/ui/ai_page.py:365
 msgid "Ollama isn't installed"
 msgstr "Ollama non è installato"
 
-#: usr/lib/zeta/ui/ai_page.py:251
+#: usr/lib/zeta/ui/ai_page.py:371
 #: usr/local/bin/zeta-monitor:1273
 #: usr/local/bin/zeta-monitor:1392
 msgid "Start"
 msgstr "Avvia"
 
-#: usr/lib/zeta/ui/ai_page.py:251
+#: usr/lib/zeta/ui/ai_page.py:371
 #: usr/lib/zeta/ui/capture_ui.py:380
 #: usr/lib/zeta/ui/capture_ui.py:417
 #: usr/local/bin/zeta-control-center:537
 msgid "Stop"
 msgstr "Ferma"
 
-#: usr/lib/zeta/ui/ai_page.py:258
+#: usr/lib/zeta/ui/ai_page.py:378
 msgid "Running · version {version} · {loaded} · processes: {ram} of RAM"
 msgstr "Attivo · versione {version} · {loaded} · processi: {ram} di RAM"
 
-#: usr/lib/zeta/ui/ai_page.py:260
+#: usr/lib/zeta/ui/ai_page.py:380
 msgid "in memory: {models}"
 msgstr "in memoria: {models}"
 
-#: usr/lib/zeta/ui/ai_page.py:261
+#: usr/lib/zeta/ui/ai_page.py:381
 msgid "no model in memory"
 msgstr "nessun modello in memoria"
 
-#: usr/lib/zeta/ui/ai_page.py:264
+#: usr/lib/zeta/ui/ai_page.py:384
 msgid "Stopped: start it to use ZETA"
 msgstr "Fermo: avvialo per usare ZETA"
 
-#: usr/lib/zeta/ui/ai_page.py:276
+#: usr/lib/zeta/ui/ai_page.py:396
 msgid "{n} · in use: {model}"
 msgstr "{n} · in uso: {model}"
 
-#: usr/lib/zeta/ui/ai_page.py:277
+#: usr/lib/zeta/ui/ai_page.py:397
 msgid "none: download one below"
 msgstr "nessuno: scaricane uno qui sotto"
 
-#: usr/lib/zeta/ui/ai_page.py:283
+#: usr/lib/zeta/ui/ai_page.py:403
 msgid "In Use"
 msgstr "In uso"
 
-#: usr/lib/zeta/ui/ai_page.py:285
+#: usr/lib/zeta/ui/ai_page.py:405
 msgid "Use"
 msgstr "Usa"
 
-#: usr/lib/zeta/ui/ai_page.py:289
+#: usr/lib/zeta/ui/ai_page.py:409
 msgid "Remove the model"
 msgstr "Rimuovi il modello"
 
-#: usr/lib/zeta/ui/ai_page.py:297
+#: usr/lib/zeta/ui/ai_page.py:417
 msgid "ZETA will use the model {name}"
 msgstr "ZETA userà il modello {name}"
 
-#: usr/lib/zeta/ui/ai_page.py:302
+#: usr/lib/zeta/ui/ai_page.py:422
 #: usr/lib/zeta/ui/users_page.py:248
 msgid "Remove {name}?"
 msgstr "Rimuovere {name}?"
 
-#: usr/lib/zeta/ui/ai_page.py:303
+#: usr/lib/zeta/ui/ai_page.py:423
 msgid "The model will be deleted from disk. You can download it again."
 msgstr "Il modello viene cancellato dal disco. Si potrà riscaricare."
 
-#: usr/lib/zeta/ui/ai_page.py:305
+#: usr/lib/zeta/ui/ai_page.py:425
 #: usr/lib/zeta/ui/font_page.py:148
 #: usr/lib/zeta/ui/language_page.py:255
 #: usr/lib/zeta/ui/settings_pages.py:564
 msgid "Remove"
 msgstr "Rimuovi"
 
-#: usr/lib/zeta/ui/ai_page.py:328
+#: usr/lib/zeta/ui/ai_page.py:448
 msgid "Downloading {name}"
 msgstr "Download di {name}"
 
-#: usr/lib/zeta/ui/ai_page.py:330
+#: usr/lib/zeta/ui/ai_page.py:450
 msgid "starting…"
 msgstr "inizio…"
 
-#: usr/lib/zeta/ui/ai_page.py:364
+#: usr/lib/zeta/ui/ai_page.py:484
 msgid "Memory freed"
 msgstr "Memoria liberata"
 
-#: usr/lib/zeta/ui/ai_page.py:365
+#: usr/lib/zeta/ui/ai_page.py:485
 msgid "No model in memory"
 msgstr "Nessun modello in memoria"
 
-#: usr/lib/zeta/ui/ai_page.py:371
+#: usr/lib/zeta/ui/ai_page.py:49
+msgid "context {n}K tokens"
+msgstr "contesto {n}K token"
+
+#: usr/lib/zeta/ui/ai_page.py:491
 msgid "Advanced Options"
 msgstr "Opzioni avanzate"
 
-#: usr/lib/zeta/ui/ai_page.py:372
+#: usr/lib/zeta/ui/ai_page.py:492
 msgid "Temperature, length, timeout, context, streaming"
 msgstr "Temperatura, lunghezza, attesa, contesto, streaming"
 
-#: usr/lib/zeta/ui/ai_page.py:384
+#: usr/lib/zeta/ui/ai_page.py:504
 msgid "0 = precise, repeatable answers; 1 and above = more creative"
 msgstr "0 = risposte precise e ripetibili, 1 e oltre = più creative"
 
-#: usr/lib/zeta/ui/ai_page.py:384
+#: usr/lib/zeta/ui/ai_page.py:504
 msgid "Temperature"
 msgstr "Temperatura"
 
-#: usr/lib/zeta/ui/ai_page.py:386
+#: usr/lib/zeta/ui/ai_page.py:506
 msgid "Maximum Reply Length"
 msgstr "Lunghezza massima della risposta"
 
-#: usr/lib/zeta/ui/ai_page.py:386
+#: usr/lib/zeta/ui/ai_page.py:506
 msgid "in tokens (about 3/4 of a word each); chosen for this computer: {n}"
 msgstr "in token (circa 3/4 di parola ciascuno); scelto per questo computer: {n}"
 
-#: usr/lib/zeta/ui/ai_page.py:389
+#: usr/lib/zeta/ui/ai_page.py:509
 msgid "Maximum Wait Time"
 msgstr "Tempo massimo di attesa"
 
-#: usr/lib/zeta/ui/ai_page.py:389
+#: usr/lib/zeta/ui/ai_page.py:509
 msgid "seconds for the whole reply; 0 = default (5 minutes)"
 msgstr "secondi per tutta la risposta; 0 = predefinito (5 minuti)"
 
-#: usr/lib/zeta/ui/ai_page.py:391
+#: usr/lib/zeta/ui/ai_page.py:51
+msgid "tools"
+msgstr "strumenti"
+
+#: usr/lib/zeta/ui/ai_page.py:511
 msgid "Context"
 msgstr "Contesto"
 
-#: usr/lib/zeta/ui/ai_page.py:391
+#: usr/lib/zeta/ui/ai_page.py:511
 msgid "conversation tokens the model remembers; 0 = chosen for this computer ({n}). Larger = more memory used"
 msgstr "token di conversazione che il modello ricorda; 0 = scelto per questo computer ({n}). Più grande = più memoria usata"
 
-#: usr/lib/zeta/ui/ai_page.py:394
+#: usr/lib/zeta/ui/ai_page.py:514
 msgid "Streaming"
 msgstr "Streaming"
 
-#: usr/lib/zeta/ui/ai_page.py:394
+#: usr/lib/zeta/ui/ai_page.py:514
 msgid "The reply appears as it's written"
 msgstr "La risposta compare mentre viene scritta"
 
-#: usr/lib/zeta/ui/ai_page.py:405
+#: usr/lib/zeta/ui/ai_page.py:525
 msgid "testing…"
 msgstr "provo…"
 
-#: usr/lib/zeta/ui/ai_page.py:424
-#: usr/lib/zeta/ui/ai_page.py:185
-msgid "can't be determined"
-msgstr "non determinabile"
+#: usr/lib/zeta/ui/ai_page.py:53
+msgid "reasoning"
+msgstr "ragionamento"
 
-#: usr/lib/zeta/ui/ai_page.py:427
+#: usr/lib/zeta/ui/ai_page.py:547
 msgid "{total} GB of RAM, {free} GB free; the model needs about {need} GB. Kept in memory {keep} after the last question."
 msgstr "{total} GB di RAM, {free} GB liberi; il modello richiede circa {need} GB. Resta in memoria {keep} dopo l'ultima domanda."
 
-#: usr/lib/zeta/ui/ai_page.py:433
+#: usr/lib/zeta/ui/ai_page.py:55
+msgid "images"
+msgstr "immagini"
+
+#: usr/lib/zeta/ui/ai_page.py:553
 msgid "The AI service may use at most {limit} GB, so that the desktop stays responsive."
 msgstr "Il servizio AI può usare al massimo {limit} GB, perché il desktop resti reattivo."
 
-#: usr/lib/zeta/ui/ai_page.py:451
+#: usr/lib/zeta/ui/ai_page.py:571
 msgid "What ZETA remembers stays on this computer, in a file only you can read. Nothing is remembered for the long term unless you ask: “remember that…”."
 msgstr "Quello che ZETA ricorda resta su questo computer, in un file che puoi leggere solo tu. Niente viene ricordato a lungo termine se non lo chiedi tu: «ricordati che…»."
 
-#: usr/lib/zeta/ui/ai_page.py:453
+#: usr/lib/zeta/ui/ai_page.py:573
 msgid "Remember the conversation"
 msgstr "Ricorda la conversazione"
 
-#: usr/lib/zeta/ui/ai_page.py:454
+#: usr/lib/zeta/ui/ai_page.py:574
 msgid "The latest messages help ZETA follow what you are saying"
 msgstr "Gli ultimi messaggi aiutano ZETA a seguire il discorso"
 
-#: usr/lib/zeta/ui/ai_page.py:460
+#: usr/lib/zeta/ui/ai_page.py:580
 msgid "1 day"
 msgstr "1 giorno"
 
-#: usr/lib/zeta/ui/ai_page.py:460
+#: usr/lib/zeta/ui/ai_page.py:580
 msgid "1 year"
 msgstr "1 anno"
 
-#: usr/lib/zeta/ui/ai_page.py:460
+#: usr/lib/zeta/ui/ai_page.py:580
 msgid "30 days"
 msgstr "30 giorni"
 
-#: usr/lib/zeta/ui/ai_page.py:460
+#: usr/lib/zeta/ui/ai_page.py:580
 msgid "7 days"
 msgstr "7 giorni"
 
-#: usr/lib/zeta/ui/ai_page.py:460
+#: usr/lib/zeta/ui/ai_page.py:580
 msgid "90 days"
 msgstr "90 giorni"
 
-#: usr/lib/zeta/ui/ai_page.py:461
+#: usr/lib/zeta/ui/ai_page.py:581
 msgid "Keep the conversation for"
 msgstr "Conserva la conversazione per"
 
-#: usr/lib/zeta/ui/ai_page.py:468
+#: usr/lib/zeta/ui/ai_page.py:588
 #: usr/lib/zeta/ui/watch_page.py:293
 #: usr/lib/zeta/ui/watch_page.py:265
 #: usr/lib/zeta/ui/watch_page.py:276
 msgid "Saved"
 msgstr "Salvato"
 
-#: usr/lib/zeta/ui/ai_page.py:472
+#: usr/lib/zeta/ui/ai_page.py:592
 msgid "Long-term memory"
 msgstr "Memoria a lungo termine"
 
-#: usr/lib/zeta/ui/ai_page.py:473
+#: usr/lib/zeta/ui/ai_page.py:593
 msgid "Each question gets only the memories that match it"
 msgstr "Ogni domanda riceve solo i ricordi che la riguardano"
 
-#: usr/lib/zeta/ui/ai_page.py:478
+#: usr/lib/zeta/ui/ai_page.py:598
 msgid "Memories"
 msgstr "Ricordi"
 
-#: usr/lib/zeta/ui/ai_page.py:481
+#: usr/lib/zeta/ui/ai_page.py:601
 msgid "Add a memory (e.g. I prefer short answers)"
 msgstr "Aggiungi un ricordo (es. preferisco risposte brevi)"
 
-#: usr/lib/zeta/ui/ai_page.py:49
-msgid "context {n}K tokens"
-msgstr "contesto {n}K token"
-
-#: usr/lib/zeta/ui/ai_page.py:492
+#: usr/lib/zeta/ui/ai_page.py:612
 msgid "Memory saved"
 msgstr "Ricordo salvato"
 
-#: usr/lib/zeta/ui/ai_page.py:494
+#: usr/lib/zeta/ui/ai_page.py:614
 msgid "Already remembered"
 msgstr "Già ricordato"
 
-#: usr/lib/zeta/ui/ai_page.py:496
+#: usr/lib/zeta/ui/ai_page.py:616
 msgid "The memory is full: remove something first"
 msgstr "La memoria è piena: togli prima qualcosa"
 
-#: usr/lib/zeta/ui/ai_page.py:504
+#: usr/lib/zeta/ui/ai_page.py:624
 msgid "Stored"
 msgstr "Conservato"
 
-#: usr/lib/zeta/ui/ai_page.py:505
+#: usr/lib/zeta/ui/ai_page.py:625
 msgid "Export"
 msgstr "Esporta"
 
-#: usr/lib/zeta/ui/ai_page.py:506
+#: usr/lib/zeta/ui/ai_page.py:626
 msgid "Saves everything ZETA remembers in Documents, as a JSON file"
 msgstr "Salva tutto quello che ZETA ricorda in Documenti, come file JSON"
 
-#: usr/lib/zeta/ui/ai_page.py:508
+#: usr/lib/zeta/ui/ai_page.py:628
 msgid "Clear…"
 msgstr "Cancella…"
 
-#: usr/lib/zeta/ui/ai_page.py:51
-msgid "tools"
-msgstr "strumenti"
-
-#: usr/lib/zeta/ui/ai_page.py:528
+#: usr/lib/zeta/ui/ai_page.py:648
 msgid "{n} saved"
 msgstr "{n} salvati"
 
-#: usr/lib/zeta/ui/ai_page.py:529
+#: usr/lib/zeta/ui/ai_page.py:649
 msgid "none yet"
 msgstr "ancora nessuno"
 
-#: usr/lib/zeta/ui/ai_page.py:53
-msgid "reasoning"
-msgstr "ragionamento"
-
-#: usr/lib/zeta/ui/ai_page.py:535
+#: usr/lib/zeta/ui/ai_page.py:655
 msgid "Forget this"
 msgstr "Dimentica"
 
-#: usr/lib/zeta/ui/ai_page.py:542
+#: usr/lib/zeta/ui/ai_page.py:662
 msgid "{turns} messages, {facts} memories, {sources} saved sources · {size}"
 msgstr "{turns} messaggi, {facts} ricordi, {sources} fonti salvate · {size}"
 
-#: usr/lib/zeta/ui/ai_page.py:55
-msgid "images"
-msgstr "immagini"
-
-#: usr/lib/zeta/ui/ai_page.py:551
-#: usr/lib/zeta/ui/ai_page.py:498
+#: usr/lib/zeta/ui/ai_page.py:671
+#: usr/lib/zeta/ui/ai_page.py:618
 msgid "Not saved"
 msgstr "Non salvato"
 
-#: usr/lib/zeta/ui/ai_page.py:551
+#: usr/lib/zeta/ui/ai_page.py:671
 msgid "Saved in {path}"
 msgstr "Salvato in {path}"
 
-#: usr/lib/zeta/ui/ai_page.py:554
+#: usr/lib/zeta/ui/ai_page.py:674
 msgid "Clear ZETA's memory?"
 msgstr "Cancellare la memoria di ZETA?"
 
-#: usr/lib/zeta/ui/ai_page.py:555
+#: usr/lib/zeta/ui/ai_page.py:675
 msgid "The conversation is always cleared. “Everything” also removes the memories you asked ZETA to keep and the saved web sources."
 msgstr "La conversazione viene sempre cancellata. «Tutto» toglie anche i ricordi che hai chiesto a ZETA di conservare e le fonti web salvate."
 
-#: usr/lib/zeta/ui/ai_page.py:558
+#: usr/lib/zeta/ui/ai_page.py:678
 msgid "Conversation"
 msgstr "Conversazione"
 
-#: usr/lib/zeta/ui/ai_page.py:559
+#: usr/lib/zeta/ui/ai_page.py:679
 msgid "Everything"
 msgstr "Tutto"
 
-#: usr/lib/zeta/ui/ai_page.py:564
+#: usr/lib/zeta/ui/ai_page.py:684
 msgid "Memory cleared"
 msgstr "Memoria cancellata"
 
-#: usr/lib/zeta/ui/ai_page.py:573
+#: usr/lib/zeta/ui/ai_page.py:693
 msgid "Current Information"
 msgstr "Informazioni aggiornate"
 
-#: usr/lib/zeta/ui/ai_page.py:574
+#: usr/lib/zeta/ui/ai_page.py:694
 msgid "A model only knows the world up to its training date. For questions about current facts (office holders, news, prices, versions, weather, results) ZETA can look up public sources first, and shows them under the answer."
 msgstr "Un modello conosce il mondo solo fino alla data del suo addestramento. Per le domande su fatti attuali (cariche, notizie, prezzi, versioni, meteo, risultati) ZETA può prima consultare fonti pubbliche, e le mostra sotto la risposta."
 
-#: usr/lib/zeta/ui/ai_page.py:578
+#: usr/lib/zeta/ui/ai_page.py:698
 msgid "Search the web for current information"
 msgstr "Cerca sul web le informazioni aggiornate"
 
-#: usr/lib/zeta/ui/ai_page.py:579
+#: usr/lib/zeta/ui/ai_page.py:699
 msgid "Only for questions about current facts. Only the question, shortened, is sent to Wikipedia: never the chat, never your files."
 msgstr "Solo per le domande su fatti attuali. A Wikipedia va solo la domanda, ridotta: mai la conversazione, mai i tuoi file."
 
-#: usr/lib/zeta/ui/ai_page.py:583
+#: usr/lib/zeta/ui/ai_page.py:703
 msgid "Also ask DuckDuckGo"
 msgstr "Chiedi anche a DuckDuckGo"
 
-#: usr/lib/zeta/ui/ai_page.py:584
+#: usr/lib/zeta/ui/ai_page.py:704
 msgid "Instant answers (api.duckduckgo.com): the shortened question is sent there too."
 msgstr "Risposte istantanee (api.duckduckgo.com): anche lì viene inviata la domanda ridotta."
 
-#: usr/lib/zeta/ui/ai_page.py:597
-#: usr/lib/zeta/ui/ai_page.py:637
+#: usr/lib/zeta/ui/ai_page.py:717
+#: usr/lib/zeta/ui/ai_page.py:757
 #: usr/lib/zeta/ui/voice_settings.py:50
 #: usr/lib/zeta/ui/voice_settings.py:96
 msgid "Choice not saved: {error}"
 msgstr "Scelta non salvata: {error}"
 
-#: usr/lib/zeta/ui/ai_page.py:617
+#: usr/lib/zeta/ui/ai_page.py:737
 #: usr/lib/zeta/ui/language_page.py:133
 #: usr/lib/zeta/ui/language_page.py:141
 #: usr/local/bin/zeta-accent:325
 msgid "Language"
 msgstr "Lingua"
 
-#: usr/lib/zeta/ui/ai_page.py:621
+#: usr/lib/zeta/ui/ai_page.py:741
 msgid "Reply language"
 msgstr "Lingua delle risposte"
 
-#: usr/lib/zeta/ui/ai_page.py:622
+#: usr/lib/zeta/ui/ai_page.py:742
 msgid "Same as my message"
 msgstr "Come il mio messaggio"
 
-#: usr/lib/zeta/ui/ai_page.py:623
+#: usr/lib/zeta/ui/ai_page.py:743
 msgid "Always {language}"
 msgstr "Sempre {language}"
 
-#: usr/lib/zeta/ui/ai_page.py:627
+#: usr/lib/zeta/ui/ai_page.py:747
 msgid "The language set in Language & Region: {language}"
 msgstr "La lingua scelta in Lingua e regione: {language}"
 
-#: usr/lib/zeta/ui/ai_page.py:646
+#: usr/lib/zeta/ui/ai_page.py:766
 msgid "ZETA Behavior"
 msgstr "Comportamento di ZETA"
 
-#: usr/lib/zeta/ui/ai_page.py:647
+#: usr/lib/zeta/ui/ai_page.py:767
 msgid "System Instructions"
 msgstr "Istruzioni di sistema"
 
-#: usr/lib/zeta/ui/ai_page.py:648
+#: usr/lib/zeta/ui/ai_page.py:768
 msgid "How ZETA introduces itself and behaves"
 msgstr "Come ZETA si presenta e si comporta"
 
-#: usr/lib/zeta/ui/ai_page.py:657
+#: usr/lib/zeta/ui/ai_page.py:777
 msgid "Restore ZETA RAYS Defaults"
 msgstr "Ripristina quelle di ZETA RAYS"
 
-#: usr/lib/zeta/ui/ai_page.py:669
+#: usr/lib/zeta/ui/ai_page.py:789
 msgid "Instructions saved: they apply from the next question"
 msgstr "Istruzioni salvate: valgono dalla prossima domanda"
 
-#: usr/lib/zeta/ui/ai_page.py:85
+#: usr/lib/zeta/ui/ai_page.py:86
 msgid "What ZETA did"
 msgstr "Cosa ha fatto ZETA"
 
-#: usr/lib/zeta/ui/ai_page.py:86
+#: usr/lib/zeta/ui/ai_page.py:87
 msgid "Every action ZETA ran on this computer, newest first. Actions that change the system always ask first."
 msgstr "Ogni azione che ZETA ha eseguito su questo computer, dalla più recente. Le azioni che cambiano il sistema chiedono sempre prima."
 
@@ -6947,10 +7420,6 @@ msgstr "Controlla il collegamento"
 #: usr/lib/zeta/ui/firewall_page.py:79
 msgid "Checks every step, network card to SSH server, and says what is wrong"
 msgstr "Controlla ogni passaggio, dalla scheda di rete al server SSH, e dice cosa non va"
-
-#: usr/lib/zeta/ui/firewall_page.py:80
-msgid "Check"
-msgstr "Controlla"
 
 #: usr/lib/zeta/ui/firewall_page.py:94
 msgid "On: everything not listed below is refused"
@@ -8138,11 +8607,6 @@ msgstr "Nessun programma parte da solo."
 msgid "Remove from startup"
 msgstr "Togli dall'avvio"
 
-#: usr/lib/zeta/ui/storage_page.py:162
-#: usr/local/bin/zeta-accent:325
-msgid "Disk"
-msgstr "Disco"
-
 #: usr/lib/zeta/ui/storage_page.py:164
 msgid "Measure again"
 msgstr "Misura di nuovo"
@@ -9213,7 +9677,7 @@ msgid "Snap layouts (halves, thirds, quarters)"
 msgstr "Disposizioni (metà, terzi, quarti)"
 
 #: usr/lib/zeta/ui/windows_page.py:114
-#: usr/local/bin/zeta-windows:275
+#: usr/local/bin/zeta-windows:299
 msgid "Left or right half of the screen"
 msgstr "Metà sinistra o destra dello schermo"
 
@@ -9525,7 +9989,7 @@ msgstr "Spazio libero insufficiente per un'istantanea: servono {need} GB, ne son
 msgid "The package cache is in use by an update: try again when it has finished."
 msgstr "La cache dei pacchetti è in uso da un aggiornamento: riprova quando è terminato."
 
-#: usr/libexec/zeta-watch-notify:101
+#: usr/libexec/zeta-watch-notify:102
 msgid "{n} more alert: the full list is in Settings › ZETA WATCH."
 msgid_plural "{n} more alerts: the full list is in Settings › ZETA WATCH."
 msgstr[0] "{n} altro avviso: l'elenco completo è in Impostazioni › ZETA WATCH."
@@ -9746,7 +10210,7 @@ msgstr "Scegli cosa rimettere dove si trovava. Gli elementi restano nel cestino 
 #: usr/local/bin/zeta-admin-paste:471
 #: usr/local/bin/zeta-minimize:359
 #: usr/local/bin/zeta-snap:166
-#: usr/local/bin/zeta-windows:411
+#: usr/local/bin/zeta-windows:435
 msgid "Restore"
 msgstr "Ripristina"
 
@@ -10515,28 +10979,28 @@ msgstr "Conferma azione"
 msgid "ZETA RAYS wants to perform a system action:"
 msgstr "ZETA RAYS vuole eseguire un'azione di sistema:"
 
-#: usr/local/bin/zeta-core:785
-#: usr/local/bin/zeta-core:806
+#: usr/local/bin/zeta-core:793
+#: usr/local/bin/zeta-core:814
 msgid "Go ahead, I'm listening…"
 msgstr "Parla pure…"
 
-#: usr/local/bin/zeta-core:801
+#: usr/local/bin/zeta-core:809
 msgid "Microphone error: {error}"
 msgstr "Errore del microfono: {error}"
 
-#: usr/local/bin/zeta-core:806
+#: usr/local/bin/zeta-core:814
 msgid "Listening…"
 msgstr "Ti sto ascoltando…"
 
-#: usr/local/bin/zeta-core:807
+#: usr/local/bin/zeta-core:815
 msgid "Understanding…"
 msgstr "Sto capendo…"
 
-#: usr/local/bin/zeta-core:821
+#: usr/local/bin/zeta-core:829
 msgid "I didn't hear anything. Press the microphone and speak, or type the command."
 msgstr "Non ho sentito nulla. Premi il microfono e parla, oppure scrivi il comando."
 
-#: usr/local/bin/zeta-core:825
+#: usr/local/bin/zeta-core:833
 msgid "I'm not sure I understood: “{text}”. Please repeat it, or type it."
 msgstr "Non sono sicuro di aver capito: «{text}». Ripeti pure, oppure scrivilo."
 
@@ -10983,10 +11447,6 @@ msgstr "Non finiranno nel cestino: non si potranno recuperare."
 #: usr/local/bin/zeta-desktop:3002
 msgid "Couldn't delete “{name}”: {error}"
 msgstr "Non è stato possibile eliminare «{name}»: {error}"
-
-#: usr/local/bin/zeta-desktop:3010
-msgid "The Trash is already empty."
-msgstr "Il cestino è già vuoto."
 
 #: usr/local/bin/zeta-desktop:3013
 msgid "{n} item will be permanently deleted."
@@ -11975,8 +12435,8 @@ msgstr "Termina"
 
 #: usr/local/bin/zeta-monitor:1132
 #: usr/local/bin/zeta-monitor:1197
-#: usr/local/bin/zeta-windows:523
-#: usr/local/bin/zeta-windows:537
+#: usr/local/bin/zeta-windows:572
+#: usr/local/bin/zeta-windows:586
 msgid "Force Quit"
 msgstr "Forza uscita"
 
@@ -12003,7 +12463,7 @@ msgstr "attesa disco"
 
 #: usr/local/bin/zeta-monitor:1150
 #: usr/local/bin/zeta-monitor:1281
-#: usr/local/bin/zeta-system:311
+#: usr/local/bin/zeta-system:314
 #: usr/local/bin/zeta-system:237
 msgid "stopped"
 msgstr "fermo"
@@ -12628,10 +13088,6 @@ msgstr "nessuna"
 #: usr/local/bin/zeta-monitor:917
 msgid "Firewall status"
 msgstr "Stato del firewall"
-
-#: usr/local/bin/zeta-monitor:920
-msgid "Engine"
-msgstr "Motore"
 
 #: usr/local/bin/zeta-monitor:920
 msgid "Incoming"
@@ -15038,11 +15494,6 @@ msgstr "Ingrandimento dell'interfaccia"
 msgid "Automatic from the screen DPI, or fixed"
 msgstr "Automatico dai DPI dello schermo, oppure fisso"
 
-#: usr/local/bin/zeta-settings:522
-#: usr/local/bin/zeta-settings:1177
-msgid "Automatic"
-msgstr "Automatico"
-
 #: usr/local/bin/zeta-settings:533
 msgid "Effects"
 msgstr "Effetti"
@@ -15928,62 +16379,66 @@ msgstr "modello predefinito"
 msgid "in use now"
 msgstr "in uso adesso"
 
-#: usr/local/bin/zeta-system:303
+#: usr/local/bin/zeta-system:305
+msgid "engine"
+msgstr "motore"
+
+#: usr/local/bin/zeta-system:306
 msgid "profile"
 msgstr "profilo"
 
-#: usr/local/bin/zeta-system:304
+#: usr/local/bin/zeta-system:307
 msgid "preferred models"
 msgstr "modelli preferiti"
 
-#: usr/local/bin/zeta-system:305
+#: usr/local/bin/zeta-system:308
 msgid "none: everything runs on this computer"
 msgstr "nessuno: tutto funziona su questo computer"
 
-#: usr/local/bin/zeta-system:305
+#: usr/local/bin/zeta-system:308
 msgid "online AI services"
 msgstr "servizi di AI online"
 
-#: usr/local/bin/zeta-system:306
+#: usr/local/bin/zeta-system:309
 msgid "Ollama (on this computer)"
 msgstr "Ollama (sul computer)"
 
-#: usr/local/bin/zeta-system:308
+#: usr/local/bin/zeta-system:311
 #: usr/local/bin/zeta-diagnostics:359
 #: usr/local/bin/zeta-ssh:310
 #: usr/local/bin/zeta-ssh:340
 msgid "not installed"
 msgstr "non installato"
 
-#: usr/local/bin/zeta-system:308
+#: usr/local/bin/zeta-system:311
 msgid "status"
 msgstr "stato"
 
-#: usr/local/bin/zeta-system:311
+#: usr/local/bin/zeta-system:314
 msgid "running · version {version}"
 msgstr "attivo · versione {version}"
 
-#: usr/local/bin/zeta-system:311
+#: usr/local/bin/zeta-system:314
 msgid "service"
 msgstr "servizio"
 
-#: usr/local/bin/zeta-system:314
+#: usr/local/bin/zeta-system:317
 msgid "model"
 msgstr "modello"
 
-#: usr/local/bin/zeta-system:316
+#: usr/local/bin/zeta-system:319
 msgid "in memory"
 msgstr "in memoria"
 
-#: usr/local/bin/zeta-system:319
+#: usr/local/bin/zeta-system:324
 msgid "Ollama processes"
 msgstr "processi di Ollama"
 
-#: usr/local/bin/zeta-system:319
+#: usr/local/bin/zeta-system:324
 msgid "{size} of RAM"
 msgstr "{size} di RAM"
 
-#: usr/local/bin/zeta-system:320
+#: usr/local/bin/zeta-system:325
 msgid "Test: zeta ai test [service] · Settings › AI to choose and configure"
 msgstr "Prova: zeta ai test [servizio] · Impostazioni › AI per scegliere e configurare"
 
@@ -16057,7 +16512,7 @@ msgid "PREFIX"
 msgstr "PREFISSO"
 
 #: usr/local/bin/zeta-text-capture:106
-#: usr/local/bin/zeta-wallpaper:148
+#: usr/local/bin/zeta-wallpaper:150
 msgid "File not found: {path}"
 msgstr "File non trovato: {path}"
 
@@ -16421,15 +16876,15 @@ msgstr "Livello non valido: serve un numero da 0 a 100."
 msgid "Usage: zeta-volume up [step] | down [step] | mute | set <0-100>"
 msgstr "Uso: zeta-volume up [passo] | down [passo] | mute | set <0-100>"
 
-#: usr/local/bin/zeta-wallpaper:161
+#: usr/local/bin/zeta-wallpaper:163
 msgid "Could not copy the image: {error}"
 msgstr "Impossibile copiare l'immagine: {error}"
 
-#: usr/local/bin/zeta-wallpaper:171
+#: usr/local/bin/zeta-wallpaper:173
 msgid "Invalid mode. Use: {modes}"
 msgstr "Modo non valido. Usa: {modes}"
 
-#: usr/local/bin/zeta-wallpaper:181
+#: usr/local/bin/zeta-wallpaper:183
 msgid "zeta-wallpaper — ZETA RAYS desktop wallpaper.\n\n  zeta-wallpaper apply                apply the saved wallpaper (at session start)\n  zeta-wallpaper set <file> [mode]    use an image chosen by the user\n  zeta-wallpaper mode <mode>          change only how the image is fitted\n  zeta-wallpaper reset                go back to the ZETA RAYS wallpaper of this release\n  zeta-wallpaper get                  print the current choice (path and mode)\n\nModes (as in swaybg): fill, fit, center, tile, stretch.\nThe choice is saved in ~/.config/zeta/wallpaper.json and survives a restart.\n"
 msgstr "zeta-wallpaper — sfondo della scrivania di ZETA RAYS.\n\n  zeta-wallpaper apply                applica lo sfondo salvato (all'avvio sessione)\n  zeta-wallpaper set <file> [modo]    usa un'immagine scelta dall'utente\n  zeta-wallpaper mode <modo>          cambia solo l'adattamento\n  zeta-wallpaper reset                torna allo sfondo di ZETA RAYS di questa versione\n  zeta-wallpaper get                  stampa la scelta attuale (percorso e modo)\n\nModi (come swaybg): fill (riempi), fit (adatta), center (centrato),\ntile (affiancato), stretch (allargato).\nLa scelta è salvata in ~/.config/zeta/wallpaper.json e sopravvive al riavvio.\n"
 
@@ -16459,7 +16914,7 @@ msgid "No active window to close."
 msgstr "Nessuna finestra attiva da chiudere."
 
 #: usr/local/bin/zeta-windows:106
-#: usr/local/bin/zeta-windows:519
+#: usr/local/bin/zeta-windows:568
 msgid "the program"
 msgstr "il programma"
 
@@ -16468,7 +16923,7 @@ msgid "Closing “{name}”…"
 msgstr "Chiudo «{name}»…"
 
 #: usr/local/bin/zeta-windows:113
-#: usr/local/bin/zeta-windows:556
+#: usr/local/bin/zeta-windows:605
 msgid "“{name}”: {message}"
 msgstr "«{name}»: {message}"
 
@@ -16490,227 +16945,243 @@ msgstr[1] "{n} ridotte"
 msgid "ZETA RAYS — open and minimized windows.\n\n  zeta-windows              open the list (bar button, Super+W)\n  zeta-windows pick         crosshair: click the frozen window to close it,\n                             with all its processes (Ctrl+Alt+Esc).\n                             Click the background for the full list.\n  zeta-windows force        list for ending a frozen program, even one\n                             without a window, like “Force Quit” on macOS\n  zeta-windows active       emergency: close the active window right away,\n                             with no interface (Ctrl+Shift+Esc)\n  zeta-windows minimize [address]\n                             minimize the active window (or the given one)\n  zeta-windows restore <address>\n  zeta-windows count        text for the bar (empty if nothing is minimized)\n  zeta-windows recover      bring every window back inside the screen, with\n                             the title bar within reach (Super+Shift+W)\n"
 msgstr "ZETA RAYS — finestre aperte e ridotte a icona.\n\n  zeta-windows              apre l'elenco (click sul pulsante della barra, Super+W)\n  zeta-windows pick         mirino: si fa click sulla finestra bloccata e la si\n                             chiude, con tutti i suoi processi (Ctrl+Alt+Esc).\n                             Click sullo sfondo: l'elenco completo.\n  zeta-windows force        elenco per terminare un programma piantato, anche\n                             senza finestra, come «Uscita forzata» su macOS\n  zeta-windows active       emergenza: chiude subito la finestra attiva, senza\n                             interfaccia (Ctrl+Maiusc+Esc)\n  zeta-windows minimize [indirizzo]\n                             riduce a icona la finestra attiva (o quella indicata)\n  zeta-windows restore <indirizzo>\n  zeta-windows count        testo per la barra (vuoto se non c'è nulla di ridotto)\n  zeta-windows recover      riporta ogni finestra dentro lo schermo, con la\n                             barra del titolo a portata di mano (Super+Maiusc+W)\n"
 
-#: usr/local/bin/zeta-windows:268
+#: usr/local/bin/zeta-windows:292
 msgid "Close the active window"
 msgstr "Chiudi la finestra attiva"
 
-#: usr/local/bin/zeta-windows:268
+#: usr/local/bin/zeta-windows:292
 msgid "Super + Q"
 msgstr "Super + Q"
 
-#: usr/local/bin/zeta-windows:269
+#: usr/local/bin/zeta-windows:293
 msgid "Minimize the active window"
 msgstr "Riduci a icona la finestra attiva"
 
-#: usr/local/bin/zeta-windows:269
+#: usr/local/bin/zeta-windows:293
 msgid "Super + H"
 msgstr "Super + H"
 
-#: usr/local/bin/zeta-windows:270
+#: usr/local/bin/zeta-windows:294
 msgid "Maximize or restore the active window"
 msgstr "Ingrandisci o ripristina la finestra attiva"
 
-#: usr/local/bin/zeta-windows:270
+#: usr/local/bin/zeta-windows:294
 msgid "Super + M"
 msgstr "Super + M"
 
-#: usr/local/bin/zeta-windows:271
+#: usr/local/bin/zeta-windows:295
 msgid "Full screen on or off"
 msgstr "Schermo intero sì o no"
 
-#: usr/local/bin/zeta-windows:271
+#: usr/local/bin/zeta-windows:295
 msgid "Super + F"
 msgstr "Super + F"
 
-#: usr/local/bin/zeta-windows:272
+#: usr/local/bin/zeta-windows:296
 msgid "Super + W"
 msgstr "Super + W"
 
-#: usr/local/bin/zeta-windows:272
+#: usr/local/bin/zeta-windows:296
 msgid "This list: open and minimized windows"
 msgstr "Questo elenco: finestre aperte e ridotte a icona"
 
-#: usr/local/bin/zeta-windows:273
+#: usr/local/bin/zeta-windows:297
 msgid "Bring every window back inside the screen"
 msgstr "Riporta ogni finestra dentro lo schermo"
 
-#: usr/local/bin/zeta-windows:273
-#: usr/local/bin/zeta-windows:368
+#: usr/local/bin/zeta-windows:297
+#: usr/local/bin/zeta-windows:392
 msgid "Super + Shift + W"
 msgstr "Super + Maiusc + W"
 
-#: usr/local/bin/zeta-windows:275
+#: usr/local/bin/zeta-windows:299
 msgid "Super + Shift + Left / Right"
 msgstr "Super + Maiusc + Sinistra / Destra"
 
-#: usr/local/bin/zeta-windows:276
+#: usr/local/bin/zeta-windows:300
 msgid "Snap layouts: halves, thirds, quarters"
 msgstr "Layout finestre: metà, terzi, quarti"
 
-#: usr/local/bin/zeta-windows:276
+#: usr/local/bin/zeta-windows:300
 msgid "Super + Z"
 msgstr "Super + Z"
 
-#: usr/local/bin/zeta-windows:277
+#: usr/local/bin/zeta-windows:301
 msgid "Move a window, grabbing it anywhere"
 msgstr "Sposta una finestra prendendola in qualsiasi punto"
 
-#: usr/local/bin/zeta-windows:277
+#: usr/local/bin/zeta-windows:301
 msgid "Super + drag"
 msgstr "Super + trascina"
 
-#: usr/local/bin/zeta-windows:278
+#: usr/local/bin/zeta-windows:302
 msgid "Resize a window"
 msgstr "Ridimensiona una finestra"
 
-#: usr/local/bin/zeta-windows:278
+#: usr/local/bin/zeta-windows:302
 msgid "Super + right-drag"
 msgstr "Super + trascina col tasto destro"
 
-#: usr/local/bin/zeta-windows:279
+#: usr/local/bin/zeta-windows:303
 msgid "Ctrl + Tab"
 msgstr "Ctrl + Tab"
 
-#: usr/local/bin/zeta-windows:279
+#: usr/local/bin/zeta-windows:303
 msgid "Switch between apps"
 msgstr "Passa da un'app all'altra"
 
-#: usr/local/bin/zeta-windows:280
+#: usr/local/bin/zeta-windows:304
 msgid "Close the active window at once"
 msgstr "Chiudi subito la finestra attiva"
 
-#: usr/local/bin/zeta-windows:280
+#: usr/local/bin/zeta-windows:304
 msgid "Ctrl + Shift + Esc"
 msgstr "Ctrl + Maiusc + Esc"
 
-#: usr/local/bin/zeta-windows:281
+#: usr/local/bin/zeta-windows:305
 msgid "Ctrl + Alt + Esc"
 msgstr "Ctrl + Alt + Esc"
 
-#: usr/local/bin/zeta-windows:281
+#: usr/local/bin/zeta-windows:305
 msgid "Force quit: click the window that isn't responding"
 msgstr "Uscita forzata: fai click sulla finestra che non risponde"
 
-#: usr/local/bin/zeta-windows:282
+#: usr/local/bin/zeta-windows:306
 msgid "Ctrl + Alt + Delete"
 msgstr "Ctrl + Alt + Canc"
 
-#: usr/local/bin/zeta-windows:282
+#: usr/local/bin/zeta-windows:306
 msgid "Emergency panel"
 msgstr "Pannello di emergenza"
 
-#: usr/local/bin/zeta-windows:342
+#: usr/local/bin/zeta-windows:366
 msgid "Choose the program that isn't responding. Unsaved work will be lost."
 msgstr "Scegli il programma che non risponde. Il lavoro non salvato va perso."
 
-#: usr/local/bin/zeta-windows:345
+#: usr/local/bin/zeta-windows:369
 msgid "Pick the window to close with the mouse"
 msgstr "Scegli col mouse la finestra da chiudere"
 
-#: usr/local/bin/zeta-windows:350
+#: usr/local/bin/zeta-windows:374
 msgid "Open Programs"
 msgstr "Programmi aperti"
 
-#: usr/local/bin/zeta-windows:351
+#: usr/local/bin/zeta-windows:375
 msgid "No open programs."
 msgstr "Nessun programma aperto."
 
-#: usr/local/bin/zeta-windows:356
+#: usr/local/bin/zeta-windows:380
 msgid "Minimized Windows"
 msgstr "Ridotte a icona"
 
-#: usr/local/bin/zeta-windows:357
+#: usr/local/bin/zeta-windows:381
 msgid "No minimized windows."
 msgstr "Nessuna finestra ridotta a icona."
 
-#: usr/local/bin/zeta-windows:358
+#: usr/local/bin/zeta-windows:382
 msgid "Open Windows"
 msgstr "Aperte"
 
-#: usr/local/bin/zeta-windows:359
+#: usr/local/bin/zeta-windows:383
 msgid "No open windows."
 msgstr "Nessuna finestra aperta."
 
-#: usr/local/bin/zeta-windows:363
+#: usr/local/bin/zeta-windows:387
 msgid "Every window back inside the screen, with its title bar and buttons within reach"
 msgstr "Ogni finestra di nuovo dentro lo schermo, con barra del titolo e pulsanti a portata di mano"
 
-#: usr/local/bin/zeta-windows:367
+#: usr/local/bin/zeta-windows:391
 msgid "Bring All Windows Back"
 msgstr "Riporta tutte le finestre"
 
-#: usr/local/bin/zeta-windows:374
+#: usr/local/bin/zeta-windows:398
 msgid "Press Esc to close"
 msgstr "Esc per chiudere"
 
-#: usr/local/bin/zeta-windows:382
+#: usr/local/bin/zeta-windows:406
 msgid "Keyboard Shortcuts"
 msgstr "Scorciatoie da tastiera"
 
-#: usr/local/bin/zeta-windows:411
-msgid "Bring to Front"
-msgstr "Porta in primo piano"
-
-#: usr/local/bin/zeta-windows:421
-msgid "{app} · workspace {n}"
-msgstr "{app} · scrivania {n}"
-
 #: usr/local/bin/zeta-windows:43
-#: usr/local/bin/zeta-windows:320
-#: usr/local/bin/zeta-windows:570
-#: usr/local/bin/zeta-windows:329
+#: usr/local/bin/zeta-windows:344
+#: usr/local/bin/zeta-windows:619
+#: usr/local/bin/zeta-windows:353
 msgid "Force Quit Applications"
 msgstr "Uscita forzata"
 
-#: usr/local/bin/zeta-windows:438
+#: usr/local/bin/zeta-windows:435
+msgid "Bring to Front"
+msgstr "Porta in primo piano"
+
+#: usr/local/bin/zeta-windows:445
+msgid "{app} · workspace {n}"
+msgstr "{app} · scrivania {n}"
+
+#: usr/local/bin/zeta-windows:462
 msgid "{note} · stuck waiting for the disk"
 msgstr "{note} · bloccato in attesa del disco"
 
-#: usr/local/bin/zeta-windows:443
+#: usr/local/bin/zeta-windows:467
 msgid "End the program without saving"
 msgstr "Termina il programma senza salvare"
 
-#: usr/local/bin/zeta-windows:449
+#: usr/local/bin/zeta-windows:473
 msgid "Minimize"
 msgstr "Riduci a icona"
 
-#: usr/local/bin/zeta-windows:471
+#: usr/local/bin/zeta-windows:495
 msgid "{mb} MB · no window"
 msgstr "{mb} MB · senza finestra"
 
-#: usr/local/bin/zeta-windows:475
+#: usr/local/bin/zeta-windows:499
 msgid "AI model {name}"
 msgstr "Modello AI {name}"
 
-#: usr/local/bin/zeta-windows:480
+#: usr/local/bin/zeta-windows:504
+msgid "AI model (ZETA CORE)"
+msgstr "Modello AI (ZETA CORE)"
+
+#: usr/local/bin/zeta-windows:508
+msgid "AI model (Colibri)"
+msgstr "Modello AI (Colibri)"
+
+#: usr/local/bin/zeta-windows:512
 msgid "Without a Window"
 msgstr "Senza finestra"
 
-#: usr/local/bin/zeta-windows:505
+#: usr/local/bin/zeta-windows:537
 msgid "Memory used by model {name} freed."
 msgstr "Memoria del modello {name} liberata."
 
-#: usr/local/bin/zeta-windows:506
+#: usr/local/bin/zeta-windows:538
 msgid "Ollama didn't respond: the model stays in memory."
 msgstr "Ollama non ha risposto: il modello resta in memoria."
 
-#: usr/local/bin/zeta-windows:521
+#: usr/local/bin/zeta-windows:554
+msgid "Memory used by the AI model freed."
+msgstr "Memoria usata dal modello AI liberata."
+
+#: usr/local/bin/zeta-windows:555
+msgid "The AI engine didn't stop: the model stays in memory."
+msgstr "Il motore AI non si è fermato: il modello resta in memoria."
+
+#: usr/local/bin/zeta-windows:570
 msgid "Can't find the process behind “{name}”."
 msgstr "Non riesco a risalire al processo di «{name}»."
 
-#: usr/local/bin/zeta-windows:528
+#: usr/local/bin/zeta-windows:577
 msgid "Force “{name}” to quit?"
 msgstr "Vuoi forzare l'uscita di «{name}»?"
 
-#: usr/local/bin/zeta-windows:532
+#: usr/local/bin/zeta-windows:581
 msgid "Unsaved work will be lost. It uses {mb} MB; the processes it started will close too."
 msgstr "Il lavoro non salvato andrà perso. Occupa {mb} MB; si chiudono anche i processi che ha avviato."
 
-#: usr/local/bin/zeta-windows:548
+#: usr/local/bin/zeta-windows:597
 msgid "Waiting…"
 msgstr "Attendo…"
 
-#: usr/local/bin/zeta-windows:557
+#: usr/local/bin/zeta-windows:606
 msgid "Failed. {message}"
 msgstr "Non riuscito. {message}"
 
@@ -16735,112 +17206,120 @@ msgstr "zeta-workspaces — spazi di lavoro nella barra.\n\n  zeta-workspaces st
 msgid "Workspace {n}"
 msgstr "Spazio di lavoro {n}"
 
-#: usr/local/bin/zeta:100
+#: usr/local/bin/zeta:103
 #: usr/local/bin/zeta-core:563
 msgid "Local reference (verified {date}):"
 msgstr "Riferimento locale (verificato il {date}):"
 
-#: usr/local/bin/zeta:108
+#: usr/local/bin/zeta:111
 msgid "ZETA RAYS Intelligence: the local model"
 msgstr "ZETA RAYS Intelligence: il modello locale"
 
-#: usr/local/bin/zeta:111
+#: usr/local/bin/zeta:114
 #: usr/local/bin/zeta-core:364
 msgid "not ready"
 msgstr "non pronto"
 
-#: usr/local/bin/zeta:111
+#: usr/local/bin/zeta:114
 #: usr/local/bin/zeta-diagnostics:354
 msgid "ready"
 msgstr "pronto"
 
-#: usr/local/bin/zeta:113
+#: usr/local/bin/zeta:116
 msgid "model: {model}"
 msgstr "modello: {model}"
 
-#: usr/local/bin/zeta:115
+#: usr/local/bin/zeta:118
 msgid "installed: {models}"
 msgstr "installati: {models}"
 
-#: usr/local/bin/zeta:116
+#: usr/local/bin/zeta:119
 msgid "profile: {profile} · address: {address}"
 msgstr "profilo: {profile} · indirizzo: {address}"
 
-#: usr/local/bin/zeta:118
+#: usr/local/bin/zeta:121
 msgid "Nothing is sent to online AI services. For details: zeta ai status · zeta ai test"
 msgstr "Niente viene inviato a servizi di AI online. Dettagli: zeta ai status · zeta ai test"
 
-#: usr/local/bin/zeta:125
+#: usr/local/bin/zeta:143
+msgid "Unknown engine {name}: choose auto, core, ollama or colibri."
+msgstr "Motore sconosciuto {name}: scegli auto, core, ollama o colibri."
+
+#: usr/local/bin/zeta:151
+msgid "Chosen: {chosen} · in use: {engine} ({why})"
+msgstr "Scelto: {chosen} · in uso: {engine} ({why})"
+
+#: usr/local/bin/zeta:159
 msgid "No long-term memories. Add one with: zeta --remember TEXT"
 msgstr "Nessun ricordo a lungo termine. Aggiungine uno con: zeta --remember TESTO"
 
-#: usr/local/bin/zeta:143
+#: usr/local/bin/zeta:177
 msgid "Learned {path}: {n} passages, kept on this computer."
 msgstr "Imparato {path}: {n} passaggi, conservati su questo computer."
 
-#: usr/local/bin/zeta:149
+#: usr/local/bin/zeta:183
 msgid "local commands"
 msgstr "comandi locali"
 
-#: usr/local/bin/zeta:152
+#: usr/local/bin/zeta:186
 msgid "Type your request. 'exit' to quit."
 msgstr "Scrivi la tua richiesta. 'esci' per uscire."
 
-#: usr/local/bin/zeta:154
+#: usr/local/bin/zeta:188
 msgid "System commands available (e.g. “open documents”, “how much RAM”)."
 msgstr "Comandi di sistema attivi (es. «apri i documenti», «quanta RAM»)."
 
-#: usr/local/bin/zeta:155
+#: usr/local/bin/zeta:189
 msgid "For open questions, set up a model in Settings › AI. 'exit' to quit."
 msgstr "Per le domande aperte configura un modello in Impostazioni › AI. 'esci' per uscire."
 
-#: usr/local/bin/zeta:177
-#: usr/local/bin/zeta-core:889
+#: usr/local/bin/zeta:211
+#: usr/local/bin/zeta-core:897
 msgid "Summarize the file “{path}”"
 msgstr "Riassumi il file “{path}”"
 
-#: usr/local/bin/zeta:181
+#: usr/local/bin/zeta:215
 msgid "Usage:\n  zeta                      start a conversation\n  zeta QUESTION             ask one question\n  zeta --status             the local model and its state\n  zeta --memories           what you asked ZETA to remember\n  zeta --remember TEXT      add a long-term memory\n  zeta --forget             clear the conversation memory\n  zeta --forget-all         also clear the long-term memories\n  zeta --learn FILE         give ZETA a text file as reference\n  zeta summarize FILE       summarize a text, PDF, Word or LibreOffice file\n  zeta -- QUESTION          a question that starts like a command below\n\nSystem commands (read only):\n  zeta system | memory | processes | repositories | diagnose\n  zeta ai status | ai test | shell status\n\nZETA answers only with the model on this computer. It performs system\nactions through a closed list of capabilities; actions that change the\nsystem ask for confirmation first."
 msgstr "Uso:\n  zeta                      inizia una conversazione\n  zeta DOMANDA              fai una domanda\n  zeta --status             il modello locale e il suo stato\n  zeta --memories           cosa hai chiesto a ZETA di ricordare\n  zeta --remember TESTO     aggiunge un ricordo a lungo termine\n  zeta --forget             cancella la memoria della conversazione\n  zeta --forget-all         cancella anche i ricordi a lungo termine\n  zeta --learn FILE         dà a ZETA un file di testo come riferimento\n  zeta summarize FILE       riassume un file di testo, PDF, Word o LibreOffice\n  zeta -- DOMANDA           una domanda che inizia come un comando qui sotto\n\nComandi di sistema (sola lettura):\n  zeta system | memory | processes | repositories | diagnose\n  zeta ai status | ai test | shell status\n\nZETA risponde solo con il modello di questo computer. Esegue azioni di\nsistema da un elenco chiuso di capacità; le azioni che cambiano il\nsistema chiedono prima conferma."
 
-#: usr/local/bin/zeta:216
+#: usr/local/bin/zeta:256
 msgid "Conversation memory cleared."
 msgstr "Memoria della conversazione cancellata."
 
-#: usr/local/bin/zeta:220
+#: usr/local/bin/zeta:260
 msgid "Conversation and long-term memories cleared."
 msgstr "Conversazione e ricordi a lungo termine cancellati."
 
-#: usr/local/bin/zeta:228
+#: usr/local/bin/zeta:268
 msgid "Not saved."
 msgstr "Non salvato."
 
-#: usr/local/bin/zeta:47
+#: usr/local/bin/zeta:50
 msgid "ACTION REQUESTED"
 msgstr "AZIONE RICHIESTA"
 
-#: usr/local/bin/zeta:48
+#: usr/local/bin/zeta:51
 msgid "Command:  {command}"
 msgstr "Comando:  {command}"
 
-#: usr/local/bin/zeta:49
+#: usr/local/bin/zeta:52
 msgid "Impact:   {impact}"
 msgstr "Impatto:  {impact}"
 
-#: usr/local/bin/zeta:52
+#: usr/local/bin/zeta:55
 msgid "Allow? [y/N] "
 msgstr "Autorizzi? [s/N] "
 
-#: usr/local/bin/zeta:63
+#: usr/local/bin/zeta:66
 #: usr/local/bin/zeta-core:467
 msgid "Search the web? This sends your question to {services}."
 msgstr "Cercare sul web? La tua domanda viene inviata a {services}."
 
-#: usr/local/bin/zeta:66
+#: usr/local/bin/zeta:69
 msgid "[y]es, [a]lways, [n]o: "
 msgstr "[s]ì, [a] sempre, [n]o: "
 
-#: usr/local/bin/zeta:96
+#: usr/local/bin/zeta:99
 #: usr/local/bin/zeta-core:551
 msgid "Sources (retrieved {date}):"
 msgstr "Fonti (consultate il {date}):"

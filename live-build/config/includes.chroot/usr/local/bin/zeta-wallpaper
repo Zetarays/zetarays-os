@@ -31,15 +31,17 @@ LOCK_WALLPAPER = os.path.join(CFG, "lock-wallpaper")
 OFFICIAL_WALLPAPERS = "/usr/share/zeta/wallpapers/"
 # system/wallpapers.py DEFAULT (kept here as a path: this runs at login and
 # must not import the catalog with its translations)
-RELEASE_WALLPAPER = OFFICIAL_WALLPAPERS + "zeta-pyramid-blue.jpg"
+RELEASE_WALLPAPER = OFFICIAL_WALLPAPERS + "zeta-pyramid-black.jpg"
 MODES = ("fill", "fit", "center", "tile", "stretch")
-# The release wallpapers of earlier versions (3.5: Circuit core). A desktop
+# The release wallpapers of earlier versions (3.5: Circuit core, 4.0: Blue
+# pyramid). A desktop
 # upgraded from 3.5 often has it saved as an explicit choice, so after the
 # upgrade it kept the 3.5 look. Once per release, a saved old release
 # wallpaper is dropped and the desktop moves to the new one; anything else
 # the user chose is kept, and choosing an old one again afterwards sticks.
-RELEASE = "4.0"
-OLD_RELEASE_WALLPAPERS = {OFFICIAL_WALLPAPERS + "zeta-circuit-core.jpg"}
+RELEASE = "4.5"
+OLD_RELEASE_WALLPAPERS = {OFFICIAL_WALLPAPERS + "zeta-circuit-core.jpg",
+                          OFFICIAL_WALLPAPERS + "zeta-pyramid-blue.jpg"}
 
 
 def migrate(d):

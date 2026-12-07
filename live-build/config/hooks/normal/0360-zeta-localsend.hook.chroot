@@ -5,10 +5,20 @@
 # the Debian repositories). The .deb does not stay in the image.
 # Fatal: without LocalSend the ZETA Share entry would not work.
 set -e
+# The image: staged by build.sh in /usr/share/zeta/localsend. The in-place
+# upgrade (tools/upgrade) replays this hook with the package in its bundle,
+# in localsend/ next to the hooks folder.
 D=/usr/share/zeta/localsend
-DEB=$(ls "$D"/LocalSend-*.deb)
-echo "ZETA RAYS: installing $(basename "$DEB")"
-apt-get install -y --no-install-recommends "$DEB"
+DEB=$(ls "$D"/LocalSend-*.deb 2>/dev/null | head -1)
+[ -n "$DEB" ] || DEB=$(ls "$(cd "$(dirname "$0")/.." && pwd)"/localsend/LocalSend-*.deb 2>/dev/null | head -1)
+[ -n "$DEB" ] || { echo "ZETA RAYS: ERROR, no LocalSend package to install" >&2; exit 1; }
+WANT=$(dpkg-deb -f "$DEB" Version)
+if [ "$(dpkg-query -W -f='${Version}' localsend 2>/dev/null)" = "$WANT" ]; then
+    echo "ZETA RAYS: LocalSend $WANT already installed"
+else
+    echo "ZETA RAYS: installing $(basename "$DEB")"
+    apt-get install -y --no-install-recommends "$DEB"
+fi
 rm -rf "$D"
 [ -x /opt/localsend_app/localsend_app ] || { echo "ZETA RAYS: ERROR, LocalSend not installed" >&2; exit 1; }
 if ldd /opt/localsend_app/localsend_app | grep -q "not found"; then

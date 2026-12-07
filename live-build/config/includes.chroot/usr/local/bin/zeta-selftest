@@ -2385,7 +2385,7 @@ def agent_no_root_and_confirmations():
     """Dangerous actions ask for confirmation; no action runs arbitrary commands."""
     from intelligence.agent import capabilities as C
     must_confirm = {"delete_item", "install_package", "remove_package", "restart_system", "shutdown_system",
-              "logout", "force_close_application", "close_all_windows"}
+              "logout", "force_close_application", "close_all_windows", "empty_trash"}
     without = [n for n in must_confirm if n in C.REGISTRY and C.REGISTRY[n].risk != "confirm"]
     absent = [n for n in must_confirm if n not in C.REGISTRY]
     forbidden = [n for n in C.REGISTRY if re.search(r"shell|command|sudo|root|exec", n)]

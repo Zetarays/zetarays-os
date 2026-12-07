@@ -90,16 +90,38 @@ def processor(gb: float, vram_gb: float) -> str:
 
 def loaded_models() -> list[dict]:
     """Models currently in memory: name, RAM/VRAM used (GB), where they run
-    ("processor"), expiry."""
+    ("processor"), expiry, and "engine" ("ollama", or "core" / "colibri" for
+    the model ZETA CORE's engine or Colibri holds for this user)."""
+    out = []
+    try:
+        from .providers import core
+        st = core.engine_status()
+        if st:
+            from . import engines
+            out.append({"name": engines.name_for_file(st["model_path"]) or
+                        os.path.basename(st["model_path"]), "gb": core.engine_rss_gb(),
+                        "vram_gb": 0.0, "processor": "CPU", "expires": "", "engine": "core"})
+    except Exception:  # noqa: BLE001 - the engine's state is a nice-to-have here
+        pass
+    try:
+        from .providers import colibri
+        st = colibri.status() if os.path.isfile(colibri.RUN_FILE) else None
+        if st:
+            from . import engines
+            out.append({"name": engines.name_for_file(st["model_path"]) or
+                        os.path.basename(st["model_path"]), "gb": colibri.rss_gb(),
+                        "vram_gb": 0.0, "processor": "CPU", "expires": "", "engine": "colibri"})
+    except Exception:  # noqa: BLE001
+        pass
     try:
         data = _get("/api/ps").get("models", [])
     except (OSError, ValueError):
-        return []
-    out = []
+        return out
     for m in data:
         gb, vram = (m.get("size") or 0) / 1e9, (m.get("size_vram") or 0) / 1e9
         out.append({"name": m.get("name", ""), "gb": gb, "vram_gb": vram,
-                    "processor": processor(gb, vram), "expires": m.get("expires_at", "")})
+                    "processor": processor(gb, vram), "expires": m.get("expires_at", ""),
+                    "engine": "ollama"})
     return out
 
 
@@ -166,15 +188,41 @@ def process_resources() -> dict:
 
 
 def free_memory() -> int:
-    """Unload the loaded models from memory (they stay installed)."""
+    """Unload the loaded models from memory (they stay installed), in Ollama,
+    in ZETA CORE's engine and in Colibri."""
     n = 0
     for m in loaded_models():
+        if m.get("engine") == "core":
+            from .providers import core
+            n += 1 if core.stop() else 0
+            continue
+        if m.get("engine") == "colibri":
+            from .providers import colibri
+            n += 1 if colibri.stop() else 0
+            continue
         try:
             _request("POST", "/api/generate", {"model": m["name"], "keep_alive": 0}, 20).read()
             n += 1
         except (OSError, ValueError):
             pass
     return n
+
+
+def free_others(engine: str) -> None:
+    """After a change of engine: the engines that stop answering free their
+    memory now (the new one loads with the next question)."""
+    from .providers import colibri, core
+    if engine != "core":
+        core.stop()
+    if engine != "colibri":
+        colibri.stop()
+    if engine != "ollama":
+        for m in loaded_models():
+            if m.get("engine") not in ("core", "colibri"):
+                try:
+                    _request("POST", "/api/generate", {"model": m["name"], "keep_alive": 0}, 20).read()
+                except (OSError, ValueError):
+                    pass
 
 
 def remove(name: str) -> tuple[bool, str]:

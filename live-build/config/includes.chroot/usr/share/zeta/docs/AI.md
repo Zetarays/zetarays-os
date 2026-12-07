@@ -395,6 +395,89 @@ ships are measured (`models.LOADED_GB`), the others estimated from the file
 size. Web sources for the local model are two excerpts
 of 400 characters; reference entries are a few lines.
 
+## ZETA CORE: the engine (4.5)
+
+Since 4.5 the local model is run by **ZETA CORE** (`intelligence/engines.py`,
+`providers/core.py`). The models stay Ollama's: Ollama downloads, lists and
+removes them, and no file is ever stored twice. What changes is who runs
+them.
+
+| Engine | What it is | When |
+|---|---|---|
+| ZETA CORE | the llama.cpp server that Ollama itself ships (`/usr/lib/ollama/llama-server`), started by ZETA as the user service `zeta-ai-engine.service` (`/usr/libexec/zeta-ai-engine`) | Automatic, whenever the runtime is there |
+| Ollama | the Ollama service, as in 2.5-4.0 | chosen in Settings, or automatically when ZETA CORE can't start |
+| Colibri | the Colibri engine 2.3.0 (Apache-2.0, `/usr/lib/zeta-colibri`), user service `zeta-colibri.service` | only when chosen, and only on computers it can help |
+
+**Same speed, faster after a pause.** ZETA CORE runs the model with the
+settings Ollama uses (`--load-mode none -b 512 -ub 512 -np 1`, the cache type
+of the AI tier, flash attention, `--context-shift --keep 4`). With
+llama.cpp's own defaults the weights stayed in memory twice on arm64
+(4.1-5.1 GB against 2.4-3.1 GB), so the defaults are never used. What it
+adds is the **parked conversation start**, an idea of the Colibri engine:
+after the system prompt is read the first time, its state is saved to
+`~/.cache/zeta/engine/park/` (14-24 MB, the last four kept, folder 0700) and restored in
+3 ms when the model loads again. Measured on 6 December 2026 (arm64, 4
+cores, 8 GB): first reply after a reload 7.0 → 2.4 s with granite4.2:3b, 8.1
+→ 2.5 s with qwen3:4b-instruct; first word with the model loaded 0.6-0.7 s.
+The park is saved only right after that warm-up, so it holds the persona and
+the rules, never a question or an answer of the user.
+
+**Private.** The engine listens only on a socket in the user's runtime folder
+(`$XDG_RUNTIME_DIR/zeta/ai-engine.sock`, folder 0700): no port, no network,
+no web page and no other user can reach the model. The runner accepts only a
+model file inside Ollama's `blobs/` folder and numbers in range; the unit has
+`NoNewPrivileges`, `RestrictAddressFamilies=AF_UNIX` and the memory limits of
+the AI tier (the generator `zeta-ai-tier` also writes them for the user
+services, through `/usr/lib/systemd/user-generators/zeta-ai-tier`).
+
+**One model in memory.** Before ZETA CORE loads a model, the models Ollama
+holds are unloaded; Colibri stops ZETA CORE first; Settings › AI › Engine
+stops the engine that is no longer used. The engine stops by itself after the
+keep time of the tier (`last-use`), or one minute after the last answer when
+less than 0.6 GB is free (never while it is answering: a long answer touches
+`last-use` every 30 seconds). Free Memory (Settings › AI, Windows & Memory)
+stops it at once. One runner per user (a lock in the runtime folder, and a
+pid file so ZETA can stop a runner started without `systemctl --user`).
+
+**Fallback.** When ZETA CORE can't start (no runtime, a file it can't read,
+a crash while loading), the reason goes to `~/.cache/zeta/engine/status.json`
+and Ollama answers the same question; `fallback.json` keeps the last reason.
+When the engine disappears between two questions (a crash, Free Memory), the
+next question starts it again once before falling back. When Colibri can't
+start, ZETA CORE answers, with the same Stop button and time limits.
+
+**Colibri.** Built for large mixture-of-experts models: it keeps the experts
+a conversation uses most in RAM and reads the others from the disk. It is
+offered only with 32 GB of RAM or more (28 GB nominal) or an NVIDIA card, an
+x86 processor with AVX2 or an ARM one with dot-product instructions, and
+only for the Qwen 3 and Qwen 3.6 families (read from the model file's GGUF
+header). It runs Colibri's own gateway on 127.0.0.1 (port 11436 + uid % 512)
+with a key only that user can read (`~/.cache/zeta/colibri/key`, 0600, passed
+in the environment). A port on 127.0.0.1 is open to every local user, so ZETA
+sends nothing to it, not even the key, unless every socket listening on that
+port belongs to the user (`/proc/net/tcp`), and it checks that the gateway
+serves the model it asked for; if another user holds the port, ZETA CORE
+answers; the model is imported in place (a folder with the tokenizer
+that points at Ollama's file). Its engine has no JSON grammar yet, so the
+action chooser gets the schema in the instructions and the answer is checked.
+On a small dense model it is slower than ZETA CORE (first word about 1.4 s
+against 0.6 s), which is why it is never chosen automatically. Built by
+`tools/build-colibri.sh` from a pinned commit with portable flags
+(x86-64-v3, armv8.2-a+dotprod, Vulkan loaded only if present; no CUDA). For
+testing on small virtual machines only, `ZETA_COLIBRI_ANY_HARDWARE=1` lifts
+the memory rule (never the processor one).
+
+**Plan and check-up** (`intelligence/planner.py`, ideas of Colibri's
+model_fit and doctor). The plan says which engine answers and why, where the
+model lives (WARM · RAM, or COLD · disk with Colibri on a large MoE model),
+how fast it should write and where the figure comes from (measured on this
+computer, calibrated from another model measured here, or estimated from the
+RAM bandwidth, measured once per boot with `memchr`), and how long the model
+stays loaded. The check-up looks at the engine, the Ollama service, the
+model file (complete or not), the memory and the service limit, the disk,
+the speed against what the RAM allows, and the swap, with a fix for every
+problem. Both are in Settings › AI › ZETA CORE and on the command line.
+
 ## Reading the screen and files
 
 ZETA has no image model (one that sees pictures costs gigabytes of memory):
@@ -427,7 +510,10 @@ The AI never runs arbitrary shell commands. A request goes through one chain:
 
 1. **local understanding** (`agent/understanding.py`): English and Italian
    phrases are recognized in milliseconds, without the model; compound
-   requests become several actions in order;
+   requests become several actions in order; since 4.5 also the everyday
+   verbs open, close and volume up/down in Spanish, French, Portuguese and
+   German, while a question such as «¿qué es una cpu?» or «was ist eine
+   CPU?» goes to the model instead of reading the CPU usage;
 2. if that is not enough, **the model chooses one action** from the catalog
    (a JSON answer constrained to the action names; the arguments must appear
    in the request), only when the sentence talks about one;
@@ -437,10 +523,15 @@ The AI never runs arbitrary shell commands. A request goes through one chain:
 4. every action **checks the real state** of the system afterwards: the
    answer is the result of that check, never a courtesy "done".
 
-The catalog (`agent/capabilities.py`) has 58 actions on apps, windows,
+The catalog (`agent/capabilities.py`) has 62 actions on apps, windows,
 files and folders, settings, volume, brightness, Wi-Fi, Bluetooth, the Dock,
 processes, software and the location of installed programs, with risk
-levels read / normal / confirm. File operations are confined to the home
+levels read / normal / confirm. New in 4.5, all understood without the
+model: empty the Trash (with confirmation, the number of items shown), go to
+workspace N, play, pause and skip the music or video of any open player
+(MPRIS, `busctl`), and the night light on or off. «Kill the program using
+all the CPU» first lists what uses it: a process is never ended from a
+guess. File operations are confined to the home
 folder and external drives. Installing and removing programs exist only in
 the agent (risk "confirm", core packages protected, then the administrator
 password); the old engine's own `pkexec apt-get` path, unreachable since
@@ -460,6 +551,9 @@ zeta --forget-all         clear the conversation and the long-term memories
 zeta --learn FILE         index a text file as reference, locally
 zeta summarize FILE       a summary of a text, PDF, Word or LibreOffice file
 zeta ai status | ai test  details and a real test of the local model
+zeta --plan               engine, memory and speed for this computer (4.5)
+zeta --doctor             the check-up, with a fix for every problem (4.5)
+zeta --engine [NAME]      the engine in use; NAME: auto, core, ollama, colibri
 ```
 
 `zeta-core` opens the graphical interface, with the particle sphere.

@@ -187,10 +187,11 @@ def prompt_speed() -> float:
 
 
 def record_speed(prompt_tokens: int, prompt_seconds: float,
-                 gen_tokens: int = 0, gen_seconds: float = 0.0) -> None:
+                 gen_tokens: int = 0, gen_seconds: float = 0.0, model: str = "") -> None:
     """Remember the writing speed of a real request (and, for reference,
-    the apparent reading speed). Only replies of some length count: short
-    ones are dominated by overhead."""
+    the apparent reading speed), overall and for the model that answered
+    (the ZETA CORE planner estimates the other models from it). Only replies
+    of some length count: short ones are dominated by overhead."""
     if gen_tokens < 16 or gen_seconds <= 0:
         return
     try:
@@ -205,6 +206,13 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
         if rate > 0:
             old = float(data.get(key, 0) or 0)
             data[key] = round(rate if old <= 0 else old * 0.7 + rate * 0.3, 2)
+    if model:
+        per = data.get("models") if isinstance(data.get("models"), dict) else {}
+        rate = gen_tokens / gen_seconds
+        old = float(per.get(model, 0) or 0) if isinstance(per.get(model, 0), (int, float)) else 0.0
+        per[model] = round(rate if old <= 0 else old * 0.7 + rate * 0.3, 2)
+        # a bounded list: the most recent models only
+        data["models"] = dict(list(per.items())[-12:])
     try:
         os.makedirs(os.path.dirname(SPEED_FILE), exist_ok=True)
         tmp = SPEED_FILE + ".tmp"
@@ -213,6 +221,18 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
         os.replace(tmp, SPEED_FILE)
     except OSError:
         pass
+
+
+def model_speeds() -> dict:
+    """{model: writing speed in tokens per second} measured on this computer."""
+    try:
+        with open(SPEED_FILE) as f:
+            per = json.load(f).get("models")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if not isinstance(per, dict):
+        return {}
+    return {str(k): float(v) for k, v in per.items() if isinstance(v, (int, float)) and v > 0}
 
 
 def preload_allowed(model_gb: float = 0.0) -> bool:

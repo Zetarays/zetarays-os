@@ -10,6 +10,7 @@ reviewed build hooks.
 
     make_bundle.py --arch arm64 --to X.Y --out out/zetarays-X.Y-upgrade-arm64.run
                    [--ollama cache/ollama-linux-arm64.tar.zst] [--release-deb DEB]
+                   [--colibri cache/colibri/colibri-VER-arm64.tar.zst]
                    [--accept-hooks]
 """
 import argparse
@@ -45,7 +46,7 @@ PROTECTED_DATA = []
 
 # The patched Hyprland that each release installed (hook 0350, «+zeta2»).
 HYPRLAND_RELEASED = {"2.5": "0.55.2+ds-1~bpo13+1+zeta2", "3.0": "0.55.2+ds-1~bpo13+1+zeta2",
-                     "3.5": "0.55.2+ds-1~bpo13+1+zeta2"}
+                     "3.5": "0.55.2+ds-1~bpo13+1+zeta2", "4.0": "0.55.2+ds-1~bpo13+1+zeta2"}
 # GPU libraries the Ollama hook removes (0300): never bundled
 OLLAMA_GPU = re.compile(r"^lib/ollama/(cuda_|rocm|.*jetpack)")
 
@@ -252,10 +253,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", required=True, choices=("amd64", "arm64"))
     ap.add_argument("--to", required=True)
-    ap.add_argument("--from", dest="from_", default="3.5")
+    ap.add_argument("--from", dest="from_", default="4.0")
     ap.add_argument("--old-config", default="")
     ap.add_argument("--out", required=True)
     ap.add_argument("--ollama", default="")
+    ap.add_argument("--localsend", default="",
+                    help="the LocalSend .deb of the image, installed by replaying hook 0360")
+    ap.add_argument("--colibri", default="",
+                    help="the Colibri runtime (tools/build-colibri.sh), installed by replaying hook 0310")
     ap.add_argument("--hypr-cache", default=os.path.join(ROOT, "cache", "hyprland-zeta"))
     ap.add_argument("--release-deb", default="")
     ap.add_argument("--hyprbars-so", default="",
@@ -362,8 +367,24 @@ def main():
         else:
             print("Hyprland: unchanged (%s)" % hver)
 
+        colibri = None
+        if a.colibri:
+            # next to hooks/: hook 0310 looks for it there (replayed below)
+            shutil.copy2(a.colibri, os.path.join(pay, "colibri-runtime.tar.zst"))
+            colibri = {"archive": "colibri-runtime.tar.zst", "size": os.path.getsize(a.colibri)}
+            print("Colibri runtime: %s" % a.colibri)
+        localsend = None
+        if a.localsend:
+            # in localsend/ next to hooks/: hook 0360 looks for it there; it
+            # installs it only when the computer has another version
+            os.makedirs(os.path.join(pay, "localsend"))
+            shutil.copy2(a.localsend, os.path.join(pay, "localsend", os.path.basename(a.localsend)))
+            localsend = {"deb": os.path.basename(a.localsend), "size": os.path.getsize(a.localsend)}
+            print("LocalSend: %s" % a.localsend)
         replay = sorted(h for h, e in reviewed.items() if e.get("upgrade") == "replay"
-                        and os.path.exists(os.path.join(hooks_dir, h)))
+                        and os.path.exists(os.path.join(hooks_dir, h))
+                        and (colibri or h != "0310-zeta-colibri.hook.chroot")
+                        and (localsend or h != "0360-zeta-localsend.hook.chroot"))
         for h in replay:
             shutil.copy2(os.path.join(hooks_dir, h), os.path.join(pay, "hooks", h))
 
@@ -386,10 +407,13 @@ def main():
             "built": time.strftime("%Y-%m-%d %H:%M:%S"),
             "files": files_manifest, "remove": removed,
             "packages": {"new": sorted(new_pk - old_pk), "dropped": sorted(old_pk - new_pk)},
-            "units": units, "ollama": ollama, "hyprland": hypr, "replay": replay,
+            "units": units, "ollama": ollama, "hyprland": hypr, "replay": replay, "colibri": colibri,
+            "localsend": localsend,
             "release_deb": release_deb, "models": models,
             # the files and their backup twice, Ollama and its backup, room for apt
-            "space_needed": 2 * files_size + 2 * unpacked + 1536 * 1024 * 1024,
+            "space_needed": 2 * files_size + 2 * unpacked + 1536 * 1024 * 1024 +
+                            (8 * colibri["size"] if colibri else 0) +
+                            (6 * localsend["size"] if localsend else 0),
             "i18n": {"it": it_py},
             # data folders recorded before the upgrade and checked after it
             # (zeta_upgrade.py, "protected data"); a computer adds its own in

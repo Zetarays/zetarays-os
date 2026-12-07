@@ -225,6 +225,8 @@ python3-gi-cairo
 libsecret-tools
 gir1.2-secret-1
 python3-psutil
+# OpenMP runtime of the optional Colibri engine (ZETA CORE, Settings › AI)
+libgomp1
 
 # --- ZETA RAYS Security: security tools (Debian repositories) ---
 # Reconnaissance

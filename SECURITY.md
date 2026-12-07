@@ -12,7 +12,7 @@ us privately first.
   (private advisory), or
 - write to **info@zetarays.org** with "SECURITY" in the subject.
 
-Please include: the image you used (`zetarays-4.0-amd64.iso`, …), what you did,
+Please include: the image you used (`zetarays-4.5-amd64.iso`, …), what you did,
 what happened, and if possible the output of `sudo zeta-diagnostics`. Do not open
 a public issue for security problems.
 
@@ -23,9 +23,9 @@ the release notes if you wish.
 
 | Version | Supported |
 |---|---|
-| 4.0 | ✓ |
-| 3.5 | ✓ until you install the 4.0 upgrade package (`zetarays-4.0-upgrade-amd64.run` or `-arm64.run`) |
-| 3.0 and older | ✗ (please update) |
+| 4.5 | ✓ |
+| 4.0 | ✓ until you install the 4.5 upgrade package (`zetarays-4.5-upgrade-amd64.run` or `-arm64.run`) |
+| 3.5 and older | ✗ (please update) |
 
 Security updates of the underlying Debian packages are installed with the
 normal system updates (`sudo apt update && sudo apt upgrade`).

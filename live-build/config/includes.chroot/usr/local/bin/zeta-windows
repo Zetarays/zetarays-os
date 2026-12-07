@@ -234,6 +234,30 @@ def _ollama_models():
             for m in data.get("models") or []]
 
 
+def _core_engine_mb(program=b"/usr/lib/ollama/llama-server"):
+    """MB held by ZETA CORE's engine (the user's llama-server; Colibri's
+    engine with program=/usr/lib/zeta-colibri/qwen36), 0 if stopped.
+    Read from /proc: no request that could hang this panel."""
+    total = 0
+    uid = os.getuid()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            if os.stat("/proc/" + pid).st_uid != uid:
+                continue
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                if not f.read(64).startswith(program):
+                    continue
+            with open("/proc/%s/status" % pid) as f:
+                for row in f:
+                    if row.startswith("VmRSS:"):
+                        total += int(row.split()[1])
+        except (OSError, ValueError):
+            continue
+    return total / 1024
+
+
 _rc = cli()
 if _rc is not None:
     sys.exit(_rc)
@@ -475,6 +499,14 @@ class WindowList(Gtk.ApplicationWindow):
             lines.append((tr("AI model {name}").format(name=model_name), "%.0f MB · Ollama" % mb,
                           tr("Free Memory"),
                           lambda _b, n=model_name: self._unload_model(n)))
+        core_mb = _core_engine_mb()
+        if core_mb > 1:
+            lines.append((tr("AI model (ZETA CORE)"), "%.0f MB · ZETA CORE" % core_mb,
+                          tr("Free Memory"), lambda _b: self._stop_core("core")))
+        colibri_mb = _core_engine_mb(b"/usr/lib/zeta-colibri/qwen36")
+        if colibri_mb > 1:
+            lines.append((tr("AI model (Colibri)"), "%.0f MB · Colibri" % colibri_mb,
+                          tr("Free Memory"), lambda _b: self._stop_core("colibri")))
         if not lines:
             return
         self.lists.append(Gtk.Label(label=tr("Without a Window"), css_classes=["zeta-caption"],
@@ -504,6 +536,23 @@ class WindowList(Gtk.ApplicationWindow):
             ok = _ollama_post("/api/generate", {"model": model_name, "keep_alive": 0})
             GLib.idle_add(self._outcome, tr("Memory used by model {name} freed.").format(name=model_name)
                           if ok else tr("Ollama didn't respond: the model stays in memory."))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _stop_core(self, engine="core"):
+        """Stop ZETA CORE's engine (or Colibri's): the model leaves the memory
+        and loads again with the next question. Freed means its memory is
+        really gone, not that the stop command said yes."""
+        def work():
+            program = b"/usr/lib/zeta-colibri/qwen36" if engine == "colibri" else \
+                b"/usr/lib/ollama/llama-server"
+            try:
+                from intelligence.providers import colibri, core
+                (colibri if engine == "colibri" else core).stop()
+            except Exception:  # noqa: BLE001 - reported below by the memory check
+                pass
+            ok = _core_engine_mb(program) < 1
+            GLib.idle_add(self._outcome, tr("Memory used by the AI model freed.") if ok
+                          else tr("The AI engine didn't stop: the model stays in memory."))
         threading.Thread(target=work, daemon=True).start()
 
     def force_quit(self, w):

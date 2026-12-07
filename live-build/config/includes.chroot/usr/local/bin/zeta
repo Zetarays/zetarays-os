@@ -6,6 +6,9 @@ Usage:
   zeta                      start an interactive conversation
   zeta <question>           a single question
   zeta --status             the local model and its state
+  zeta --plan               the engine, the memory and the speed for this computer
+  zeta --doctor             checks the AI, with a fix for every problem
+  zeta --engine [NAME]      the engine in use; NAME: auto, core, ollama, colibri
   zeta --memories           what you asked ZETA to remember
   zeta --remember TEXT      add a long-term memory
   zeta --forget             clear the conversation memory
@@ -119,6 +122,37 @@ def cmd_status() -> int:
     return 0
 
 
+def cmd_plan() -> int:
+    from intelligence import planner
+    print(planner.plan_text(planner.plan(measure=True)))
+    return 0
+
+
+def cmd_doctor() -> int:
+    from intelligence import planner
+    checks = planner.doctor()
+    print(planner.doctor_text(checks))
+    return 1 if any(c["ok"] is False for c in checks) else 0
+
+
+def cmd_engine(name: str | None) -> int:
+    from intelligence import engines
+    reg = Registry()
+    if name:
+        if name not in engines.CHOICES:
+            print(tr("Unknown engine {name}: choose auto, core, ollama or colibri.").format(name=name),
+                  file=sys.stderr)
+            return 2
+        reg.set_engine(name)
+    engine, why = reg.engine()
+    if name:
+        from intelligence import ollama_manager
+        ollama_manager.free_others(engine)
+    print(tr("Chosen: {chosen} · in use: {engine} ({why})").format(
+        chosen=engines.label(engines.choice(reg.settings)), engine=engines.label(engine), why=why))
+    return 0
+
+
 def cmd_memories() -> int:
     facts = Memory().facts()
     if not facts:
@@ -211,6 +245,12 @@ def main(argv: list[str]) -> int:
         os.execvp("zeta-system", ["zeta-system"] + args)
     if args and args[0] == "--status":
         return cmd_status()
+    if args and args[0] == "--plan":
+        return cmd_plan()
+    if args and args[0] == "--doctor":
+        return cmd_doctor()
+    if args and args[0] == "--engine" and len(args) <= 2:
+        return cmd_engine(args[1] if len(args) == 2 else None)
     if args and args[0] == "--forget":
         Memory().clear("conversation")
         print(tr("Conversation memory cleared."))

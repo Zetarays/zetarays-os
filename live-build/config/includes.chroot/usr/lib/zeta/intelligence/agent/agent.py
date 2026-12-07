@@ -181,14 +181,11 @@ def _grounded(value: str, text: str) -> bool:
 
 
 def choose_with_model(text: str, provider) -> list | None:
-    """Local model (Ollama) only: JSON answer constrained to the names."""
-    try:
-        from ..providers.ollama import OllamaProvider
-    except ImportError:
+    """The local model (any ZETA engine): a JSON answer constrained to the
+    names of the plausible actions."""
+    structured = getattr(provider, "structured", None)
+    if structured is None or not provider.available():
         return None
-    if not isinstance(provider, OllamaProvider) or not provider.available():
-        return None
-    import urllib.request
     # only the actions the sentence talks about: if there are none, just
     # chat, without waiting on a pointless choice
     candidates = [n for n in C.REGISTRY if _plausible(n, text)]
@@ -198,24 +195,14 @@ def choose_with_model(text: str, provider) -> list | None:
     schema = {"type": "object", "properties": {"action": {"type": "string", "enum": names},
                                                 "arguments": {"type": "object"}},
               "required": ["action"]}
-    # a model that thinks by default (granite4.2, qwen3) is asked not to:
-    # its reasoning would use up the 120 tokens before the JSON answer
-    body = {"model": provider._model(), "stream": False, "format": schema,
-             **provider._think(),
-             "keep_alive": provider.KEEP_ALIVE,
-             # same load options as the chat: otherwise Ollama reloads the model
-             "options": {"temperature": 0, "num_predict": 120, **provider.load_options()},
-             "messages": [{"role": "system", "content": INSTRUCTIONS + _catalog(candidates)},
-                          {"role": "user", "content": text}]}
+    # a model that thinks by default (granite4.2, qwen3) is asked not to by
+    # the provider: its reasoning would use up the 120 tokens before the JSON
     try:
-        req = urllib.request.Request(provider._base() + "/api/chat", data=json.dumps(body).encode(),
-                                     headers={"content-type": "application/json"})
-        # cancelable (Stop in the ZETA window closes this connection too)
-        from ..providers.base import open_url
-        with open_url(req, read_timeout=45, token=provider.cancel_token, local=True) as r:
-            answer = json.loads(r.read(256 * 1024).decode()).get("message", {}).get("content", "")
-        choice = json.loads(answer)
+        choice = structured([{"role": "system", "content": INSTRUCTIONS + _catalog(candidates)},
+                             {"role": "user", "content": text}], schema, 120)
     except Exception:  # noqa: BLE001 - if the model does not answer, fall back to chatting
+        return None
+    if not isinstance(choice, dict):
         return None
     name = choice.get("action")
     args = choice.get("arguments") or {}

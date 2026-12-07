@@ -28,6 +28,7 @@ EXCLUDE_PREFIXES = (
     "usr/share/ollama/",
     # build inputs consumed and deleted by the hooks
     "usr/share/zeta/ollama-runtime.tar.zst",
+    "usr/share/zeta/colibri-runtime.tar.zst",
     "usr/share/zeta/piper-cache/",
     "usr/share/zeta/vosk-cache/",
     "usr/share/zeta/hyprland-patched/",

@@ -91,7 +91,10 @@ fi
 #    never leaves a half-written file on the Desktop
 mkdir -p "$DEST"
 for f in $IMAGES; do
-    cp -f "$OUT/$f" "$DEST/.$f.partial" || fail "copying $f"
+    # an APFS clone (cp -c) takes no extra space on the same disk: 31 GB of
+    # images otherwise; a plain copy when the Desktop is on another volume
+    rm -f "$DEST/.$f.partial"
+    cp -c "$OUT/$f" "$DEST/.$f.partial" 2>/dev/null || cp -f "$OUT/$f" "$DEST/.$f.partial" || fail "copying $f"
     if [ "$(stat -f%z "$OUT/$f")" != "$(stat -f%z "$DEST/.$f.partial")" ]; then
         rm -f "$DEST/.$f.partial"; fail "incomplete copy of $f"
     fi

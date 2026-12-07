@@ -258,17 +258,50 @@ class OllamaProvider(Provider):
         self._record_speed(data)
         return reply
 
-    @staticmethod
-    def _record_speed(ev: dict) -> None:
+    def _record_speed(self, ev: dict) -> None:
         """Ollama's timings of this request: the reading speed decides how
-        much history the next questions send (memory.history_budget)."""
+        much history the next questions send (memory.history_budget), the
+        writing speed of each model feeds the planner's estimates."""
         try:
             resources.record_speed(int(ev.get("prompt_eval_count") or 0),
                                    (ev.get("prompt_eval_duration") or 0) / 1e9,
                                    int(ev.get("eval_count") or 0),
-                                   (ev.get("eval_duration") or 0) / 1e9)
+                                   (ev.get("eval_duration") or 0) / 1e9,
+                                   model=self._model())
         except (TypeError, ValueError):
             pass
+
+    def structured(self, messages: list[dict], schema: dict, max_tokens: int = 120,
+                   timeout: float = 45.0) -> dict | None:
+        """A JSON answer that follows `schema` (the agent's model chooser), or
+        None. Same load options as the chat, so the model is not reloaded;
+        Stop in the ZETA window cancels it like any question."""
+        body = {"model": self._model(), "stream": False, "format": schema, **self._think(),
+                "keep_alive": self.KEEP_ALIVE,
+                "options": {"temperature": 0, "num_predict": max_tokens, **self.load_options()},
+                "messages": messages}
+        prev = self.timeout
+        self.timeout = timeout
+        try:
+            data = self._post(self._base() + "/api/chat", body, {"content-type": "application/json"})
+            out = json.loads((data.get("message") or {}).get("content") or "")
+        except (ProviderError, ValueError, AttributeError):
+            return None
+        finally:
+            self.timeout = prev
+        return out if isinstance(out, dict) else None
+
+    def unload(self) -> bool:
+        """Free the memory the model holds (it stays installed)."""
+        try:
+            payload = json.dumps({"model": self._model(), "keep_alive": 0}).encode()
+            req = urllib.request.Request(self._base() + "/api/generate", data=payload,
+                                         headers={"content-type": "application/json"})
+            with local_urlopen(req, 20) as resp:
+                resp.read()
+            return True
+        except (urllib.error.URLError, OSError, ValueError):
+            return False
 
     def stream(self, messages: list[Message],
                on_text: Callable[[str], None]) -> Reply:

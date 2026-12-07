@@ -17,7 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from intelligence import models, ollama_manager as og  # noqa: E402
+from intelligence import engines, models, ollama_manager as og, planner  # noqa: E402
 from intelligence import resources, store, websearch  # noqa: E402
 from intelligence.memory import Memory  # noqa: E402
 from intelligence.registry import (DEFAULT_SYSTEM, LOCAL, Registry,  # noqa: E402
@@ -67,6 +67,7 @@ class AIPage:
         self.reg = Registry()
         self.page = Adw.PreferencesPage()
         self._choice_group()
+        self._engine_group()
         self._ollama_group()
         self._memory_group()
         self._web_group()
@@ -172,8 +173,10 @@ class AIPage:
 
     def _update_effective(self):
         def job():
-            p = Registry().resolve_default()
-            text = tr("{name} · model {model}").format(name=p.config.label,
+            reg = Registry()
+            p = reg.resolve_default()
+            engine, _why = reg.engine()
+            text = tr("{name} · model {model}").format(name=engines.label(engine),
                                                        model=p._model() or tr("default"))
             chosen = p.config.model
             if models.stale_choice(chosen, getattr(p, "_last_tags", None) or {}):
@@ -183,6 +186,123 @@ class AIPage:
             return text
         _in_thread(job, lambda r: self.effective_row.set_subtitle(
             r if isinstance(r, str) else tr("can't be determined")))
+
+    # --- ZETA CORE: the engine, the plan, the check-up ------------------------
+    def _engine_group(self):
+        g = Adw.PreferencesGroup(
+            title="ZETA CORE",
+            description=tr("The engine that runs the local model. Automatic chooses the best one "
+                           "for this computer; the models stay the ones installed with Ollama."))
+        self._engine_ids = list(engines.CHOICES)
+        self.engine_row = Adw.ComboRow(
+            title=tr("Engine"),
+            model=Gtk.StringList.new([engines.label(e) for e in self._engine_ids]))
+        self.engine_row.set_subtitle_lines(0)
+        self.engine_row.set_selected(self._engine_ids.index(engines.choice(self.reg.settings)))
+        self.engine_row.connect("notify::selected", self._engine_changed)
+        g.add(self.engine_row)
+
+        self.plan_row = Adw.ExpanderRow(title=tr("Plan for this computer"), subtitle="…")
+        self.plan_row.set_subtitle_lines(0)
+        self._plan_lines = []
+        g.add(self.plan_row)
+
+        self.doctor_row = Adw.ExpanderRow(
+            title=tr("Check-up"),
+            subtitle=tr("Checks the engine, the model file, the memory and the speed, with a "
+                        "fix for every problem"))
+        self.doctor_row.set_subtitle_lines(0)
+        self._doctor_lines = []
+        self.doctor_button = Gtk.Button(label=tr("Check"), valign=Gtk.Align.CENTER)
+        self.doctor_button.connect("clicked", self._run_doctor)
+        self.doctor_row.add_suffix(self.doctor_button)
+        g.add(self.doctor_row)
+        self.page.add(g)
+        self._engine_refresh()
+
+    def _engine_changed(self, row, _p):
+        new = self._engine_ids[row.get_selected()]
+        if new == engines.choice(self.reg.settings):
+            return
+        self.reg.set_engine(new)
+        row.set_sensitive(False)
+
+        def job():
+            # one model in memory: the engine that stops answering frees its RAM
+            # now (the new one loads with the next question)
+            engine, _why = engines.resolve(Registry().settings)
+            og.free_others(engine)
+            return engine
+
+        def done(r):
+            row.set_sensitive(True)
+            if isinstance(r, str):
+                self.toast(tr("{engine} answers from the next question").format(
+                    engine=engines.label(r)))
+            self._engine_refresh()
+            self._update_effective()
+            self._o_refresh()
+            self._o_ram_refresh()
+        _in_thread(job, done)
+
+    def _engine_refresh(self):
+        self.plan_row.set_subtitle(tr("calculating…"))
+
+        def job():
+            return planner.plan(measure=True)
+
+        def done(p):
+            for r in self._plan_lines:
+                self.plan_row.remove(r)
+            self._plan_lines = []
+            if isinstance(p, Exception):
+                self.plan_row.set_subtitle(tr("can't be determined"))
+                self.engine_row.set_subtitle("")
+                return
+            engine = p["engine"]
+            chosen = engines.choice(Registry().settings)
+            why = p.get("engine_why", "") if chosen not in (engines.AUTO, engine) else ""
+            sub = tr("In use: {engine}").format(engine=engines.label(engine))
+            if why:
+                sub += "\n" + why
+            self.engine_row.set_subtitle(sub)
+            est = p.get("estimate") or {}
+            self.plan_row.set_subtitle(
+                planner.speed_words(est["tok_s"]) if est.get("tok_s") else tr("no model installed"))
+            for line in p.get("reasons") or []:
+                r = Adw.ActionRow(subtitle=line)
+                r.set_subtitle_lines(0)
+                r.add_css_class("property")
+                self.plan_row.add_row(r)
+                self._plan_lines.append(r)
+        _in_thread(job, done)
+
+    def _run_doctor(self, b):
+        b.set_sensitive(False)
+        self.doctor_row.set_subtitle(tr("checking…"))
+
+        def done(checks):
+            b.set_sensitive(True)
+            for r in self._doctor_lines:
+                self.doctor_row.remove(r)
+            self._doctor_lines = []
+            if isinstance(checks, Exception):
+                self.doctor_row.set_subtitle(tr("Error: {error}").format(error=checks))
+                return
+            bad = [c for c in checks if c["ok"] is False]
+            warn = [c for c in checks if c["ok"] is None]
+            self.doctor_row.set_subtitle(
+                tr("Everything is in order.") if not bad and not warn else
+                tr("Problems: {bad} · warnings: {warn}").format(bad=len(bad), warn=len(warn)))
+            for c in checks:
+                mark = "✓" if c["ok"] else ("⚠" if c["ok"] is None else "✗")
+                text = c["detail"] + (("\n→ " + c["fix"]) if c.get("fix") and not c["ok"] else "")
+                r = Adw.ActionRow(title="%s %s" % (mark, c["title"]), subtitle=text)
+                r.set_subtitle_lines(0)
+                self.doctor_row.add_row(r)
+                self._doctor_lines.append(r)
+            self.doctor_row.set_expanded(True)
+        _in_thread(planner.doctor, done)
 
     # --- Ollama -------------------------------------------------------------
     def _ollama_group(self):
@@ -415,7 +535,7 @@ class AIPage:
     def _o_ram_refresh(self):
         def job():
             from intelligence.providers.ollama import OllamaProvider
-            prov = Registry().get("ollama")
+            prov = Registry().get("ollama")         # ZETA CORE and Colibri are OllamaProviders too
             need = prov._model_gb() if isinstance(prov, OllamaProvider) else 0.0
             return resources.plan(need), need, og.service_settings()
 

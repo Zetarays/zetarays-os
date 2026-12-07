@@ -60,7 +60,9 @@ no internet connection required.
 - Settings pages for Power & Battery, Keyboard & Mouse, Date & Time,
   Accessibility, Storage and **Backup** (Déjà Dup for personal files,
   Timeshift snapshots, optionally before every system update).
-- **ZETA**, an AI that runs only on your computer (Ollama; the images include
+- **ZETA**, an AI that runs only on your computer (ZETA CORE, the engine that
+  runs Ollama's models with a private socket and a saved conversation start;
+  Colibri as an option for large models on powerful computers; the images include
   Granite 4.2 3B for 8 GB computers and mini PCs and Qwen3 4B Instruct for
   16 GB, chosen for the hardware) and acts on the system, with confirmations
   for destructive actions and no unrestricted root access; no online AI
@@ -70,7 +72,7 @@ no internet connection required.
   only on request. It also reads the screen, summarizes text, PDF and office
   files locally, and answers Linux questions from the manual pages and the
   ArchWiki with sources.
-- **Updates without reinstalling**: a 3.0 system upgrades in place with one
+- **Updates without reinstalling**: an installed system upgrades in place with one
   file per architecture, never writing in the users' folders and checking
   the data folders listed in `/etc/zeta/protected-paths` before and after;
   the ZETA RAYS components also update through Software Update from a signed
@@ -168,5 +170,5 @@ do not open a public issue. Contributions: see
 - ZETA RAYS name, logo and wallpapers: **not** under the GPL, see
   [`LICENSE-ARTWORK.md`](LICENSE-ARTWORK.md).
 - Third-party software keeps its own license (Debian packages, Hyprland,
-  Ollama, the Qwen3 and Granite models, LocalSend, fonts): see `docs/` and the legal
+  Ollama, Colibri, the Qwen3 and Granite models, LocalSend, fonts): see `docs/` and the legal
   notes inside the system (`/usr/share/zeta/legal/`).

@@ -309,6 +309,15 @@
    "home": "ollama.com"
   },
   {
+   "component": "Colibri",
+   "role": {
+    "en": "optional engine for large AI models (ZETA CORE)",
+    "it": "motore opzionale per i modelli AI grandi (ZETA CORE)"
+   },
+   "license": "Apache-2.0",
+   "home": "github.com/JustVugg/colibri"
+  },
+  {
    "component": "Qwen3 4B Instruct (2507)",
    "role": {
     "en": "included language model",

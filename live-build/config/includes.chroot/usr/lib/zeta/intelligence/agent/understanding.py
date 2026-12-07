@@ -470,7 +470,30 @@ def _apps_and_windows(t):
     return None
 
 
-_RULES = (_system, _network, _adjustments, _file, _apps_and_windows)
+def _desktop(t):
+    """The Trash, the workspaces, the music and the night light (4.5)."""
+    if re.search(_W["empty_trash"], t):
+        return "empty_trash", {}
+    m = re.search(_W["go_to_workspace"], t)
+    if m:
+        return "go_to_workspace", {"number": int(m.group(1))}
+    for action in ("pause", "play", "toggle", "next", "previous"):
+        if re.search(_W["media." + action], t):
+            return "media_control", {"action": "play_pause" if action == "toggle" else action}
+    if re.search(_W["night_light.on"], t):
+        return "night_light", {"on": True}
+    if re.search(_W["night_light.off"], t):
+        return "night_light", {"on": False}
+    if re.search(_W["night_light"], t):
+        return "night_light", {}
+    # «kill the program that is using all the CPU»: first the list of what
+    # uses it (a process is never ended from a guess about which one)
+    if re.search(_W["busy_process"], t):
+        return "list_processes", {"by": "memory" if re.search(_W["busy_memory"], t) else "cpu"}
+    return None
+
+
+_RULES = (_desktop, _system, _network, _adjustments, _file, _apps_and_windows)
 
 
 def _two_versions(text):

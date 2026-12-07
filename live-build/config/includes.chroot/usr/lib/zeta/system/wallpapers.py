@@ -16,9 +16,9 @@ from i18n_data import load
 
 FOLDER = "/usr/share/zeta/wallpapers"
 THUMBNAILS = os.path.join(FOLDER, "thumbnails")
-# The release wallpaper (4.0): the desktop of anyone who never chose one,
+# The release wallpaper (4.5): the desktop of anyone who never chose one,
 # and the login screen (sddm theme.conf "background").
-DEFAULT = os.path.join(FOLDER, "zeta-pyramid-blue.jpg")
+DEFAULT = os.path.join(FOLDER, "zeta-pyramid-black.jpg")
 
 # Names a wallpaper can be searched by, in English and in Italian whatever the
 # system language, and the words that may precede them: language data in
@@ -28,6 +28,7 @@ _DATA = load("wallpapers")
 # file: display name, and the names it can be searched by. The order is the
 # gallery order. The first is the wallpaper of this release (DEFAULT).
 CATALOG = [(f, name, tuple(_DATA["search_names"][f])) for f, name in (
+    ("zeta-pyramid-black.jpg", tr("Black pyramid")),
     ("zeta-pyramid-blue.jpg", tr("Blue pyramid")),
     ("zeta-pyramid-purple.jpg", tr("Purple pyramid")),
     ("zeta-pyramid-white.jpg", tr("White pyramid")),

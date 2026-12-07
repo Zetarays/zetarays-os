@@ -1,5 +1,65 @@
 # Changelog
 
+## 4.5 - 2026-12-06
+
+Upgrade from 4.0 without reinstalling: `zetarays-4.5-upgrade-{amd64,arm64}.run`.
+
+### ZETA CORE, the AI engine
+- **ZETA CORE runs the local model**: the llama.cpp server Ollama ships,
+  started by ZETA for each user on a private socket (no port, no network),
+  with Ollama's own settings, so speed and memory are the same. Ollama stays
+  for downloads and model management, and answers automatically whenever
+  ZETA CORE can't start (`docs/AI.md`, "ZETA CORE").
+- **About three times faster after a pause.** The start of the conversation
+  (the system prompt, already read) is saved to disk and restored when the
+  model loads again: first reply 7-8 s → 2.4-2.5 s on the reference machine.
+- **Colibri, experimental**, for large mixture-of-experts models on
+  computers with 32 GB of RAM or more or an NVIDIA card: it keeps the most
+  used experts in RAM and reads the others from the disk. Chosen in
+  Settings › AI › ZETA CORE › Engine; when it can't start, ZETA CORE answers.
+- **Plan and check-up**: Settings › AI › ZETA CORE shows the engine in use
+  and why, where the model lives, the expected speed (measured on this
+  computer when possible), and a Check button that finds problems (model
+  file incomplete, memory, service limit, disk, swap, speed) with a fix for
+  each. On the command line: `zeta --plan`, `zeta --doctor`, `zeta --engine`.
+- **One model in memory**: the engine that stops answering frees its RAM;
+  Windows & Memory and Free Memory also show and free the ZETA CORE and
+  Colibri models; the engine stops by itself after the keep time, or a
+  minute after the last answer when memory is short.
+
+### ZETA understands more, without the model
+- Empty the Trash (with confirmation), go to workspace N, play/pause/next/
+  previous for the music or video of any open player, night light on/off.
+- «Mi apri il browser», and the everyday verbs open, close and volume in
+  Spanish, French, Portuguese and German.
+- «What is a CPU?» in Spanish, German, French or Portuguese is a question for
+  the model, not a reading of the CPU usage; «kill the program using all the
+  CPU» lists the programs that use it instead of reading the usage.
+- Tests: `tools/tests/test_zeta_core.py`.
+
+### Desktop
+- **Black pyramid**, the wallpaper of 4.5: the desktop of anyone who never
+  chose one, the login screen, first in the gallery («black pyramid»,
+  «wallpaper 4.5» by name). A desktop still on the blue pyramid of 4.0 moves
+  to it once after the upgrade; any other choice is kept.
+- **Red pyramid wallpaper**: a new 4K export, with no white line at the
+  bottom.
+
+### Privacy
+- The privacy text says where ZETA CORE runs (a private channel of your
+  account, no network port), what it keeps on disk to answer faster (only
+  ZETA's own instructions, never your questions or answers) and how Colibri
+  is protected (127.0.0.1, a key only your account can read, nothing sent
+  to a port that isn't yours).
+
+### Updated components
+- Every Debian package at its latest trixie version with the security
+  updates of the build day (as at every release).
+- Ollama 0.40.19 → 0.40.21 (newer llama.cpp; ZETA CORE retested with it).
+- LocalSend 1.18.2 → 1.19.0 (HTTPS badge, keyboard shortcuts to accept a
+  transfer, firewall diagnosis per device); the upgrade from 4.0 installs it
+  too.
+
 ## 4.0 - 2026-12-02
 
 Upgrade from 3.5 without reinstalling: `zetarays-4.0-upgrade-{amd64,arm64}.run`.

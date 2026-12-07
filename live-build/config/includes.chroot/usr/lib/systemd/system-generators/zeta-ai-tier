@@ -76,6 +76,23 @@ if [ -r "$CONF" ] && grep -qx '[[:space:]]*gpu[[:space:]]*=[[:space:]]*vulkan[[:
     gpu=vulkan
 fi
 
+# The same file runs as a user generator too (a link in
+# /usr/lib/systemd/user-generators): then it writes the limits of ZETA CORE's
+# engine (zeta-ai-engine.service, the user service that runs the model).
+# Writing both drop-ins in both cases is harmless: each manager only has
+# one of the two units.
+for unit in zeta-ai-engine zeta-colibri; do
+    edir="$out/$unit.service.d"
+    if mkdir -p "$edir" 2>/dev/null; then
+        {
+            echo "# Written by zeta-ai-tier: $gb GB of RAM, tier $tier."
+            echo "[Service]"
+            echo "MemoryHigh=$high%"
+            echo "MemoryMax=$max%"
+        } > "$edir/50-zeta-tier.conf.tmp" 2>/dev/null && mv -f "$edir/50-zeta-tier.conf.tmp" "$edir/50-zeta-tier.conf"
+    fi
+done
+
 dir="$out/ollama.service.d"
 mkdir -p "$dir" 2>/dev/null || exit 0
 {

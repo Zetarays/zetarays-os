@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: the optional Colibri engine (Apache-2.0) for ZETA CORE.
+# Built by tools/build-colibri.sh (pinned release, portable flags) and staged
+# by build.sh as usr/share/zeta/colibri-runtime.tar.zst; installed here in
+# /usr/lib/zeta-colibri. It runs only when the user chooses it in
+# Settings › AI on a computer that can use it (intelligence/engines.py).
+# Not fatal: ZETA works without it (ZETA CORE and Ollama do not need it).
+# The in-place upgrade (tools/upgrade) replays this hook with the archive in
+# its bundle, next to the hooks folder.
+set +e
+BUNDLED=/usr/share/zeta/colibri-runtime.tar.zst
+NEXT="$(dirname "$0")/../colibri-runtime.tar.zst"
+[ -s "$BUNDLED" ] || BUNDLED="$NEXT"
+if [ ! -s "$BUNDLED" ]; then
+    echo "ZETA RAYS: Colibri runtime not staged, skipping (optional engine)"
+    exit 0
+fi
+rm -rf /usr/lib/zeta-colibri
+if command -v zstd >/dev/null 2>&1; then
+    zstd -d -c "$BUNDLED" | tar -C / -xf - --no-same-owner
+else
+    tar --zstd -C / -xf "$BUNDLED" --no-same-owner
+fi
+[ "$BUNDLED" = /usr/share/zeta/colibri-runtime.tar.zst ] && rm -f "$BUNDLED"
+if [ -x /usr/lib/zeta-colibri/qwen36 ]; then
+    chown -R root:root /usr/lib/zeta-colibri
+    chmod -R u=rwX,go=rX /usr/lib/zeta-colibri
+    chmod 0755 /usr/lib/zeta-colibri/qwen36
+    # bytecode compiled now, so no user ever writes into /usr/lib
+    python3 -m compileall -q /usr/lib/zeta-colibri >/dev/null 2>&1
+    echo "ZETA RAYS: Colibri $(cat /usr/lib/zeta-colibri/VERSION 2>/dev/null) installed (optional engine)"
+else
+    echo "ZETA RAYS: WARNING - Colibri runtime incomplete, removed" >&2
+    rm -rf /usr/lib/zeta-colibri
+fi
+exit 0

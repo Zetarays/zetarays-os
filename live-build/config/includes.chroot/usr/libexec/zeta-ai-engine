@@ -1,0 +1,241 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA CORE engine runner: the user service zeta-ai-engine.service.
+
+Runs the llama.cpp server that Ollama ships (/usr/lib/ollama/llama-server)
+for one user, with the model and the options ZETA wrote in
+~/.cache/zeta/engine/run.json (intelligence/providers/core.py), and with the
+same settings Ollama uses for it (measured on 6 Dec 2026: with llama.cpp's
+own defaults the weights stayed in memory twice on arm64).
+
+  - It listens only on a socket in the user's runtime folder
+    ($XDG_RUNTIME_DIR/zeta/ai-engine.sock, folder 0700): no port, no network,
+    no other user, no web page can reach the model.
+  - It saves and restores the "parked" start of the conversation
+    (--slot-save-path ~/.cache/zeta/engine/park).
+  - It stops by itself when the model has not been used for the time ZETA
+    asked (written in ~/.cache/zeta/engine/last-use at every question), or
+    sooner when the computer is short of memory and the model is idle.
+  - Everything it is given is checked: the model must be one of Ollama's
+    files, the numbers must be in range. On a failure it writes the reason to
+    ~/.cache/zeta/engine/status.json, and ZETA answers with Ollama instead.
+"""
+import fcntl
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+LLAMA_SERVER = "/usr/lib/ollama/llama-server"
+LLAMA_LIBS = "/usr/lib/ollama"
+BLOBS = "/usr/share/ollama/.ollama/models/blobs/"
+STATE = os.path.expanduser("~/.cache/zeta/engine")
+RUN_FILE = os.path.join(STATE, "run.json")
+LAST_USE = os.path.join(STATE, "last-use")
+STATUS = os.path.join(STATE, "status.json")
+PARK = os.path.join(STATE, "park")
+CHECK_EVERY = 10.0          # seconds between two idle checks while a model is loaded
+SHORT_GB = 0.6              # free memory below this: an idle model leaves after a minute
+
+
+def runtime_dir() -> str:
+    return os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+
+
+def sock_path() -> str:
+    return os.path.join(runtime_dir(), "zeta", "ai-engine.sock")
+
+
+def write_status(**data) -> None:
+    try:
+        os.makedirs(STATE, exist_ok=True)
+        tmp = STATUS + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(dict(data, time=int(time.time())), f)
+        os.replace(tmp, STATUS)
+    except OSError:
+        pass
+
+
+def fail(message: str) -> "None":
+    write_status(error=message)
+    print("zeta-ai-engine: " + message, file=sys.stderr)
+    sys.exit(1)
+
+
+def number(value, low, high, name):
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        fail("invalid %s" % name)
+    if not low <= n <= high:
+        fail("%s out of range" % name)
+    return n
+
+
+def load_request() -> dict:
+    try:
+        with open(RUN_FILE, encoding="utf-8") as f:
+            req = json.load(f)
+    except (OSError, ValueError):
+        fail("nothing to run: %s is missing" % RUN_FILE)
+    if not isinstance(req, dict):
+        fail("invalid request")
+    gguf = os.path.realpath(str(req.get("gguf", "")))
+    if not gguf.startswith(BLOBS) or not os.path.isfile(gguf):
+        fail("the model file is not one of Ollama's models")
+    if not os.access(gguf, os.R_OK):
+        fail("the model file can't be read")
+    kv = req.get("kv", "q8_0")
+    if kv not in ("q8_0", "f16", "q4_0"):
+        fail("invalid cache type")
+    return {"gguf": gguf, "kv": kv,
+            "ctx": number(req.get("ctx", 4096), 256, 262144, "context"),
+            "threads": number(req.get("threads", 4), 1, 256, "threads")}
+
+
+def idle_limit() -> tuple[float, int]:
+    """(last use time, allowed idle seconds) from the file ZETA touches."""
+    try:
+        st = os.stat(LAST_USE)
+        with open(LAST_USE) as f:
+            idle = int(f.read(32).strip() or 300)
+        return st.st_mtime, max(30, min(idle, 86400))
+    except (OSError, ValueError):
+        return time.time(), 300
+
+
+def available_gb() -> float:
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / (1024 * 1024)
+    except (OSError, ValueError):
+        pass
+    return 0.0
+
+
+def busy() -> bool:
+    """A question is being answered right now (never stop in the middle).
+    An engine too busy to answer within a few seconds counts as busy: the
+    next check comes ten seconds later."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5.0)
+    try:
+        s.connect(sock_path())
+        s.sendall(b"GET /slots HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        data = b""
+        while len(data) < 1 << 20:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        body = data.split(b"\r\n\r\n", 1)[-1]
+        slots = json.loads(body.decode("utf-8", "replace") or "[]")
+        if not isinstance(slots, list):
+            return False
+        return any(isinstance(x, dict) and x.get("is_processing") for x in slots)
+    except socket.timeout:
+        return True
+    except (OSError, ValueError):
+        return False
+    finally:
+        s.close()
+
+
+def single_runner(rdir: str):
+    """One runner per user: a runner started without the service manager
+    waits for the previous one to leave (it holds the socket path), then
+    writes its pid so ZETA can stop it (core.stop_runner)."""
+    lock = open(os.path.join(rdir, "ai-engine.lock"), "w")
+    end = time.time() + 20
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.time() > end:
+                fail("another ZETA CORE engine is still running")
+            time.sleep(0.2)
+    with open(os.path.join(rdir, "ai-engine.pid"), "w") as f:
+        f.write(str(os.getpid()))
+    return lock
+
+
+def main() -> int:
+    if not os.access(LLAMA_SERVER, os.X_OK):
+        fail("the llama.cpp server of Ollama is missing")
+    req = load_request()
+    for d in (STATE, PARK):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        os.chmod(d, 0o700)
+    rdir = os.path.join(runtime_dir(), "zeta")
+    os.makedirs(rdir, mode=0o700, exist_ok=True)
+    os.chmod(rdir, 0o700)
+    _lock = single_runner(rdir)  # noqa: F841 - held until the runner exits
+    path = sock_path()
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    try:
+        os.unlink(STATUS)
+    except OSError:
+        pass
+    flash = "auto" if req["kv"] == "f16" else "on"
+    args = [LLAMA_SERVER, "--model", req["gguf"], "--host", path,
+            "--no-webui", "--offline", "-c", str(req["ctx"]), "-np", "1",
+            "--load-mode", "none", "--cache-type-k", req["kv"], "--cache-type-v", req["kv"],
+            "--flash-attn", flash, "-b", "512", "-ub", "512", "--context-shift", "--keep", "4",
+            "--threads", str(req["threads"]), "--jinja", "--reasoning", "off",
+            "--slots", "--slot-save-path", PARK, "--cache-ram", "0",
+            "--log-verbosity", "2", "--no-log-prefix", "--no-log-timestamps"]
+    env = dict(os.environ, LD_LIBRARY_PATH=LLAMA_LIBS)
+    child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL)
+
+    def leave(_sig=None, _frame=None):
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(10)
+            except subprocess.TimeoutExpired:
+                child.kill()
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, leave)
+    signal.signal(signal.SIGINT, leave)
+    started = time.time()
+    while True:
+        try:
+            rc = child.wait(CHECK_EVERY)
+        except subprocess.TimeoutExpired:
+            rc = None
+        if rc is not None:
+            if not os.path.exists(path) or time.time() - started < 120:
+                write_status(error="the engine stopped while loading the model (code %d)" % rc)
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return 1 if rc else 0
+        last, idle = idle_limit()
+        quiet = time.time() - last
+        if available_gb() < SHORT_GB:
+            idle = min(idle, 60)
+        if quiet > idle and not busy():
+            # a question may have arrived during the check: read the time again
+            last, _ = idle_limit()
+            if time.time() - last > idle:
+                leave()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

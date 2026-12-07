@@ -1660,3 +1660,171 @@ def open_url(args):
     ok = S.wait(lambda: S.windows_of(a), 20)
     return Outcome(bool(ok), tr("I opened {address} in the browser.").format(address=url) if ok else
                  tr("The browser didn't open."))
+
+
+# --- 4.5: the Trash, workspaces, music and videos, night light -----------------
+# Commands people say every day that used to reach the model (6 Dec 2026
+# routing study): now understood locally, in milliseconds.
+
+def _trash_dir() -> str:
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(S.HOME, ".local", "share")
+    return os.path.join(data, "Trash")
+
+
+def _trash_count() -> int:
+    try:
+        return len(os.listdir(os.path.join(_trash_dir(), "files")))
+    except OSError:
+        return 0
+
+
+def _check_empty_trash(args):
+    if not _trash_count():
+        return Outcome(True, tr("The Trash is already empty."))
+    return None
+
+
+@capabilities("empty_trash", "Empties the Trash: its files are deleted for good.", {}, risk="confirm",
+              preview=lambda a: ntr("Empty the Trash: {n} item will be deleted for good",
+                                    "Empty the Trash: {n} items will be deleted for good",
+                                    _trash_count()).format(n=_trash_count()),
+              check=_check_empty_trash)
+def empty_trash(args):
+    """The same as the desktop's «Empty Trash…»: only the user's own Trash
+    (files and their info), links are removed, never followed."""
+    base = _trash_dir()
+
+    def remove(p):
+        try:
+            if os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                os.remove(p)
+        except OSError:
+            pass
+
+    for sub in ("files", "expunged"):
+        d = os.path.join(base, sub)
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for name in names:
+            remove(os.path.join(d, name))
+    # the restore information goes only with its item: what couldn't be
+    # deleted stays in the Trash and can still be put back
+    try:
+        infos = os.listdir(os.path.join(base, "info"))
+    except OSError:
+        infos = []
+    for name in infos:
+        item = os.path.join(base, "files", name[:-len(".trashinfo")]) \
+            if name.endswith(".trashinfo") else ""
+        if not item or not os.path.lexists(item):
+            remove(os.path.join(base, "info", name))
+    left = _trash_count()
+    return Outcome(left == 0, tr("Trash emptied.") if left == 0 else
+                   ntr("{n} item couldn't be deleted (it may belong to another user).",
+                       "{n} items couldn't be deleted (they may belong to another user).",
+                       left).format(n=left))
+
+
+@capabilities("go_to_workspace", "Shows workspace N (1-10), the numbers in the top bar.",
+              {"number": "1-10"}, required=("number",))
+def go_to_workspace(args):
+    try:
+        n = int(str(args.get("number", "")).strip())
+    except ValueError:
+        n = 0
+    if not 1 <= n <= 10:
+        return Outcome(False, tr("Workspaces go from 1 to 10."))
+    ok = S.dispatch("hl.dsp.focus({ workspace = %d })" % n)
+    return Outcome(ok, tr("Workspace {n}.").format(n=n) if ok else
+                   tr("Hyprland didn't switch the workspace."))
+
+
+_MPRIS = "org.mpris.MediaPlayer2."
+
+
+def _players() -> list[tuple[str, str]]:
+    """[(bus name, "Playing"|"Paused"|"Stopped")] of the open music and video
+    players (MPRIS: Firefox, Chromium, VLC, Rhythmbox, Spotify...)."""
+    import json
+    rc, out, _e = S.run(["busctl", "--user", "--json=short", "call", "org.freedesktop.DBus",
+                         "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames"], timeout=5)
+    if rc != 0:
+        return []
+    try:
+        names = [n for n in json.loads(out)["data"][0] if n.startswith(_MPRIS)]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return []
+    found = []
+    for name in names:
+        rc, out, _e = S.run(["busctl", "--user", "--json=short", "get-property", name,
+                             "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player",
+                             "PlaybackStatus"], timeout=3)
+        try:
+            state = json.loads(out)["data"] if rc == 0 else "Stopped"
+        except (ValueError, KeyError, TypeError):
+            state = "Stopped"
+        found.append((name, state))
+    return found
+
+
+@capabilities("media_control", "Plays, pauses or skips the music or the video that is playing "
+                               "(any open player: browser, VLC, Rhythmbox...).",
+              {"action": "play_pause | play | pause | next | previous"}, required=("action",))
+def media_control(args):
+    action = str(args.get("action") or "play_pause").strip().lower()
+    method = {"play_pause": "PlayPause", "play": "Play", "pause": "Pause", "next": "Next",
+              "previous": "Previous"}.get(action)
+    if not method:
+        return Outcome(False, tr("I can play, pause, or go to the next or previous track."))
+    players = _players()
+    if not players:
+        return Outcome(False, tr("No music or video is open: start a player first."))
+    playing = [n for n, s in players if s == "Playing"]
+    paused = [n for n, s in players if s == "Paused"]
+    if action == "pause" and not playing:
+        return Outcome(True, tr("Nothing is playing."))
+    # the player that is playing; to resume, the one that was paused
+    target = (playing or paused or [players[0][0]])[0] if action != "play" else \
+        (paused or playing or [players[0][0]])[0]
+    rc, _o, err = S.run(["busctl", "--user", "call", target, "/org/mpris/MediaPlayer2",
+                         "org.mpris.MediaPlayer2.Player", method], timeout=5)
+    if rc != 0:
+        return Outcome(False, tr("The player didn't accept the command: {error}").format(
+            error=(err or "").strip()[:120] or tr("error")))
+    app = target[len(_MPRIS):].split(".")[0]
+    done = {"PlayPause": tr("Play/pause: {app}."), "Play": tr("Playing again: {app}."),
+            "Pause": tr("Paused: {app}."), "Next": tr("Next track: {app}."),
+            "Previous": tr("Previous track: {app}.")}[method]
+    return Outcome(True, done.format(app=app))
+
+
+@capabilities("night_light", "Turns the night light (warmer screen colors) on or off.",
+              {"on": "true to turn it on, false to turn it off (optional: switches it)"})
+def night_light(args):
+    import json
+    on = args.get("on")
+    if isinstance(on, str):
+        word = on.strip().lower()
+        on = True if word in ("true", "1", "yes", "on") else \
+            False if word in ("false", "0", "no", "off") else None
+    cmd = "toggle" if on is None else ("on" if on else "off")
+    rc, out, err = S.run(["zeta-night-light", cmd], timeout=10)
+    try:
+        st = json.loads(out)
+    except ValueError:
+        st = {}
+    if rc != 0 or not st:
+        return Outcome(False, tr("I couldn't change the night light: {error}").format(
+            error=(err or "").strip()[:120] or tr("error")))
+    if not st.get("enabled"):
+        return Outcome(True, tr("Night light off."))
+    if st.get("active"):
+        return Outcome(True, tr("Night light on."))
+    start = st.get("night_from") or (st.get("from") if st.get("schedule") == "custom" else "")
+    if start:
+        return Outcome(True, tr("Night light on: it warms the colors from {time}.").format(time=start))
+    return Outcome(True, tr("Night light on: it warms the colors at sunset."))

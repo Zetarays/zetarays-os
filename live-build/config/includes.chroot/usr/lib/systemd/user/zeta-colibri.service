@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Colibri (experimental): the optional engine for large models of one user
+# (/usr/libexec/zeta-colibri-engine). Started by ZETA only when Colibri is
+# chosen in Settings › AI, it stops by itself when idle. It listens on
+# 127.0.0.1 with a key only this user can read. Memory limits as ZETA CORE's
+# engine: those of the computer's tier (user generator zeta-ai-tier).
+[Unit]
+Description=Colibri engine for ZETA (experimental)
+Documentation=file:/usr/libexec/zeta-colibri-engine
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/zeta-colibri-engine
+Restart=no
+TimeoutStopSec=20
+Nice=5
+CPUWeight=30
+IOWeight=50
+MemoryHigh=70%
+MemoryMax=80%
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native

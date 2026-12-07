@@ -1,8 +1,8 @@
 {
  "preamble": "^(?:(?:zeta|ehi|ok|allora|per favore|per piacere|puoi|potresti|mi puoi|riesci a|vorrei|voglio|devi|please|can you|hey|hi|okay|could you|would you|will you|can you please|i want to|i'd like to|i would like to|i need to|go ahead and|kindly)[ ,]+)+",
  "trailing": "[ ,]*(?:(?<![^ ,])(?:per favore|per piacere|grazie|please|subito|adesso|thanks|thank you|right now|now|for me))?[ .!?]*$",
- "v_open": "(?:apri|aprimi|avvia|avviami|lancia|fai partire|esegui|open up|open|launch|start|run)",
- "v_close": "(?:chiudi|chiudimi|esci da|termina|quit|close|exit)",
+ "v_open": "(?:apri|aprimi|mi apri|mi apre|avvia|avviami|lancia|fai partire|esegui|open up|open|launch|start|run|abre|abreme|abrir|ouvre|ouvrir|abra|offne|starte)",
+ "v_close": "(?:chiudi|chiudimi|esci da|termina|quit|close|exit|cierra|cerrar|ferme|fermer|fecha|fechar|schliesse|schließe|beende)",
  "v_restart": "(?:riavvia|riapri|restart|reboot|relaunch|reopen)",
  "v_switch": "(?:passa a|vai su|vai a|torna a|torna su|metti in primo piano|mostrami|switch to|focus on|focus|go to|go back to|bring up|show me)",
  "v_create": "(?:crea|creami|fai|nuova|nuovo|create|make|new)",
@@ -42,7 +42,7 @@
  "set_volume.3": "\\b(?:piu piano|abbassa la musica|abbassa l'audio|abbassa il suono)\\b",
  "list_processes.1": "\\brallent\\w*|\\b(?:e|va|sta andando|diventato) (?:cosi |molto |troppo )?(?:lento|lenta|piano)\\b|\\b(?:impallato|bloccato|pesante)\\b",
  "list_processes.2": "\\b(?:video|musica|internet|rete|wi ?fi|music|network|videos)\\b",
- "set_volume.4": "\\b(?:volume|audio|suono|sound)\\b",
+ "set_volume.4": "\\b(?:volume|volumen|lautstarke|audio|suono|sound|sonido|(?:le|du|el|o|do) (?:son|som)|(?:den|der) ton)\\b",
  "set_volume.5": "\\b(?:muto|silenzia|togli l'audio|togli il volume|zittisci|mute|silence|turn off the sound|turn the sound off)\\b",
  "set_volume.6": [
   "muto",
@@ -50,8 +50,8 @@
  ],
  "set_volume.7": "\\b(?:riattiva|rimetti|togli il muto|unmute|turn the sound back on|sound back on)\\b",
  "set_volume.8": "\\b(?:al|a|allo|to|at)\\s+\\d",
- "set_volume.9": "\\b(?:alza|aumenta|piu alto|su|up|raise|increase|higher|louder)\\b",
- "set_volume.10": "\\b(?:abbassa|diminuisci|riduci|piu basso|giu|down|lower|decrease|reduce|quieter)\\b",
+ "set_volume.9": "\\b(?:alza|aumenta|piu alto|su|up|raise|increase|higher|louder|sube|subir|monte|augmente|hausse|aumente|lauter|erhohe)\\b",
+ "set_volume.10": "\\b(?:abbassa|diminuisci|riduci|piu basso|giu|down|lower|decrease|reduce|quieter|baja|bajar|baisse|diminue|abaixe|diminua|leiser|verringere)\\b",
  "set_volume.11": [
   "muto",
   "silenzio",
@@ -271,6 +271,18 @@
   "hundred"
  ],
  "percent_word": "per",
- "definition_question": "^(?:(?:and|e|ma) )?(?:what (?:is|are)\\b|(?:che )?cos(?:a|')? ?e\\b|che cosa e\\b|cosa sono\\b|a cosa serve|a che serve|come funziona|spiegami|explain\\b|how does\\b)",
- "usage_words": "\\b(?:usage|using|used|load|free|left|percent|uso|usando|usata|usato|occupat\\w*|liber\\w*|quant\\w*|carico)\\b|%"
+ "definition_question": "^[¿¡]?(?:(?:and|e|ma|y|et|und) )?(?:what (?:is|are)\\b|(?:che )?cos(?:a|')? ?e\\b|che cosa e\\b|cosa sono\\b|a cosa serve|a che serve|come funziona|spiegami|explain\\b|how does\\b|que (?:es|son)\\b|para que sirve|qu'?est[- ]ce (?:que|qu')|c'est quoi\\b|a quoi sert|was (?:ist|sind)\\b|wofur ist|o que (?:e|sao)\\b|para que serve)",
+ "usage_words": "\\b(?:usage|using|used|load|free|left|percent|uso|usando|usata|usato|occupat\\w*|liber\\w*|quant\\w*|carico)\\b|%",
+ "empty_trash": "^(?:(?:svuota(?:mi|re)?|pulisci|elimina tutto (?:nel|dal)|empty|clear(?: out)?)(?: (?:il|the|my))? (?:cestino|trash(?: can| bin)?|recycle bin|bin))$",
+ "go_to_workspace": "^(?:(?:vai|passa|spostati|portami|torna|mostrami|apri|go|switch|move|take me|show(?: me)?)(?: (?:to|al|allo|sul|sullo|nel|nello|in|a|on))? (?:the )?)?(?:spazio(?: di lavoro)?|area di lavoro|desktop|workspace)(?: (?:numero|number|n\\.?))? (\\d{1,2})$",
+ "media.pause": "^(?:metti in pausa|pausa|ferma|stoppa|pause|stop)(?: (?:la|il|lo|questa|questo|the|this))? (?:musica|canzone|brano|video|riproduzione|podcast|music|song|track|playback)$|^(?:metti )?(?:la )?(?:musica|music) in pausa$",
+ "media.play": "^(?:riprendi|fai ripartire|riparti con|continua|riproduci|play|resume|continue|unpause)(?: (?:la|il|lo|the))? (?:musica|canzone|brano|video|riproduzione|podcast|music|song|track|playback|video)$",
+ "media.toggle": "^(?:play ?/ ?pause|play pause|play o pausa|pausa o play)$",
+ "media.next": "^(?:(?:metti |vai al(?:la)? )?(?:il |la )?(?:brano|canzone|traccia) successiv[ao]|(?:il |la )?(?:prossim[ao]) (?:brano|canzone|traccia)|salta(?: (?:il|la|questo|questa))? (?:brano|canzone|traccia)|(?:play (?:the )?)?next (?:song|track)|skip(?: (?:this|the))? (?:song|track))$",
+ "media.previous": "^(?:(?:metti |torna al(?:la)? )?(?:il |la )?(?:brano|canzone|traccia) precedente|(?:play (?:the )?)?previous (?:song|track)|(?:go )?back (?:a|one) (?:song|track)|last (?:song|track))$",
+ "night_light.on": "^(?:(?:attiva|accendi|abilita|metti|turn on|enable|switch on|activate|turn)(?: (?:la|the))? (?:luce notturna|filtro luce blu|night ?light|night shift|blue light filter)(?: on)?|(?:la )?(?:luce notturna|night ?light|night shift) (?:on|accesa|attiva))$",
+ "night_light.off": "^(?:(?:disattiva|spegni|disabilita|togli|turn off|disable|switch off|deactivate|turn)(?: (?:la|il|the))? (?:luce notturna|filtro luce blu|night ?light|night shift|blue light filter)(?: off)?|(?:la )?(?:luce notturna|night ?light|night shift) (?:off|spenta))$",
+ "night_light": "^(?:(?:la )?luce notturna|night ?light|night shift)$",
+ "busy_process": "\\b(?:kill|end|stop|close|quit|chiudi|termina|uccidi|ferma|blocca)\\b.*\\b(?:using|uses|eating|hogging|taking|che usa|che consuma|che occupa|che mangia|che sta usando)\\b.*\\b(?:cpu|processore|ram|memoria|memory)\\b",
+ "busy_memory": "\\b(?:ram|memoria|memory)\\b"
 }

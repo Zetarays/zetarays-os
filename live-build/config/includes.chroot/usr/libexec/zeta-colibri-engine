@@ -1,0 +1,216 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Colibri engine runner: the user service zeta-colibri.service (experimental).
+
+Runs the Colibri engine bundled in /usr/lib/zeta-colibri (Apache-2.0) for
+one user, on the Ollama model ZETA wrote in ~/.cache/zeta/colibri/run.json
+(intelligence/providers/colibri.py):
+
+  - the model is imported in place: ~/.cache/zeta/colibri/models/<file>
+    holds only the tokenizer, the template and a pointer to Ollama's file;
+  - Colibri's gateway listens on 127.0.0.1 only and asks for this user's key
+    (~/.cache/zeta/colibri/key, mode 0600; passed in the environment, never on
+    the command line, where other users could read it);
+  - it stops by itself after the idle time ZETA asked for, or after a minute
+    when the computer is short of memory;
+  - on a failure the reason goes to ~/.cache/zeta/colibri/status.json and
+    ZETA answers with ZETA CORE instead.
+"""
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+
+COLIBRI = "/usr/lib/zeta-colibri"
+ENGINE = COLIBRI + "/qwen36"
+GATEWAY = COLIBRI + "/openai_server.py"
+IMPORTER = COLIBRI + "/tools/gguf_import.py"
+BLOBS = "/usr/share/ollama/.ollama/models/blobs/"
+STATE = os.path.expanduser("~/.cache/zeta/colibri")
+RUN_FILE = os.path.join(STATE, "run.json")
+LAST_USE = os.path.join(STATE, "last-use")
+STATUS = os.path.join(STATE, "status.json")
+KEY_FILE = os.path.join(STATE, "key")
+MODELS = os.path.join(STATE, "models")
+CHECK_EVERY = 10.0
+SHORT_GB = 0.6
+
+
+def write_status(**data):
+    try:
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        with open(STATUS + ".tmp", "w") as f:
+            json.dump(dict(data, time=int(time.time())), f)
+        os.replace(STATUS + ".tmp", STATUS)
+    except OSError:
+        pass
+
+
+def fail(message):
+    write_status(error=message)
+    print("zeta-colibri-engine: " + message, file=sys.stderr)
+    sys.exit(1)
+
+
+def load_request():
+    try:
+        with open(RUN_FILE, encoding="utf-8") as f:
+            req = json.load(f)
+    except (OSError, ValueError):
+        fail("nothing to run")
+    gguf = os.path.realpath(str(req.get("gguf", "")))
+    if not gguf.startswith(BLOBS) or not os.path.isfile(gguf) or not os.access(gguf, os.R_OK):
+        fail("the model file is not one of Ollama's models")
+    try:
+        port = int(req.get("port", 0))
+        threads = int(req.get("threads", 4))
+    except (TypeError, ValueError):
+        fail("invalid request")
+    if not 1024 < port < 65536 or not 1 <= threads <= 256:
+        fail("invalid request")
+    # the Ollama name: ZETA asks the gateway for this model id
+    model = str(req.get("model", ""))
+    if not model or len(model) > 200 or not all(c.isalnum() or c in "._-:/" for c in model):
+        fail("invalid model name")
+    return gguf, port, threads, model
+
+
+def key():
+    try:
+        st = os.stat(KEY_FILE)
+        if st.st_mode & 0o077:
+            fail("the key file is readable by others")
+        with open(KEY_FILE) as f:
+            k = f.read(128).strip()
+    except OSError:
+        fail("the key file is missing")
+    if len(k) < 32:
+        fail("the key file is invalid")
+    return k
+
+
+def import_model(gguf):
+    """The Colibri model folder for an Ollama file (made once, in place)."""
+    folder = os.path.join(MODELS, os.path.basename(gguf)[:23])
+    if os.path.isfile(os.path.join(folder, "config.json")):
+        return folder
+    os.makedirs(MODELS, mode=0o700, exist_ok=True)
+    tmp = folder + ".tmp"
+    subprocess.run(["rm", "-rf", "--", tmp], check=False)
+    p = subprocess.run([sys.executable, "-I", IMPORTER, gguf, tmp], capture_output=True, text=True,
+                       timeout=600, cwd=COLIBRI)
+    if p.returncode != 0 or not os.path.isfile(os.path.join(tmp, "config.json")):
+        fail("Colibri can't import this model: " + (p.stderr or p.stdout or "").strip()[-200:])
+    os.replace(tmp, folder)
+    return folder
+
+
+def idle_limit():
+    try:
+        st = os.stat(LAST_USE)
+        with open(LAST_USE) as f:
+            return st.st_mtime, max(30, min(int(f.read(32).strip() or 300), 86400))
+    except (OSError, ValueError):
+        return time.time(), 300
+
+
+def available_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / (1024 * 1024)
+    except (OSError, ValueError):
+        pass
+    return 0.0
+
+
+def busy(port, k):
+    req = urllib.request.Request("http://127.0.0.1:%d/health" % port,
+                                 headers={"authorization": "Bearer " + k})
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=2) as r:
+            data = json.loads(r.read(1 << 16))
+        sched = data.get("scheduler") or {}
+        return bool(sched.get("active") or sched.get("queued"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def single_runner():
+    """One runner per user, its pid where ZETA can find it (core.stop_runner)
+    when there is no user service manager to stop it."""
+    rdir = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(), "zeta")
+    os.makedirs(rdir, mode=0o700, exist_ok=True)
+    os.chmod(rdir, 0o700)
+    lock = open(os.path.join(rdir, "colibri.lock"), "w")
+    end = time.time() + 25
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.time() > end:
+                fail("another Colibri engine is still running")
+            time.sleep(0.2)
+    with open(os.path.join(rdir, "colibri.pid"), "w") as f:
+        f.write(str(os.getpid()))
+    return lock
+
+
+def main():
+    if not (os.access(ENGINE, os.X_OK) and os.path.isfile(GATEWAY)):
+        fail("Colibri isn't installed")
+    gguf, port, threads, model = load_request()
+    k = key()
+    _lock = single_runner()  # noqa: F841 - held until the runner exits
+    try:
+        os.unlink(STATUS)
+    except OSError:
+        pass
+    folder = import_model(gguf)
+    env = dict(os.environ, COLI_API_KEY=k, OMP_NUM_THREADS=str(threads),
+               COLI_PREFIX_STORE_MB="512", PYTHONDONTWRITEBYTECODE="1")
+    # -E -s: no PYTHON* variables, no user site; not -I, which would also
+    # drop the gateway's own folder (root's, read-only) from the import path
+    args = [sys.executable, "-E", "-s", GATEWAY, "--model", folder, "--engine", ENGINE,
+            "--model-id", model, "--host", "127.0.0.1", "--port", str(port), "--max-queue", "4"]
+    child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, cwd=COLIBRI)
+
+    def leave(_sig=None, _frame=None):
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(15)
+            except subprocess.TimeoutExpired:
+                child.kill()
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, leave)
+    signal.signal(signal.SIGINT, leave)
+    started = time.time()
+    while True:
+        try:
+            rc = child.wait(CHECK_EVERY)
+        except subprocess.TimeoutExpired:
+            rc = None
+        if rc is not None:
+            if time.time() - started < 600:
+                write_status(error="Colibri stopped (code %d)" % rc)
+            return 1 if rc else 0
+        last, idle = idle_limit()
+        if available_gb() < SHORT_GB:
+            idle = min(idle, 60)
+        if time.time() - last > idle and not busy(port, k):
+            last, _ = idle_limit()
+            if time.time() - last > idle:
+                leave()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

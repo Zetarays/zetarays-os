@@ -361,6 +361,34 @@
    [
     "trova le mie appimage",
     "list_appimages"
+   ],
+   [
+    "svuota il cestino",
+    "empty_trash"
+   ],
+   [
+    "vai allo spazio di lavoro 2",
+    "go_to_workspace"
+   ],
+   [
+    "metti in pausa la musica",
+    "media_control"
+   ],
+   [
+    "brano successivo",
+    "media_control"
+   ],
+   [
+    "attiva la luce notturna",
+    "night_light"
+   ],
+   [
+    "mi apri il browser per favore",
+    "open_application"
+   ],
+   [
+    "chiudi il programma che usa tutta la cpu",
+    "list_processes"
    ]
   ],
   "en": [
@@ -435,6 +463,34 @@
    [
     "find my appimages",
     "list_appimages"
+   ],
+   [
+    "empty the trash",
+    "empty_trash"
+   ],
+   [
+    "switch to workspace 3",
+    "go_to_workspace"
+   ],
+   [
+    "pause the music",
+    "media_control"
+   ],
+   [
+    "next song",
+    "media_control"
+   ],
+   [
+    "turn off the night light",
+    "night_light"
+   ],
+   [
+    "kill the program using all the cpu",
+    "list_processes"
+   ],
+   [
+    "increase screen brightness",
+    "set_brightness"
    ]
   ],
   "compound": [
@@ -447,7 +503,11 @@
    "spiegami cos'e un kernel",
    "write a poem about the sea",
    "how are you?",
-   "explain what a kernel is"
+   "explain what a kernel is",
+   "che cos'è una cpu?",
+   "what is a cpu?",
+   "¿qué es una cpu?",
+   "was ist eine cpu?"
   ]
  },
  "agent_really_verifies": {
@@ -573,6 +633,8 @@
    "white logo": "zeta-white.jpg",
    "blue": null,
    "piramide blu": "zeta-pyramid-blue.jpg",
+   "piramide nera": "zeta-pyramid-black.jpg",
+   "black pyramid": "zeta-pyramid-black.jpg",
    "white pyramid": "zeta-pyramid-white.jpg",
    "piramide": null,
    "pyramid": null

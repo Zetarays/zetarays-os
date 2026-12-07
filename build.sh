@@ -109,15 +109,27 @@ for p in hyprland hyprland-dev libaquamarine10 libaquamarine-dev libhyprutils-de
   cp -f "$f" "$HYPR_DEST/"
 done
 
+# --- Colibri: the optional engine of ZETA CORE (Apache-2.0) --------------------
+# Built by tools/build-colibri.sh from a pinned release; hook 0310 installs it
+# in /usr/lib/zeta-colibri and deletes this file. Optional: without it the
+# image is built anyway (Settings › AI then says Colibri isn't installed).
+COLI_CACHE="$ROOT/cache/colibri/colibri-2.3.0-$ARCH.tar.zst"
+COLI_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/colibri-runtime.tar.zst"
+rm -f "$COLI_DEST"
+if [ ! -s "$COLI_CACHE" ]; then
+  "$ROOT/tools/build-colibri.sh" "$ARCH" || echo "WARNING: Colibri could not be built for $ARCH: the image ships without it" >&2
+fi
+[ -s "$COLI_CACHE" ] && cp -f "$COLI_CACHE" "$COLI_DEST"
+
 # --- ZETA Share: LocalSend, official package from localsend.org -------------
 # It is not in Debian: we use the .deb published by the authors, downloaded
 # once into cache/ and checked against the SHA-256 checksum published on
 # GitHub before every build. Hook 0360 installs it (with apt, which pulls in
 # the dependencies).
-LOCALSEND_VER=1.18.2
+LOCALSEND_VER=1.19.0
 case "$ARCH" in
-  arm64) LS_NAME=arm-64; LS_SHA=bbd8347b7979f936d3bae176a3f0d9b81431605707c585270d6240f7670feb1f ;;
-  amd64) LS_NAME=x86-64; LS_SHA=cc42a4f3eacdcb25ec31f0016b1272acb003145ab30484db8965450e20c72cd2 ;;
+  arm64) LS_NAME=arm-64; LS_SHA=8a54f1dc0f70ef4d9fa3037a29e8713d5580c461675fae9a5ba59b39010513c3 ;;
+  amd64) LS_NAME=x86-64; LS_SHA=f2cc2d1f8a2542799576e4c1cc61ed1f35c6a7dba2f375870e8500eab6fbfe66 ;;
 esac
 LS_FILE="LocalSend-$LOCALSEND_VER-linux-$LS_NAME.deb"
 LS_CACHE="$ROOT/cache/localsend/$LS_FILE"
@@ -154,6 +166,7 @@ RESTORE_BINFMT=0
 VERSION_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/version"
 cleanup() {
   rm -f "$OLLAMA_DEST"
+  rm -f "${COLI_DEST:-}"
   rm -f "$VERSION_DEST"
   rm -rf "$PIPER_DEST" "$VOSK_DEST"
   rm -rf "$HYPR_DEST"
@@ -258,7 +271,7 @@ docker run --rm --privileged \
         # in hook 0210, then "Vosk is not in the image" three times). Only
         # while the hooks stage is unfinished, so nothing stays in the image.
         if [ ! -e .build/chroot_hooks ] && [ -d chroot/usr/share/zeta ]; then
-          for p in vosk-cache piper-cache ollama-runtime.tar.zst localsend hyprland-patched apt-release; do
+          for p in vosk-cache piper-cache ollama-runtime.tar.zst colibri-runtime.tar.zst localsend hyprland-patched apt-release; do
             [ -e "config/includes.chroot/usr/share/zeta/$p" ] || continue
             rm -rf "chroot/usr/share/zeta/$p"
             cp -a "config/includes.chroot/usr/share/zeta/$p" "chroot/usr/share/zeta/$p"

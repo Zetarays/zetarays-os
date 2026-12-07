@@ -1,0 +1,160 @@
+{
+ "understood": [
+  [
+   "svuota il cestino",
+   "empty_trash",
+   {}
+  ],
+  [
+   "empty the trash",
+   "empty_trash",
+   {}
+  ],
+  [
+   "vai allo spazio di lavoro 2",
+   "go_to_workspace",
+   {
+    "number": 2
+   }
+  ],
+  [
+   "switch to workspace 4",
+   "go_to_workspace",
+   {
+    "number": 4
+   }
+  ],
+  [
+   "metti in pausa la musica",
+   "media_control",
+   {
+    "action": "pause"
+   }
+  ],
+  [
+   "riprendi la musica",
+   "media_control",
+   {
+    "action": "play"
+   }
+  ],
+  [
+   "next song",
+   "media_control",
+   {
+    "action": "next"
+   }
+  ],
+  [
+   "canzone precedente",
+   "media_control",
+   {
+    "action": "previous"
+   }
+  ],
+  [
+   "attiva la luce notturna",
+   "night_light",
+   {
+    "on": true
+   }
+  ],
+  [
+   "turn off the night light",
+   "night_light",
+   {
+    "on": false
+   }
+  ],
+  [
+   "luce notturna",
+   "night_light",
+   {}
+  ],
+  [
+   "kill the program using all the cpu",
+   "list_processes",
+   {
+    "by": "cpu"
+   }
+  ],
+  [
+   "chiudi il programma che usa tutta la memoria",
+   "list_processes",
+   {
+    "by": "memory"
+   }
+  ],
+  [
+   "sube el volumen",
+   "set_volume",
+   {
+    "change": 10
+   }
+  ],
+  [
+   "baisse le volume",
+   "set_volume",
+   {
+    "change": -10
+   }
+  ],
+  [
+   "cierra firefox",
+   "close_application",
+   {
+    "app": "firefox"
+   }
+  ],
+  [
+   "abre firefox",
+   "open_application",
+   {
+    "app": "firefox"
+   }
+  ],
+  [
+   "monte le son",
+   "set_volume",
+   {
+    "change": 10
+   }
+  ],
+  [
+   "baja el volumen",
+   "set_volume",
+   {
+    "change": -10
+   }
+  ],
+  [
+   "mach den ton leiser",
+   "set_volume",
+   {
+    "change": -10
+   }
+  ]
+ ],
+ "open_application": [
+  "mi apri il browser per favore"
+ ],
+ "not_commands": [
+  "¿qué es una cpu?",
+  "was ist eine cpu?",
+  "o que é uma cpu?",
+  "qu'est-ce que la ram?",
+  "what is a cpu?",
+  "stop",
+  "desktop",
+  "la musica mi rilassa",
+  "scrivi una canzone sul mare",
+  "write a song about the night light",
+  "son passati 3 giorni e non ho risposto",
+  "my son is 12, suggest a gift",
+  "son las 5 de la tarde",
+  "my son turned up late again",
+  "write a ton of ideas",
+  "¿qué son los agujeros negros?",
+  "lance armstrong ha vinto il tour?"
+ ]
+}
