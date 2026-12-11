@@ -11,7 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo lua5.4
+        run: |
+          set -e
+          # Only Ubuntu's own archive is needed. The runner's extra package
+          # sources (Microsoft and others) can fail on their own and stop
+          # apt-get update (403 Forbidden, "no longer signed").
+          sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu*' -print -delete
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo lua5.4
       - name: Shell script syntax
         run: |
           set -e
