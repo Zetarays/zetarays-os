@@ -1,0 +1,221 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-captions: live captions of what the computer plays (Super + C).
+
+    zeta-captions             captions on; when they are already on, off
+                              (the same key turns them on and off)
+    zeta-captions --on        on (nothing happens when they already are)
+    zeta-captions --off       off
+    zeta-captions --status    {"on": true|false, "language": ...} as JSON
+    zeta-captions --reload    the bar reads its settings again (translation)
+    zeta-captions --listen --language LANG [--translate TARGET]
+                              the listener, started by the bar at nice 10:
+                              prints one JSON event per line; with
+                              --translate, every sentence also goes to the
+                              local model (ZETA CORE) for its translation
+
+The words are recognized on this computer (Vosk, the models in the image);
+the audio goes through a pipe and is never written to disk; nothing is
+sent anywhere. The logic is in intelligence/captions.py, the bar in
+core/captions_ui.py.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import captions as C  # noqa: E402
+from intelligence import texts as T  # noqa: E402
+
+
+class Stop(Exception):
+    pass
+
+
+_EMIT = threading.Lock()               # the recognizer and the translator both write
+
+
+def emit(event):
+    try:
+        with _EMIT:
+            sys.stdout.write(C.event_line(event))
+            sys.stdout.flush()
+    except (BrokenPipeError, OSError):
+        raise Stop()                    # the bar is gone: so are we
+
+
+def _quiet_emit(event):
+    """emit() for the translator thread: when the bar is gone, the main
+    thread notices it on its own next event."""
+    try:
+        emit(event)
+    except Stop:
+        pass
+
+
+def model_translator(source, target):
+    """translate(text) -> text with the local model through the engine of
+    Settings › AI (ZETA CORE): one short fixed prompt, no history, no memory,
+    nothing leaves the computer. The provider is resolved on first use, in
+    the translator thread, so the recognizer starts at once."""
+    state = {}
+
+    def translate(text):
+        from intelligence import texts
+        from intelligence.providers.base import Message
+        prov = state.get("prov")
+        if prov is None:
+            from intelligence.registry import Registry
+            prov = state["prov"] = Registry().resolve_default()
+            if not prov.available():
+                raise RuntimeError("the local model isn't ready")
+        prov.config.system = C.translation_system(source, target)
+        prov.config.max_tokens = C.answer_tokens(text)
+        prov.config.temperature = 0.2
+        reply = prov.chat([Message("user", text)])
+        if reply.error:
+            raise RuntimeError(reply.text or "no reply")
+        out = texts.clean_result(reply.text)
+        if not out:
+            raise RuntimeError("empty reply")
+        return out
+    return translate
+
+
+def listen(lang, target=None, translate=None):
+    """The listener: recorder -> gate -> recognizer -> events on stdout.
+    Ends after C.IDLE_AFTER seconds with nothing playing. With `target`,
+    each finished sentence is sent as {"final", "id", "pending": true} and
+    its translation follows as {"translation", "ids"} (`translate` is the
+    function, the local model when not given)."""
+    from i18n import tr
+    try:
+        import ctypes
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)   # ends with the bar (PR_SET_PDEATHSIG)
+    except (OSError, AttributeError):
+        pass
+    try:
+        current = os.nice(0)
+        if current < C.NICE:
+            os.nice(C.NICE - current)   # also when started without `nice`
+    except OSError:
+        pass
+
+    def on_signal(_sig, _frame):
+        raise Stop()
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+
+    path = C.model_path(lang)
+    cmd = C.recorder_command()
+    if not cmd:
+        emit({"error": tr("No audio recording tool is available on the system.")})
+        return 0
+    if not path:
+        emit({"error": tr("The speech model for this language is missing.")})
+        return 0
+    rec = None
+    translator = None
+    try:
+        # the recorder first: what plays while the model loads waits in the pipe
+        rec = subprocess.Popen(cmd, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+        t = time.monotonic()
+        try:
+            import vosk
+        except Exception:  # noqa: BLE001
+            emit({"error": tr("The offline speech engine (Vosk) isn't installed.")})
+            return 0
+        vosk.SetLogLevel(-1)
+        try:
+            model = vosk.Model(path)
+            listener = C.Listener(vosk.KaldiRecognizer(model, C.RATE), lang)
+        except Exception:  # noqa: BLE001  a damaged model: say so once, no restart loop
+            emit({"error": tr("Speech recognition isn't available.")})
+            return 0
+        if target:
+            translator = C.Translator(translate or model_translator(lang, target),
+                                      _quiet_emit).start()
+        emit({"ready": lang, "load": round(time.monotonic() - t, 2),
+              "translate": target or None})
+        while True:
+            chunk = rec.stdout.read(C.CHUNK)
+            if not chunk:
+                emit({"ended": "recorder"})          # PipeWire went away
+                return 1
+            for event in listener.feed(chunk):
+                if translator is not None and "final" in event:
+                    event["pending"] = True
+                    emit(event)
+                    translator.put(event["id"], event["final"])
+                else:
+                    emit(event)
+            if listener.idle():
+                if translator is not None:
+                    translator.close(C.TRANSLATE_WAIT)   # the last sentences still arrive
+                    translator = None
+                emit({"idle": True})
+                return 0
+    except Stop:
+        return 0
+    finally:
+        if translator is not None:
+            translator.close(0)
+        if rec is not None:
+            try:
+                rec.terminate()
+                rec.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                rec.kill()
+                rec.wait()
+            except OSError:
+                pass
+
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if args and args[0] == "--listen":
+        lang = args[2] if len(args) > 2 and args[1] == "--language" else "en"
+        target = args[args.index("--translate") + 1] \
+            if "--translate" in args[:-1] else None
+        return listen(lang, target)
+    single = T.Single("captions")
+    if args and args[0] == "--status":
+        cfg = C.load_config()
+        print(json.dumps({"on": bool(single.holder()), "language": cfg["language"],
+                          "translate": cfg["translate"], "target": cfg["target"]}))
+        return 0
+    if args and args[0] == "--reload":
+        if single.holder():
+            single.tell(signal.SIGUSR1)
+        return 0
+    if args and args[0] not in ("--on", "--off"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    running = bool(single.holder())
+    if (args and args[0] == "--off") or (not args and running):
+        single.tell(signal.SIGTERM)
+        return 0
+    if running:
+        return 0                          # --on, and they already are
+    from ui import popup
+    popup.preload_layer_shell()           # re-executes this command once, with the layer shell
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)   # a --reload while the bar starts: not fatal
+    if not single.acquire():
+        return 0                          # started twice at the same moment: the other one shows
+    try:
+        from core import captions_ui
+        return captions_ui.main()
+    finally:
+        single.release()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

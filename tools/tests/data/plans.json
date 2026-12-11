@@ -1,0 +1,139 @@
+{
+  "_comment": "Test data of tools/tests/test_plans.py: what the person says is language data (the test itself is English only). 'undo_second', 'undo_only_last': undo one step of a plan; 'three_steps' and 'three_steps_said': a plan of three steps and the words each step keeps; 'shopping_list': a list of things, not a plan; 'mixed_plan': a plan whose second piece 'model_piece' only the model understands, answered with the search 'model_query'; the follow-ups of the last command: 'close_it', 'also_app', 'chat_not_app', 'redo', 'me_too', 'weather_place' with 'also_tomorrow' and its day 'tomorrow', 'also_place' [said, place], 'folder_name' with 'open_it'; 'undo_last_words': [said, the capability]; 'accents_plan', 'quoted': [said, field, text typed]; 'go_to_site': an app then a site; 'time_in': [said, place or null]; 'time_places': [place, has a time zone]; 'creator', 'not_creator': questions about who made ZETA and look-alikes; 'name_question', 'not_name_question': the user asking their name and look-alikes.",
+  "undo_second": "annulla solo il secondo",
+  "undo_only_last": "annulla solo l'ultimo",
+  "three_steps": "apri firefox, alza il volume e poi blocca lo schermo",
+  "three_steps_said": [
+    "apri firefox",
+    "alza il volume",
+    "blocca lo schermo"
+  ],
+  "shopping_list": "cerca pane, latte e uova",
+  "model_query": "ricette di pasta",
+  "mixed_plan": "apri firefox e poi guarda su internet le ricette di pasta",
+  "model_piece": "guarda su internet le ricette di pasta",
+  "close_it": "chiudilo",
+  "also_app": "anche thunderbird",
+  "chat_not_app": [
+    "mi piace anche",
+    "anche adesso"
+  ],
+  "redo": "rifallo",
+  "me_too": "anche io",
+  "weather_place": "Roma",
+  "also_tomorrow": "e anche domani?",
+  "tomorrow": "domani",
+  "also_place": [
+    "anche a Milano",
+    "milano"
+  ],
+  "folder_name": "prove",
+  "open_it": "aprila",
+  "undo_last_words": [
+    [
+      "annulla l'ultima",
+      "undo_last"
+    ],
+    [
+      "annulla l'ultimo",
+      "undo_last"
+    ],
+    [
+      "undo the last action",
+      "undo_last"
+    ],
+    [
+      "undo the last one",
+      "undo_last"
+    ],
+    [
+      "annulla l'ultimo passo",
+      "undo_step"
+    ],
+    [
+      "undo the last step",
+      "undo_step"
+    ]
+  ],
+  "accents_plan": [
+    "alza il volume e poi scrivi \"perché no\" nel campo Oggetto",
+    "Oggetto",
+    "perché no"
+  ],
+  "quoted": [
+    "scrivi \"vieni e apri la porta\" nel campo testo",
+    "testo",
+    "vieni e apri la porta"
+  ],
+  "go_to_site": [
+    "apri firefox e vai su wikipedia.org",
+    "open firefox and go to wikipedia.org"
+  ],
+  "time_in": [
+    [
+      "che ore sono a tokyo?",
+      "tokyo"
+    ],
+    [
+      "what time is it in new york?",
+      "new york"
+    ],
+    [
+      "che ora è in giappone",
+      "giappone"
+    ],
+    [
+      "che ore sono",
+      null
+    ],
+    [
+      "what time is it",
+      null
+    ]
+  ],
+  "time_places": [
+    [
+      "tokyo",
+      true
+    ],
+    [
+      "londra",
+      true
+    ],
+    [
+      "new york",
+      true
+    ],
+    [
+      "sydney",
+      true
+    ],
+    [
+      "pippolandia",
+      false
+    ]
+  ],
+  "creator": [
+    "chi ti ha creato?",
+    "chi è il tuo creatore",
+    "who made you?",
+    "who is your creator",
+    "da chi sei stata creata"
+  ],
+  "not_creator": [
+    "crea una cartella",
+    "chi è il creatore del mondo",
+    "who made this file"
+  ],
+  "name_question": [
+    "come mi chiamo?",
+    "sai come mi chiamo?",
+    "qual è il mio nome?",
+    "what's my name?",
+    "do you know my name?"
+  ],
+  "not_name_question": [
+    "mi chiamo Anna",
+    "come mi chiamo in rete"
+  ]
+}

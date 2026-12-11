@@ -38,6 +38,24 @@ def describe(e):
                 tr("{address} was blocked for {minutes} minutes after {attempts} failed SSH passwords.").format(
                     address=p.get("address", "?"), minutes=p.get("minutes", "?"), attempts=p.get("attempts", "?")),
                 tr("Connections already open are not affected. Settings › ZETA WATCH can unblock it."))
+    if code == "port_scan":
+        return (tr("Port scan"),
+                tr("{address} ({where}) tried many closed ports of this computer in a short time: "
+                   "someone is looking for a way in.").format(address=p.get("address", "?"), where=_where(p)),
+                tr("The firewall refused every attempt. Addresses from the internet are blocked for a while; "
+                   "on the local network, check which device it is (ask ZETA “who is on my network”)."))
+    if code == "address_blocked_scan":
+        return (tr("Address blocked"),
+                tr("{address} was blocked for {minutes} minutes because it scanned the ports of this computer.").format(
+                    address=p.get("address", "?"), minutes=p.get("minutes", "?")),
+                tr("Settings › ZETA WATCH can unblock it."))
+    if code == "address_blocked_manual":
+        return (tr("Address blocked"),
+                tr("{address} was blocked by you ({how_long}).").format(
+                    address=p.get("address", "?"),
+                    how_long=tr("for good") if not p.get("minutes") else
+                    ntr("{n} minute", "{n} minutes", int(p["minutes"])).format(n=p["minutes"])),
+                tr("Ask ZETA “unblock {address}” or use Settings › ZETA WATCH.").format(address=p.get("address", "?")))
     if code == "ssh_rejected":
         return (tr("SSH connection refused"),
                 ntr("The firewall refused {n} SSH connection from {address}: SSH is off or limited to the local network.",

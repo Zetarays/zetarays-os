@@ -249,6 +249,9 @@ def get_json(url: str, headers: dict, *, timeout: float, max_bytes: int,
 class Message:
     role: str            # "user" | "assistant"
     content: str
+    # 5.0 pictures for a model that sees (encoded PNG or JPEG bytes): only in
+    # the one request that asks about them, never in the history
+    images: tuple = ()
 
 
 @dataclass
@@ -258,6 +261,7 @@ class Reply:
     input_tokens: int = 0
     output_tokens: int = 0
     error: str = ""                  # ProviderError.kind when the text is an error message
+    cut: bool = False                # stopped at the longest reply (num_predict), mid-sentence
 
 
 @dataclass
@@ -278,6 +282,10 @@ class ProviderConfig:
 class Provider:
     """Base of the local model provider (and of the tests' stand-ins).
     `chat` runs one turn; `stream` runs one streamed."""
+
+    # How long to wait for the first piece of a streamed reply. A picture
+    # takes longer to read than any question (vision.py sets more).
+    first_wait = FIRST_TOKEN_TIMEOUT
 
     def __init__(self, config: ProviderConfig):
         self.config = config
@@ -341,7 +349,7 @@ class Provider:
         reply. «Maximum Wait Time» in Settings › AI (config.timeout) sets the
         cap; the connection test sets everything shorter (self.timeout).
         """
-        read = FIRST_TOKEN_TIMEOUT if streaming else WHOLE_REPLY_TIMEOUT
+        read = self.first_wait if streaming else WHOLE_REPLY_TIMEOUT
         total = self.config.timeout if self.config.timeout and self.config.timeout > 0 else TOTAL_TIMEOUT
         if self.timeout:
             read, total = min(read, self.timeout), min(total, self.timeout)

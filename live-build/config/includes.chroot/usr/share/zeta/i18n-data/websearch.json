@@ -143,5 +143,34 @@
  "it_hint": "(?i)\\b(?:chi|che|cosa|qual[ei]?|quanto|quando|dove|perché|è|e|sono|il|della|degli|delle|oggi|attuale|del|nel|nella|di|ultim[eaio]|notizie|prezzo|ciao|mi|ti|ci|una|uno|sul|sulla|per|con|non|ho|hai|scrivi|dimmi|fammi|grazie|questo|questa|anche|come|vivo|chiamo|sei|puoi|quant[aoie]|sto|stai|sta|mio|mia|miei|mie|tuo|tua|lo|la|le|gli|al|alla|dei|nei|apri|chiudi|mostra(?:mi)?|avvia|cerca|metti|imposta|spegni|accendi|riavvia|installa|disinstalla|aggiorna|elimina|cancella|crea|uso|usando|ora|ore|adesso|voglio|vorrei|posso|devo|fai|più|meno|tutt[io]|processore|memoria|disco|batteria|cartella|impostazioni)\\b",
  "current": "(?i)\\b(?:current|currently|incumbent|as\\s+of|since|now|today|attual\\w*|in\\s+carica|dal|dall|oggi|ad\\s+oggi)\\b",
  "technical": "(?i)\\b(?:apt|apt-get|dpkg|systemctl|journalctl|systemd|sudo|grub|kernel|ssh|sshd|nftables|iptables|ufw|firewall|bash|zsh|chmod|chown|mount|fstab|partition|partizion[ei]|swap|cron|crontab|pipewire|pulseaudio|wayland|hyprland|xorg|driver|nvidia|wi-?fi|networkmanager|nmcli|flatpak|appimage|debian|ubuntu|linux|terminal|terminale|comando|command|errore|error|pacchett[oi]|package|servizio|service|daemon|demone|permission denied|permesso negato|not found|non trovato|segmentation fault|boot|avvio)\\b",
- "technical_ask": "(?i)\\b(?:how|why|what does|what is|cosa fa|cos'?è|come|perch[eé]|non funziona|doesn'?t work|isn'?t working|fix|risolv|errore|error|significa|means|spiega|explain)\\b"
+ "technical_ask": "(?i)\\b(?:how|why|what does|what is|cosa fa|cos'?è|come|perch[eé]|non funziona|doesn'?t work|isn'?t working|fix|risolv|errore|error|significa|means|spiega|explain)\\b",
+ "encyclopedic": [
+  "^(?:(?:can|could) you )?(?:please )?(?:who (?:is|was|were|are)|who's|tell me (?:about|who (?:is|was))|what do you know about|what can you tell me about)\\s+(?P<subject>.+)$",
+  "^(?:(?:puoi|potresti|sai) )?(?:dirmi |dimmi )?(?:chi (?:è stat[oa]|sono stat[ie]|è|e'|era|fu|erano|sono|furono)|(?:parlami|raccontami|dimmi qualcosa|cosa sai|che sai|che cosa sai) (?:d(?:i|el|ello|ella|ei|egli|elle)\\s+|dell['’]\\s*|su(?:l|llo|lla|i|gli|lle)?\\s+|sull['’]\\s*))\\s*(?P<subject>.+)$"
+ ],
+ "encyclopedic_not": "^(?:you|your|i|me|my|we|he|she|it|they|them|this|that|these|those|there|here|tu|te|io|lui|lei|loro|noi|voi|quest[oaie]|quell[oaie]|qui|l[iì]|il mio|la mia|i miei|le mie|il tuo|la tua|me stess[oa]|zeta)\\b|\\b(?:today|now|oggi|adesso|online|connected|connesso|collegato)\\b",
+ "followup_ask": "\\b(?:where|when|why|how|what|which|who|whom|whose|did|was|were|is|are|does|has|had|tell me more|more about|go on|dove|quando|perch[eé]|come|cosa|cos['’]|che|qual[ei]?|quant[oaie]|chi|dimmi di pi[uù]|continua|approfondisci|raccontami|altro)\\b",
+ "followup_not": "\\b(?:you|your|yours|yourself|my|mine|we|our|ours|tu|te|ti|tuo|tua|tuoi|tue|io|mio|mia|miei|mie|noi|nostr[oaie]|voi|vostr[oaie]|sei|stai|hai|pensi|credi|vuoi)\\b|(?-i:\\bI\\b)",
+ "wiki_end_sections": [
+  "note",
+  "bibliografia",
+  "voci correlate",
+  "altri progetti",
+  "collegamenti esterni",
+  "filmografia",
+  "discografia",
+  "references",
+  "notes",
+  "see also",
+  "external links",
+  "further reading",
+  "bibliography",
+  "footnotes",
+  "citations",
+  "sources",
+  "works cited"
+ ],
+ "page_read": "^(?:puoi |potresti |can you |could you |please |per favore )*(?:leggi(?:mi)?|leggere|leggermi|read(?: me| out| aloud)?)\\b",
+ "page_ask": "^(?:puoi |potresti |mi |me |can you |could you |please |per favore |ora |adesso |now )*(?:(?:fammi|fai|dammi|give me|make|write)(?: un| una| a| the| il| la)? )?(?:riassumi(?:mi)?|riassumere|riassunto|sintesi|sintetizza(?:mi)?|spiega(?:mi)?|traduci(?:mi)?|analizza|cosa dice|che dice|che cosa dice|di (?:che )?cosa parla|cosa c'e scritto|dimmi (?:che )?cosa|summari[sz]e|summary|sum up|explain|translate|analy[sz]e|what does|what do|what is|what's|whats|tell me what|tl;?dr|key points|punti principali)\\b",
+ "page_followup": "^(?:(?:riassumi(?:la|lo|mela|melo)?|riassumimi(?:la|lo)?|fammi un riassunto|riassunto|sintetizza(?:la|lo)?|spiega(?:mela|melo|la|lo)|spiegami(?:la|lo)?|traduci(?:la|lo|mela|melo)|summari[sz]e(?: it| that| this)?|sum it up|explain it|translate it|tl;?dr)(?: (?:in|con) [a-z ]{2,24})?|(?:di (?:che )?cosa parla|cosa dice|che dice|che cosa dice|what does it say|what is it about|what's it about|whats it about)(?: .{1,60})?|.{0,80}\\b(?:(?:la|della|nella|sulla|questa|quella) pagina|(?:l'|dell'|nell'|sull'|quell')articolo|questo articolo|(?:the|this|that) (?:page|article))\\b.{0,60})$"
 }

@@ -1,0 +1,3 @@
+wlp2s0:wifi:unavailable:
+enp3s0:ethernet:unavailable:
+lo:loopback:connected (externally):lo

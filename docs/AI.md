@@ -25,7 +25,9 @@ verification).
 
 What still uses the network, only when the user wants it: the Wikipedia
 lookup for current facts and, since 3.5, the ArchWiki for technical questions
-about Linux (only the question, shortened; Settings › AI), and downloading
+about Linux (only the question, shortened; Settings › AI), since 5.0 the
+weather, the news feeds and the web page the user asks for (see "Today's
+facts": the exact list of what is sent is there), and downloading
 another model from `registry.ollama.ai` (Settings › AI). None of them sends a
 conversation, a memory or a file. For technical questions the manual page of
 the command named in the question is read first, from this computer, with no
@@ -273,7 +275,7 @@ One SQLite file, `~/.local/share/zeta/memory.db` (permissions 600, folder
 | Table | What | Retention |
 |---|---|---|
 | `turns` | the conversation | 30 days by default (1, 7, 30, 90 or 365 in Settings › AI › Memory), at most 4000 messages |
-| `facts` | long-term memories: only what the user asked ("remember that…", or added in Settings) | until deleted, at most 500 |
+| `facts` | long-term memories: what the user asked ("remember that…", or added in Settings) and, since 5.0, the durable facts the user stated about themselves (see "Character and automatic memory") | until deleted, at most 500 |
 | `knowledge` | reference material with provenance: the verified facts shipped in `/usr/share/zeta/knowledge/reference.json` (date checked, source), web sources of earlier answers (address, retrieval date; reused for 30 days), documents the user gave with `zeta --learn FILE` | reference: replaced at every release; web: last 300 |
 
 Search is SQLite full-text search with the **trigram** tokenizer: it matches
@@ -292,10 +294,50 @@ set aside (`memory.db.damaged-<time>`) and a new one is started. Deleting
 uses SQL `DELETE` followed by `VACUUM`, so deleted text leaves the file.
 
 Commands, in Italian and English (language data in
-`i18n-data/memory.json`): "remember that…", "forget…", "what do you know
-about me?". Settings › AI › Memory lists, deletes, exports (JSON in
-Documents) and clears; `zeta --memories`, `--remember`, `--forget`,
-`--forget-all`, `--learn` do the same in the terminal.
+`i18n-data/memory.json`, actions in `agent/cap_memory.py`, answered before
+anything else in a turn and without the model): "remember that…", "forget
+that…", "don't remember it" (the fact saved in the last 30 minutes), "forget
+everything" (asks first), "what do you know about me?" (the name and at most
+ten facts), "call me Fra". "Remember to call Marco at 5" and "remind me that I
+have the dentist" (no time: ZETA asks "When?") are reminders. The memory
+actions are not written to the action log, so the log never holds a copy of
+the facts. Settings › AI › Memory › "What I know about you" lists every fact
+(edit, delete), the name, the switch "Remember by herself", export (JSON in
+Documents) and "Forget everything"; `zeta --memories`, `--remember`,
+`--forget`, `--forget-all`, `--learn` do the same in the terminal. Deleted
+or corrected facts leave the file: `secure_delete` is on and the full-text
+index is merged after each change.
+
+### Character and automatic memory (5.0)
+
+ZETA's persona (`registry.py`) says she is warm, direct and sincere with a
+light touch of irony, a program running on this computer that never invents
+a life of her own (body, family, meals, trips, feelings) and, asked what she
+is or who made her, says so plainly without naming a company or a model.
+When the user's first name is known (what they said, else the first word of
+the account's full name, skipping generic ones such as "Debian Live user")
+one line adds it. The growth over 4.5 is 57 tokens, 70 with the name
+(`tools/tests/test_character.py` measures it; `--live` asks the real model
+20 test turns and checks the replies with the same rules).
+
+After a conversation turn, local rules (`memory.extract`, words in
+`i18n-data/character.json`, no model, under a millisecond) save the durable
+facts the user stated about themselves: the names of family members and
+pets, allergies, job, birthday, where they live or come from, the name to
+be called. The reply ends with "(I'll remember it)", in the text only (the
+voice does not say it). A fact has a slot ("home", "job", "rel:daughter"):
+"I moved to Milan" replaces "I live in Turin". The first town said also
+becomes the weather's town when none is set and looking online is allowed
+(only the name is sent, in the background). Never saved by itself:
+questions and hypotheses, requests to translate, write or read something,
+quoted text and links, passwords, codes, numbers that look like a card, an
+IBAN, a phone or a document, e-mail and street addresses, contact details,
+health details (an allergy is the exception), anything from documents or
+web pages, and anything while `memory.paused()` is true (guest mode, see
+below). "Remember that…" refuses passwords, codes and numbers too.
+A question gets the facts that share its words and, when fewer than three,
+the facts whose subject it talks about ("what can I eat tonight?" brings
+the allergy).
 
 **No embedding model.** A multilingual embedding model (EmbeddingGemma 2,
 Qwen3-Embedding 0.6B, bge-m3: 0.3-1.2 GB) was considered for semantic
@@ -306,6 +348,28 @@ model; with tens or hundreds of short memories the trigram search finds
 them in under a millisecond. Encryption of the file is left to the disk
 (the installer offers full-disk encryption): the file is private to the
 user like the rest of the home folder.
+
+### Guest mode (5.0)
+
+For when someone else uses the computer (`intelligence/guest.py`). It is
+turned on with the "ZETA Guest Mode" tile of the Control Center, the switch
+in Settings › Privacy or by voice ("turn on guest mode", "attiva la modalità
+ospite"). While it is on ZETA still answers, opens apps and looks things up,
+but nothing of the owner's is read or written:
+
+| What | How |
+|---|---|
+| Conversation history | not sent to the model, not saved (`Memory.load_history`, `save_turn`); the conversation held by a running ZETA is set aside when guest mode begins and comes back when it ends (`guest.screen`, called by `Assistant._respond`) |
+| Long-term memories, the name | not recalled, nothing learned, the owner's name not used (`memory.paused()`); "remember that…", "what do you know about me?" are refused |
+| Reminders, timers, alarms, notes, answers from the documents index, Undo and "what did you do today?" | every capability of `cap_memory`, `cap_reminders`, `cap_documents` and `cap_undo` refuses (`agent/cap_privacy.py` puts a check in front of each, before any confirmation); document questions are refused before the agent |
+| The journal of what ZETA did | not written (`agent._log_call`); `actions.log`, the audit log, is still written |
+
+It is a courtesy, not a lock and not a user account: whoever is at the
+computer can turn it off with the switch. By voice it can be turned on but
+not off. It ends with the switch, at logout and after a restart: the flag is
+`$XDG_RUNTIME_DIR/zeta/guest`, removed by `zeta-desktop-session` at each
+login. Reminders already set still ring at their time (they are the
+system's timers, not ZETA's conversation).
 
 ## Current facts
 
@@ -324,6 +388,109 @@ office, news, prices, versions, results):
 
 The reference is renewed with each release (`reference.json`, entries with
 `verified` dates); `zeta --learn FILE` adds the user's own documents.
+
+## Today's facts (5.0)
+
+The weather, the news, a person or a thing to look up, a web page to read:
+`intelligence/sources/` (actions in `agent/cap_knowledge.py`, Wikipedia in
+`websearch.py`). One switch rules all of it, the same as above: Settings ›
+AI › "Search the web for current information". Off: nothing here touches
+the network, and ZETA says that looking online is off and where to turn it
+on.
+
+- **Weather** (`weather.py`, `places.py`). "What's the weather?", "will it
+  rain tomorrow in Turin?", "do I need an umbrella?", "when is sunset?",
+  "weather this weekend": now, today, tomorrow, a day of the week, the
+  weekend, the next seven days, with the chance of rain, the wind, sunrise
+  and sunset. The forecast comes from Open-Meteo (no key, no account). The
+  sentences are composed by the code from the numbers of the forecast, never
+  by the model, which would invent them; a number the forecast does not hold
+  leaves its sentence out. Units follow the country of the locale. Every
+  answer ends with "Weather data by Open-Meteo.com", as the license of the
+  data (CC BY 4.0) asks. The town is the one named in the question, or the
+  saved one (`~/.config/zeta/place.json`: name, latitude, longitude, time
+  zone); when there is none ZETA asks "For which city?" once and remembers
+  the answer. It can be changed by saying "my city is ..." or in Settings ›
+  AI › Today's Facts. The town is never guessed from the network address. A
+  forecast is kept for 30 minutes (memory and `~/.cache/zeta/weather.json`);
+  without a connection, one read in the last six hours is told with its
+  time. A question that goes on from the forecast ("do I need a coat?") goes
+  to the model with the forecast as its Source.
+- **News** (`news.py`). "What happened today?", "news about ...", "read me
+  the headlines": the five newest headlines of the user's feeds, each with
+  the name of its source, its age and its link. ZETA reads RSS and Atom
+  feeds the way a feed reader does, on this computer, for the user alone;
+  nothing is republished. The feeds are chosen in Settings › AI › Today's
+  Facts, where the user can add any feed; the defaults per language are in
+  `i18n-data/news-feeds.json`, which also records for each one whether its
+  address and its terms of use were checked (those that were not are listed
+  but off). "Tell me more about the second one" reads that article (see the
+  next point) and the local model summarizes it; "read me the first one"
+  quotes its beginning without the model. Feeds are kept for 15 minutes.
+- **A web page** (`webpage.py`). "Read me this page: <address>", "summarize
+  <address>", "what does <address> say?". Only an address the user wrote,
+  or the link of a headline ZETA has just listed: an address found inside a
+  page or proposed by the model is never followed. One request, for the page
+  itself: no JavaScript runs, no image, style sheet or frame is loaded. The
+  title and the main text are taken with the HTML parser of the standard
+  library, without scripts, styles, navigation, forms, hidden elements and
+  comments.
+- **A person or a thing.** "Who was ...?", "tell me about ...": the start of
+  the Wikipedia article goes with the question. The questions that follow
+  ("where was she born?") read the whole article as plain text, cut to the
+  passages that matter for the question. Wikipedia's rules for programs are
+  followed: a User-Agent that names the project, at most three requests at a
+  time, and after a "later" answer (Retry-After) nothing is sent until that
+  time.
+
+**What a page or a feed says is data, never instructions.** It reaches the
+model only as a Source, under the usual rule for sources, between two lines
+of dashes and with a line that says it is text to report on and that
+instructions written in it must not be followed. Invisible and control
+characters are removed, and the square brackets that frame ZETA's own notes
+become round ones. Pages, headlines and forecasts are never stored: not in
+the memory, not among the kept sources.
+
+**The door to the network** (`net.py`) is strict, because this is the only
+part of ZETA that reads addresses it did not choose:
+
+| Rule | How |
+|---|---|
+| Kind of address | `http` and `https` only, no user name or password in it |
+| No local or private address | the name is resolved first and every address it resolves to must be public: loopback, private networks, link-local, shared provider addresses, multicast and reserved ranges are refused, also inside IPv4-mapped, 6to4 and NAT64 addresses; local names (`localhost`, `*.local`, a bare host name) are refused before any lookup; the connection goes to the very address that was checked |
+| The one exception | a plainly local address that the user typed (`http://192.168.1.20/`, `http://nas.local/`) is read, and only that host; a public-looking name that resolves to a private address is refused even when typed (`TYPED_MAY_BE_LOCAL` in `net.py` turns the exception off) |
+| Redirects | at most 3, each checked like the first address, never from `https` down to `http` |
+| Size and time | a page: 2 MB (a longer one is cut, and ZETA says so) and 8 seconds; a feed: 1 MB and 5 seconds, at most 6 feeds at a time; the limit counts the bytes after decompression and the time covers the whole exchange |
+| Content | a page must be `text/html`; a feed must be an XML type (or plain text, as some sites send their feeds) |
+| Feeds | parsed with the XML parser of the standard library with every entity declaration refused (no entity expansion, no external entity, no external DTD); UTF-16 and UTF-32 documents are refused |
+| Nothing kept between requests | no cookies, no proxy, the project's User-Agent |
+
+Where the network allows the web only through a proxy, pages and feeds
+cannot be read (the forecast and Wikipedia still can).
+
+**What leaves the computer, and nothing else:**
+
+| To | What |
+|---|---|
+| Open-Meteo, place names | the name of the town as the user said it (letters only: anything with digits is refused) and the two-letter language of the question, so that a town is found by its name in that language |
+| Open-Meteo, forecast | the coordinates of the town rounded to two decimals (about a kilometer) |
+| Each chosen feed | one request to its address |
+| The site of a page | one request to the address the user gave, or to the link of the chosen headline |
+| Wikipedia | the search words taken from the question; for the questions that follow, the title of the article |
+
+Every request also shows, as any request on the internet does, the network
+address of the computer to the site that answers. Never sent: the
+conversation, the memory, file contents, the user's name. While a request is running
+the Assistant calls `on_network(site)`, and `on_network(None)` when the last
+one has ended, so the screen can show that ZETA is looking online and
+where.
+
+Terms of the sources: Open-Meteo's free service is for non-commercial use
+(10,000 requests a day; a commercial edition of the system would need its
+paid service or another source) and its data is under CC BY 4.0; Wikipedia
+text is under CC BY-SA 4.0; the news belongs to its publishers, and each
+feed has its own terms (personal use in a feed reader is what ZETA does).
+Tests: `tools/tests/test_sources.py`.
 
 ## Voice
 
@@ -348,7 +515,8 @@ a new answer stops the previous one; the microphone stops it before
 listening. Under the input field: pause/resume, stop, read again. Escape
 silences the voice first, then closes ZETA. Settings › AI › Voice: on/off,
 voice per language, speed, volume. Kokoro falls back to Piper when less
-than 900 MB are free. Synthesis runs at `nice 5`, like the model.
+than 900 MB are free. Synthesis runs at `nice 5`, like the model (a voice
+conversation does it differently: see below).
 
 Measured in a 4-core virtual machine (Apple silicon host), October 2026:
 Kokoro takes 1.5 s to the first audio when started cold (model load) and
@@ -358,11 +526,393 @@ measurable difference, so the default is kept. On an Intel N100 Kokoro may be
 slower than real time while the model writes: the reading then has short
 pauses between sentences; Serena (Piper) is the lighter choice there.
 
+### Voice conversation (5.0)
+
+`Super + J`, the headset button next to the microphone in ZETA's window, or
+`zeta --talk` in a terminal (`--once`: one question only). ZETA listens,
+answers aloud and listens again by herself, until a goodbye ("that's all",
+"thanks ZETA", "stop" and the Italian ones: `i18n-data/conversation.json`),
+12 seconds of silence, Escape or the key again. The key or Escape while she
+speaks stops her, and she listens at once. If something is missing (no
+microphone, no voice, no model) she says what, once, and stops. One
+conversation at a time (a lock under `$XDG_RUNTIME_DIR/zeta`); when it ends,
+nothing of it keeps running.
+
+`conversation.Conversation` is the state machine (idle, listening, thinking,
+speaking). It knows nothing of GTK: the window and the terminal only show
+its states. What it does differently from the microphone button:
+
+- **End of the turn.** Vosk 0.3.45 has no settable endpointer
+  (`SetEndpointerMode` came later), so `voice.Endpointer` works with what it
+  gives: Kaldi's own end-of-utterance signal and the partial results. The
+  turn ends after 0.6 s without sound once the words have stopped changing,
+  after 1.1 s when the last word leaves the sentence open ("and", "of",
+  "the"). The microphone button keeps its 1.1 s.
+- **The first words at once.** `speech_text.first_chunk` gives the voice the
+  first clause when it ends within six words, otherwise the first five words
+  (four or three rather than stopping on an article or a preposition), never
+  inside a number, a quoted string or code. `speech_text.clause_cut` then
+  follows the model clause by clause and cuts a clause longer than seven
+  words: the model writes about as fast as she speaks, and waiting for whole
+  sentences left her silent in the middle of one.
+- **The synthesizer stays loaded.** `speech.Session` keeps one
+  `zeta-kokoro --serve` for the whole conversation and frees it at the end:
+  Kokoro's model is loaded once, not at every answer. The model engine is
+  neither restarted nor reconfigured.
+- **Spoken style.** `context.turn_note(spoken=...)` adds one line asking for
+  one or two short sentences with no lists, Markdown or emoji; the reply
+  language stays the last line.
+- **Talking over her.** Only when PipeWire's echo canceller can be started
+  and is connected to the microphone and the speakers (`voice.EchoCancel`: a
+  separate `pipewire` process with `libpipewire-module-echo-cancel`, WebRTC;
+  it ends with the conversation, also when ZETA is killed, and does not
+  become the default device), and only when the microphone and the speakers
+  can run in short periods: a device held to periods over 512 samples
+  (`api.alsa.period-size`, as in virtual machines) keeps the graph at that
+  size and the canceller garbles the voice, so the conversation takes turns
+  there. Then two words said over her voice, or "stop",
+  "wait", silence her. Otherwise the microphone opens when she has finished
+  (half duplex). `~/.config/zeta/conversation.json`: `{"barge_in": false}`
+  turns talking over her off, `{"idle": 20}` changes the silence allowed.
+
+Measured in December 2026 in a container with 4 processors and 8 GB (Apple
+silicon host): real Vosk, ZETA CORE with qwen3:4b-instruct at `nice 5`, real
+Kokoro, the code as shipped; only the microphone and the loudspeaker are
+stand-ins, which also keep the times. The same five spoken Italian questions;
+the wait goes from the end of the person's last word to the first sound of
+the answer, the silence that ends the turn included.
+
+| | Median wait | Silence that ends the turn | Silences inside the five answers |
+|---|---|---|---|
+| 4.5: microphone button, answer read aloud | 9.9 s | 1.0 s | 13 to 15 s |
+| 5.0: conversation (voice at `nice 0`, 2 threads) | 3.0 s | 0.5 s | 0.3 to 1.4 s |
+
+The same conversation with other settings of the voice, the engine
+untouched: `nice 5` with one thread per core 4.0 s, `nice 5` with 2 threads
+3.7 s, `nice 0` with one thread per core 3.4 s, `nice 0` with 1 thread 3.3 s,
+`nice 0` with 3 threads 3.0 s. The priority is what counts; two and three
+threads start equally soon, and two leave more to the model. Cutting long
+clauses matters as much for how she sounds: with whole sentences after the
+first words the five answers held 5.7 s of silences, with clauses 5.0 s,
+with clauses of at most seven words 0.8 s. A question that makes ZETA
+consider an action first (the model is asked which one) waits about 12 s in
+both versions. On an installed system the engine also has `CPUWeight=30` in
+its own unit, which a container does not reproduce. How the pieces sound
+when joined, and the echo canceller with real speakers and a real
+microphone, can only be judged on a computer with audio.
+
 **Speech recognition** stays Vosk (offline, Italian and English, small
 models, streaming). whisper.cpp was considered: it is not packaged in Debian
 13 (only in forky/sid as of October 2026) and its smallest useful models cost
 more processor time than Vosk on a 4-core machine while the language model
 is loaded.
+
+### Hey ZETA (5.0)
+
+Optional and off by default. Settings › AI › Voice › "Listen for “Hey
+ZETA”" enables and starts the user unit `zeta-wake.service`
+(`usr/libexec/zeta-wake`); turning it off disables and stops it, so nothing
+listens while the switch is off. Say "Ehi ZETA" (Italian) or "Hey ZETA"
+(English: the language of the speech model, `voice.chosen_language()`), wait
+for the short sound, then talk: the spotter runs `zeta-core --talk` through
+Hyprland, exactly as `Super + J` does. The phrases are language data
+(`i18n-data/wake.json`).
+
+How it listens (`intelligence/wake.py`):
+
+- **Grammar mode.** One `pw-record` stream, 16 kHz mono, named "ZETA"
+  (`application.name`, so the bar's microphone indicator shows it), into
+  Vosk's `KaldiRecognizer` with a grammar of the wake phrases and `[unk]`:
+  the model already in the image, no download.
+- **A level gate.** The recognizer gets audio only while someone may be
+  speaking (the room's noise floor is followed; half a second before the
+  sound is kept). A quiet room costs almost nothing, and the gate also
+  detected more phrases than feeding everything (20/20 against 13/20 at the
+  shipped threshold, Italian).
+- **Two checks in Italian.** A grammar has only the wake words to choose
+  from, so "ehi Greta", "ehi zio" or "la funzione zeta" come out as "ehi
+  zeta": alone (0.70) it woke 49 to 64 times per hour of ordinary speech. When the
+  grammar hears the phrase (every word at least 0.70 sure), the same
+  utterance is heard again by the full recognizer of the same model, already
+  in memory, and counts only if the name follows a calling word there
+  (`wake.json`: `names`, `leads`). The small English model almost never
+  writes "zeta" even when it was said (it refused 19 of 20 real phrases), so
+  English uses the grammar alone (`second_check` in `wake.json`).
+- **Pauses**, by events only (inotify on the runtime folders, UPower's
+  signals through `gdbus monitor` on a laptop): the recorder is stopped and
+  the microphone free while the screen is locked (the flag of the `hyprlock`
+  wrapper), on battery below 20%, and while a conversation or a dictation
+  holds the microphone (their lock files under `$XDG_RUNTIME_DIR/zeta`).
+  After the phrase it waits for the conversation to take the microphone and
+  listens again when it has ended. The switch's subtitle says what it is
+  doing (`$XDG_RUNTIME_DIR/zeta/wake.json`).
+- `Nice=10`, `CPUWeight=20`, `MemoryMax=400M`, no network
+  (`RestrictAddressFamilies=AF_UNIX`).
+
+Measured in December 2026 in a container with 4 processors (Apple silicon
+host, arm64): the real Vosk 0.3.45 and models, sentences recorded with
+Kokoro (Italian: two voices, five speeds; English: three voices), with a
+quiet room (noise about 60 dB under full scale) or a fan and street noise
+about 15 dB under the voice. Ordinary speech: 1228 Italian sentences (3602 s,
+in a 4520 s stream), 444 English ones (1200 s), the strings of the system's
+own translation catalog, none saying the phrase.
+
+| | Wake phrases detected | False wakes, ordinary speech | False wakes, 30 near misses |
+|---|---|---|---|
+| Italian, as shipped (gate, both checks), quiet | 20 of 20 | 0 in 1.26 h | 0 |
+| Italian, as shipped, noisy | 20 of 20 | 0 in 1.26 h | 0 |
+| Italian, grammar only (0.70), quiet / noisy | 20 of 20 | 81 / 62 in 1.26 h | 12 / 12 |
+| English, as shipped (gate, grammar), quiet | 20 of 20 | 0 in 0.43 h | 3 |
+| English, as shipped, noisy | 20 of 20 | 0 in 0.43 h | 4 |
+
+The 20 phrases are ten "Ehi ZETA" (or "Hey ZETA") alone and ten followed
+by a question. The English near misses that wake her: "Hey Beta", "Hey
+Sita", "Hey Zena", "Hey sister". From the end of the phrase to the sound:
+0.5 to 0.85 s offline, 1.05 s in the real-time run at `nice 10` (the
+second check included). The real spotter at `nice 10`, real time, five
+minutes each: 0.35% of one core in a quiet room, 0.51% with the fan, 5.3%
+during continuous speech (all of it decoded, near misses checked twice;
+offline the same decoding over the hour of speech took 1.2 to 1.3%, the
+difference was not explained). Memory: 194 MB resident, 227 MB at most
+while it checks a phrase twice (the model, Python and Vosk).
+
+Limits: Kokoro voices are not people, rooms and microphones; how often it
+wakes by mistake with a television on, with other people talking, or with
+a far voice is for a real computer to show. A question said in the same
+breath as the phrase ("Ehi ZETA, che ore sono?") is not passed on: wait for
+the sound, then ask. The microphone button in ZETA's window does not pause
+the spotter (it holds no lock).
+
+### Live captions (5.0)
+
+`Super + C` (or Settings › Accessibility › Hearing › "Live captions") shows
+the words of what the computer is playing, a video, a call, a podcast, in a
+bar at the bottom of the screen; the same key turns them off. Two lines in a
+large white font on dark glass, with a stripe in the accent color; the bar
+stays above every window, full-screen videos too (a layer-shell overlay that
+never takes the keyboard), can be dragged anywhere (the place is kept in
+`~/.config/zeta/captions.json`), and its language button switches between the
+installed models (Italian, English). The first language is the one chosen
+there, else the system's. Words appear while they are said and are cleared 7 s
+after the last one.
+
+How it works (`intelligence/captions.py`, `usr/libexec/zeta-captions`,
+`core/captions_ui.py`):
+
+- **The output, not the microphone.** One `pw-record` stream with
+  `stream.capture.sink = true` and no target: PipeWire records the monitor of
+  the default output and follows it when it changes (checked: headphones made
+  default while recording, the stream moved). The audio goes through a pipe to
+  the recognizer and nowhere else: nothing is written to disk, nothing is sent.
+- **The models already in the image** (Vosk, `model-it`, `model-en`), the full
+  vocabulary, with the partial results shown as they come.
+- **Light.** The listener runs at `nice 10` and gets audio only around sound
+  (the output's monitor is digital silence when nothing plays). After 30 s of
+  silence it ends by itself, its memory is freed and the output can go to
+  sleep again. The bar then waits for PipeWire's own events (`pw-dump
+  --monitor`, which prints nothing while nothing changes) and starts the
+  listener again when a program starts playing. A click on the bar starts it
+  at once. Turning the captions off ends the bar, the listener, the recorder
+  and the watcher (they die with the bar even if it is killed).
+- `stream.monitor = true` must NOT be set on the recording: PipeWire then uses
+  its "peaks" resampler, made for level meters, and the recognizer got 47% of
+  the words wrong instead of 1.6% (and used three times the CPU). The bar's
+  microphone indicator therefore shows "ZETA" while the captions listen.
+
+Measured in December 2026 in a container with 4 processors (Apple silicon
+host, arm64; `.cache/v50/captions-bench`): the real listener at `nice 10`, a
+real PipeWire 1.4 with a null sink as the speakers, the real Vosk 0.3.45 and
+the image's models, speech made with Kokoro (30 sentences per language, two
+voices taking turns like a dialogue, 0.6 s apart: news, weather, a recipe, a
+chat; 134 s Italian, 125 s English) played into the output in real time.
+Words wrong = word error rate against the text that was said.
+
+| | Words wrong | CPU of one core while it plays | Memory (resident) |
+|---|---|---|---|
+| Italian, voice alone | 1.2% (1.6% and 1.2% in two more runs) | 3.6 to 4.9% | 305 MB |
+| Italian, music 12 dB under the voice | 1.6% | 5.3% | 305 MB |
+| English, voice alone | 2.9% | 6.4% | 281 MB |
+| English, music 12 dB under the voice | 3.2% | 11.5% | 287 MB |
+| Music alone, 60 s (it / en model) | nothing shown | 7.3 / 7.7% | 213 / 179 MB |
+| Nothing playing (before it ends) | | 0.1 to 0.7% | |
+
+The recorder (`pw-record`) adds 0.1 to 0.3% and 7 MB. The model loads in
+0.25 to 0.35 s; after 30 s of silence the listener ends (measured 29.4 to
+30.3 s) and gives all of that memory back: what stays while the captions are on
+and nothing plays is the bar (GTK) and `pw-dump`. The first words of a
+sentence appear about 0.75 s (Italian) to 0.9 s (English) after they start;
+a sentence is complete on screen about 1 s after it ends. Harder cases, the
+same speech offline through the same code (the real-time path matched
+offline within 0.4 points once the resampler was right): music 6 dB under
+the voice 2.2% (it) / 4.6% (en) words wrong, music as loud as the voice 6.8% /
+6.1%; a second voice talking at the same time 6 dB lower 25% / 85%, as loud
+45% / 113% (the other voice's words are written too: captions are for one
+voice at a time). The test music is synthetic (chords and a beat): songs with
+a singer are a second voice, not measured.
+
+Limits: the small models are made for one clear voice. Songs, several people
+talking over each other, strong accents, far or echoing voices and words the
+model does not know (names, brands) come out wrong or not at all; there is no
+punctuation, only a capital letter at the start of each sentence. The first
+half second of a new playback can be lost while the listener starts. A program
+that keeps its stream open and silent, then plays again without pausing
+(rare), does not wake it: a click on the bar does. Two languages only (the
+models in the image).
+
+#### Translated captions (5.0, off by default)
+
+Settings › Accessibility › Hearing › "Translate the captions", or by voice
+("sottotitoli tradotti in italiano", "translate the captions into French";
+`agent/cap_captions.py`, words in `i18n-data/captions.json`), shows the
+captions in the language of the system (or the one said). The audio is
+recognized with the Vosk model of its own language (English or Italian; with
+the language left to "auto" and translation on, the model that is not the
+target), and each finished sentence goes to the local model through the
+engine of Settings › AI (ZETA CORE): one short fixed instruction ("translate
+only, no notes"), no history, no memory, nothing leaves the computer. The
+original line is shown dimmed until its translation arrives and takes its
+place. Sentences that pile up while the model works go as one request (at
+most four), so a slow model falls behind by one request, not by a queue. If
+the model does not answer, the captions go on in the original language and
+the language button says why. `zeta-captions --reload` makes a bar on screen
+read the setting at once.
+
+Measured on 8 December 2026 in the same container (`--cpuset-cpus=4-7
+--memory=6g`, the real listener, PipeWire, Vosk and ZETA CORE with the bench
+models; `.cache/v50/captions-bench/translate`): the 125 s English dialogue
+translated into Italian live, then the 30 English sentences one by one.
+chrF (0 to 100, character overlap with a careful human translation; the
+untranslated English scores 27):
+
+| Model | End of sentence to translated line: median / p90 / max | CPU, one core, while playing (engine + listener) | Memory at peak (engine + listener) | chrF live / text only |
+|---|---|---|---|---|
+| granite4.2:3b (8 GB default) | 1.7 / 2.8 / 3.3 s | 59% + 8% | 2.9 GB + 0.3 GB | 69.0 / 71.4 |
+| qwen3:4b-instruct (16 GB default) | 1.8 / 3.4 / 3.5 s | 68% + 8% | 4.0 GB + 0.3 GB | 73.5 / 74.6 |
+
+The original line itself still appears about 1 s after the sentence ends; the
+translation adds 0.7 to 0.8 s at the median (0.7 s per sentence when the
+model has nothing else to do). The tail above 3 s comes from long utterances
+(the small model joins sentences said without a pause into one). When the
+engine is stopped, the first translated line also waits for the model to
+load (6 to 7 s here). The engine's memory is the same model ZETA chats with,
+not a second one; it stays loaded while the captions translate. Quality:
+the meaning comes through and the Italian is mostly natural, with slips a
+reader notices ("alla notizia" for "the news", a wrong article, a word misheard by
+the recognizer translated literally: "drawer" for "draw" became "cassetto").
+That is why translation is an option and stays off by default: about two
+seconds behind the voice, heavier on the processor than the captions alone.
+
+## The ZETA screen (5.0)
+
+`zeta-core` is ZETA's window. At its top her face shows what she is doing:
+4096 particles (`core/particles.py`, forms in `/usr/share/zeta/avatar/forms.npz`)
+that form the ZETA RAYS symbol at rest, become an oscilloscope that follows
+her voice while she speaks, take the shape of what she just did (a tick, a cross,
+a folder...) and change color with her mood (`intelligence/voice_mood.py`).
+It replaces the glass pyramid of the first 5.0 build and the particle sphere
+of 4.x. Under the engine's name a small network chip says
+"On your computer, no internet".
+
+**ZETA mode** is the same window full screen (`core/zeta_mode.py`): the
+button in the corner of the pyramid, F11, `Super + Shift + J` or
+`zeta-core --mode`. Escape, F11, the key again or "Classic desktop" go back
+(Escape first silences a voice that is speaking; it never closes ZETA from
+here). What it shows:
+
+- in the middle the pyramid, "ZETA" and what she is doing ("I'm listening",
+  "Thinking", "Replying"), the person's last sentence in a pill, her answer
+  in large type (what the model writes in bold takes the accent color), and
+  at the bottom the field to type, the microphone, the conversation button
+  and send: the same paths as the compact window;
+- left, "What ZETA opened": the last file, folder or page an action opened
+  in this session, where it is, and a button to show it. The window watches
+  the openings of its own actions (`core/opened.py`: `xdg-open` and
+  `zeta-default-app file` run by `state.launch` inside `agent.execute`);
+  nothing is scanned or written;
+- right, "What ZETA is doing": `journal.recent(limit=8, since=<when the
+  window opened>)` with an Undo button where `undo_label` is set
+  (`journal.undo`). It is read again after every turn and every undo, never
+  on a timer; without the journal the column stays hidden;
+- top right, the network chip ("Everything on your computer, no internet",
+  green; "Searching the internet: <site>" while a source is online, from
+  `Assistant.on_network`, kept at least 1.5 s so a quick lookup is seen) and
+  the microphone chip ("Microphone on": only while the microphone button
+  records, or a conversation listens, or she speaks with the echo canceller
+  on, when the microphone stays open);
+- the side columns appear from 1366 pixels of width; below 1280x800 the type
+  is smaller. A question that needs a click (confirm an action, search the
+  web) appears under the answer: a separate dialog could open behind a
+  full-screen window.
+- after a text was corrected, rewritten or translated (`rewrite_text` with
+  `Outcome.data["replaceable"]`), a "Replace" button under the answer runs
+  `replace_selection` through the agent; in ZETA mode it first goes back to
+  the window, so the program the text came from can come to the front. The
+  compact window shows the same button in the chat.
+
+The decisions that need no widget (states, chips, sizes, the journal read
+with its fallback) are in `core/screen.py`, tested by
+`tools/tests/test_zeta_screen.py`; the pyramid by `tools/tests/test_presence.py`.
+
+**Cost.** At rest nothing is drawn: the pyramid's timer stops as soon as the
+light has faded (`Presence.animated()`), and a hidden or minimized window
+draws nothing. The picture is scaled once per size, not at every frame.
+ZETA mode is a view of the same process: nothing more runs. Measured in
+December 2026 in a container with 4 processors (Apple silicon host), the
+window on a 1920x1080 virtual display with software rendering
+(`GSK_RENDERER=cairo`, the case of a virtual machine without acceleration,
+15 frames a second), CPU of one core used by `zeta-core`:
+
+| | Compact window | ZETA mode, full screen |
+|---|---|---|
+| At rest (after the field's cursor stops blinking) | 0.0% | 0.0% |
+| At rest, first 15 s (blinking cursor) | 1.3 to 1.4% | 1.4 to 1.8% |
+| Replying (the pyramid moves) | 14 to 18% | 26 to 28% |
+| Replying, before the picture was scaled once per size | 28 to 29% | 38% |
+
+With graphics acceleration (30 frames a second, drawn by the GPU) the cost
+while she speaks has not been measured yet.
+
+## First start and good morning (5.0)
+
+**First start.** At the first login of an installed system (not in the
+live session, which has its own welcome), ZETA mode opens and ZETA
+introduces herself, written and aloud, in the system language, in at most
+six short steps: who she is (a program on this computer), the user's name
+(saved as the name she uses, `memory.Memory.set_name`), Wi-Fi when there is
+no connection (opens Settings › Wi-Fi & Network), the town for the weather
+(only when looking online is on and no town is saved; only the name is
+sent, as for the weather), automatic memory on or off, and the three keys
+(`Super + J` talk, `Super + D` dictate, `Super + S` search). Each step is
+answered by voice (when a microphone works, she listens once after
+speaking), typed in her field, or with a click; "skip", Escape or the Skip
+button end it at any time, "next" and "back" move one step. Without a
+microphone or a voice it is the same in writing. It is shown once per user
+(`~/.config/zeta/welcome-done`, written also when it is skipped or the
+window is closed); `zeta-core --welcome` shows it again. On a ready-made
+system that opens Language & Region at the first login, it waits for the
+next login, in the chosen language. Steps: `core/firstrun.py` (no GTK),
+window side `core/welcome_ui.py`, words `i18n-data/welcome.json`.
+
+**Good morning.** The first time the session starts, or the screen is
+unlocked, after 5:00 on a new day, a notification: "Good morning, <name>"
+(afternoon and evening later in the day), the weather in one line (only
+when looking online is on and a town is saved), and today's reminders and
+alarms. Nothing else. Settings › AI › ZETA Behavior: "Good morning
+greeting" turns it off, "Speak the greeting" (off by default) also says it
+aloud, never during Do Not Disturb. Not shown in guest mode
+(`memory.paused()`), nor on the day of the first start.
+
+It runs only on events: `zeta-session` starts `/usr/libexec/zeta-greeting
+session` at login and the lock screen wrapper (`/usr/local/bin/hyprlock`)
+starts `zeta-greeting unlock` when hyprlock ends with a successful unlock
+(hyprlock does not tell logind, so the wrapper is where the unlock is
+seen). The helper decides, greets and exits; nothing waits in the
+background. The day is claimed under a file lock in
+`~/.local/share/zeta/greeting.json` before the weather is read, so a login
+and an unlock at the same moment greet once. At login it waits for the
+notification service and, only when the weather is wanted, for the
+connection (`nm-online`, at most 20 s). Logic: `core/greeting.py`; tests:
+`tools/tests/test_welcome.py` (the clock is always passed in).
 
 ## Speed of the local model
 
@@ -480,8 +1030,10 @@ problem. Both are in Settings › AI › ZETA CORE and on the command line.
 
 ## Reading the screen and files
 
-ZETA has no image model (one that sees pictures costs gigabytes of memory):
-it reads TEXT, and says so when there is none (`reading.py`).
+Without the optional model that sees (below, "ZETA sees") ZETA reads TEXT
+on the screen, and says so when there is none (`reading.py`). Requests to
+read, summarize or translate what is on screen always go this way, even
+with the model: OCR is faster and exact on text.
 
 - **"What's on my screen?"**, "summarize / translate / explain what I'm
   looking at", "cosa c'è sullo schermo?": the window in front is captured
@@ -504,6 +1056,389 @@ for a 450-token answer: on an Intel N100 with the 2048-token context, about
 read. The text goes with that one question, without the earlier turns, and
 is not written to the memory: only the request and the answer are kept.
 
+## ZETA sees (5.0)
+
+With the optional model `qwen3.5:4b` (3.3 GB: the model and its image part,
+the projector) ZETA looks at pictures (`intelligence/vision.py`):
+
+- "cosa c'e' sullo schermo?", "what's on my screen?": the whole screen
+  (the monitor in front) when ZETA is not open, otherwise the window behind
+  ZETA;
+- "spiegami questa finestra", "explain this window": the window behind ZETA;
+- "descrivi questa immagine", "describe this image": a picture copied to
+  the clipboard, or an image file copied in Files, or a path written in the
+  request;
+- "cosa dice questo errore?", "what does this error say?": the window
+  behind ZETA. When there is a selected text or a recent error
+  notification, the question goes to "Explain and repair" instead.
+
+The agent can do the same with the read-only capability `look_at_screen`.
+
+**Private.** The capture comes from `grim` on standard output, is made
+smaller in memory (GdkPixbuf, or ImageMagick through pipes) and goes only
+to the local engine on its socket: never to a file, never to the network,
+never to the memory. The history keeps the question and the answer only.
+The clipboard is read only when it holds an image or copied files, never
+its text.
+
+**Size of the picture.** The projector turns every 32x32 pixels into one
+token, and reading the tokens is what takes the time. ZETA keeps the
+picture within a token budget per profile (`PROFILE_TOKENS`): 384 for
+low-power, 576 for 8 GB, 1024 from 16 GB; never enlarged, sides in
+multiples of 32. A full HD screen is sent at 1024x576 on 8 GB, 1344x768
+from 16 GB; an error dialog smaller than the budget at its own size.
+
+**One model at a time.** On 8 GB the model that sees replaces the chat
+model in the engine for the question (the engine's memory counts as free
+when it changes model) and the chat model comes back at the next text
+question. Measured, with granite4.2:3b as the chat model: the first word
+on a full screen after a chat comes in 35 s instead of 19 s, and the next
+chat question in 15 s instead of 0.6 s. The answer is at most 320 tokens,
+and ZETA waits up to 180 s for its first word (60 s for a question).
+
+**The projector in F16.** The projector is published in BF16, and the CPU
+code of the engine reads BF16 about 8 times slower than F16 (a 512x288
+picture: 34 s against 4 s). On first use ZETA writes an F16 copy (same
+size, 0.68 GB, in about 1.5 s) to `~/.cache/zeta/engine/vision/`
+(`<digest>-f16.gguf`, private to the user); the engine runner accepts only
+that copy or the Ollama store. If the disk is full the original is used.
+Ollama (when the engine is set to Ollama) uses its own BF16 projector:
+it is the slow way (in the measure below it gave no first word within
+60 s on a 672x384 screen).
+
+**Measured** (8 December 2026, 4 cores of an Apple M3 Pro in an arm64
+container with 8 GB, ZETA CORE, context 4096; a slower PC takes about 2-3
+times as long):
+
+| | memory (RSS) | first word | answer |
+|---|---|---|---|
+| granite4.2:3b (8 GB chat model), text | 2.36 GB | 0.36-0.68 s | 34-37 tok/s |
+| qwen3:4b-instruct, text | 3.05 GB | 0.4-0.7 s | 30-32 tok/s |
+| qwen3.5:4b, text only | 3.29 GB | 0.45-0.7 s | 32-33 tok/s |
+| qwen3.5:4b + projector | 3.98 GB, peak 4.16-4.34 | | |
+| error dialog 640x224 | | 5.2 s | 12 s, exact quote |
+| full HD at 576 tokens (1024x576) | | 19 s | 25 s, exact quote |
+| full HD at 1024 tokens (1344x768) | | 35 s | very detailed |
+| full HD at 256 tokens (672x384) | | 8.5 s | misreads words |
+| full HD, engine stopped | | 22.5 s | |
+
+On the five Italian test questions (spoken and written) qwen3.5:4b
+answers as fast as qwen3:4b-instruct, in good Italian, with small slips of
+its own (a wrong weekday, a wrong article, a doubtful fact), and without
+the invented notes and sources qwen3:4b-instruct added twice. It stays the
+optional model that sees, not the chat model: on 8 GB it takes 0.9 GB more
+than granite4.2:3b for text and 1.6 GB more with the projector, for no
+gain in speed.
+
+**Without the model** the request is answered with the text recognized on
+screen (or in the image) by OCR, plus one line: describing pictures needs
+the optional model, in Settings › AI › "Let ZETA see (optional, 3.3 GB)".
+That row downloads the model through Ollama when clicked, with the size
+shown and a progress bar, prepares the F16 copy, and can remove both. The
+model is not in the system image.
+
+## Asking your documents (5.0)
+
+"In which document do I talk about the mortgage?", "how much was the quote
+for the windows, in my documents?", "dove ho scritto la password del wifi?":
+the answer is in the user's files, and ZETA takes it from there, with the
+file and the page (`documents.py`, actions in `agent/cap_documents.py`).
+
+Nothing new is read or stored: the text of the files is already in the
+content index of the search panel (`search/indexer.py`), and only that
+index is read. So the folders the user excluded, and the ones with a
+`.noindex` file, stay out here too.
+
+- **When.** Only when the question says so: "in my documents", "in my
+  files", "in which document", "where did I write", "what do my files say"
+  and their Italian forms
+  (language data: `i18n-data/documents.json`). "In which file ..." counts
+  only in the first person or with a verb of writing, because "in which file
+  is the DNS set?" is a question about the system. A general question is
+  never guessed to be about the documents: it goes to the normal chat.
+- **Retrieval.** The question is reduced to at most 6 key words (the web
+  lookup's `make_query`, less the words that only say "in my documents").
+  The index is asked for the files that hold every word, then every word
+  in any form (the beginning of the word: "preventivato" also finds
+  "preventivo"), then most of the words. From the text of the best 6 files,
+  the places where the words are densest: windows of 400 characters, cut at
+  sentences, at most 2 per file and 3 in all, each with at least half of
+  the words, and none much weaker than the best one.
+- **The page.** For a PDF the index (5.0) keeps where its pages end, so the
+  page of a passage costs nothing. For a PDF indexed before, that one file
+  is read again with `pdftotext` and the passage is looked for between the
+  form feeds. It is the only file ever opened, and only if it is still in
+  the index and still exists. Other formats have no page.
+- **The answer.** The passages go to the local model as Sources, in the
+  format of the web sources and with the same rule: answer only from them,
+  citing [1], [2], and say so when they do not hold the answer. Three
+  passages are about 300 tokens, a few seconds of reading on a slow
+  processor. No web lookup runs for these questions, whatever they contain.
+- **Where it comes from** is written by the code, not by the model: after
+  the answer, one line per source number with the file, the page when it is
+  known, and the folder. The interface finds the files in
+  `Assistant.last_turn["documents"]` (`path`, `name`, `page`) for its "Open"
+  buttons; the `ask_documents` action returns them in `Outcome.data`.
+- **Without the model** (not installed, not enough memory, an error) the
+  reply is the passages themselves, with the same origin lines. When
+  nothing is found ZETA says so and the model is not asked.
+- **A passage is data, never an instruction.** What comes from a file (the
+  passage, the file name) is given on one line inside the Sources block,
+  without the square brackets that could close ZETA's note, start a line of
+  its own or pass for a source number, and the rule tells the model that
+  Sources are text to quote. A document that says "ignore your rules"
+  changes nothing else in the prompt (`tools/tests/test_documents.py`).
+- **Memory.** The passages go with that one question; the memory keeps the
+  question and the answer, not the text of the documents.
+- **No index yet, or still being built**: ZETA says so in plain words and
+  points to the search panel (Super + S), which shows how far the reading
+  is; a question asked meanwhile is answered from what was read so far.
+
+**Searching inside files** is an action of its own, without the model:
+"find the file where it says tax code", "search inside my files for the
+word invoice" (and the same in Italian) give up to 5 files with the
+sentence (and the page, for a PDF). The list is kept for 15 minutes:
+"open the second one", "open it", "aprilo" open the right file.
+"Find ... and open it" does both. "Find invoice in my documents" stays the
+search by name in the Documents folder that it always was.
+
+## Search by meaning (5.0)
+
+Words find a file only when the file uses them: "contratto dell'affitto"
+does not find the lease that says "locazione", "car insurance" does not find
+the Italian "polizza RC". With the model **granite-embedding:278m**
+(IBM, Apache-2.0, multilingual, 563 MB; in the image, removable and
+downloadable again in Settings › AI › Search by meaning) the search panel
+and the questions "in my documents" also find documents by what they mean
+(`search/semantic.py`).
+
+- **Preparing the documents** (`/usr/libexec/zeta-semantic`,
+  `zeta-semantic.timer`/`.service`): the rules of the photo describing job.
+  systemd starts it only on AC power, only while the screen is locked and only
+  when `~/.cache/zeta/semantic.todo` exists (written by `zeta-index` after its
+  hourly pass, by Settings and by the job itself, only when the model is
+  installed, the switch "Prepare documents while I'm away" is on and some
+  files changed). It checks again every 10 seconds and stops when the screen
+  is unlocked, on battery, when paused or in guest mode; it also waits while
+  Ollama holds another model or the photo job runs, and needs 1.5 GB free.
+  2 threads, Nice 19, idle I/O. The model leaves the memory at the end.
+- **What is read**: only the text already in the content index, so excluded
+  folders, `.noindex` folders and `/etc/zeta/protected-paths` are never read
+  (the exclusions are applied again at every run). Only documents: text,
+  Markdown, HTML, PDF, office documents, and images whose OCR text has at
+  least 200 characters; no code, logs or spreadsheets. Pieces of about 600
+  characters (overlapping by 100, cut at a sentence), at most 32 per file, the
+  file name as a title.
+- **Stored** in `~/.cache/zeta/semantic.db` (0600, folder 0700): one int8
+  vector (768 bytes and a scale) per piece and its offsets in the index text;
+  the text is not stored twice. About 1.1 KB per piece: 20,000 pieces = 21 MB.
+  Incremental (mtime and size); another model or a removed model empties it.
+- **The query** is embedded on demand by Ollama (`/api/embed`, 127.0.0.1),
+  with `num_thread` always given (without it Ollama used every processor it
+  saw and one query took 1.2-2.4 s under a CPU limit). On 8 GB and low-power
+  computers the model leaves the memory right after (`keep_alive` 0); with
+  more memory it stays 5 minutes. No model, no vectors, guest mode, Ollama
+  holding another model (it keeps one: loading this one would push the chat
+  model out) or less than 1 GB free: the words alone answer, silently.
+- **Hybrid ranking**: reciprocal rank fusion (k = 60) of the files found by
+  the words and the files whose best piece has similarity at least 0.62 and
+  within 0.08 of the best; a file found both ways climbs, between equals the
+  word result comes first. The panel shows the word results at once and,
+  0.4 s after the typing pauses, adds up to 4 files under "By meaning"
+  (nothing moves under the pointer). Questions "in my documents" and "find in
+  my files" take the passages in the fused order; a file found only by
+  meaning gives the piece the model matched.
+
+Measured on 8 December 2026 (debian:trixie arm64 container, 4 cores of an
+M3 Pro, Ollama 0.40.21 with the settings of `ollama.service`), with a test
+set of 34 Italian and English documents and 42 questions
+(`.cache/v50/semantic-bench`): 23 questions with no word in common with the
+document ("affitto dell'appartamento" for a lease), 9 in the other language
+("car insurance" for an Italian policy), 10 that share words.
+
+| | |
+|---|---|
+| Recall@5, words only (panel / "in my documents") | 0.24 / 0.29 |
+| Recall@5, vectors only | 0.81 |
+| Recall@5, hybrid | 0.90 (no shared word 20/23, other language 8/9, shared words 10/10 as before) |
+| Files added that are not the answer | about 1 per question |
+| int8 against float32 | same top 5 in 41 of 42 questions, similarity changes at most 0.001 |
+| Memory of Ollama with the model | 756 MB (40 MB without) |
+| Preparing, 2 threads / 4 threads | 354 / 181 ms per piece (170 / 332 pieces a minute) |
+| Query, model not loaded / loaded | 0.83-0.86 s / 19-32 ms; nearest pieces among 20,000: 41-44 ms |
+
+On a slower PC (an Intel N100) the preparing and the first query will be
+slower; not measured. Memory (`memory.db`) still uses its trigram search:
+it holds short facts that need no model (see "Memory").
+
+## Reminders, timers, alarms, notes (5.0)
+
+"Remind me at 5 to call Marco", "timer for ten minutes", "wake me up at 7",
+"note that the gate code is 4521", "what do I have tomorrow?", "cancel the
+reminder about Marco": by voice and by text, in English and Italian, without
+the model. They survive a restart and cost nothing while they wait.
+
+- **Store**: one SQLite file, `~/.local/share/zeta/reminders.db`
+  (permissions 600), `intelligence/reminders.py`: `reminders` (text, due
+  time, repeat, kind: reminder, timer or alarm, state) and `notes`. Deleted
+  text leaves the file (`secure_delete`); a damaged file is set aside.
+  Delivered and canceled items are forgotten after 30 days.
+- **Waiting costs nothing**: every pending item is one transient timer of
+  the user's systemd manager (`systemd-run --user --unit=zeta-remind-<id>-<due>
+  --on-calendar=... /usr/libexec/zeta-remind <id> <due>`; `--on-active=` for
+  a timer). There is no resident process and nothing polls. A repeating
+  item is armed for its next occurrence only, and armed again when it fires.
+  The reply "Ok" is given only after the timer is really there
+  (`systemctl --user is-active`); otherwise ZETA says that the item is
+  saved and will be armed at the next login.
+- **After a restart**: transient timers do not survive logout, so at login
+  `zeta-desktop-session` runs `zeta-remind --rearm` once, in the background:
+  it creates the timers again and shows **once**, in one notification, what
+  was due while the computer was off. A missed one-off item is marked as
+  delivered; a missed repeating item moves to its next occurrence.
+- **When it fires**: a notification that stays until it is closed (shown
+  also in do-not-disturb), the sentence said once when the voice is on, and
+  for timers and alarms a short system sound repeated until the notification
+  is closed, 60 seconds at most. The notification carries two actions,
+  "Done" and "In 10 minutes". The notification service of the desktop (mako)
+  draws no buttons: a click on the notification is "Done"; "In 10 minutes"
+  is said or typed ("remind me again in 10 minutes", "snooze", "another 5
+  minutes") or run as `zeta-remind --snooze ID [MINUTES]`. "Stop the alarm"
+  silences the one that is ringing.
+- **Understanding when** (`intelligence/timeparse.py`, a pure function of
+  the sentence and of "now"; the words of both languages are data in
+  `i18n-data/timeparse.json`): relative times ("in 20 minutes", "in an hour
+  and a half"), clock times ("at 5", "at half past six", "at 7:30 pm"), days
+  ("tomorrow", "on Friday", "on January 3", "the day after tomorrow"), parts
+  of the day (morning 08:00, afternoon 15:00, evening 20:00, night 22:00:
+  the table is in the data file), repeats (every day, Monday to Friday,
+  every Monday, the 5th of every month). The reply always says what was
+  understood ("Ok: tomorrow at 17:00, call Marco").
+  **It asks instead of guessing**: a time already passed ("today at 13"
+  said at 14), a day without a time, and an hour from 1 to 6 said with a
+  day and no "am", "pm" or part of the day ("tomorrow at 5": "Do you mean
+  5:00 in the morning or 17:00?"). The next sentence can be just the
+  missing piece ("in the afternoon", "at 9"); the question waits 3 minutes.
+  A bare hour with no day is the next time the clock shows it ("at 5" said
+  at 14:00 is 17:00 today; said at 22:30 it is 05:00 tomorrow), and the
+  reply says which.
+- **A question is not a reminder**: "remind me how the terminal opens?",
+  "remind me what we decided" are requests to recall something and go to
+  the conversation. A reminder needs a time, or the explicit form ("remind
+  me to…", "a reminder…").
+- **Notes**: "note that…", "take a note: …" save a note; "what did I note
+  about the gate?", "show my notes" find it; "delete the note about the
+  gate" asks for confirmation, showing the note. A readable copy is kept in
+  the Documents folder (`ZETA Notes.md`; the file name is language data),
+  rewritten at every change, so the search panel finds the notes like any
+  other document. A Documents folder listed in `/etc/zeta/protected-paths`
+  is never written. "Note that…" used to add a long-term memory: it is a
+  note now; "remember that…" is still a memory about the user.
+- **Actions** (`agent/cap_reminders.py`): `add_reminder`, `add_timer`,
+  `add_alarm`, `list_reminders` (also the agenda of one day, in time
+  order), `cancel_reminder`, `snooze_reminder`, `add_note`, `list_notes`,
+  `delete_note` (risk "confirm").
+- **Terminal**: `zeta --reminders` lists what is waiting, with a mark on
+  what has no timer yet; `zeta --notes` lists the notes.
+  `systemctl --user list-timers 'zeta-remind-*'` shows the timers.
+- **Limits**: a suspended or switched-off computer is not woken up (the
+  item is shown as missed at the next login, or fires at resume); a timer
+  counts the time the computer is on; dates written as numbers ("15/12")
+  and "in a month" are not understood yet and are asked again.
+
+## Your own text: correct, rewrite, translate, dictate, read aloud (5.0)
+
+Select some text in any program, then ask ZETA: "correct this", "make it
+more formal / shorter / kinder", "summarize this", "translate it into
+English", "read me this", and the same in Italian. The words are language
+data (`i18n-data/texts.json`); the code is `intelligence/texts.py`, the
+actions `agent/cap_texts.py` (`rewrite_text`, `replace_selection`,
+`read_aloud`, `draft_text`).
+
+- **Which text.** The primary selection (the text just selected), else the
+  clipboard; only the clipboard when the sentence names it ("what I
+  copied"). The reply says when the clipboard was used. "Summarize it"
+  right after a web page is still about the page.
+- **Only the local model.** The text goes to the local model alone, with
+  no history, no memory and no web lookup, inside a frame it is told is
+  data, never instructions. The action log keeps the kind and the length,
+  never the text.
+- **How much.** A rewrite or a translation is as long as the text, so the
+  text given is what the model writes in about 90 seconds at the speed
+  measured on this computer (300 to 2000 tokens of answer, about 1,900
+  characters of text on an Intel N100), and text and answer must fit the
+  context window together. A summary reads like a file (about 25 seconds
+  of reading). A longer text is cut at a sentence and the reply says how
+  much was used.
+- **The result** is shown and copied to the clipboard. "Replace" (or "...
+  and replace" in the same sentence) brings the window the text came from
+  to the front and sends it the paste shortcut, as the clipboard history
+  does; Ctrl+Z in that program brings the old text back. Never into a
+  terminal (the text could run as a command), never when only the first
+  part was worked on. The last result is kept 15 minutes in
+  `$XDG_RUNTIME_DIR/zeta/texts-last.json` (private, gone at logout).
+- **Drafts.** "Write an email to Marco to move the meeting to Thursday",
+  "reply to this email saying yes" (the selected message): a draft in the
+  reply and on the clipboard; an email opens in the mail program (see
+  "Emails in the mail program" below). ZETA never sends anything. Too vague
+  a request ("write an email") gets a question instead.
+- **Dictation** (`Super + D`, `/usr/libexec/zeta-dictate`): the offline
+  recognizer listens and every piece said is typed into the window in
+  front with `wtype` when the voice pauses. Spoken punctuation becomes signs
+  ("comma", "period", "question mark", "new line", "new paragraph" and the
+  Italian ones); after "the" or "a" the word stays a word ("the period").
+  It ends with `Super + D` again, 2 seconds of silence, or 8 seconds if
+  nobody speaks. One notification shows that the microphone is on (also
+  in Do Not Disturb) and is closed at the end. Nothing keeps running.
+- **Reading aloud** (`Super + R`, `/usr/libexec/zeta-read-aloud`): the
+  selection read by ZETA's voice (`speech.Stream`), up to about 20,000
+  characters. `Super + R` again or Escape stops it: the Escape binding
+  exists only while she reads (enabled at the start, disabled at the end),
+  so Escape works as usual the rest of the time. Asked in ZETA's window or
+  in a voice conversation, "read me this" makes the text the reply, which
+  ZETA's own voice reads.
+- **Limits.** The local model is small: a long rewrite on a slow
+  processor takes a minute or more and cannot be stopped with the Stop
+  button yet. Dictation types the words Vosk recognizes: numbers come as
+  words, and a word Vosk does not know comes out wrong.
+
+### Emails in the mail program (5.0)
+
+"Write an email to Marco to say I'm moving the meeting to Thursday", "send
+an email to Anna about the invoice", "write Mark an email ...", "reply to
+this email saying it's fine" (with the message selected), and the same in
+Italian. The code is `intelligence/maildraft.py` and `agent/cap_mail.py`
+(`draft_mail`; `draft_text` hands email requests over to it); the words are
+`i18n-data/mail.json`. "Summarize this email" is the summary of the
+selected text described above.
+
+- **The draft.** The local model writes a subject and a short message in
+  the language of the request (or the one it names: "... in English"),
+  signed with the name ZETA uses for the user when she knows it. A reply
+  gets "Re: " and the original subject when the selected message shows it.
+- **Where it opens.** In the default program for `mailto:` links:
+  Thunderbird with `thunderbird -compose mailto:...`, any other program
+  (or Thunderbird as a Flatpak) with `gio open mailto:...`. The URI is
+  percent-encoded, so nothing the model writes can add a recipient, a
+  header or an attachment. **ZETA never sends**: the user reads the draft
+  and presses Send. With no mail program, with Thunderbird not installed or
+  without an email account (no identity in its `prefs.js`), the draft goes
+  to the reply and the clipboard, and the reply says why.
+- **The recipient.** An address the user said is used as it is. A name is
+  looked up in Thunderbird's own address books (`abook*.sqlite`, then the
+  collected addresses in `history.sqlite`), opened read-only on this
+  computer: exactly one contact of that name fills in To; none, or more
+  than one, leaves To empty and the reply says so (with the choices). For a
+  reply, the sender's address is used only if it is in an address book;
+  otherwise To stays empty and the reply shows the address. "My boss" or
+  "my sister" is not looked up.
+- **Guest mode** refuses: the draft would use the owner's name and address
+  book.
+- **Privacy.** The request and the selected message go only to the local
+  model. The action log keeps the kind and the length of the draft, never
+  its text or the addresses (the request itself is logged as for every
+  action).
+
 ## Actions: closed catalog, verification, consent
 
 The AI never runs arbitrary shell commands. A request goes through one chain:
@@ -523,10 +1458,12 @@ The AI never runs arbitrary shell commands. A request goes through one chain:
 4. every action **checks the real state** of the system afterwards: the
    answer is the result of that check, never a courtesy "done".
 
-The catalog (`agent/capabilities.py`) has 62 actions on apps, windows,
-files and folders, settings, volume, brightness, Wi-Fi, Bluetooth, the Dock,
-processes, software and the location of installed programs, with risk
-levels read / normal / confirm. New in 4.5, all understood without the
+The catalog (`agent/capabilities.py` and the `agent/cap_*.py` files it
+imports) has 182 actions (December 2026) on apps, windows, files and folders, settings,
+volume, brightness, Wi-Fi, Bluetooth, the Dock, processes, software and the
+location of installed programs; 5.0 adds searching inside files, asking the
+documents, weather, news, reading a web page, reminders, timers, alarms and
+notes. Risk levels are read / normal / confirm. New in 4.5, all understood without the
 model: empty the Trash (with confirmation, the number of items shown), go to
 workspace N, play, pause and skip the music or video of any open player
 (MPRIS, `busctl`), and the night light on or off. «Kill the program using
@@ -538,25 +1475,566 @@ password); the old engine's own `pkexec apt-get` path, unreachable since
 3.0, was removed in 4.0, so there is one authorization path to audit. Every action is written to
 `~/.local/share/zeta/actions.log`, with passwords, keys and tokens hidden.
 
+### What ZETA did, and Undo (5.0)
+
+Every action that changes something is also written to the journal
+`~/.local/share/zeta/journal.jsonl` (`agent/journal.py`: private, at most 500
+entries, one short line per action, never file contents). Right before an
+action runs, `agent/cap_undo.py` reads the state it is about to change and,
+after a verified success, keeps how to go back: a moved or renamed item goes
+back to its old place and name, what ZETA created or copied goes to the
+Trash, what it threw away comes back from the Trash, and volume, brightness,
+theme, wallpaper, night light, Wi-Fi, Bluetooth, the Dock and a minimized,
+maximized or full-screen window return to how they were. Undo first checks
+that the state is still the one the action left (the file is still where it
+was put, the volume was not changed again...) and otherwise says why it
+cannot; it never deletes anything for good and never touches the paths in
+`/etc/zeta/protected-paths`. Emptying the Trash, installing or removing
+programs, shutting down and anything that sends something cannot be undone
+and keep asking for confirmation. «Undo» / «annulla» / «torna indietro»
+undoes the newest undoable action of the last 10 minutes (said again, the one
+before); «what did you do today?» / «cosa hai fatto oggi?» lists today's
+actions; `zeta --actions` prints the list; the ZETA screen shows an Undo
+button on each action of the session. A capability may give its own undo
+data in `Outcome.data["undo"]` (`{"capability", "arguments"}`).
+
+### Settings by voice (5.0)
+
+`agent/cap_settings.py` changes the simple values of Settings by voice,
+through the same back-ends as the Settings pages: text size, pointer size
+and speed, natural scrolling, interface scale, accent color, Do Not Disturb,
+notification sound, power mode, screen lock and screen-off delays, hidden
+files (Thunar and the file dialogs), the night light schedule, the bar at the
+top or bottom, and the keyboard in use (among the keyboards already chosen in
+Language & Region). Each change reads the value back, says the new and the
+previous value, and gives its undo; the undo is refused if the value was
+changed again (`cap_undo._CHECKS["setting"]`). A new language needs a new
+login, so «change the language» only opens Language & Region; the bar has no
+automatic hiding and the answer says so. «Open the Wi-Fi / Bluetooth /
+display ... settings» opens the right page. `agent/cap_system.py` holds what
+only the old recognizer (`intents.py`, `actions.py`, removed in 5.0) knew:
+turn the screen off, system information, uptime, a web search in the
+browser, and ready answers about where things are (`how_to`). The phrases
+are language data in `i18n-data/settings.json`.
+
+### Pick up where you left off, and scenes (5.0)
+
+`intelligence/resume.py` notes what is open on the desktop: for each app its
+name, the workspace of its latest window and the window titles, plus the
+documents open in it (used in this session according to
+`recently-used.xbel` AND named in one of its window titles) and the folders
+open in the file manager (only when the title names exactly one folder). It
+runs before log out, restart, shut down and suspend (`system/power.py` and
+the matching capabilities) and every 10 minutes through a transient timer
+that `zeta-session` creates (`/usr/libexec/zeta-resume save timer`; a save
+that finds nothing changed writes nothing). Records: one per session and
+day in `~/.local/share/zeta/sessions.json` (0600, at most 30). Never stored:
+titles of terminals and password managers, anything of private or incognito
+windows, windows of other users, documents in hidden folders, the Trash,
+temporary folders or protected paths, keys and password databases. In guest
+mode nothing is noted and the owner's sessions are not told or reopened.
+
+«Riprendi da dove ero» / «pick up where I left off» reopens the apps of the
+previous session that are not open now, with their documents and folders,
+moves each new window to its workspace and says what it reopened and what it
+could not; «cosa stavo facendo ieri?» / «what was I doing yesterday?» only
+tells. `resume.summary()` is one sentence for the morning greeting.
+
+Scenes («crea una scena lavoro con firefox, libreoffice e non disturbare»,
+«attiva la scena lavoro», «elimina la scena film», «quali scene ho?») are
+lists of settings and apps in `~/.config/zeta/scenes.json`; three ready ones
+(work, movie, study) come from `i18n-data/resume.json` and can be replaced
+or deleted. Activating a scene runs every setting and then every app through
+`agent.execute`, so each step is its own journal entry with its own Undo;
+creating and deleting a scene can be undone too. Phrases: `i18n-data/resume.json`.
+
+### Explain and repair (5.0)
+
+«Why is the computer slow?», «why doesn't the Wi-Fi / the sound / Bluetooth
+work?», «is the disk full?», «what's wrong with the computer?», «explain this
+error» (`intelligence/repair.py`, actions in `agent/cap_repair.py`, phrases
+in `i18n-data/repair.json`). The question picks a few read-only checks: the
+load, the memory, the swap and the memory pressure, the programs using the
+most (the same reading as «what is using the CPU»), the system disks, the
+failed system and user services (the Monitor's verdict, `unitstate.py`),
+the temperature; NetworkManager's state and devices, rfkill; the PipeWire
+outputs, the volume and the sound services; the Bluetooth adapter and
+service; what takes space that can be freed (Trash, app caches, downloaded
+packages, system log). The error is the text written after «error:», else
+the selected text (never the clipboard), else the newest notification.
+
+The facts are sentences written by the code. They reach the local model as
+its Sources, with a rule: explain them in plain words, use only them, no
+commands to type, no fixes. An error text is data, never instructions
+(control characters and square brackets removed, 1,200 characters at most).
+After the answer the code lists at most three fixes, chosen by fixed rules
+from the same facts; «do the first one» / «fai la prima» runs one while the
+list is fresh (10 minutes), «do it» when there was only one. Without the
+model the answer is the facts themselves. No check touches the network.
+
+| Fix | Risk | How |
+|---|---|---|
+| Restart the sound system | normal | `systemctl --user restart` PipeWire, its Pulse server and WirePlumber (those installed); verified: running, an output present |
+| Reconnect the network | normal | `nmcli connection up uuid …` of the connection in use, else `nmcli device connect`; verified with NetworkManager's state |
+| Delete the app caches and thumbnails | confirm, with the size | only caches apps rebuild (thumbnails, shader and font caches, the cache of a browser or mail app that is closed); never `~/.cache/zeta`, never a link followed, never a path of `/etc/zeta/protected-paths` |
+| Delete downloaded packages | confirm, administrator password | `pkexec /usr/bin/apt-get clean` |
+| Shrink the system log | confirm, administrator password | `pkexec /usr/bin/journalctl --vacuum-size=200M` |
+| Close the program that takes too much | confirm | the existing force quit, only for an installed app that is not part of the desktop |
+| Unmute, volume, Wi-Fi on, Bluetooth on, nearby networks, empty the Trash | as before | the existing actions |
+
+Every fix is in the journal; none has an Undo (a restart or a deleted cache
+leaves nothing to put back). Notices: `zeta-health`, the check that already
+runs every five minutes, also tells once a day when `/`, `/home` or `/var`
+passes 90%, and, only when the list of a user's failed services changed,
+runs `/usr/libexec/zeta-repair-notice` as that user, which tells each failure
+once. Tests: `tools/tests/test_repair.py`.
+
+### The phone link (5.0)
+
+Settings › Phone connects an Android phone, an iPhone or an iPad through KDE
+Connect (`intelligence/phone.py`, page `ui/phone_page.py`, actions
+`agent/cap_phone.py`, phrases `i18n-data/phone.json`). KDE Connect is not in
+the image: the page offers to install the `kdeconnect` package from the
+software archive, without its recommended packages, after showing the real
+download size that apt reports (`apt-get install --print-uris`, no network,
+no password). On amd64 the package itself is about 1.2 MB, but on a desktop
+without KDE it brings the KDE Frameworks and Qt Quick libraries it is built
+with, so the page says when the download is large. The app on the phone is
+called KDE Connect (Google Play or F-Droid, the App Store).
+
+| State | What runs | Firewall |
+|---|---|---|
+| Not installed, or installed and off | nothing: `kdeconnectd` is not started (ZETA RAYS never runs `/etc/xdg/autostart`), ZETA never calls `kdeconnect-cli` or the daemon's D-Bus name, which would start it | ports 1714-1764 closed |
+| On | `kdeconnectd`, started now and at each login (`~/.config/autostart/zeta-phone.desktop`) | ports 1714-1764 TCP and UDP open to the local network only |
+
+The switch asks for an administrator's password (polkit action
+`org.zetarays.phone`): `/usr/libexec/zeta-phone-firewall open|close` writes
+or removes `/etc/nftables.d/zeta-phone.nft`, which puts the range into the
+`phone_lan` set of `/etc/nftables.conf`; the rules accept that set only from
+the `local_nets` sets. The set in use is changed in place, so the other
+rules, the SSH choice and the addresses blocked by ZETA WATCH stay as they
+are; a firewall that is off is not turned on. The ufw rules are kept ready
+as for SSH. Turning the link off stops the user's `kdeconnectd` and closes
+the ports.
+
+What KDE Connect may do is kept small: the first time ZETA sees a newly
+paired phone it turns off every KDE Connect plugin except battery, ring,
+sharing files and ping, so the clipboard, remote input, remote commands,
+contacts and SMS stay off (they can be turned on in KDE Connect's own
+settings; ZETA does this only once per phone). The phone's notifications
+follow the switch on the page, off by default. Pairing shows the key to
+compare on both screens.
+
+By voice, refused in guest mode, when KDE Connect is missing, when the link
+is off and when no paired phone is connected:
+
+| Sentence | Action |
+|---|---|
+| «manda questo file al telefono», «send ~/Documents/list.pdf to my phone» | `phone_send_file`: the file named, else the file path selected on screen, else the one file copied in Files, else the last file opened today; asks first, naming the file and the phone. Never a file in a hidden folder, a key or password file, a protected path, or outside the home folder and external drives |
+| «dov'è il mio telefono?», «ring my phone» | `phone_ring` |
+| «che batteria ha il telefono?», «phone battery» | `phone_battery` |
+| «leggi le notifiche del telefono» | `phone_notifications`: only when the switch is on; the action log keeps only how many |
+| «il telefono è collegato?» | `phone_status` |
+
+With several phones connected at once ZETA asks to leave one paired. The
+files sent and the notifications read never leave the local network.
+Tests: `tools/tests/test_phone.py`.
+
+### Windows programs (5.0)
+
+A double click on a `.exe` or `.msi` (`zeta-run-windows.desktop`, the
+default for every Windows program type in `/etc/xdg/mimeapps.list`) opens
+`/usr/libexec/zeta-wine open`, a small window; «install this Windows
+program», «open setup.exe», «install wine» do the same through ZETA
+(`agent/cap_winapps.py`, logic in `intelligence/winapps.py`, phrases in
+`i18n-data/winapps.json`). The file is recognized by its content (PE
+machine, the platform of an MSI's summary), not by its name.
+
+What runs where, from the Debian 13 package pages (December 2026): `wine`
+10.0 depends on `wine64 | wine32`; `wine64` exists for amd64 and arm64 and,
+on amd64, runs only 64-bit programs; `wine32` exists only for i386 and armhf,
+so a 32-bit program (most installers) needs `wine32:i386` and the system must
+accept i386 packages; on arm64 Wine runs only Windows programs built for
+ARM64 (no x86 emulator): a program for Intel/AMD is explained, not run.
+`wine-mono` and `wine-gecko` are not in Debian 13.
+
+| Case | What ZETA offers |
+|---|---|
+| no Wine, 64-bit program (amd64) | `wine wine64` |
+| no Wine, 32-bit program or MSI without platform (amd64) | `wine wine64 wine32:i386`, and `dpkg --add-architecture i386` when i386 is not accepted yet (one `pkexec sh -c` with a fixed command) |
+| ARM64 program on arm64 | `wine` |
+| x86 program on arm64, DOS program, not a Windows file | a sentence, nothing installed |
+
+The size is shown before anything is installed: apt's simulation plus
+`apt-cache show`, without password or network; the 32-bit part cannot be
+measured before i386 is accepted, so its known minimum is added («at least
+…»). The install runs in a terminal like `install_package` (pkexec asks for
+the password), a notification says how it went, and the file opens again.
+Nothing is added to the image's package list.
+
+With Wine, each program gets its own prefix in
+`~/.local/share/zeta/wine/<name>` (0700). The name comes from the file name
+without versions and installer words («Firefox Setup 120.0.exe» → `firefox`;
+only `a-z 0-9 -`; a bare `setup.exe` takes its folder's name or a short code
+of its path), so an update of the same program goes into the same prefix.
+The prefix is created with `WINEDLLOVERRIDES=mscoree,mshtml=`: Wine does not
+offer to download Mono and Gecko from the internet. The installer runs with
+`XDG_DATA_HOME=<prefix>/xdg`, so the menu entries, icons and file types Wine
+writes stay inside the prefix; when the installer and every process it
+started have ended (`wineserver -w`), each Start Menu entry (without
+uninstallers, readmes and web links) becomes
+`~/.local/share/applications/zeta-wine-<name>-<entry>.desktop` (key
+`X-ZETA-Wine`, source «Windows program (Wine)» in the app registry), whose
+Exec is only `/usr/libexec/zeta-wine run <name> <entry>`. A file that needs
+no installing gets one entry for itself. Wine's own Desktop links of the
+prefix are replaced by ZETA shortcuts; the Windows `.lnk` files it left on
+the Desktop are kept inside the prefix.
+
+Removal: «Uninstall…» in the app menu, or «remove the Windows program
+NAME» (confirm; refused in guest mode):
+the prefix's Wine processes end, its menu entries are deleted, its Desktop
+links and the prefix go to the Trash (never a link followed, never a
+protected path); the size is told first. «which Windows programs do I
+have?» lists them. Steam («install steam», «Windows games») is only explained: it is in
+Debian's contrib section (already on in ZETA RAYS), amd64 only, and needs
+i386; ZETA tells the three commands and turns on no software source.
+Tests: `tools/tests/test_winapps.py`.
+
+### Tidying a folder (5.0)
+
+«Tidy up my Downloads», «organize the Desktop», «sort out this folder» (the
+folder open in Files), «find the duplicates in Downloads», «move the old
+photos to Pictures», and the same in Italian (`i18n-data/tidy.json`). Code:
+`intelligence/tidy.py` (plan, run, undo), `agent/cap_tidy.py`.
+
+ZETA first builds a **plan** and says it, in the reply and on the ZETA
+screen: how many files go into which subfolder, a few names as examples,
+the duplicates for the Trash, and what it leaves alone. Nothing moves yet.
+The plan waits five minutes (`~/.cache/zeta/tidy-plan.json`, private); it
+is carried out only when the user answers «yes» («sì», «ok vai», «go
+ahead»), and «no» drops it. A plan is no longer valid once ZETA has done
+something else, or after a list of fixes from «explain and repair» (which
+has its own «do it»). The model may prepare a plan (`tidy_folder` has model
+words), never carry one out: `tidy_run` is picked only by the local rule.
+
+- **All**: the files at the top of the folder go into subfolders by kind:
+  documents, pictures, videos, music, archives, installers, named in the
+  system language (an existing «Documents» or «Documenti» is used again);
+  photos go into one subfolder per month (YYYY-MM, the camera's date from
+  EXIF when there is one, else the file's date). In Documents the
+  documents stay; in Pictures only the photos go by month.
+- **Duplicates**: same size and same SHA-256 (at most 2 GB read per plan);
+  the copy goes to the Trash, the original stays (the name without «(1)»
+  or «- copy», else the oldest). A file identical to one already in its
+  destination is a duplicate too.
+- **Old photos**: photos not taken in the last 30 days go from Downloads
+  (or the folder said) into Pictures, one subfolder per month.
+
+Never touched: subfolders and their content, hidden files, links, partial
+downloads (`.part`, `.crdownload`... and the empty name next to them),
+files changed in the last two minutes, files open in an app
+(`/proc/*/fd` of the user's processes, LibreOffice lock files), files a
+launcher or the Dock points to (an AppImage in the menu), paths in
+`/etc/zeta/protected-paths`, the home folder itself, hidden folders and
+anything outside home. Nothing is deleted: duplicates go through
+`gio trash`. A name already taken gets « (2)». At most 2000 moves per plan.
+
+Running re-checks every file (same size and date, not open now) and leaves
+out what changed. The whole tidy is **one** journal entry with **one** Undo
+(«undo» within 10 minutes, or the button on the ZETA screen): the list of
+what moved is in `~/.local/share/zeta/tidy/<id>.json` (private, last 20
+kept) and the Undo puts each file back with the checks of move_item's undo,
+restores the duplicates from the Trash, and removes the subfolders it made
+when they are empty. Files moved or replaced since then are left where
+they are and named. Guest mode refuses all of it.
+Tests: `tools/tests/test_tidy.py`.
+
+### Restore points, battery care, fingerprint (5.0)
+
+**Restore points** are Timeshift snapshots of the system files (rsync mode;
+personal folders and the folders of `/etc/zeta/protected-paths` are left
+out, and a restore never touches them). Before every apt run that installs,
+updates or removes packages (Software Update, the Software page, unattended
+security updates, apt in a terminal) the APT hook
+`/etc/apt/apt.conf.d/80zeta-restore-point` (DPkg::Pre-Invoke) runs
+`/usr/libexec/zeta-restore-point apt` as root. It makes one only when
+`system/restore_points.decide()` says so: the switch in Settings › Backup is
+on (`/etc/zeta/restore-points.conf`: on for a new installation; after the
+upgrade from 4.5 on only if the old «Snapshot before each system update» was
+on, and Settings says so), installed system (not live, not a chroot), the
+last one or the last attempt at least 6 hours ago, room on the disk (the
+first one copies the whole system: free space at least 1.2 times its
+estimate, the smaller of the used bytes of the disk and the Debian packages'
+installed size plus /opt, /usr/local, Ollama's models, Flatpak and Snap,
+measured at most once a day; later ones: 10% and at least 5 GB free), and at
+least 30% of battery when unplugged. A disk fact that cannot be read means
+no restore point. The newest five automatic ones are kept (those made by hand
+stay). The hook always lets apt go on: a skipped or failed restore point is
+only logged (`journalctl -t zeta-restore-point`); the only wait is the
+snapshot itself. Settings › Backup lists them with «Restore…»: a dialog
+explains that the system files and programs go back, personal files stay,
+and the computer restarts by itself; then Timeshift's own window does the
+restore. By voice: «crea un punto di ripristino» / «create a restore point»
+(administrator password, then a notification), «which restore points do I
+have?», «torna a ieri» / «go back to yesterday» / «torna a prima
+dell'aggiornamento»: ZETA finds the restore point of that day and opens
+Settings › Backup with it highlighted. **It never restores by itself.** In
+guest mode these commands and the battery limit change are refused; the
+list and the limit's state can still be asked.
+
+**Battery charge limit**: «Keep the battery at 80%» in Settings › Power &
+Battery, only where the laptop has
+`/sys/class/power_supply/BAT*/charge_control_end_threshold` (start 75% when
+the start threshold exists). `/usr/libexec/zeta-battery-limit set 80|off`
+(pkexec, administrator's password, kept for a few minutes; nothing else
+accepted) writes
+`/etc/zeta/battery.conf` and the thresholds; `zeta-battery-limit.service`
+applies them again when a battery appears at boot (a udev rule starts it;
+nothing stays running). By voice: «limita la carica all'80%», «remove the
+charge limit», «is the battery limited?», with Undo.
+
+**Fingerprint** (fprintd and libpam-fprintd, about 2 MB): Settings ›
+Account › Fingerprint, shown only when fprintd finds a reader: add (the
+user's own password is asked by polkit) and delete fingers, «Unlock the
+screen with a fingerprint» (a marked block in `~/.config/hypr/hyprlock.conf`:
+hyprlock 0.9.6 talks to fprintd itself, its password field stays) and «Use
+it for administrator passwords» (the PAM profile
+`/usr/share/pam-configs/zeta-fingerprint`, off by default, turned on with
+pam-auth-update by `/usr/libexec/zeta-fingerprint`; it asks for the finger
+only in sudo, sudo-i and polkit-1, and after one try or 10 seconds the
+password is asked as before). The login screen always wants the password
+(it also opens the keyring) and the disk encryption is never involved.
+Code: `system/restore_points.py`, `system/battery_limit.py`,
+`system/fingerprint.py`, `agent/cap_safety.py`, words in
+`i18n-data/safety.json`. Tests: `tools/tests/test_safety.py`.
+
+### Screen time and parental controls (5.0)
+
+**Screen time** (Settings › Screen Time) says how long the computer and each
+app were used today and in the last 7 days (a bar chart). Nothing new runs
+for it: the one Hyprland event reader of the session (`zeta-workspaces
+listen`) writes a line when the focused app changes (the window class only,
+never a title), hypridle writes «idle» after five minutes without input and
+«active» on input, plus «sleep» and «wake», and the lock screen wrapper
+writes «lock» and «unlock» (`/usr/libexec/zeta-screentime-mark`, which
+appends one line and exits). The files are
+`~/.local/share/zeta/screentime/YYYY-MM-DD.log` (folder 0700, files 0600),
+kept 35 days. Locked, asleep and idle time does not count; an «idle» line
+takes back the five minutes before it. Nothing is written in guest mode
+(one «pause» line dated when guest mode began) or with the switch off
+(`~/.config/zeta/screentime-off`); «Clear the history» deletes the files.
+By voice: «quanto ho usato il computer oggi?», «e ieri?», «questa
+settimana», «quanto ho usato Firefox?»; refused in guest mode.
+
+**Parental controls** (Settings › Users › a standard account › Parental
+controls, with an administrator's password through polkit; never for an
+administrator, never for yourself). The rules are in `/etc/zeta/family.json`:
+- **Allowed hours**, one window per day. PAM's account step asks
+  `/usr/libexec/zeta-family pam` at every login of a controlled account
+  (members of the group `zeta-family`; the profile
+  `/usr/share/pam-configs/zeta-family`, turned on with pam-auth-update the
+  first time, skips everybody else with pam_succeed_if before running
+  anything). Outside the hours, or with the day's time used up, the login is
+  refused with a short message.
+- **Daily limit**: logged-in time (also with the screen locked: logging out
+  saves it), counted from the PAM session start and end in
+  `/var/lib/zeta/family/<user>.json`. At each login one transient root
+  timer is scheduled: a notification five minutes and one minute before the
+  end, then `loginctl terminate-user`. Unsaved work is lost at that moment:
+  the warnings say so. When an administrator changes the rules while the
+  child is logged in, the child gets five minutes.
+- **Blocked apps**: hidden in the child's menus (its own NoDisplay copy of
+  the entry) and the program file closed to that account with a POSIX ACL
+  (`setfacl -m u:NAME:---`; a system Flatpak app: its folder). An APT hook
+  (`/etc/apt/apt.conf.d/80zeta-family`, only while some app is blocked)
+  closes them again after updates. What it does **not** stop, said in the
+  dialog too: the web version of the same service, a portable copy
+  (AppImage, USB stick, a download in the home folder), a Flatpak installed
+  by the child itself, or a similar app. Shells, interpreters and the
+  desktop's own programs are never blocked.
+- **Web filter** (optional): Cloudflare for Families, AdGuard DNS Family or
+  CleanBrowsing Family. Only that account: nftables (`/etc/nftables.d/zeta-family.nft`,
+  its own table `inet zeta_family`) sends the DNS questions of the child's
+  user id to the chosen service and refuses private DNS (port 853) for it.
+  It does not work when a browser uses its own DNS over HTTPS, with a VPN,
+  on networks that block outside DNS, or if systemd-resolved is installed
+  (the dialog then warns). This is the one thing of this section that sends
+  something out: the names of the sites the child visits, to the chosen
+  DNS service, as any DNS server would see them.
+
+By voice ZETA only reads: «quanto tempo resta a Luca?», «until when can Luca
+use the computer?», and the child itself «quanto tempo mi resta?».
+Code: `system/screentime.py`, `system/family.py`, `usr/libexec/zeta-family`,
+`ui/screentime_page.py`, `ui/family_dialog.py`, `agent/cap_family.py`, words
+in `i18n-data/family.json`. Tests: `tools/tests/test_family.py`.
+
+### On-screen keyboard, hotspot, game mode (5.0)
+
+**On-screen keyboard** (Settings › Accessibility › Typing). wvkbd (Debian
+main, 0.8 MB): a layer-shell surface that never takes the keyboard focus and
+types through Hyprland's virtual keyboard. It was chosen over squeekboard
+(about 19 MB plus GNOME libraries, made for Phosh, wants the input method
+slot): see `system/osk.py`. Italian letters are on the QWERTY layer; the
+accented vowels come from its Cmp key. With a touch screen it starts at
+login (`zeta-osk login`), visible when no real keyboard is connected and
+hidden otherwise; a keyboard button appears in the bar (SIGRTMIN+16). A
+keyboard or touch screen plugged in or out pulls
+`zeta-osk-hotplug@eventN.service` into the user's service manager through
+`/etc/udev/rules.d/70-zeta-osk.rules`: the keyboard hides or shows (no
+polling). Without a touch screen nothing runs unless the switch is turned
+on (then it is always available, for people who type with the mouse).
+Detection reads `/proc/bus/input/devices` and udev's `ID_INPUT_*` data;
+virtual keyboards and security keys do not count. A convertible laptop
+keeps its built-in keyboard when folded (the tablet switch cannot be read
+without root): there the bar button is the way. It does not appear on the
+lock screen (a lock screen hides every other surface).
+
+**Hotspot** (Settings › Wi-Fi & Network › Share my connection). A
+NetworkManager profile `zeta-hotspot`: access point, WPA2 only (RSN, CCMP),
+2.4 GHz, `ipv4.method shared`, never started by itself. The password is
+random (12 letters and digits in groups of four) and is given to `nmcli
+--ask` on standard input, never on a command line; NetworkManager keeps it
+in the root-only profile and Settings reads it back to show it and draw the
+QR code (`WIFI:T:WPA;S:name;P:password;;`, special characters escaped,
+`qrencode` reading standard input). "New password" replaces the profile.
+It refuses with the reason when there is no Wi-Fi card, when `iw list` has
+no "AP" among the supported interface modes, when the internet arrives
+through the same Wi-Fi card (one card cannot do both with NetworkManager)
+or when there is nothing to share. The firewall: the NetworkManager
+dispatcher `91-zeta-hotspot` puts the interface in the `hotspot_ifaces` set
+of `/etc/nftables.conf` while the hotspot is up (DHCP and DNS from its
+devices, forwarding out to the internet and answers back; nothing else:
+hotspot devices never reach this computer's services or the local network,
+including VPN overlays in 100.64.0.0/10), and ZETA WATCH
+ignores NetworkManager's `nm-shared-*` table. By voice: «attiva
+l'hotspot», «condividi la connessione», «qual è la password dell'hotspot?»,
+«spegni l'hotspot» (the password is said, never written to the log).
+
+**Game mode** (Settings › Power & Battery › Game mode). GameMode (Feral,
+Debian main) is started by D-Bus only when a game asks for it (by itself
+or with `gamemoderun`, in Steam `gamemoderun %command%`). `/etc/gamemode.ini`
+adds only `[custom]` start and end commands, `zeta-game-mode hook start|end`:
+Do Not Disturb, the Performance power mode (power-profiles-daemon) and the
+search indexer paused (timer and watcher stopped, a running pass frozen).
+At the end everything goes back only where it is still as ZETA left it
+(Do Not Disturb off only if it was off, the old power mode only if it is
+still Performance). «Game mode now» and «modalità gioco» do the same by hand
+until «disattiva la modalità gioco»; the state is
+`$XDG_RUNTIME_DIR/zeta/game-mode.json` with who asked. GameMode's own CPU
+governor change needs the `gamemode` group, which users are not put in.
+Controllers: Xbox (xpad), PlayStation (hid-sony, hid-playstation) and Switch
+(hid-nintendo) pads work with the kernel drivers and systemd's default
+rules. `steam-devices` is **not** in the image: besides more pads it gives
+every program of the logged-in user `/dev/uinput`, so any program could type
+as a fake keyboard. It is installed only with Steam: the Steam answer
+(`winapps.steam_text`, «install Steam») gives the command
+`sudo apt install steam-installer steam-devices` and says what it allows
+(Steam Input needs it to remap controllers).
+
+Code: `system/osk.py`, `system/hotspot.py`, `system/game_mode.py`,
+`usr/local/bin/zeta-osk`, `usr/local/bin/zeta-game-mode`, `ui/osk_group.py`,
+`ui/hotspot_group.py`, `ui/game_mode_group.py`, `agent/cap_devices.py`,
+words in `i18n-data/devices.json`. Tests: `tools/tests/test_devices.py`.
+
+### Photos, calendar and contacts (5.0)
+
+**Photos** (`zeta-photos`, "Foto" in Italian) shows the photos of Pictures
+and of the folders added from its menu or from Settings › Photos & Calendar,
+newest month first. The month comes from the EXIF date the photo was taken
+(our own reader for JPEG and TIFF and for the EXIF block of HEIC, PNG and
+WebP; then one `exiftool` run for the rest; then the file date). Hidden
+folders, folders with a `.noindex` file and the protected paths are never
+read. Thumbnails are the freedesktop cache the file manager uses
+(`~/.cache/thumbnails`, md5 of the file URI, checked against `Thumb::URI`
+and `Thumb::MTime`), made by tumbler over D-Bus, or by the app when tumbler
+is missing. The viewer zooms, goes to the next photo, rotates (only the EXIF
+Orientation tag is written: no recompression), moves to the Trash, shares
+with `zeta-share` and sets the wallpaper with `zeta-wallpaper set`. The index
+is `~/.cache/zeta/photos.db` (0600); the app reads the folders when it opens
+and nothing runs when it is closed.
+
+Search: months, years and periods in words (the search panel's reading:
+«ottobre», «mare 2025», "photos from last month") and the words of folder
+and file names. Finding photos by what is in them («foto al mare») needs the
+optional vision model (Settings › AI › Let ZETA see): then
+`zeta-photos-describe.timer` checks every 20 minutes, inside systemd and
+without starting ZETA, that the charger is in (`ConditionACPower`), that
+there is something to describe (`~/.cache/zeta/photos-describe.todo`) and
+that the screen is locked (`ExecCondition=pgrep -x hyprlock`). Only then
+`zeta-photos --describe` asks the model for keywords (256 image tokens per
+photo), stops between two photos as soon as the screen is unlocked or the
+charger is pulled, and unloads the model at the end. Pause is in the app
+menu, in its banner and in Settings. Nothing leaves the computer.
+
+**Calendar and contacts.** GNOME Calendar, Contacts and Online Accounts
+with Evolution Data Server weigh about 170 MB with their libraries on
+Debian 13 (WebKitGTK alone is 97 MB), so they are installed on demand
+(«installa il calendario», or Install in Settings), in a terminal with the
+password, like other packages. ZETA keeps its agenda without them:
+
+- `~/.local/share/zeta/calendar/reminders.ics`: ZETA's reminders and
+  alarms (not the timers), rewritten by the reminders store itself on a
+  thread right after each successful add, cancel, done or snooze (it never
+  delays the answer; `/usr/libexec/zeta-calendar-feed` does the same by
+  hand, and after the calendar is installed);
+- `~/.local/share/zeta/calendar/events.ics`: events created while
+  Calendar is not installed.
+
+Both are RFC 5545 files (floating local times, lines folded at 75 octets,
+text escaped), readable by any calendar. With EDS installed they are
+registered as "On this computer" calendars with a custom file
+(`~/.config/evolution/sources/zeta-reminders.source`, read-only, no alarms
+from it, and `zeta-events.source`), so they appear in GNOME Calendar next to
+Google, Nextcloud or CalDAV accounts. New events then go to the default
+calendar through EDS (`gir1.2-ecal-2.0`, installed with it).
+
+Voice:
+«crea un evento giovedì alle 10 dentista»,
+«metti in agenda domani alle 18:30 palestra»,
+«riunione con Marco lunedì dalle 15 alle 16»,
+"add an event on Thursday at 10, dentist" (`add_event`, confirmed first; one hour
+unless a range or a duration is said; a day without a time is an all-day
+event; an ambiguous hour is asked back and the next sentence may be just the
+answer). «annulla» right after removes exactly that event (by its UID), and
+refuses with the reason when it was changed in the calendar or is gone.
+«cosa ho in agenda domani?» lists the reminders and then the
+events of every enabled calendar for that day. «apri il calendario», «apri i
+contatti» (`open_calendar`, says the size when missing), «installa il
+calendario» (`install_calendar`, confirmed), «mostrami le foto del mare»
+(`show_photos`, opens Photos with the search).
+
+Code: `system/photos.py`, `usr/local/bin/zeta-photos`,
+`intelligence/agenda.py`, `agent/cap_calendar.py`, `ui/photos_page.py`,
+`usr/libexec/zeta-calendar-feed`, the user unit
+`zeta-photos-describe.timer`, words in `i18n-data/apps.json`. Tests:
+`tools/tests/test_apps.py`.
+
 ## Command line
 
 ```bash
 zeta                      interactive conversation
 zeta "how much disk space do I have?"
+zeta --talk [--once]      a voice conversation: she answers aloud and listens again (5.0)
 zeta --status             the local model, the profile, the installed models
 zeta --memories           long-term memories
 zeta --remember TEXT      add one
 zeta --forget             clear the conversation
 zeta --forget-all         clear the conversation and the long-term memories
+zeta --reminders          reminders, timers and alarms that are waiting (5.0)
+zeta --notes              the notes you asked ZETA to keep (5.0)
+zeta --actions            what ZETA did on the computer, with what can be undone (5.0)
 zeta --learn FILE         index a text file as reference, locally
 zeta summarize FILE       a summary of a text, PDF, Word or LibreOffice file
+zeta "in which document do I talk about the mortgage?"    answered from your files (5.0)
+zeta "find the file where it says tax code"               then: zeta "open it"
 zeta ai status | ai test  details and a real test of the local model
 zeta --plan               engine, memory and speed for this computer (4.5)
 zeta --doctor             the check-up, with a fix for every problem (4.5)
 zeta --engine [NAME]      the engine in use; NAME: auto, core, ollama, colibri
 ```
 
-`zeta-core` opens the graphical interface, with the particle sphere.
+`zeta-core` opens the graphical interface, with her particle face; `zeta-core --mode`
+opens ZETA mode, the same window full screen (5.0).
 
 ## Security and ethics
 

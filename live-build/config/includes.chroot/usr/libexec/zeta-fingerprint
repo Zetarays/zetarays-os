@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: fingerprint for sudo and the administrator password windows
+# (Settings > Account > Fingerprint; run through pkexec only).
+#
+#   zeta-fingerprint [--lang=CODE] admin on|off
+#
+# Turns the PAM profile /usr/share/pam-configs/zeta-fingerprint on or off
+# with pam-auth-update (never --force: a common-auth changed by hand is left
+# alone). The profile asks for the finger only in sudo, sudo-i and polkit-1;
+# after one try or 10 seconds the password is asked as before. Nothing else
+# is accepted, written or run. The disk encryption is never touched.
+set -eu
+
+usage() { echo "usage: zeta-fingerprint [--lang=CODE] admin on|off" >&2; exit 2; }
+# the caller's language (Settings passes it to every helper): not needed here
+case "${1:-}" in --lang=*) shift ;; esac
+[ "$#" -eq 2 ] && [ "$1" = admin ] || usage
+case "$2" in
+    on) flag=--enable ;;
+    off) flag=--disable ;;
+    *) usage ;;
+esac
+[ "$(id -u)" -eq 0 ] || { echo "zeta-fingerprint: must run as root (pkexec)" >&2; exit 1; }
+[ -f /usr/share/pam-configs/zeta-fingerprint ] || { echo '{"error": "profile missing"}'; exit 1; }
+if [ "$2" = on ] && [ ! -e /usr/lib/x86_64-linux-gnu/security/pam_fprintd.so ] \
+        && [ ! -e /usr/lib/aarch64-linux-gnu/security/pam_fprintd.so ]; then
+    echo '{"error": "libpam-fprintd is not installed"}'
+    exit 1
+fi
+DEBIAN_FRONTEND=noninteractive pam-auth-update --package "$flag" zeta-fingerprint </dev/null >/dev/null 2>&1 || {
+    echo '{"error": "pam-auth-update failed"}'
+    exit 1
+}
+if grep -Eq '^[^#]*pam_fprintd\.so' /etc/pam.d/common-auth; then state=true; else state=false; fi
+echo "{\"admin\": $state}"
+[ "$2" = on ] && [ "$state" = true ] && exit 0
+[ "$2" = off ] && [ "$state" = false ] && exit 0
+exit 1

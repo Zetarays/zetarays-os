@@ -16,6 +16,11 @@ import subprocess
 import sys
 import tempfile
 
+# never the real home: the agent below writes ZETA's journal
+os.environ["HOME"] = tempfile.mkdtemp(prefix="zeta-ai-tiers-home-")
+for _v in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+    os.environ.pop(_v, None)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROOT = os.path.join(HERE, "..", "..", "live-build", "config", "includes.chroot")
 sys.path.insert(0, os.path.join(CHROOT, "usr", "lib", "zeta"))
@@ -125,7 +130,12 @@ def run_generator(total_kb, gemma=False, conf=""):
     p = subprocess.run([sh, GENERATOR, out, out, out], env=env, capture_output=True, text=True)
     path = os.path.join(out, "ollama.service.d", "50-zeta-tier.conf")
     text = open(path).read() if os.path.exists(path) else ""
+    epath = os.path.join(out, "zeta-ai-engine.service.d", "50-zeta-tier.conf")
+    LAST_ENGINE[0] = open(epath).read() if os.path.exists(epath) else ""
     return p.returncode, text
+
+
+LAST_ENGINE = [""]
 
 
 def parse_dropin(text):
@@ -159,6 +169,11 @@ for total_kb, gemma in ((7_800_000, False), (7_800_000, True), (11_500_000, Fals
             and "OLLAMA_VULKAN" not in got["env"] and "PrivateDevices" not in got)
     check("generator = models.service_limits for %d kB%s" % (total_kb, " + gemma" if gemma else ""),
           same, "%s / %s" % (got, want))
+    eng = parse_dropin(LAST_ENGINE[0])
+    ehigh, emax = models.ENGINE_LIMITS[want["tier"]]
+    check("generator = models.ENGINE_LIMITS for the engine, %d kB" % total_kb,
+          eng.get("MemoryHigh") == "%d%%" % ehigh and eng.get("MemoryMax") == "%d%%" % emax,
+          "%s / %s" % (eng, (ehigh, emax)))
 
 rc, text = run_generator(16_000_000, conf="# experimental\ngpu=vulkan\n")
 got = parse_dropin(text)
@@ -319,13 +334,11 @@ try:
 finally:
     AG.LOG = old_log
 
-# --- the old engine has no package path any more ------------------------------
-from intelligence import actions  # noqa: E402
+# --- the old engine is gone (5.0): the agent is the only way to act ----------
+import importlib.util  # noqa: E402
 
-src = open(actions.__file__, encoding="utf-8").read()
-check("no apt-get in the old engine", '"apt-get"' not in src and "_package(" not in src)
-names = actions.ActionEngine().actions
-check("old engine has no package actions", "install_package" not in names and "remove_package" not in names)
+check("old recognizer removed", importlib.util.find_spec("intelligence.intents") is None
+      and importlib.util.find_spec("intelligence.actions") is None)
 check("agent still installs with confirmation",
       AG.C.REGISTRY["install_package"].risk == "confirm" and AG.C.REGISTRY["remove_package"].risk == "confirm")
 

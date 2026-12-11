@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-greeting: ZETA's first start and good morning (5.0).
+
+    zeta-greeting session   at login (zeta-session): the first start of an
+                            installed system opens ZETA's welcome
+                            (zeta-core --welcome), once per user; on the
+                            other days, the good morning
+    zeta-greeting unlock    after the screen was unlocked (the hyprlock
+                            wrapper): the good morning, if today was not
+                            greeted yet
+
+It decides, greets once a day at most (after 5:00) and exits: nothing of it
+stays running. See /usr/lib/zeta/core/greeting.py.
+"""
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from core import greeting  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(greeting.main(sys.argv))

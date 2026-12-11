@@ -203,6 +203,13 @@ def gguf_path(name: str, models_dir: str = MODELS_DIR) -> str:
     return path if path and os.path.isfile(path) else ""
 
 
+def projector_path(name: str, models_dir: str = MODELS_DIR) -> str:
+    """The image part ("projector") of an installed model that sees, or ""
+    (5.0: ZETA CORE loads it only for a question about a picture)."""
+    path, _size = _layer(name, "projector", models_dir)
+    return path if path and os.path.isfile(path) else ""
+
+
 def model_params(name: str, models_dir: str = MODELS_DIR) -> dict:
     """The sampling defaults Ollama ships with the model (top_k, top_p,
     stop...): ZETA CORE sends the same ones, so the answers match."""

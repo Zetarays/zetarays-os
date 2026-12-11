@@ -13,9 +13,16 @@
 
 LOCK_FLAG="${XDG_RUNTIME_DIR:-/tmp}/zeta-screen-locked"
 : > "$LOCK_FLAG"
+# screen time: locked time is not use (one line, nothing keeps running)
+[ -x /usr/libexec/zeta-screentime-mark ] && /usr/libexec/zeta-screentime-mark lock
 /usr/bin/hyprlock "$@"
 STATUS=$?
+[ "$STATUS" -eq 0 ] && [ -x /usr/libexec/zeta-screentime-mark ] && /usr/libexec/zeta-screentime-mark unlock
 # exit 0 = the user unlocked: there is nothing left to watch.
 # any other exit = it died: the signal file stays and zeta-watchdog relocks.
 [ "$STATUS" -eq 0 ] && rm -f "$LOCK_FLAG"
+# Unlocked: ZETA's good morning, if today was not greeted yet (it decides
+# and exits at once; nothing waits for the unlock in the background).
+[ "$STATUS" -eq 0 ] && [ -x /usr/libexec/zeta-greeting ] && \
+    setsid /usr/libexec/zeta-greeting unlock >/dev/null 2>&1 </dev/null &
 exit "$STATUS"

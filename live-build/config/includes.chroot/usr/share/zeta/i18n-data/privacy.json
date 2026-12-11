@@ -1,0 +1,10 @@
+{
+ "_comment": "Language data of agent/cap_privacy.py (ZETA's guest mode, intelligence/guest.py) and ui/privacy_page.py. 'guest': what the user may say, in Italian and in English, to turn guest mode on, to ask to end it (refused by voice: only the switch ends it) and to ask whether it is on. Matched as a whole on the normalized sentence (lowercase, no accents, straight apostrophes, polite words and final punctuation removed). 'camera_nodes' and 'screen_nodes': words in the PipeWire names of a video source that tell a camera from a shared screen (not language: kept here so they are data).",
+ "guest": {
+  "on": "(?:(?:attiva(?:re)?|avvia(?:re)?|accendi|metti(?:ti)?|imposta|apri|entra(?:re)?|passa(?:re)?|vai|usa)(?: (?:in|nella|alla|la|a))? modalita (?:ospite|guest)|(?:modalita|profilo) (?:ospite|guest)(?: (?:on|attiva|per favore))?|(?:turn on|switch on|start|enable|enter|use|switch to|go to|go into|activate) (?:the )?guest mode|guest mode(?: on| please)?)",
+  "off": "(?:(?:disattiva(?:re)?|spegni|togli|chiudi|termina(?:re)?|ferma(?:re)?|esci(?: dalla)?|uscire dalla|finisci|basta(?: con la)?) (?:la )?modalita (?:ospite|guest)|modalita (?:ospite|guest) off|(?:turn off|switch off|stop|end|exit|leave|disable|quit) (?:the )?guest mode|guest mode off)",
+  "status": "(?:(?:sei|siamo|stai) in modalita (?:ospite|guest)|e (?:gia )?attiva la modalita (?:ospite|guest)|la modalita (?:ospite|guest) e (?:gia )?attiva|(?:are you|are we) in guest mode|is (?:the )?guest mode (?:on|active))"
+ },
+ "camera_nodes": "(?i)(?:v4l2|libcamera|camera|webcam|uvc)",
+ "screen_nodes": "(?i)(?:xdpw|xdg-desktop-portal|screencast|screen ?share|wlr|hyprland)"
+}

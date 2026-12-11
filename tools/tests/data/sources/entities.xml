@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand: HTML entity names that XML does not define, as some feeds send them. -->
+<rss version="2.0"><channel><title>Entit&agrave;</title>
+<item><title>Perch&eacute; il caff&egrave; costa di pi&ugrave;&nbsp;oggi &amp; domani</title><link>https://ent.example.org/1</link><pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate></item>
+</channel></rss>

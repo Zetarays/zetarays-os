@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Name[it]=Foto
+GenericName=Photo library
+GenericName[it]=Raccolta di foto
+Comment=Your photos by month: search, view, rotate, share
+Comment[it]=Le tue foto per mese: cerca, guarda, ruota, condividi
+Exec=zeta-photos %f
+Icon=zeta-photos
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+Keywords=photos;pictures;gallery;images;album;camera;
+Keywords[it]=foto;fotografie;galleria;immagini;album;fotocamera;
+MimeType=image/jpeg;image/png;image/webp;image/heic;image/heif;image/avif;image/tiff;image/gif;image/bmp;
+StartupNotify=true
+StartupWMClass=org.zetarays.Photos

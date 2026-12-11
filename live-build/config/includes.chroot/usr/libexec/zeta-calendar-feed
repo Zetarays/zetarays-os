@@ -1,0 +1,27 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-calendar-feed: ZETA's reminders and alarms as a calendar, by hand.
+
+The reminders store refreshes the feed by itself after each change
+(intelligence/reminders.py calls agenda.refresh_feed on a thread). This
+helper does the same once: after the calendar was installed, after ZETA
+added an event to its own file, or to repair the file. It rewrites
+~/.local/share/zeta/calendar/reminders.ics only when its content changed,
+registers ZETA's calendars with GNOME Calendar when it is installed, and
+exits.
+"""
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import agenda  # noqa: E402
+
+
+def main():
+    changed = agenda.refresh_feed()
+    if "--verbose" in sys.argv:
+        print("changed" if changed else "unchanged")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,8 +17,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
+from ui import memory_page  # noqa: E402
 from intelligence import engines, models, ollama_manager as og, planner  # noqa: E402
 from intelligence import resources, store, websearch  # noqa: E402
+from intelligence import memory as M  # noqa: E402
 from intelligence.memory import Memory  # noqa: E402
 from intelligence.registry import (DEFAULT_SYSTEM, LOCAL, Registry,  # noqa: E402
                                    load_settings, save_settings)
@@ -69,6 +71,8 @@ class AIPage:
         self._choice_group()
         self._engine_group()
         self._ollama_group()
+        self._vision_group()
+        self._semantic_group()
         self._memory_group()
         self._web_group()
         self._language_group()
@@ -112,8 +116,25 @@ class AIPage:
         try:
             from ui import voice_settings
             self.page.add(voice_settings.build_group(self.toast))
+            self.page.add(voice_settings.build_wake_group(self.toast))
         except Exception as e:  # noqa: BLE001 - the voice section must not bring the page down
             print("ai_page: voice section: %s" % e)
+
+    def _vision_group(self):
+        """Settings › AI › Let ZETA see (ui/vision_settings.py, 5.0)."""
+        try:
+            from ui import vision_settings
+            self.page.add(vision_settings.build_group(self.toast))
+        except Exception as e:  # noqa: BLE001 - the optional model must not bring the page down
+            print("ai_page: vision section: %s" % e)
+
+    def _semantic_group(self):
+        """Settings › AI › Search by meaning (ui/semantic_settings.py, 5.0)."""
+        try:
+            from ui import semantic_settings
+            self.page.add(semantic_settings.build_group(self.toast))
+        except Exception as e:  # noqa: BLE001 - the optional model must not bring the page down
+            print("ai_page: semantic section: %s" % e)
 
     def toast(self, t):
         self.w.toast(t)
@@ -401,7 +422,7 @@ class AIPage:
                 + _abilities((info or {}).get(m["name"]))))
             if m["name"] == in_use:
                 r.add_suffix(Gtk.Label(label=tr("In Use"), css_classes=["dim-label"], valign=Gtk.Align.CENTER))
-            else:
+            elif not models.is_embedding(m["name"]):     # a search model can't chat
                 use = Gtk.Button(label=tr("Use"), valign=Gtk.Align.CENTER)
                 use.connect("clicked", lambda _b, n=m["name"]: self._o_use(n))
                 r.add_suffix(use)
@@ -537,13 +558,14 @@ class AIPage:
             from intelligence.providers.ollama import OllamaProvider
             prov = Registry().get("ollama")         # ZETA CORE and Colibri are OllamaProviders too
             need = prov._model_gb() if isinstance(prov, OllamaProvider) else 0.0
-            return resources.plan(need), need, og.service_settings()
+            loaded = isinstance(prov, OllamaProvider) and prov._already_loaded()
+            return resources.plan(need), need, og.service_settings(), loaded
 
         def done(r):
             if isinstance(r, Exception):
                 self.o_ram.set_subtitle(tr("can't be determined"))
                 return
-            p, need, service = r
+            p, need, service, loaded = r
             text = tr("{total} GB of RAM, {free} GB free; the model needs about {need} GB. "
                       "Kept in memory {keep} after the last question.").format(
                 total="%.0f" % p["nominal_gb"], free="%.1f" % p["available_gb"],
@@ -554,7 +576,11 @@ class AIPage:
                                    "desktop stays responsive.").format(
                     limit="%.1f" % service["memory_max_gb"])
             if p["advice"]:
-                text += "\n" + p["advice"]
+                text += "\n" + p["advice"]         # about the RAM of this computer
+            elif loaded:
+                # the free memory is low because the model itself is in it: no
+                # warning («not enough memory» while ZETA was answering, 9 Dec)
+                text += "\n" + tr("The model is loaded in memory now.")
             elif not p["can_load"]:
                 text += "\n" + resources.memory_reason(need)
             self.o_ram.set_subtitle(text)
@@ -564,12 +590,11 @@ class AIPage:
     # --- memory -------------------------------------------------------------
     def _memory_group(self):
         """What ZETA remembers: the conversation (for how long), the long-term
-        memories the user asked for (listed, deletable), export and clear."""
+        memories (their own page, ui/memory_page.py), export and clear."""
         mem = Memory()
         g = Adw.PreferencesGroup(
             title=tr("Memory"),
-            description=tr("What ZETA remembers stays on this computer, in a file only you can read. "
-                           "Nothing is remembered for the long term unless you ask: “remember that…”."))
+            description=tr("What ZETA remembers stays on this computer, in a file only you can read."))
         conv = Adw.SwitchRow(title=tr("Remember the conversation"),
                              subtitle=tr("The latest messages help ZETA follow what you are saying"))
         conv.set_active(mem.enabled)
@@ -595,31 +620,11 @@ class AIPage:
         lt.connect("notify::active", lambda w, _p: Memory().set_long_term(w.get_active()))
         g.add(lt)
 
-        self.facts_row = Adw.ExpanderRow(title=tr("Memories"), subtitle="…")
-        self._fact_rows = []
+        # 5.0 every memory, the name, "Remember by herself": their own page
+        self.facts_row = Adw.ActionRow(title=tr("What I know about you"), subtitle="…", activatable=True)
+        self.facts_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        self.facts_row.connect("activated", lambda _r: memory_page.present(self.w, self._memory_refresh))
         g.add(self.facts_row)
-        add = Adw.EntryRow(title=tr("Add a memory (e.g. I prefer short answers)"), show_apply_button=True)
-
-        def add_fact(line):
-            text = line.get_text().strip()
-            if not text:
-                return
-
-            def done(res):
-                outcome = res[1] if isinstance(res, tuple) else "error"
-                if outcome in ("added", "updated"):
-                    line.set_text("")
-                    self.toast(tr("Memory saved"))
-                elif outcome == "duplicate":
-                    self.toast(tr("Already remembered"))
-                elif outcome == "full":
-                    self.toast(tr("The memory is full: remove something first"))
-                else:
-                    self.toast(tr("Not saved"))
-                self._memory_refresh()
-            _in_thread(lambda: store.add_fact(text), done)
-        add.connect("apply", add_fact)
-        g.add(add)
 
         self.memory_size = Adw.ActionRow(title=tr("Stored"), subtitle="…")
         export = Gtk.Button(label=tr("Export"), valign=Gtk.Align.CENTER,
@@ -642,22 +647,7 @@ class AIPage:
                 self.memory_size.set_subtitle(tr("Error: {error}").format(error=r))
                 return
             facts, st = r
-            for row in self._fact_rows:
-                self.facts_row.remove(row)
-            self._fact_rows = []
-            self.facts_row.set_subtitle(tr("{n} saved").format(n=len(facts)) if facts
-                                        else tr("none yet"))
-            for f in facts:
-                row = Adw.ActionRow(title=GLib.markup_escape_text(f.text),
-                                    subtitle=time.strftime("%Y-%m-%d", time.localtime(f.created)))
-                row.set_title_lines(0)
-                rm = Gtk.Button(icon_name="edit-delete-symbolic", valign=Gtk.Align.CENTER,
-                                css_classes=["flat"], tooltip_text=tr("Forget this"))
-                rm.connect("clicked", lambda _b, fid=f.id: _in_thread(
-                    lambda: store.delete_fact(fid), lambda _r: self._memory_refresh()))
-                row.add_suffix(rm)
-                self.facts_row.add_row(row)
-                self._fact_rows.append(row)
+            self.facts_row.set_subtitle(memory_page.summary(facts, M.said_name()[0]))
             self.memory_size.set_subtitle(
                 tr("{turns} messages, {facts} memories, {sources} saved sources · {size}").format(
                     turns=st["turns"], facts=st["facts"], sources=st["knowledge"],
@@ -726,6 +716,12 @@ class AIPage:
         g.add(on)
         g.add(ddg)
         self.page.add(g)
+        # 5.0 the town for the weather and the news feeds (ui/today_facts.py)
+        try:
+            from ui import today_facts
+            self.page.add(today_facts.build_group(self.toast, on))
+        except Exception as e:  # noqa: BLE001 - this section must not bring the page down
+            print("ai_page: today's facts section: %s" % e)
 
     # --- language of the replies --------------------------------------------
     def _language_group(self):
@@ -797,6 +793,9 @@ class AIPage:
         buttons.add_suffix(save_btn)
         e.add_row(buttons)
         g.add(e)
+        from core import greeting           # the good morning: on/off, spoken (5.0)
+        for row in greeting.settings_rows(self.toast):
+            g.add(row)
         self.behavior_group = g
         self.page.add(g)
 

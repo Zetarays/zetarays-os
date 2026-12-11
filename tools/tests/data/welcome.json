@@ -1,0 +1,26 @@
+{
+ "_comment": "Italian answers to the steps of ZETA's first start (tools/tests/test_welcome.py): [what is said, what it must give].",
+ "names": [
+  ["mi chiamo alex", "Alex"],
+  ["Mi chiamo Anna Maria.", "Anna Maria"],
+  ["sono Giulia", "Giulia"],
+  ["chiamami Fra", "Fra"],
+  ["il mio nome è Luca", "Luca"],
+  ["Ciao, mi chiamo Sara", "Sara"],
+  ["Marco", "Marco"]
+ ],
+ "towns": [
+  ["abito a Torino", "Torino"],
+  ["Vivo a Reggio Emilia.", "Reggio Emilia"],
+  ["sono di Bari", "Bari"],
+  ["a Milano", "Milano"],
+  ["Bologna", "Bologna"]
+ ],
+ "skip": ["salta", "Salta tutto!", "basta così", "lascia perdere"],
+ "next": ["avanti", "non ora", "salta questa domanda", "dopo"],
+ "back": ["indietro", "torna indietro"],
+ "repeat": ["ripeti", "puoi ripetere?"],
+ "yes": ["sì", "si", "certo", "va bene", "sì, grazie"],
+ "no": ["no", "no grazie", "meglio di no", "non ora"],
+ "unclear_yes_no": "forse domani vediamo"
+}

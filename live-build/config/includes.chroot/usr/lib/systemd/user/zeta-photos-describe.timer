@@ -1,0 +1,13 @@
+[Unit]
+Description=ZETA RAYS Photos: find photos by what is in them, while the computer is idle
+
+[Timer]
+# Every 20 minutes systemd checks the conditions of the service (charger in,
+# something to describe, screen locked) without starting any program of
+# ZETA; only when all hold does the describing job run.
+OnStartupSec=15min
+OnUnitInactiveSec=20min
+AccuracySec=2min
+
+[Install]
+WantedBy=timers.target

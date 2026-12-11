@@ -42,7 +42,19 @@ def available() -> bool:
     return (all(os.path.isfile(p) for p in (MODEL, VOICES, VOCAB))
             and importlib.util.find_spec("onnxruntime") is not None
             and importlib.util.find_spec("numpy") is not None
-            and ctypes.util.find_library("espeak-ng") is not None)
+            and _espeak_path() is not None)
+
+
+_ESPEAK = []
+
+
+def _espeak_path():
+    """find_library runs «ldconfig -p» each time: asked once per process
+    (it is asked for every voice, on the window's own thread)."""
+    if not _ESPEAK:
+        import ctypes.util
+        _ESPEAK.append(ctypes.util.find_library("espeak-ng"))
+    return _ESPEAK[0]
 
 
 # --- text to phonemes (espeak-ng) -------------------------------------------
@@ -50,7 +62,7 @@ class Espeak:
     """espeak-ng's phonemizer, called through its C library."""
 
     def __init__(self, voice: str):
-        path = ctypes.util.find_library("espeak-ng")
+        path = _espeak_path()
         if not path:
             raise RuntimeError("espeak-ng library not found")
         self._lib = ctypes.cdll.LoadLibrary(path)
@@ -58,11 +70,14 @@ class Espeak:
         if self._lib.espeak_Initialize(0x02, 0, None, 0) <= 0:
             raise RuntimeError("espeak-ng did not start")
         self._lib.espeak_SetVoiceByName.argtypes = [ctypes.c_char_p]
-        if self._lib.espeak_SetVoiceByName(voice.encode("utf-8")) != 0:
-            raise RuntimeError("espeak-ng has no voice %r" % voice)
+        self.set_voice(voice)
         self._ttp = self._lib.espeak_TextToPhonemes
         self._ttp.restype = ctypes.c_char_p
         self._ttp.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.c_int, ctypes.c_int]
+
+    def set_voice(self, voice: str) -> None:
+        if self._lib.espeak_SetVoiceByName(voice.encode("utf-8")) != 0:
+            raise RuntimeError("espeak-ng has no voice %r" % voice)
 
     def text_to_phonemes(self, text: str) -> str:
         """IPA phonemes separated by "_", words by spaces; espeak returns one
@@ -207,25 +222,46 @@ def split_phonemes(phonemes: str, limit: int = MAX_PHONEMES) -> list[str]:
 class Synth:
     """The loaded model with one voice."""
 
-    def __init__(self, voice: str, espeak_voice: str):
+    def __init__(self, voice: str, espeak_voice: str, threads: int = 0):
+        """`threads`: how many processor threads the model may use; 0 leaves
+        the choice to ONNX Runtime (one per core). A voice conversation asks
+        for fewer, so the voice and the language model do not fight over the
+        same cores (see speech.talk_threads)."""
         import numpy as np
         import onnxruntime as rt
         self.np = np
         opts = rt.SessionOptions()
         opts.log_severity_level = 3          # no warnings on the terminal
+        if threads and threads > 0:
+            opts.intra_op_num_threads = int(threads)
+            opts.inter_op_num_threads = 1
         self.sess = rt.InferenceSession(MODEL, sess_options=opts,
                                         providers=["CPUExecutionProvider"])
-        styles = np.load(VOICES)
-        if voice not in styles:
-            raise RuntimeError("Kokoro has no voice %r" % voice)
-        self.style = styles[voice]
+        self.styles = np.load(VOICES)
+        self.style = None
+        self.espeak = None
+        self._voices = (None, None)
         with open(VOCAB, encoding="utf-8") as f:
             self.vocab = json.load(f)
-        self.espeak = Espeak(espeak_voice)
+        self.set_voice(voice, espeak_voice)
         inputs = {i.name: i.type for i in self.sess.get_inputs()}
         # older exports name the token input "tokens", newer ones "input_ids"
         self.tokens_input = "input_ids" if "input_ids" in inputs else "tokens"
         self.speed_type = np.int32 if inputs.get("speed") == "tensor(int32)" else np.float32
+
+    def set_voice(self, voice: str, espeak_voice: str) -> None:
+        """Another voice of the same model (a reply in another language
+        during a conversation): only the style and the phonemes change."""
+        if (voice, espeak_voice) == self._voices:
+            return
+        if voice not in self.styles:
+            raise RuntimeError("Kokoro has no voice %r" % voice)
+        if self.espeak is None:
+            self.espeak = Espeak(espeak_voice)
+        elif espeak_voice != self._voices[1]:
+            self.espeak.set_voice(espeak_voice)
+        self.style = self.styles[voice]
+        self._voices = (voice, espeak_voice)
 
     def phonemes(self, text: str) -> str:
         return phonemize(self.espeak, text, self.vocab)

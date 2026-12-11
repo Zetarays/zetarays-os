@@ -70,6 +70,22 @@ def dnd_active():
     return "do-not-disturb" in (run(["makoctl", "mode"]) or "")
 
 
+def guest_active():
+    try:
+        from intelligence import guest
+        return guest.active()
+    except Exception:  # noqa: BLE001 - an older system: the tile just shows off
+        return False
+
+
+def set_guest(on):
+    try:
+        from intelligence import guest
+        guest.set_active(on)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def flip_dnd():
     if shutil.which("zeta-dnd"):
         run(["zeta-dnd", "toggle"], timeout=5)
@@ -278,6 +294,10 @@ class Control(Gtk.ApplicationWindow):
         # two columns wide: the others turn something on and off, this one
         # switches between two states, and the full row makes that obvious.
         self.tiles.attach(self.t_theme, 0, 3, 2, 1)
+        # ZETA's guest mode (intelligence/guest.py): memories, reminders, notes,
+        # documents and the journal stay closed until it is turned off (5.0)
+        self.t_guest = Tile("zeta-switch-user", tr("ZETA Guest Mode"), self.toggle_guest)
+        self.tiles.attach(self.t_guest, 0, 4, 2, 1)
         inner.append(self.tiles)
         self._profiles = None
 
@@ -510,7 +530,7 @@ class Control(Gtk.ApplicationWindow):
 
     def _gather_quick(self, round_):
         data = {"round": round_, "dnd": dnd_active(), "profiles": power.power_profiles(),
-                "recording": None}
+                "recording": None, "guest": guest_active()}
         try:
             data["night"] = night_light.status()
         except (OSError, ValueError):
@@ -523,6 +543,7 @@ class Control(Gtk.ApplicationWindow):
         if d["round"] != self._round or self.view != "control":
             return False
         self.t_dnd.set_state(d["dnd"], tr("Active") if d["dnd"] else tr("Off"))
+        self.t_guest.set_state(d["guest"], tr("On") if d["guest"] else tr("Off"))
         self._show_night(d["night"])
         p = d["profiles"]
         self._profiles = p
@@ -817,6 +838,11 @@ class Control(Gtk.ApplicationWindow):
         on = "on" not in self.t_dnd.get_css_classes()
         self.t_dnd.set_state(on, tr("Active") if on else tr("Off"))   # at once
         self._in_thread(flip_dnd)
+
+    def toggle_guest(self):
+        on = "on" not in self.t_guest.get_css_classes()
+        self.t_guest.set_state(on, tr("On") if on else tr("Off"))   # at once
+        self._in_thread(lambda: set_guest(on))
 
     def toggle_night(self):
         on = "on" not in self.t_night.get_css_classes()

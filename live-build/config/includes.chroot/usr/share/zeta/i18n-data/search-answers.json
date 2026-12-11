@@ -1,0 +1,76 @@
+{
+ "operators": {
+  "+": ["più"],
+  "-": ["meno"],
+  "*": ["per", "moltiplicato per"],
+  "/": ["diviso", "diviso per", "fratto"],
+  "^": ["elevato a", "elevato alla", "alla"],
+  "^2": ["al quadrato", "alla seconda"],
+  "^3": ["al cubo", "alla terza"],
+  "%": ["per cento", "percento"],
+  "of": ["di", "del", "della", "dell'"],
+  "sqrt": ["radice quadrata di", "radice quadrata", "radice di", "radice"]
+ },
+ "connectors": ["in", "a"],
+ "units": {
+  "mm": ["millimetro", "millimetri"],
+  "cm": ["centimetro", "centimetri"],
+  "m": ["metro", "metri"],
+  "km": ["chilometro", "chilometri"],
+  "in": ["pollice", "pollici"],
+  "ft": ["piede", "piedi"],
+  "yd": ["iarda", "iarde"],
+  "mi": ["miglio", "miglia"],
+  "nmi": ["miglio nautico", "miglia nautiche"],
+  "mg": ["milligrammo", "milligrammi"],
+  "g": ["grammo", "grammi"],
+  "kg": ["chilo", "chili", "chilogrammo", "chilogrammi"],
+  "t": ["tonnellata", "tonnellate"],
+  "oz": ["oncia", "once"],
+  "lb": ["libbra", "libbre"],
+  "m/s": ["metri al secondo"],
+  "km/h": ["chilometri orari", "chilometri all'ora"],
+  "mph": ["miglia orarie", "miglia all'ora"],
+  "kn": ["nodo", "nodi"],
+  "°C": ["gradi", "gradi celsius", "gradi centigradi", "centigradi"],
+  "°F": ["gradi fahrenheit"],
+  "K": ["gradi kelvin"]
+ },
+ "days_until": [
+  "^quanti giorni (?:mancano |manca |ci sono )?(?:fino )?(?:all'|allo|alla|alle|agli|ai|al|a|per) ?(.+)$",
+  "^quanto manca (?:all'|allo|alla|alle|agli|ai|al|a|per) ?(.+)$",
+  "^giorni (?:all'|allo|alla|al|a) ?(.+)$"
+ ],
+ "weekday_of": [
+  "^(?:in )?che giorno (?:della settimana )?(?:e|sara|cade|viene)(?: il| l'| la| lo)? ?(.+)$"
+ ],
+ "weekday_was": [
+  "^(?:in )?che giorno (?:della settimana )?(?:era|e stato|cadeva)(?: il| l'| la| lo)? ?(.+)$"
+ ],
+ "days": {
+  "0": ["oggi"],
+  "1": ["domani"],
+  "-1": ["ieri"],
+  "2": ["dopodomani"]
+ },
+ "months": [["gennaio"], ["febbraio"], ["marzo"], ["aprile"], ["maggio"], ["giugno"], ["luglio"],
+            ["agosto"], ["settembre"], ["ottobre"], ["novembre"], ["dicembre"]],
+ "events": {
+  "12-25": ["natale"],
+  "12-24": ["vigilia di natale", "vigilia"],
+  "12-26": ["santo stefano"],
+  "1-1": ["capodanno"],
+  "12-31": ["san silvestro", "ultimo dell'anno"],
+  "1-6": ["epifania", "befana"],
+  "2-14": ["san valentino"],
+  "4-25": ["festa della liberazione"],
+  "5-1": ["festa del lavoro", "festa dei lavoratori", "primo maggio"],
+  "6-2": ["festa della repubblica"],
+  "8-15": ["ferragosto"],
+  "10-31": ["halloween"],
+  "11-1": ["ognissanti", "tutti i santi"],
+  "12-8": ["immacolata"],
+  "easter": ["pasqua"],
+  "easter+1": ["pasquetta", "lunedì dell'angelo"]
+ }
+}

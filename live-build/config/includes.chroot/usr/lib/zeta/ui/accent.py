@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The system accent color, in a single place.
 
-Anything that draws with the color chosen by the user asks for it here,
-instead of keeping its own palette. The ZETA orb used to have four colors of
-its own, saved in a separate file and switched with keys: it was a second
-theming system living alongside the real one, and changing the accent in
-Settings was enough for the two to stop matching.
+Anything that draws with the color chosen by the user (the ZETA screen,
+live captions, Settings) asks for it here instead of keeping its own
+palette, so a change of accent in Settings reaches all of them at once.
 
     from ui.accent import color_rgb, follow
 """
@@ -93,7 +91,28 @@ def follow(on_change):
     them be garbage-collected, GLib stops notifying and the color would stay
     stuck at its initial value.
     """
-    from gi.repository import Gio
+    from gi.repository import Gio, GLib
+
+    # zeta-accent rewrites both files with "echo >", so the first events
+    # arrive while a file is still empty or still holds the old color, and
+    # GLib may merge the later ones: reading at the event alone left ZETA's
+    # face in the old color (seen 10 Dec). The color is read once more when
+    # the files have been quiet for a moment, and on_change only gets a color
+    # that differs from the last one it got.
+    state = {"timer": 0, "last": color_rgb()}
+
+    def settled():
+        state["timer"] = 0
+        rgb = color_rgb()
+        if rgb != state["last"]:
+            state["last"] = rgb
+            on_change(rgb)
+        return False
+
+    def changed(*_a):
+        if state["timer"]:
+            GLib.source_remove(state["timer"])
+        state["timer"] = GLib.timeout_add(250, settled)
 
     watchers = []
     for path in (RENDERED, CHOSEN_FILE):
@@ -102,6 +121,6 @@ def follow(on_change):
                 Gio.FileMonitorFlags.NONE, None)
         except Exception:  # noqa: BLE001
             continue
-        m.connect("changed", lambda *_a: on_change(color_rgb()))
+        m.connect("changed", changed)
         watchers.append(m)
     return watchers

@@ -1,0 +1,9 @@
+{
+ "_comment": "Follow-ups of the last command (agent/followup.py): what the user says next about what ZETA just did. Matched in full on the normalized sentence (lowercase, no accents, no final punctuation), only within a few minutes of that command. 'close' closes the apps it opened, 'again' repeats it, 'also' does the same with something else (the words of 'drop' are taken off the front of that something: «anche a Milano»). For the weather, a time in 'when_words' («e domani?», «anche stasera») is the day, not a place.",
+ "close": "(?:e )?(?:chiudilo|chiudila|chiudili|chiudile|chiudimelo|chiudimela)(?: (?:pure|ora|adesso|subito))?|(?:e )?chiudi(?: anche)? (?:quello|quella|quelli|quelle|tutto)(?: che hai aperto)?|chiudi quello che hai aperto|(?:and )?close (?:it|them|that(?: one)?|what you (?:just )?opened)(?: (?:now|again))?",
+ "again": "rifallo|rifalla|rifalli|rifai(?: tutto| la stessa cosa| l'ultimo comando)?|fallo (?:di nuovo|ancora|un'altra volta)|(?:do|run) (?:it|that|the same) (?:again|once more)|redo (?:it|that)|one more time",
+ "also": "(?:e )?(?:anche|pure) (?P<x>.+)|(?:e )?(?P<x2>.+?) (?:anche|pure)|(?:e )?lo stesso (?:per|con) (?P<x3>.+)|(?:and )?(?P<x4>.+?) (?:too|as well)|(?:and )?also (?P<x5>.+)|(?:and )?(?:the )?same (?:for|with) (?P<x6>.+)",
+ "drop": "(?:a|ad|in|per|con|di|da|il|lo|la|l'|i|gli|le|to|for|with|in|the|on) ",
+ "not_a_thing": "io|me|a me|te|tu|a te|noi|voi|lui|lei|loro|questo|quello|cosi|si|no|grazie|bene|i|you|me too|it|that|this|so|yes|no|thanks|ti voglio bene|io ti voglio bene|i love you",
+ "when_words": "oggi|domani|dopodomani|stasera|stanotte|stamattina|questo weekend|nel weekend|il weekend|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|today|tomorrow|tonight|this weekend|the weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+}

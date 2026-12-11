@@ -1,0 +1,311 @@
+{
+ "_comment": "Test phrases of tools/tests/test_resume.py (Italian and English). understand: sentence -> [capability, arguments] as agent/cap_resume.understand must return it. not_mine: sentences cap_resume must leave to the other rules. items: a scene's list -> the apps, the capabilities of the settings, what is not recognized (the fake apps of the test are firefox, libreoffice, mpv, browser, editor, mail).",
+ "understand": [
+  [
+   "riprendi da dove ero",
+   "resume_session",
+   {}
+  ],
+  [
+   "Riprendi da dove eri.",
+   "resume_session",
+   {}
+  ],
+  [
+   "zeta, riprendiamo da dove eravamo",
+   "resume_session",
+   {}
+  ],
+  [
+   "riapri quello che avevo aperto",
+   "resume_session",
+   {}
+  ],
+  [
+   "riapri tutto quello che avevo aperto ieri",
+   "resume_session",
+   {}
+  ],
+  [
+   "riapri le mie app",
+   "resume_session",
+   {}
+  ],
+  [
+   "ripristina la sessione precedente",
+   "resume_session",
+   {}
+  ],
+  [
+   "pick up where I left off",
+   "resume_session",
+   {}
+  ],
+  [
+   "resume where I left off please",
+   "resume_session",
+   {}
+  ],
+  [
+   "reopen what I had open",
+   "resume_session",
+   {}
+  ],
+  [
+   "restore my last session",
+   "resume_session",
+   {}
+  ],
+  [
+   "cosa stavo facendo ieri?",
+   "last_session",
+   {
+    "day": "yesterday"
+   }
+  ],
+  [
+   "che cosa avevo aperto ieri",
+   "last_session",
+   {
+    "day": "yesterday"
+   }
+  ],
+  [
+   "a cosa stavo lavorando?",
+   "last_session",
+   {}
+  ],
+  [
+   "cosa stavo facendo",
+   "last_session",
+   {}
+  ],
+  [
+   "what was I doing yesterday?",
+   "last_session",
+   {
+    "day": "yesterday"
+   }
+  ],
+  [
+   "what did I have open last time",
+   "last_session",
+   {}
+  ],
+  [
+   "crea una scena lavoro con firefox, libreoffice e non disturbare",
+   "create_scene",
+   {
+    "name": "lavoro",
+    "items": "firefox, libreoffice e non disturbare"
+   }
+  ],
+  [
+   "Crea una nuova scena chiamata Serata con mpv e tema scuro",
+   "create_scene",
+   {
+    "name": "Serata",
+    "items": "mpv e tema scuro"
+   }
+  ],
+  [
+   "prepara una scena studio con il browser e silenzioso",
+   "create_scene",
+   {
+    "name": "studio",
+    "items": "il browser e silenzioso"
+   }
+  ],
+  [
+   "create a scene work with firefox and do not disturb",
+   "create_scene",
+   {
+    "name": "work",
+    "items": "firefox and do not disturb"
+   }
+  ],
+  [
+   "create a movie scene with mpv and dark theme",
+   "create_scene",
+   {
+    "name": "movie",
+    "items": "mpv and dark theme"
+   }
+  ],
+  [
+   "attiva la scena lavoro",
+   "activate_scene",
+   {
+    "name": "lavoro"
+   }
+  ],
+  [
+   "Zeta, attiva la scena Lavoro per favore",
+   "activate_scene",
+   {
+    "name": "Lavoro"
+   }
+  ],
+  [
+   "avvia la scena film",
+   "activate_scene",
+   {
+    "name": "film"
+   }
+  ],
+  [
+   "activate the work scene",
+   "activate_scene",
+   {
+    "name": "work"
+   }
+  ],
+  [
+   "start the scene movie",
+   "activate_scene",
+   {
+    "name": "movie"
+   }
+  ],
+  [
+   "elimina la scena film",
+   "delete_scene",
+   {
+    "name": "film"
+   }
+  ],
+  [
+   "cancella la scena studio",
+   "delete_scene",
+   {
+    "name": "studio"
+   }
+  ],
+  [
+   "delete the study scene",
+   "delete_scene",
+   {
+    "name": "study"
+   }
+  ],
+  [
+   "quali scene ho?",
+   "list_scenes",
+   {}
+  ],
+  [
+   "le mie scene",
+   "list_scenes",
+   {}
+  ],
+  [
+   "list my scenes",
+   "list_scenes",
+   {}
+  ]
+ ],
+ "not_mine": [
+  "riapri firefox",
+  "apri firefox",
+  "annulla",
+  "crea una cartella lavoro",
+  "attiva il wifi",
+  "cosa hai fatto oggi?",
+  "non disturbare",
+  "what did you do today?",
+  "open the work folder",
+  "rimetti tutto com'era"
+ ],
+ "items": [
+  [
+   "firefox, libreoffice e non disturbare",
+   [
+    "firefox",
+    "libreoffice"
+   ],
+   [
+    "do_not_disturb"
+   ],
+   []
+  ],
+  [
+   "il browser, luce notturna e volume al 30",
+   [
+    "browser"
+   ],
+   [
+    "night_light",
+    "set_volume"
+   ],
+   []
+  ],
+  [
+   "apri mpv, tema scuro ed audio muto",
+   [
+    "mpv"
+   ],
+   [
+    "set_theme",
+    "set_volume"
+   ],
+   []
+  ],
+  [
+   "firefox and do not disturb",
+   [
+    "firefox"
+   ],
+   [
+    "do_not_disturb"
+   ],
+   []
+  ],
+  [
+   "the editor, night light and brightness at 40",
+   [
+    "editor"
+   ],
+   [
+    "night_light",
+    "set_brightness"
+   ],
+   []
+  ],
+  [
+   "firefox, xyzzy e non disturbare",
+   [
+    "firefox"
+   ],
+   [
+    "do_not_disturb"
+   ],
+   [
+    "xyzzy"
+   ]
+  ],
+  [
+   "mail, wifi spento e la luce notturna",
+   [
+    "mail"
+   ],
+   [
+    "wifi_off",
+    "night_light"
+   ],
+   []
+  ]
+ ],
+ "run": {
+  "_comment": "Italian values of the scene run in section 7 of the test.",
+  "private_title": "Pagina — Navigazione anonima di Mozilla Firefox",
+  "article_name": "la «Lavoro»",
+  "work": "lavoro",
+  "work_said": "Lavoro",
+  "work_items": "firefox, libreoffice e non disturbare",
+  "new_name": "Serata",
+  "new_items": "mpv e tema scuro",
+  "new_said": "tema scuro",
+  "unknown": "nessuna",
+  "empty": "vuota"
+ }
+}

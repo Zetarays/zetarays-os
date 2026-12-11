@@ -23,7 +23,6 @@ with a new SHA-256 manifest for both files, the descriptor first as the OVF
 standard requires.
 """
 import hashlib
-import io
 import os
 import re
 import sys
@@ -83,6 +82,33 @@ def patch_ovf(text, arch):
     return text
 
 
+def padding(size):
+    """Zero bytes that complete the last 512-byte block of a member."""
+    return b"\0" * (-size % tarfile.BLOCKSIZE)
+
+
+def header(ti):
+    """A ustar header, as VirtualBox writes it.
+
+    A disk larger than 8 GiB does not fit the 11 octal digits of the ustar
+    size field (5.0's arm64 disk is 8.6 GB): VirtualBox then keeps the ustar
+    magic and writes the size in base-256 (first byte 0x80), the GNU
+    extension every tar reader knows. Python's USTAR_FORMAT refuses such a
+    size, so the header is made in GNU format and given the ustar magic
+    back, with its checksum recomputed.
+    """
+    try:
+        return ti.tobuf(tarfile.USTAR_FORMAT, "utf-8", "surrogateescape")
+    except ValueError:
+        buf = bytearray(ti.tobuf(tarfile.GNU_FORMAT, "utf-8", "surrogateescape"))
+        if len(buf) != tarfile.BLOCKSIZE:
+            raise SystemExit("ova-vmware-compat: name too long for a ustar header: %s" % ti.name)
+        buf[257:265] = b"ustar\x0000"
+        buf[148:156] = b" " * 8
+        buf[148:155] = b"%06o\0" % sum(buf)
+        return bytes(buf)
+
+
 def main(argv):
     if len(argv) != 2 or argv[1] not in HW:
         raise SystemExit(__doc__)
@@ -102,14 +128,21 @@ def main(argv):
             sums[m.name] = h.hexdigest()
         mf_name = os.path.splitext(ovf_m.name)[0] + ".mf"
         mf = "".join("SHA256(%s)= %s\n" % (n, s) for n, s in sums.items()).encode()
-        with tarfile.open(tmp, "w", format=tarfile.USTAR_FORMAT) as out:
+        with open(tmp, "wb") as out:
             for name, data in ((ovf_m.name, ovf), (mf_name, mf)):
                 ti = tarfile.TarInfo(name)
                 ti.size, ti.mode, ti.mtime = len(data), 0o644, ovf_m.mtime
-                out.addfile(ti, io.BytesIO(data))
+                out.write(header(ti))
+                out.write(data)
+                out.write(padding(len(data)))
             for m in disks:
                 m.mode = 0o644
-                out.addfile(m, src.extractfile(m))
+                out.write(header(m))
+                f = src.extractfile(m)
+                for block in iter(lambda: f.read(1 << 22), b""):
+                    out.write(block)
+                out.write(padding(m.size))
+            out.write(b"\0" * 2 * tarfile.BLOCKSIZE)       # end of archive
     os.replace(tmp, ova)
     print("OVA made importable in VMware too: %s (%s, %s)" % (ova, HW[arch], OS_TYPE[arch]))
     return 0

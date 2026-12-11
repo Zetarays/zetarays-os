@@ -1,0 +1,154 @@
+{
+  "_comment": "Test data of tools/tests/test_ui.py: Italian button and field names and what the person says are language data (the test itself is English only). 'norm': [a menu label, its normalized name]; 'score_accents': [what is said, a button name] that match with accents and case ignored; 'requests': [what is said, [the capability understood, its arguments]]; 'not_a_field': a request to write a mail, not to fill a field; 'save', 'send': button names that find Save and Send; 'subject_field': a field name that finds Subject; 'subject_text', 'greeting', 'postscript': texts typed in a field; 'enter': the spoken name of the Return key; 'steps_fill_send', 'steps_send_list': the steps of a plan as said; 'dangerous': buttons that always need a confirmation.",
+  "norm": [
+    "_Salva con nome…",
+    "salva con nome"
+  ],
+  "score_accents": [
+    "Elimina",
+    "elimina messaggio"
+  ],
+  "requests": [
+    [
+      "premi Salva",
+      [
+        "press_ui",
+        {
+          "name": "Salva"
+        }
+      ]
+    ],
+    [
+      "clicca su Invia",
+      [
+        "press_ui_confirm",
+        {
+          "name": "Invia"
+        }
+      ]
+    ],
+    [
+      "click the Send button",
+      [
+        "press_ui_confirm",
+        {
+          "name": "Send"
+        }
+      ]
+    ],
+    [
+      "premi il pulsante «Salva con nome»",
+      [
+        "press_ui",
+        {
+          "name": "Salva con nome"
+        }
+      ]
+    ],
+    [
+      "apri il menu File",
+      [
+        "press_ui",
+        {
+          "name": "File"
+        }
+      ]
+    ],
+    [
+      "premi invio",
+      [
+        "press_key",
+        {
+          "key": "Return",
+          "name": "invio"
+        }
+      ]
+    ],
+    [
+      "premi il tasto Home",
+      [
+        "press_key",
+        {
+          "key": "Home",
+          "name": "Home"
+        }
+      ]
+    ],
+    [
+      "premi Home",
+      [
+        "press_ui",
+        {
+          "name": "Home"
+        }
+      ]
+    ],
+    [
+      "premi play",
+      [
+        "media_control",
+        {
+          "action": "play_pause"
+        }
+      ]
+    ],
+    [
+      "scrivi \"Riunione di giovedì\" nel campo Oggetto",
+      [
+        "fill_ui",
+        {
+          "field": "Oggetto",
+          "text": "Riunione di giovedì"
+        }
+      ]
+    ],
+    [
+      "compila il campo email con mario@example.org",
+      [
+        "fill_ui",
+        {
+          "field": "email",
+          "text": "mario@example.org"
+        }
+      ]
+    ],
+    [
+      "type hello in the search field",
+      [
+        "fill_ui",
+        {
+          "field": "search",
+          "text": "hello"
+        }
+      ]
+    ],
+    [
+      "cosa posso premere?",
+      [
+        "list_ui",
+        {}
+      ]
+    ]
+  ],
+  "not_a_field": "scrivi una mail a Marco",
+  "save": "Salva",
+  "send": "Invia",
+  "subject_field": "Oggetto",
+  "subject_text": "Riunione",
+  "greeting": "Ciao",
+  "postscript": "PS ciao",
+  "enter": "invio",
+  "steps_fill_send": [
+    "scrivi Ciao",
+    "premi Invia"
+  ],
+  "steps_send_list": [
+    "premi Invia",
+    "cosa posso premere"
+  ],
+  "dangerous": [
+    "Effettua l'ordine",
+    "Sposta nel cestino",
+    "Rispondi"
+  ]
+}

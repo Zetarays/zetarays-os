@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# "Hey ZETA": the optional wake phrase (/usr/libexec/zeta-wake). Off by
+# default: the switch in Settings › AI › Voice enables and starts this unit
+# (systemctl --user enable --now), and disables and stops it when turned off,
+# so nothing listens while the switch is off. While on it pauses by itself
+# when the screen is locked, on battery below 20% and while a conversation
+# or a dictation holds the microphone. Low priority; no network at all.
+[Unit]
+Description=ZETA: listen for "Hey ZETA"
+Documentation=file:/usr/libexec/zeta-wake
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/zeta-wake
+Restart=on-failure
+RestartSec=10
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryHigh=300M
+MemoryMax=400M
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target

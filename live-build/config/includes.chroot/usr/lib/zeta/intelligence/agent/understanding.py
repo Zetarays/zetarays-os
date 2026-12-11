@@ -228,6 +228,9 @@ def _adjustments(t):
         return "set_wallpaper", {"image": _object_name(m.group(1))}
     if re.search(_W["screenshot"], t):
         return "screenshot", {}
+    m = re.fullmatch(_W["current_time_place"], t.rstrip(" ?"))
+    if m:
+        return "current_time", {"place": m.group(1).strip()}
     if re.search(_W["current_time"], t) or \
             re.search(r"\bwhat time is it\b|\bwhat(?:'s| is) the (?:time|date)\b|\bwhat day is (?:it|today)\b|"
                       r"\bwhat(?:'s| is) today(?:'s date)?\b|\bwhat date is it\b|\bthe time\b$", t):
@@ -496,6 +499,180 @@ def _desktop(t):
 _RULES = (_desktop, _system, _network, _adjustments, _file, _apps_and_windows)
 
 
+def _documents(t):
+    """Searching inside files, and «open the second one» on the list just
+    shown (intelligence/documents.py; language data: documents.json)."""
+    from .. import documents
+    return documents.understand(t)
+
+
+# first: «find the file where it says …» is otherwise a search by name
+_RULES = (_documents,) + _RULES
+
+
+def _knowledge(t):
+    """The weather, the headlines, a web page to read, the user's town
+    (agent/cap_knowledge.py; language data: weather.json, news.json,
+    websearch.json)."""
+    from . import cap_knowledge
+    return cap_knowledge.understand(t)
+
+
+# before the 4.5 rules: «use milan for the weather» is otherwise an app to open
+_RULES = _RULES[:_RULES.index(_desktop)] + (_knowledge,) + _RULES[_RULES.index(_desktop):]
+
+
+def _undo(t):
+    """«undo», «undo that», «what did you do today?» (agent/cap_undo.py;
+    language data: undo.json)."""
+    from . import cap_undo
+    return cap_undo.understand(t)
+
+
+# first: «go back» (and its Italian twin) is otherwise an app to switch back to
+_RULES = (_undo,) + _RULES
+
+
+def _settings(t):
+    """Settings by voice (agent/cap_settings.py) and a web search in the
+    browser (agent/cap_system.py); language data: settings.json."""
+    from . import cap_settings, cap_system
+    return cap_settings.understand(t) or cap_system.understand_first(t)
+
+
+def _old_recognizer(t):
+    """What only the old recognizer understood (agent/cap_system.py): last,
+    where the old recognizer used to run."""
+    from . import cap_system
+    return cap_system.understand_last(t)
+
+
+# before the 4.5 rules: «move the bar to the top» is otherwise a file to move
+# and «search google for cats» a file to find; before the weather too, which
+# takes «night light from sunset to sunrise» for a question about the sun
+_RULES = _RULES[:_RULES.index(_knowledge)] + (_settings,) + _RULES[_RULES.index(_knowledge):] + (_old_recognizer,)
+
+
+def _privacy(t):
+    """ZETA's guest mode on, «end it», «is it on?» (agent/cap_privacy.py;
+    language data: privacy.json)."""
+    from . import cap_privacy
+    return cap_privacy.understand(t)
+
+
+# first: «turn on guest mode» is otherwise a setting to turn on
+_RULES = (_privacy,) + _RULES
+
+
+def _repair(t):
+    """«why is the computer slow?», «restart the audio», «do the first one»
+    (agent/cap_repair.py; language data: repair.json)."""
+    from . import cap_repair
+    return cap_repair.understand(t)
+
+
+# right after undo: «the computer is slow» is otherwise the list of processes,
+# «restart the audio» the volume and «restart the network» an app to restart
+_RULES = _RULES[:_RULES.index(_undo) + 1] + (_repair,) + _RULES[_RULES.index(_undo) + 1:]
+
+
+def _phone(t):
+    """«send this file to the phone», «where is my phone?», its battery and
+    notifications (agent/cap_phone.py; language data: phone.json)."""
+    from . import cap_phone
+    return cap_phone.understand(t)
+
+
+# right after guest mode: «where is my phone?» is otherwise a file to find
+# and «send it to the phone» a file to move
+_RULES = _RULES[:_RULES.index(_privacy) + 1] + (_phone,) + _RULES[_RULES.index(_privacy) + 1:]
+
+
+def _captions(t):
+    """«turn on the captions», «captions translated into Italian», «turn off
+    the captions» (agent/cap_captions.py; language data: captions.json)."""
+    from . import cap_captions
+    return cap_captions.understand(t)
+
+
+# right after guest mode: «show me the captions» is otherwise an app to open
+_RULES = _RULES[:_RULES.index(_privacy) + 1] + (_captions,) + _RULES[_RULES.index(_privacy) + 1:]
+
+
+def _winapps(t):
+    """«install this Windows program», «open setup.exe», «install wine»,
+    «remove the Windows program X», Steam and Windows games
+    (agent/cap_winapps.py; language data: winapps.json)."""
+    from . import cap_winapps
+    return cap_winapps.understand(t)
+
+
+# before the documents: «open setup.exe» is otherwise a file to open and
+# «install wine» / «uninstall notepad» a package to install or remove
+_RULES = _RULES[:_RULES.index(_documents)] + (_winapps,) + _RULES[_RULES.index(_documents):]
+
+
+def _tidy(t):
+    """«tidy up Downloads», «find the duplicates», «move the old photos to
+    Pictures», and «yes» / «no» to the plan just shown
+    (agent/cap_tidy.py; language data: tidy.json)."""
+    from . import cap_tidy
+    return cap_tidy.understand(t)
+
+
+# right before undo: a bare «cancel» answers the plan just shown, and «move
+# the old photos to Pictures» is otherwise a file to move
+_RULES = _RULES[:_RULES.index(_undo)] + (_tidy,) + _RULES[_RULES.index(_undo):]
+
+
+def _safety(t):
+    """«create a restore point», «go back to yesterday» (opens the choice,
+    never restores), «limit the charge to 80%» (agent/cap_safety.py;
+    language data: safety.json)."""
+    from . import cap_safety
+    return cap_safety.understand(t)
+
+
+# right after guest mode: «limit the charge to 80%» is otherwise a level to set
+_RULES = _RULES[:_RULES.index(_privacy) + 1] + (_safety,) + _RULES[_RULES.index(_privacy) + 1:]
+
+
+def _family(t):
+    """«how long did I use the computer today?», «how much time does Luca
+    have left?» (agent/cap_family.py; language data: family.json). Read only."""
+    from . import cap_family
+    return cap_family.understand(t)
+
+
+# right after guest mode: «how long did I use firefox» is otherwise an app to
+# open, and «how much time do I have left» the battery
+_RULES = _RULES[:_RULES.index(_privacy) + 1] + (_family,) + _RULES[_RULES.index(_privacy) + 1:]
+
+
+def _devices(t):
+    """«show the on-screen keyboard», «turn on the hotspot», «game mode»
+    (agent/cap_devices.py; language data: devices.json)."""
+    from . import cap_devices
+    return cap_devices.understand(t)
+
+
+# right after guest mode: «turn on the hotspot» and «turn on game mode» are
+# otherwise settings to turn on, «open the on-screen keyboard» an app to open
+_RULES = _RULES[:_RULES.index(_privacy) + 1] + (_devices,) + _RULES[_RULES.index(_privacy) + 1:]
+
+
+def _netguard(t):
+    """«am I safe?», «who is on my network?», «block 203.0.113.7», «which
+    ports are open?» (agent/cap_netguard.py; language data: netguard.json)."""
+    from . import cap_netguard
+    return cap_netguard.understand(t)
+
+
+# right after the devices: «scan the network» or «check the security» are
+# otherwise searches or settings
+_RULES = _RULES[:_RULES.index(_devices) + 1] + (_netguard,) + _RULES[_RULES.index(_devices) + 1:]
+
+
 def _two_versions(text):
     """(lowercase, original case) of the same length: positions found in the
     first one are also valid in the second."""
@@ -514,8 +691,28 @@ def _two_versions(text):
             if len(lb) != 1:
                 lb = b
             lower.append(lb)
-            orig.append(b)
+            # the original keeps its accents («café» is typed as written)
+            # when the letter has one base letter: the lengths stay equal
+            orig.append(ch if len(base) == 1 and not base.isspace() else b)
     return "".join(lower).rstrip(), "".join(orig).rstrip()
+
+
+_QUOTED = re.compile(r'"[^"]*"|«[^»]*»|“[^”]*”|‘[^’]*’')
+
+
+def _spans(lower):
+    """Where the steps of a request are, as (start, end) in `lower`: split at
+    the compound words, never inside quotes («write "come and open" in
+    the text field» is one step)."""
+    masked = _QUOTED.sub(lambda m: m.group(0)[0] + "\x00" * (len(m.group(0)) - 2) + m.group(0)[-1], lower)
+    out, pos = [], 0
+    for p in re.split(_W["compound"], masked):
+        if not p or not p.strip():
+            continue
+        k = masked.find(p, pos)
+        pos = k + len(p)
+        out.append((k, pos))
+    return out
 
 
 def _one(lower, orig):
@@ -615,6 +812,56 @@ def is_definition_question(text: str) -> bool:
 
 def understanding(text: str):
     """[(capability, arguments), ...] or None if the sentence is not a known command."""
+    # the command line first, on the sentence as written: a command keeps its
+    # case and its «&&» (cap_terminal.py)
+    from . import cap_terminal
+    free = cap_terminal.understand(text or "")
+    if free:
+        return free
+    # the mail Thunderbird downloaded: «do I have new emails?», «read Marco's
+    # email», «reply that ...» after one was read (cap_inbox.py)
+    from . import cap_inbox
+    free = cap_inbox.understand(text or "")
+    if free:
+        return free
+    # «close it», «do it again», «also Thunderbird», «open it»: about the
+    # command ZETA just ran (followup.py)
+    from . import followup
+    free = followup.understand(_two_versions(_numbers_to_digits(text or ""))[0])
+    if free:
+        return free
+    # the buttons and fields of the window in front: «press Save», «write
+    # "Meeting" in the Subject field» (cap_ui.py)
+    from . import cap_ui
+    free = cap_ui.understand(text or "")
+    if free:
+        return free
+    # reminders, timers, alarms and notes, on the sentence as written:
+    # their text is free and must not be split at an «and» (cap_reminders.py)
+    from . import cap_reminders
+    free = cap_reminders.understand(text or "")
+    if free:
+        return free
+    # calendar events («add an event on Thursday at 10, dentist»), Calendar/Contacts, Photos (cap_calendar.py)
+    from . import cap_calendar
+    free = cap_calendar.understand(text or "")
+    if free:
+        return free
+    # the selected text (correct, translate, read aloud...) and drafts: free text too (cap_texts.py)
+    from . import cap_texts
+    free = cap_texts.understand(text or "")
+    if free:
+        return free
+    # emails texts.json does not take («send an email to Marco ...»): free text too (cap_mail.py)
+    from . import cap_mail
+    free = cap_mail.understand(text or "")
+    if free:
+        return free
+    # sessions and scenes: a scene's list of apps and settings is free text too (cap_resume.py)
+    from . import cap_resume
+    free = cap_resume.understand(text or "")
+    if free:
+        return free
     lower, orig = _two_versions(_numbers_to_digits(text or ""))
     if not lower:
         return None
@@ -622,25 +869,74 @@ def understanding(text: str):
     if compound:
         return compound
     whole = _one(lower, orig)
-    return [whole] if whole else None
+    if whole:
+        return [whole]
+    # last: a command typed alone («ls -la», «sudo apt update»), only when
+    # no rule above knew the sentence (cap_terminal.py)
+    return cap_terminal.understand_bare(text or "")
+
+
+class Plan(list):
+    """Several actions from one request: a list of (capability, arguments),
+    with `said`, the piece of the sentence each one came from (the plan card
+    shows the user's own words, agent.run_all)."""
+
+    def __init__(self, actions=(), said=()):
+        super().__init__(actions)
+        self.said = list(said)
+
+
+def pieces(text: str):
+    """The pieces of a request with several steps, as [(lower, original)]
+    («open firefox, raise the volume and then lock the screen»); None when
+    there is only one."""
+    lower, orig = _two_versions(_numbers_to_digits(text or ""))
+    if not lower:
+        return None
+    spans = _spans(lower)
+    if len(spans) < 2:
+        return None
+    return [(lower[k:e], orig[k:e]) for k, e in spans]
+
+
+def _free_piece(orig: str):
+    """A piece of a plan that only the free-text rules know: the hands in
+    the apps («write ... in the X field», «press enter») and the terminal
+    («ping google.com»). One action, or None."""
+    from . import cap_terminal, cap_ui
+    for module in (cap_ui, cap_terminal):
+        got = module.understand(orig)
+        if got and len(got) == 1:
+            return got[0]
+    return None
+
+
+def one(lower: str, orig: str):
+    """One piece of a plan: (capability, arguments) or None."""
+    return _free_piece(orig) or _one(lower, orig)
+
+
+def pronoun(chunk: str, previous):
+    """«open it» after an action that created, copied or moved something."""
+    return _pronoun(chunk, previous)
 
 
 def _compound(lower, orig):
     """«open firefox and then close the terminal» -> two actions (only if every
     piece is a recognized command)."""
-    pieces_b = re.split(_W["compound"],
-                       lower)
-    if len(pieces_b) < 2:
+    spans = _spans(lower)
+    if len(spans) < 2:
         return None
-    actions, pos = [], 0
-    for p in pieces_b:
-        k = lower.find(p, pos)
-        pos = k + len(p)
+    actions, said = Plan(), []
+    for k, e in spans:
+        p = lower[k:e]
         # the pronoun first: «open it» would be taken for an app called «it»
-        r = _pronoun(p, actions) or _one(p, orig[k:k + len(p)])
+        r = _pronoun(p, actions) or one(p, orig[k:e])
         if not r:
             return None                  # a piece was not understood: try the whole sentence
         actions.append(r)
+        said.append(orig[k:e].strip(" ,;"))
+    actions.said = said
     return actions
 
 
@@ -659,6 +955,8 @@ def _pronoun(chunk, previous):
         if not base:
             return None
         path = os.path.join(base, os.path.basename(args.get("item", "")))
+    elif name == "find_in_files":
+        return "open_found", {"number": 1}       # the first file found (cap_documents.py)
     else:
         return None
     return ("open_folder", {"folder": path}) if name == "create_folder" else \

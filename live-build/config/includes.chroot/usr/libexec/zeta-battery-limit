@@ -1,0 +1,64 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: battery charge limit (5.0; system/battery_limit.py explains it).
+
+    zeta-battery-limit set 80     keep the battery at 80% (through pkexec)
+    zeta-battery-limit set off    charge to 100% again (through pkexec)
+    zeta-battery-limit apply      the choice of /etc/zeta/battery.conf, again
+                                  (zeta-battery-limit.service, when a battery
+                                  appears at boot)
+    zeta-battery-limit status     what the hardware offers and the choice (any user)
+
+Nothing else is accepted: no path or number from the caller reaches the
+files beyond the fixed limit. The result is one JSON line.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system import battery_limit as B  # noqa: E402
+
+USAGE = "usage: zeta-battery-limit set %d|off | apply | status" % B.LIMIT
+
+
+def out(code, **data):
+    print(json.dumps(data), flush=True)
+    sys.exit(code)
+
+
+def write_conf(limit):
+    os.makedirs(os.path.dirname(B.CONF), exist_ok=True)
+    tmp = B.CONF + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(B.conf_text(limit))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, B.CONF)
+
+
+def main(argv):
+    # the caller's language (Settings passes it to every helper): not needed
+    if argv and argv[0].startswith("--lang="):
+        argv = argv[1:]
+    if argv == ["status"]:
+        out(0, supported=B.supported(), limit=B.read_conf()["limit"], end=B.current())
+    if os.geteuid() != 0:
+        out(2, error="must run as root (pkexec or the service)")
+    if argv == ["apply"]:
+        limit = B.read_conf()["limit"]
+        if not limit or not B.supported():
+            out(0, applied=False)
+        ok, errors = B.apply(limit)
+        out(0 if ok else 1, applied=ok, errors=errors)
+    if len(argv) == 2 and argv[0] == "set" and argv[1] in (str(B.LIMIT), "off"):
+        if not B.supported():
+            out(1, error="no battery charge threshold on this computer")
+        limit = B.LIMIT if argv[1] != "off" else None
+        write_conf(limit)
+        ok, errors = B.apply(limit)
+        out(0 if ok else 1, limit=limit, end=B.current(), errors=errors)
+    out(2, error=USAGE)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -1,0 +1,13 @@
+[Unit]
+Description=ZETA RAYS search by meaning: prepare documents while the computer is idle
+
+[Timer]
+# Every 20 minutes systemd checks the conditions of the service (charger in,
+# documents waiting, screen locked) without starting any program of ZETA;
+# only when all hold does the job run.
+OnStartupSec=25min
+OnUnitInactiveSec=20min
+AccuracySec=2min
+
+[Install]
+WantedBy=timers.target

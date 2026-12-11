@@ -4,15 +4,22 @@
 The choice is saved by intelligence.speech in ~/.config/zeta/speech.json and
 applies from the next reply. "Listen" plays a sample sentence with the
 current choice, so the user can decide by ear.
+
+build_wake_group(): the "Hey ZETA" switch (intelligence/wake.py). Off by
+default; the switch enables and starts, or disables and stops, the user unit
+zeta-wake.service, in a thread (systemctl may take a moment).
 """
+import threading
+
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
 from i18n_data import load  # noqa: E402
 from intelligence import speech  # noqa: E402
+from ui.page_tools import full_value  # noqa: E402
 
 # language names in their own language
 LANGUAGES = tuple(tuple(x) for x in load("voice_settings")["languages"])
@@ -52,7 +59,7 @@ def build_group(toast):
         if not auto:
             speech.stop()
     on.connect("notify::selected", toggled)
-    g.add(on)
+    g.add(full_value(on))
     for lang, name in LANGUAGES:
         voices = speech.installed_voices(lang)
         if not voices:
@@ -81,7 +88,7 @@ def build_group(toast):
                 toast(tr("Voice saved"))
         row.connect("notify::selected", choose)
         row.add_suffix(_listen_button(lang))
-        g.add(row)
+        g.add(full_value(row))
 
     labels = [tr("Slow"), tr("Normal"), tr("Fast")]
     speed_row = Adw.ComboRow(title=tr("Speaking Speed"), model=Gtk.StringList.new(labels))
@@ -116,4 +123,52 @@ def build_group(toast):
             toast(tr("Volume saved"))
     vol_row.connect("notify::selected", set_volume)
     g.add(vol_row)
+    return g
+
+
+def build_wake_group(toast):
+    """The "Hey ZETA" group: one switch, its subtitle says what the spotter
+    is doing now (listening, paused and why, unavailable)."""
+    from intelligence import voice, wake
+    g = Adw.PreferencesGroup(
+        title=tr("Hey ZETA"),
+        description=tr("Start a conversation by saying her name, without touching anything. "
+                       "The microphone is heard only on this computer."))
+    row = Adw.SwitchRow(title=tr("Listen for \u201cHey ZETA\u201d"))
+    on = wake.enabled()
+    row.set_active(on)
+
+    def refresh():
+        row.set_subtitle(wake.describe(wake.read_state(), row.get_active()))
+        return False
+
+    if not voice.available() and not on:
+        row.set_subtitle(voice.why_unavailable())
+        row.set_sensitive(False)
+    else:
+        refresh()
+
+    def done(want, ok, error):
+        row.set_sensitive(True)
+        if not ok:
+            row.handler_block(handler)
+            row.set_active(not want)
+            row.handler_unblock(handler)
+            toast(tr("Choice not saved: {error}").format(error=error))
+        refresh()
+        if ok and want:
+            GLib.timeout_add_seconds(3, refresh)      # once: the spotter has loaded and says what it does
+        return False
+
+    def toggled(r, _p):
+        r.set_sensitive(False)          # until systemctl has answered
+        want = r.get_active()
+
+        def work():
+            ok, error = wake.set_enabled(want)
+            GLib.idle_add(done, want, ok, error)
+        threading.Thread(target=work, daemon=True).start()
+
+    handler = row.connect("notify::active", toggled)
+    g.add(row)
     return g

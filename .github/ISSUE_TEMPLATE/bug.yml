@@ -7,10 +7,10 @@ body:
     attributes:
       label: Image used
       options:
-        - zetarays-4.5-amd64.iso
-        - zetarays-4.5-arm64.iso
-        - zetarays-4.5-amd64.ova
-        - zetarays-4.5-arm64.ova
+        - zetarays-5.0-amd64.iso
+        - zetarays-5.0-arm64.iso
+        - zetarays-5.0-amd64.ova
+        - zetarays-5.0-arm64.ova
         - an older image (write which one in the description)
     validations:
       required: true

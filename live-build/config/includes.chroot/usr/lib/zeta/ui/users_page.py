@@ -103,6 +103,15 @@ class UsersPage(Adw.PreferencesPage):
             adm.connect("notify::active", self._on_admin, u["name"])
             row.add_row(adm)
 
+            if not u["admin"] and u["name"] != self.me:
+                # hours, daily time, blocked apps, web filter (ui/family_dialog.py)
+                fam = Adw.ActionRow(title=tr("Parental controls"),
+                                    subtitle=tr("Hours, daily time, apps and web filter"))
+                b = Gtk.Button(label=tr("Set…"), valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda *_, n=u["name"], f=u["full_name"]: self._family(n, f))
+                fam.add_suffix(b)
+                row.add_row(fam)
+
             if u["name"] != self.me:
                 ren = Adw.ActionRow(title=tr("User name"), subtitle=u["name"])
                 b = Gtk.Button(label=tr("Rename…"), valign=Gtk.Align.CENTER, sensitive=not u["logged_in"])
@@ -124,8 +133,13 @@ class UsersPage(Adw.PreferencesPage):
             self.group.add(row)
             self._rows.append((self.group, row))
         for s in data.get("sessions", []) if ok else []:
-            where = tr("remote (SSH)") if s["remote"] else (s["seat"] or s["tty"] or "?")
-            row = Adw.ActionRow(title=s["user"], subtitle="%s · %s" % (where, s["state"]))
+            # a seat is the screen and keyboard of this computer ("seat0" says nothing)
+            where = tr("remote (SSH)") if s["remote"] else (
+                tr("at this computer") if s["seat"] else (s["tty"] or "?"))
+            # logind's states: active (in front), online (logged in, not in front)
+            state = {"active": tr("active"), "online": tr("in the background"),
+                     "opening": tr("starting")}.get(s["state"], s["state"])
+            row = Adw.ActionRow(title=s["user"], subtitle=" · ".join(x for x in (where, state) if x))
             self.sess_group.add(row)
             self._rows.append((self.sess_group, row))
 
@@ -147,6 +161,10 @@ class UsersPage(Adw.PreferencesPage):
                 toast(self, data.get("error") or tr("Not changed"))
             self.refresh()
         bg(lambda: run_helper(args, password), done)
+
+    def _family(self, name, full_name):
+        from ui import family_dialog
+        family_dialog.open_dialog(self, name, full_name)
 
     def _on_admin(self, row, _p, name):
         on = row.get_active()

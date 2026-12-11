@@ -20,6 +20,7 @@ def suspend():
     resume) the session is locked and the screen turned off; the keyboard or
     mouse turns it back on."""
     lock()
+    note_open_apps("suspend")
     if can_suspend():
         spawn(["sh", "-c", "sleep 1; systemctl suspend"])
     else:
@@ -47,15 +48,25 @@ def switch_user():
          "org.freedesktop.DisplayManager.Seat.SwitchToGreeter"], timeout=6)
 
 
+def note_open_apps(reason):
+    """«Pick up where you left off» (5.0): the open apps and documents are
+    noted before the session ends or sleeps (intelligence/resume.py; at most
+    a few seconds, and nothing stops the action if it fails)."""
+    run(["/usr/libexec/zeta-resume", "save", reason], timeout=4)
+
+
 def logout():
+    note_open_apps("logout")
     spawn(["hyprctl", "dispatch", "hl.dsp.exit()"])
 
 
 def reboot():
+    note_open_apps("restart")
     spawn(["systemctl", "reboot"])
 
 
 def poweroff():
+    note_open_apps("shutdown")
     spawn(["systemctl", "poweroff"])
 
 

@@ -12,6 +12,9 @@
 set -u
 
 zeta-screen-reader login
+# the on-screen keyboard (Settings > Accessibility): only on touch screens or
+# when always on; otherwise it starts nothing (usr/lib/zeta/system/osk.py)
+zeta-osk login
 
 MONITOR=/usr/libexec/deja-dup/deja-dup-monitor
 if [ ! -d /run/live/medium ] && [ -x "$MONITOR" ] \

@@ -3,7 +3,7 @@
   "settings": "impostazioni settings preferenze preferences",
   "appearance": "aspetto tema colore sfondo wallpaper appearance theme color colour background",
   "dock": "dock barra taskbar bar",
-  "network": "rete wifi network internet connection",
+  "network": "rete wifi network internet connection hotspot condividi connessione share tethering",
   "server": "server samba smb ssh sftp ftp webdav nfs nas condivisione cartella condivisa rete share shared folder network connect",
   "sound": "audio suono volume sound speakers microphone",
   "ai": "ai intelligenza assistente intelligence assistant",

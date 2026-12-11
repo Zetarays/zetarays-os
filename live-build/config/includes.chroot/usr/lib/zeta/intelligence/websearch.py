@@ -20,16 +20,27 @@ Privacy rules (also in PRIVACY.md):
   • The answer shows its sources; with none found, the model is told so and
     says that it could not check.
   • 5-second limit, size limit, no cookies, a clear User-Agent.
+
+Since 5.0 the same switch (web_lookup) also rules "today's facts", in the
+package sources/: the weather (a free forecast service), the news (the feeds the user
+chose, read like a feed reader), a web page the user gave the address of.
+This module adds what they share: network() tells the screen that a request
+is leaving the computer, Wikipedia gets at most three requests at a time and
+is left alone for as long as it asks (Retry-After), and after an answer from
+a Wikipedia article the whole article can be read for the next questions on
+the same topic (followup).
 """
 from __future__ import annotations
 
+import contextlib
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 from i18n import tr
 from i18n_data import load
@@ -73,6 +84,61 @@ class Source:
     snippet: str
     retrieved: str            # ISO date of the lookup
     site: str = ""
+    # False: used for this answer only, never saved for later (a forecast is
+    # stale tomorrow; the text of a page the user asked to read is theirs)
+    keep: bool = True
+
+
+def worth_keeping(sources) -> list:
+    """The sources the store may keep for a later, offline answer."""
+    return [s for s in sources or [] if getattr(s, "keep", True)]
+
+
+# ------------------------------------------------------ the network indicator
+# Every request that leaves the computer (here and in sources/) runs inside
+# network(site): the listener, set by the screen through Assistant.on_network,
+# is called with the site name when the request starts and with None when the
+# last request in flight has ended, so a small light can show that ZETA is
+# looking online, and where.
+_listener = None
+_in_flight = 0
+_flight_lock = threading.Lock()
+
+
+def set_network_listener(fn) -> None:
+    global _listener
+    _listener = fn
+
+
+def network_listener():
+    return _listener
+
+
+def _tell(site) -> None:
+    fn = _listener
+    if fn is None:
+        return
+    try:
+        fn(site)
+    except Exception:  # noqa: BLE001 - an indicator must never break a lookup
+        pass
+
+
+@contextlib.contextmanager
+def network(site: str):
+    """Mark a request to `site` (a host name, without the address)."""
+    global _in_flight
+    with _flight_lock:
+        _in_flight += 1
+    _tell(site)
+    try:
+        yield
+    finally:
+        with _flight_lock:
+            _in_flight -= 1
+            last = _in_flight == 0
+        if last:
+            _tell(None)
 
 
 # --------------------------------------------------------------- settings
@@ -239,6 +305,71 @@ def best_excerpt(extract: str, query: str, limit: int = SNIPPET_CHARS) -> str:
 
 _LANG_OK = re.compile(r"^[a-z]{2,3}$")
 
+# Wikipedia's rules for API clients: a descriptive User-Agent (above), few
+# requests at a time, and when the servers answer "later" (429 or 503 with
+# Retry-After) no new request before that time.
+WIKI_PARALLEL = 3
+RETRY_AFTER_DEFAULT = 60.0        # "later" without saying when
+RETRY_AFTER_MAX = 86400.0
+_wiki_slots = threading.BoundedSemaphore(WIKI_PARALLEL)
+_wiki_wait_until = 0.0            # time.monotonic() before which nothing is sent
+
+
+def retry_after_seconds(value, now: datetime | None = None) -> float:
+    """The wait asked by a Retry-After header: a number of seconds or an HTTP
+    date. Unreadable or missing: RETRY_AFTER_DEFAULT."""
+    value = str(value or "").strip()
+    if not value:
+        return RETRY_AFTER_DEFAULT
+    if re.fullmatch(r"\d{1,9}", value):
+        return min(float(value), RETRY_AFTER_MAX)
+    try:
+        from email.utils import parsedate_to_datetime
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        wait = (when - (now or datetime.now(timezone.utc))).total_seconds()
+    except (TypeError, ValueError, OverflowError):
+        return RETRY_AFTER_DEFAULT
+    return max(0.0, min(wait, RETRY_AFTER_MAX))
+
+
+def wiki_paused() -> float:
+    """Seconds Wikipedia still asked to be left alone (0 = it can be asked)."""
+    return max(0.0, _wiki_wait_until - time.monotonic())
+
+
+def _wiki_json(url: str, token: CancelToken | None, max_bytes: int = MAX_BYTES):
+    """One request to a Wikipedia API, inside its rules. One retry for a
+    broken connection or a gateway error, none after "later"."""
+    global _wiki_wait_until
+    if wiki_paused() > 0:
+        raise OSError("Wikipedia asked to wait")
+    if not _wiki_slots.acquire(timeout=TIMEOUT):
+        raise OSError("too many Wikipedia requests at once")
+    try:
+        for attempt in (0, 1):
+            try:
+                with network("wikipedia.org"):
+                    return get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=max_bytes, token=token,
+                                    retries=0)
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 503):
+                    wait = retry_after_seconds(e.headers.get("Retry-After") if e.headers else "")
+                    _wiki_wait_until = max(_wiki_wait_until, time.monotonic() + wait)
+                    raise
+                if e.code in (502, 504) and attempt == 0:
+                    continue
+                raise
+            except OSError as e:
+                reason = getattr(e, "reason", e)
+                if isinstance(reason, (ConnectionResetError, ConnectionAbortedError)) and attempt == 0:
+                    continue
+                raise
+        raise OSError("unreachable")
+    finally:
+        _wiki_slots.release()
+
 
 def _wikipedia(query: str, lang: str, token: CancelToken | None, limit: int,
                snippet: int = SNIPPET_CHARS) -> list[Source]:
@@ -248,7 +379,7 @@ def _wikipedia(query: str, lang: str, token: CancelToken | None, limit: int,
               "gsrsearch": query, "gsrlimit": str(limit), "prop": "extracts|info", "exintro": "1",
               "explaintext": "1", "exlimit": str(limit), "inprop": "url", "redirects": "1"}
     url = "https://%s.wikipedia.org/w/api.php?%s" % (lang, urllib.parse.urlencode(params))
-    data = get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+    data = _wiki_json(url, token)
     pages = (data.get("query") or {}).get("pages") or [] if isinstance(data, dict) else []
     today = date.today().isoformat()
     stems = {w.lower()[:5] for w in query.split() if len(w) > 2}
@@ -271,7 +402,8 @@ def _duckduckgo(query: str, token: CancelToken | None) -> list[Source]:
     params = {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1",
               "no_redirect": "1", "t": "zetarays"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(params)
-    data = get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+    with network("duckduckgo.com"):
+        data = get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
     if not isinstance(data, dict):
         return []
     text = str(data.get("AbstractText") or data.get("Answer") or "").strip()
@@ -369,16 +501,18 @@ def _archwiki(text: str, token: CancelToken | None) -> list[Source]:
     title = next((ARCHWIKI_TOPICS[w] for w in words if w in ARCHWIKI_TOPICS), "")
     if not title and words:
         params = {"action": "opensearch", "format": "json", "search": words[0], "limit": "5", "namespace": "0"}
-        data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
-                        timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+        with network("wiki.archlinux.org"):
+            data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
+                            timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
         titles = data[1] if isinstance(data, list) and len(data) > 1 else []
         title = next((t for t in titles if "(" not in t), "")
     if not title:
         return []
     params = {"action": "parse", "format": "json", "page": title, "prop": "wikitext", "section": "0",
               "redirects": "1"}
-    data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
-                    timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+    with network("wiki.archlinux.org"):
+        data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
+                        timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
     parse = data.get("parse", {}) if isinstance(data, dict) else {}
     intro = _wikitext_intro(str((parse.get("wikitext") or {}).get("*", "")))
     if not intro:
@@ -422,6 +556,7 @@ def lookup(text: str, settings: dict, lang: str = "en",
         hit = _CACHE.get(key)
         if hit and now - hit[0] < _CACHE_TTL:
             _CACHE.move_to_end(key)
+            _remember_topic(hit[1])
             return list(hit[1]), True
 
     results: dict = {}
@@ -457,6 +592,7 @@ def lookup(text: str, settings: dict, lang: str = "en",
             seen.add(s.url)
             unique.append(s)
     unique = unique[:max_sources]
+    _remember_topic(unique)
     reachable = bool(results) or not failures
     if reachable:
         with _cache_lock:
@@ -465,3 +601,171 @@ def lookup(text: str, settings: dict, lang: str = "en",
             while len(_CACHE) > _CACHE_SIZE:
                 _CACHE.popitem(last=False)
     return unique, reachable
+
+
+# ------------------------------------------------------- people and things
+# «who was Rita Levi-Montalcini?», «tell me about the Colosseum»: not a fact
+# that changes, but a small local model asked from memory mixes up dates and
+# invents details. With the lookup on, the start of the Wikipedia article goes
+# with the question; with it off the model answers as before.
+_RX_ABOUT = [re.compile(p, re.IGNORECASE) for p in _DATA["encyclopedic"]]
+_RX_NOT_ABOUT = re.compile(_DATA["encyclopedic_not"], re.IGNORECASE)
+
+
+def encyclopedic_subject(text: str) -> str:
+    """The person or thing a «who is / who was / tell me about» question
+    names, "" when the sentence is not one of them (or is about the user,
+    about ZETA or about «this»)."""
+    t = " ".join((text or "").split()).rstrip(" ?!.")
+    for rx in _RX_ABOUT:
+        m = rx.match(t)
+        if m:
+            subject = m.group("subject").strip(" \"“”«»'")
+            words = subject.split()
+            if not (1 <= len(words) <= 7) or len(subject) < 3 or _RX_NOT_ABOUT.search(subject):
+                return ""
+            return subject
+    return ""
+
+
+# ------------------------------------------- the whole article, for follow-ups
+# After an answer taken from a Wikipedia article, the next questions on the
+# same topic («where was she born?», «and when did she win the Nobel?») read
+# the article itself: its plain text, cut to the passages that match the
+# question. Only the title of the article, which Wikipedia gave, is sent.
+TOPIC_SECONDS = 900.0             # how long an article stays "the topic"
+PAGE_MAX_BYTES = 2 * 1024 * 1024
+PAGE_CHARS = 1600                 # of the article, for the local model (about 450 tokens)
+_topic: dict = {}
+_page_cache: dict = {}            # (lang, title) -> (time, text)
+_RX_FOLLOW_ASK = re.compile(_DATA["followup_ask"], re.IGNORECASE)
+_RX_FOLLOW_NOT = re.compile(_DATA["followup_not"], re.IGNORECASE)
+_END_SECTIONS = {s.lower() for s in _DATA["wiki_end_sections"]}
+
+
+def _remember_topic(sources) -> None:
+    for s in sources or []:
+        m = re.match(r"^([a-z]{2,3})\.wikipedia\.org$", getattr(s, "site", "") or "")
+        if m:
+            _topic.clear()
+            _topic.update(title=s.title, lang=m.group(1), url=s.url, time=time.monotonic())
+            return
+
+
+def topic(now: float | None = None) -> dict | None:
+    """The Wikipedia article of the last answer ({title, lang, url}), while
+    it is recent."""
+    if not _topic:
+        return None
+    if (time.monotonic() if now is None else now) - _topic["time"] > TOPIC_SECONDS:
+        return None
+    return dict(_topic)
+
+
+def forget_topic() -> None:
+    _topic.clear()
+
+
+def is_followup(text: str, title: str) -> bool:
+    """True when the question goes on about the article `title`: it names it
+    (a word of the title), or it is a short question with no subject of its
+    own («where was she born?»). Questions to ZETA or about the user («how
+    are you?», «what's my name?») are not."""
+    t = " ".join((text or "").split())
+    if len(t) < 4 or len(t.split()) > 14:
+        return False
+    low = t.lower()
+    words = [w for w in re.findall(r"[^\W\d_]{4,}", title.lower()) if w not in _STOP]
+    if any(w in low for w in words):
+        return True
+    return bool(_RX_FOLLOW_ASK.search(t)) and not _RX_FOLLOW_NOT.search(t)
+
+
+def names_another_subject(text: str, article: str) -> bool:
+    """True when the question names someone or something (a capitalized
+    word after the first) that the article never mentions: «where was Enrico
+    Fermi born?» after an article about someone else is a new question."""
+    names = re.findall(r"(?<=\s)[A-ZÀ-Ý][\w'’-]{2,}", " ".join((text or "").split()))
+    low = (article or "").lower()
+    return bool(names) and not any(n.lower() in low for n in names)
+
+
+def page_excerpt(text: str, question: str, limit: int = PAGE_CHARS) -> str:
+    """The passages of an article that answer the question: the opening
+    paragraph, then the paragraphs that share most words with the question,
+    in the order of the article. With none, the beginning of the article."""
+    paragraphs = []
+    for line in (text or "").replace("\r", "").split("\n"):
+        line = " ".join(line.split())
+        if not line:
+            continue
+        if line.lower() in _END_SECTIONS:      # notes, bibliography, links: nothing to read
+            break
+        if len(line) >= 60:                    # shorter lines are section titles
+            paragraphs.append(line)
+    if not paragraphs:
+        return ""
+    stems = {w.lower()[:5] for w in make_query(question, 12).split() if len(w) > 2}
+    first = paragraphs[0][:max(200, limit // 3)]
+    room = limit - len(first)
+    scored = []
+    for i, par in enumerate(paragraphs[1:], 1):
+        low = par.lower()
+        score = sum(1 for st in stems if st in low)
+        if score:
+            scored.append((score, i))
+    chosen = []
+    for _score, i in sorted(scored, key=lambda x: (-x[0], x[1])):
+        piece = paragraphs[i][:max(200, limit // 2)]
+        if len(piece) + 1 > room:
+            continue
+        chosen.append((i, piece))
+        room -= len(piece) + 1
+    if not chosen:                             # nothing matches: the article from its start
+        for i, par in enumerate(paragraphs[1:], 1):
+            if len(par) + 1 > room:
+                break
+            chosen.append((i, par))
+            room -= len(par) + 1
+    return "\n".join([first] + [piece for _i, piece in sorted(chosen)])
+
+
+def page_text(title: str, lang: str, token: CancelToken | None = None) -> str:
+    """The plain text of a Wikipedia article (cached for TOPIC_SECONDS)."""
+    if not _LANG_OK.match(lang or ""):
+        lang = "en"
+    key = (lang, title)
+    hit = _page_cache.get(key)
+    if hit and time.monotonic() - hit[0] < TOPIC_SECONDS:
+        return hit[1]
+    params = {"action": "query", "format": "json", "formatversion": "2", "utf8": "1", "prop": "extracts",
+              "explaintext": "1", "exsectionformat": "plain", "exlimit": "1", "redirects": "1",
+              "titles": title[:200]}
+    url = "https://%s.wikipedia.org/w/api.php?%s" % (lang, urllib.parse.urlencode(params))
+    data = _wiki_json(url, token, PAGE_MAX_BYTES)
+    pages = (data.get("query") or {}).get("pages") or [] if isinstance(data, dict) else []
+    text = str(pages[0].get("extract") or "") if pages and isinstance(pages[0], dict) else ""
+    _page_cache.clear()                        # one article at a time is enough
+    _page_cache[key] = (time.monotonic(), text)
+    return text
+
+
+def followup(text: str, token: CancelToken | None = None) -> list[Source]:
+    """For a question that goes on about the last Wikipedia article: that
+    article as a Source, cut to what matters for the question. [] when the
+    question is not a follow-up, or the article can't be read now."""
+    current = topic()
+    if not current or not is_followup(text, current["title"]):
+        return []
+    try:
+        body = page_text(current["title"], current["lang"], token)
+    except Canceled:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return []
+    excerpt = "" if names_another_subject(text, body) else page_excerpt(body, text)
+    if not excerpt:
+        return []
+    _topic["time"] = time.monotonic()          # still the topic
+    return [Source(title=current["title"], url=current["url"], snippet=excerpt,
+                   retrieved=date.today().isoformat(), site="%s.wikipedia.org" % current["lang"])]

@@ -1,0 +1,911 @@
+{
+ "_comment": "Phrases for tools/tests/test_settings_voice.py: phrase -> [capability, arguments] as local understanding must give them (Italian and English), and chat sentences that must not change any setting.",
+ "it": [
+  [
+   "ingrandisci il testo",
+   "set_text_size",
+   {
+    "change": 2
+   }
+  ],
+  [
+   "testo più grande",
+   "set_text_size",
+   {
+    "change": 2
+   }
+  ],
+  [
+   "rimpicciolisci il testo",
+   "set_text_size",
+   {
+    "change": -2
+   }
+  ],
+  [
+   "testo più piccolo",
+   "set_text_size",
+   {
+    "change": -2
+   }
+  ],
+  [
+   "metti il testo a 14",
+   "set_text_size",
+   {
+    "size": 14
+   }
+  ],
+  [
+   "imposta la dimensione del testo a 12",
+   "set_text_size",
+   {
+    "size": 12
+   }
+  ],
+  [
+   "riporta il testo alla dimensione normale",
+   "set_text_size",
+   {
+    "default": true
+   }
+  ],
+  [
+   "scritte più grandi",
+   "set_text_size",
+   {
+    "change": 2
+   }
+  ],
+  [
+   "caratteri più piccoli",
+   "set_text_size",
+   {
+    "change": -2
+   }
+  ],
+  [
+   "fai il testo molto più grande",
+   "set_text_size",
+   {
+    "change": 4
+   }
+  ],
+  [
+   "puntatore più grande",
+   "set_pointer_size",
+   {
+    "change": 8
+   }
+  ],
+  [
+   "cursore più piccolo",
+   "set_pointer_size",
+   {
+    "change": -8
+   }
+  ],
+  [
+   "metti il colore rosso",
+   "set_accent_color",
+   {
+    "color": "rosso"
+   }
+  ],
+  [
+   "cambia il colore principale in verde",
+   "set_accent_color",
+   {
+    "color": "verde"
+   }
+  ],
+  [
+   "colore di accento viola",
+   "set_accent_color",
+   {
+    "color": "viola"
+   }
+  ],
+  [
+   "metti il colore d'accento arancione",
+   "set_accent_color",
+   {
+    "color": "arancione"
+   }
+  ],
+  [
+   "attiva non disturbare",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "disattiva non disturbare",
+   "do_not_disturb",
+   {
+    "on": false
+   }
+  ],
+  [
+   "metti non disturbare",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "togli il non disturbare",
+   "do_not_disturb",
+   {
+    "on": false
+   }
+  ],
+  [
+   "modalità non disturbare",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "silenzia le notifiche",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "metti la tastiera inglese",
+   "set_keyboard_layout",
+   {
+    "layout": "inglese"
+   }
+  ],
+  [
+   "passa alla tastiera italiana",
+   "set_keyboard_layout",
+   {
+    "layout": "italiana"
+   }
+  ],
+  [
+   "cambia tastiera",
+   "set_keyboard_layout",
+   {}
+  ],
+  [
+   "tastiera successiva",
+   "set_keyboard_layout",
+   {}
+  ],
+  [
+   "aumenta la velocità del mouse",
+   "set_pointer_speed",
+   {
+    "change": 20
+   }
+  ],
+  [
+   "mouse più veloce",
+   "set_pointer_speed",
+   {
+    "change": 20
+   }
+  ],
+  [
+   "puntatore più lento",
+   "set_pointer_speed",
+   {
+    "change": -20
+   }
+  ],
+  [
+   "velocità del mouse al 70%",
+   "set_pointer_speed",
+   {
+    "speed": 70
+   }
+  ],
+  [
+   "attiva lo scorrimento naturale",
+   "natural_scrolling",
+   {
+    "device": "both",
+    "on": true
+   }
+  ],
+  [
+   "disattiva lo scorrimento naturale del touchpad",
+   "natural_scrolling",
+   {
+    "device": "touchpad",
+    "on": false
+   }
+  ],
+  [
+   "scorrimento naturale sul mouse",
+   "natural_scrolling",
+   {
+    "device": "mouse",
+    "on": true
+   }
+  ],
+  [
+   "ingrandisci la scala dello schermo",
+   "set_display_scale",
+   {
+    "change": 1
+   }
+  ],
+  [
+   "scala al 150%",
+   "set_display_scale",
+   {
+    "scale": "150"
+   }
+  ],
+  [
+   "metti la scala a 125",
+   "set_display_scale",
+   {
+    "scale": "125"
+   }
+  ],
+  [
+   "scala automatica",
+   "set_display_scale",
+   {
+    "scale": "auto"
+   }
+  ],
+  [
+   "riduci la scala",
+   "set_display_scale",
+   {
+    "change": -1
+   }
+  ],
+  [
+   "modalità risparmio energetico",
+   "set_power_mode",
+   {
+    "mode": "power-saver"
+   }
+  ],
+  [
+   "attiva il risparmio energetico",
+   "set_power_mode",
+   {
+    "mode": "power-saver"
+   }
+  ],
+  [
+   "metti le prestazioni massime",
+   "set_power_mode",
+   {
+    "mode": "performance"
+   }
+  ],
+  [
+   "modalità bilanciata",
+   "set_power_mode",
+   {
+    "mode": "balanced"
+   }
+  ],
+  [
+   "blocca lo schermo dopo 5 minuti",
+   "set_lock_delay",
+   {
+    "minutes": 5
+   }
+  ],
+  [
+   "blocca lo schermo dopo un'ora",
+   "set_lock_delay",
+   {
+    "minutes": 60
+   }
+  ],
+  [
+   "non bloccare mai lo schermo",
+   "set_lock_delay",
+   {
+    "minutes": 0
+   }
+  ],
+  [
+   "spegni lo schermo dopo 10 minuti",
+   "set_screen_off_delay",
+   {
+    "minutes": 10
+   }
+  ],
+  [
+   "non spegnere mai lo schermo",
+   "set_screen_off_delay",
+   {
+    "minutes": 0
+   }
+  ],
+  [
+   "attiva i suoni delle notifiche",
+   "notification_sound",
+   {
+    "on": true
+   }
+  ],
+  [
+   "disattiva i suoni",
+   "notification_sound",
+   {
+    "on": false
+   }
+  ],
+  [
+   "togli il suono delle notifiche",
+   "notification_sound",
+   {
+    "on": false
+   }
+  ],
+  [
+   "mostra i file nascosti",
+   "show_hidden_files",
+   {
+    "on": true
+   }
+  ],
+  [
+   "nascondi i file nascosti",
+   "show_hidden_files",
+   {
+    "on": false
+   }
+  ],
+  [
+   "luce notturna dalle 21 alle 7",
+   "night_light_schedule",
+   {
+    "schedule": "custom",
+    "from": "21:00",
+    "to": "07:00"
+   }
+  ],
+  [
+   "luce notturna dal tramonto all'alba",
+   "night_light_schedule",
+   {
+    "schedule": "sunset"
+   }
+  ],
+  [
+   "luce notturna sempre accesa",
+   "night_light_schedule",
+   {
+    "schedule": "always"
+   }
+  ],
+  [
+   "cambia la lingua in inglese",
+   "set_language",
+   {
+    "language": "inglese"
+   }
+  ],
+  [
+   "metti il sistema in inglese",
+   "set_language",
+   {
+    "language": "inglese"
+   }
+  ],
+  [
+   "cambia lingua",
+   "set_language",
+   {}
+  ],
+  [
+   "metti la barra in alto",
+   "set_dock_position",
+   {
+    "position": "top"
+   }
+  ],
+  [
+   "sposta la barra in basso",
+   "set_dock_position",
+   {
+    "position": "bottom"
+   }
+  ],
+  [
+   "nascondi automaticamente la barra",
+   "how_to",
+   {
+    "topic": "dock_autohide"
+   }
+  ],
+  [
+   "apri le impostazioni del wi-fi",
+   "open_settings",
+   {
+    "page": "wi-fi"
+   }
+  ],
+  [
+   "apri le impostazioni del bluetooth",
+   "open_settings",
+   {
+    "page": "bluetooth"
+   }
+  ],
+  [
+   "apri le impostazioni dello schermo",
+   "open_settings",
+   {
+    "page": "schermo"
+   }
+  ],
+  [
+   "apri le impostazioni della tastiera",
+   "open_settings",
+   {
+    "page": "tastiera"
+   }
+  ],
+  [
+   "apri le impostazioni della lingua",
+   "open_settings",
+   {
+    "page": "lingua"
+   }
+  ],
+  [
+   "apri le impostazioni dei suoni",
+   "open_settings",
+   {
+    "page": "suoni"
+   }
+  ],
+  [
+   "apri le impostazioni del blocco schermo",
+   "open_settings",
+   {
+    "page": "blocco schermo"
+   }
+  ],
+  [
+   "apri le impostazioni del firewall",
+   "open_settings",
+   {
+    "page": "firewall"
+   }
+  ],
+  [
+   "apri le impostazioni dei caratteri",
+   "open_settings",
+   {
+    "page": "caratteri"
+   }
+  ],
+  [
+   "spegni lo schermo",
+   "screen_off",
+   {}
+  ],
+  [
+   "cerca gatti su google",
+   "search_web",
+   {
+    "query": "gatti",
+    "engine": "google"
+   }
+  ],
+  [
+   "cerca ricette di pasta su youtube",
+   "search_web",
+   {
+    "query": "ricette di pasta",
+    "engine": "youtube"
+   }
+  ],
+  [
+   "da quanto è acceso il computer",
+   "uptime",
+   {}
+  ],
+  [
+   "informazioni sul sistema",
+   "system_info",
+   {}
+  ],
+  [
+   "dove trovo il cestino",
+   "how_to",
+   {
+    "topic": "trash"
+   }
+  ],
+  [
+   "come si apre il terminale",
+   "how_to",
+   {
+    "topic": "terminal"
+   }
+  ]
+ ],
+ "en": [
+  [
+   "make the text bigger",
+   "set_text_size",
+   {
+    "change": 2
+   }
+  ],
+  [
+   "bigger text",
+   "set_text_size",
+   {
+    "change": 2
+   }
+  ],
+  [
+   "make the text smaller",
+   "set_text_size",
+   {
+    "change": -2
+   }
+  ],
+  [
+   "set the text size to 14",
+   "set_text_size",
+   {
+    "size": 14
+   }
+  ],
+  [
+   "reset the text size",
+   "set_text_size",
+   {
+    "default": true
+   }
+  ],
+  [
+   "make the pointer bigger",
+   "set_pointer_size",
+   {
+    "change": 8
+   }
+  ],
+  [
+   "make the accent color red",
+   "set_accent_color",
+   {
+    "color": "red"
+   }
+  ],
+  [
+   "change the accent color to green",
+   "set_accent_color",
+   {
+    "color": "green"
+   }
+  ],
+  [
+   "turn on do not disturb",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "turn off do not disturb",
+   "do_not_disturb",
+   {
+    "on": false
+   }
+  ],
+  [
+   "enable do not disturb",
+   "do_not_disturb",
+   {
+    "on": true
+   }
+  ],
+  [
+   "switch the keyboard to italian",
+   "set_keyboard_layout",
+   {
+    "layout": "italian"
+   }
+  ],
+  [
+   "change keyboard layout",
+   "set_keyboard_layout",
+   {}
+  ],
+  [
+   "next keyboard",
+   "set_keyboard_layout",
+   {}
+  ],
+  [
+   "make the mouse faster",
+   "set_pointer_speed",
+   {
+    "change": 20
+   }
+  ],
+  [
+   "slow down the mouse",
+   "set_pointer_speed",
+   {
+    "change": -20
+   }
+  ],
+  [
+   "set the mouse speed to 30%",
+   "set_pointer_speed",
+   {
+    "speed": 30
+   }
+  ],
+  [
+   "turn on natural scrolling",
+   "natural_scrolling",
+   {
+    "device": "both",
+    "on": true
+   }
+  ],
+  [
+   "turn off natural scrolling for the touchpad",
+   "natural_scrolling",
+   {
+    "device": "touchpad",
+    "on": false
+   }
+  ],
+  [
+   "make the screen scale bigger",
+   "set_display_scale",
+   {
+    "change": 1
+   }
+  ],
+  [
+   "set the scale to 125%",
+   "set_display_scale",
+   {
+    "scale": "125"
+   }
+  ],
+  [
+   "set display scale to automatic",
+   "set_display_scale",
+   {
+    "scale": "auto"
+   }
+  ],
+  [
+   "power saver mode",
+   "set_power_mode",
+   {
+    "mode": "power-saver"
+   }
+  ],
+  [
+   "switch to performance mode",
+   "set_power_mode",
+   {
+    "mode": "performance"
+   }
+  ],
+  [
+   "balanced power mode",
+   "set_power_mode",
+   {
+    "mode": "balanced"
+   }
+  ],
+  [
+   "lock the screen after 5 minutes",
+   "set_lock_delay",
+   {
+    "minutes": 5
+   }
+  ],
+  [
+   "never lock the screen",
+   "set_lock_delay",
+   {
+    "minutes": 0
+   }
+  ],
+  [
+   "turn off the screen after 15 minutes",
+   "set_screen_off_delay",
+   {
+    "minutes": 15
+   }
+  ],
+  [
+   "turn on notification sounds",
+   "notification_sound",
+   {
+    "on": true
+   }
+  ],
+  [
+   "mute notification sounds",
+   "notification_sound",
+   {
+    "on": false
+   }
+  ],
+  [
+   "show hidden files",
+   "show_hidden_files",
+   {
+    "on": true
+   }
+  ],
+  [
+   "hide hidden files",
+   "show_hidden_files",
+   {
+    "on": false
+   }
+  ],
+  [
+   "night light from 9 pm to 7 am",
+   "night_light_schedule",
+   {
+    "schedule": "custom",
+    "from": "21:00",
+    "to": "07:00"
+   }
+  ],
+  [
+   "night light from sunset to sunrise",
+   "night_light_schedule",
+   {
+    "schedule": "sunset"
+   }
+  ],
+  [
+   "change the language to italian",
+   "set_language",
+   {
+    "language": "italian"
+   }
+  ],
+  [
+   "move the bar to the top",
+   "set_dock_position",
+   {
+    "position": "top"
+   }
+  ],
+  [
+   "move the dock to the bottom",
+   "set_dock_position",
+   {
+    "position": "bottom"
+   }
+  ],
+  [
+   "auto-hide the dock",
+   "how_to",
+   {
+    "topic": "dock_autohide"
+   }
+  ],
+  [
+   "open wi-fi settings",
+   "open_settings",
+   {
+    "page": "wi-fi"
+   }
+  ],
+  [
+   "open bluetooth settings",
+   "open_settings",
+   {
+    "page": "bluetooth"
+   }
+  ],
+  [
+   "open display settings",
+   "open_settings",
+   {
+    "page": "display"
+   }
+  ],
+  [
+   "open keyboard settings",
+   "open_settings",
+   {
+    "page": "keyboard"
+   }
+  ],
+  [
+   "open language settings",
+   "open_settings",
+   {
+    "page": "language"
+   }
+  ],
+  [
+   "turn off the screen",
+   "screen_off",
+   {}
+  ],
+  [
+   "search google for cats",
+   "search_web",
+   {
+    "query": "cats",
+    "engine": "google"
+   }
+  ],
+  [
+   "how long has the computer been on",
+   "uptime",
+   {}
+  ],
+  [
+   "system info",
+   "system_info",
+   {}
+  ]
+ ],
+ "chat": [
+  "il testo di questa canzone è bellissimo",
+  "ho cambiato la tastiera del pc ieri",
+  "la luce notturna in città è magica",
+  "il colore rosso è bello",
+  "il mouse del mio amico è rotto",
+  "scrivi un testo più grande sul mare",
+  "quali sono le lingue più parlate al mondo",
+  "come funziona la scala musicale",
+  "spiegami come risparmiare energia in casa",
+  "raccontami una storia sul tramonto",
+  "che differenza c'è tra un mouse e un touchpad",
+  "mi consigli un buon libro da leggere",
+  "traduci in inglese buongiorno a tutti",
+  "la barra del cioccolato è finita",
+  "ho sentito dei suoni strani stanotte",
+  "non disturbare il gatto quando dorme",
+  "quanto è grande la luna",
+  "il mio cane ha paura dei suoni forti",
+  "scrivimi una poesia sulla notte",
+  "qual è la capitale della francia",
+  "dimmi una barzelletta",
+  "come si dice tastiera in francese",
+  "perché il cielo è blu",
+  "il verde è il mio colore preferito",
+  "the lyrics of this song are beautiful",
+  "i bought a new keyboard yesterday",
+  "the night light in the city is magical",
+  "red is a nice color",
+  "my friend's mouse is broken",
+  "write a bigger text about the sea",
+  "which languages are spoken most in the world",
+  "how does a musical scale work",
+  "tell me a story about the sea",
+  "what is the difference between a mouse and a touchpad",
+  "recommend me a good book",
+  "translate good morning into italian",
+  "the chocolate bar is gone",
+  "i heard strange sounds last night",
+  "don't disturb the cat while it sleeps",
+  "write me a poem about the night",
+  "what is the capital of france",
+  "tell me a joke",
+  "why is the sky blue",
+  "green is my favourite colour"
+ ]
+}

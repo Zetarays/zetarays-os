@@ -13,34 +13,44 @@
   7. ZETA, the AI
 
 
-NEW IN ZETA RAYS 4.5
+NEW IN ZETA RAYS 5.0
 -------------------------------------------------------------------------------
 
-- ZETA CORE, the AI engine: ZETA now runs the local model itself, with the
-  llama.cpp server that comes with Ollama and Ollama's own settings, for
-  your user only, on a private channel with no network port. Same speed and
-  memory as before; Ollama still downloads the models and answers by itself
-  whenever ZETA CORE can't start.
-- About three times faster after a pause: the start of the conversation is
-  kept on disk, so the first reply after the model was unloaded comes in
-  about 2.5 seconds instead of 7 or 8.
-- Colibri (experimental) for large models on computers with 32 GB of RAM
-  or more, or an NVIDIA card: Settings > AI > ZETA CORE > Engine. When it
-  can't start, ZETA CORE answers.
-- Plan and check-up in Settings > AI > ZETA CORE: the engine in use and why,
-  the expected speed, and a Check button with a fix for every problem. In a
-  terminal: zeta --plan, zeta --doctor, zeta --engine.
-- One model in memory at a time: the engine that is not in use frees its
-  RAM, and Windows & Memory shows and frees the AI model too.
-- ZETA understands more without the model: empty the Trash (it asks
-  first), go to workspace N, play, pause, next or previous track in any
-  player, night light on or off; open, close and volume also in Spanish,
-  French, Portuguese and German.
-- The black pyramid is the 4.5 wallpaper (desktop and login screen); the
-  red pyramid is a new 4K export with no white line at the bottom.
-- Updated: every Debian package, Ollama 0.40.21, LocalSend 1.19.0.
+ZETA becomes someone you talk to. Everything still runs on your computer.
 
-Upgrading from version 4.0, without reinstalling
+- Talk with ZETA: SUPER + J starts a voice conversation. She answers aloud
+  and listens again by herself; the key again, or a goodbye, ends it.
+  "Hey ZETA" can start it too (Settings > AI > Voice, off by default).
+- A face for ZETA: thousands of particles that form the ZETA RAYS symbol
+  at rest, become the wave of her voice when she speaks and take the shape
+  of what she did. ZETA mode shows her full screen (SUPER + SHIFT + J),
+  with what she opened and what she did, and Undo.
+- Today's facts: weather, news, Wikipedia, and reading or summarizing a
+  web page whose address you give (Settings > AI > Today's Facts).
+- Reminders, timers, alarms and notes, by voice or text; "what do I have
+  tomorrow?". They survive a restart.
+- Your own files: "in which document do I talk about the mortgage?".
+- Your own text: select it and ask "correct this", "make it shorter",
+  "translate it"; SUPER + D dictates into any window, SUPER + R reads the
+  selection aloud. Email drafts open in the mail program: ZETA never sends.
+- Settings by voice, "pick up where you left off", scenes, "why is the
+  computer slow?" with fixes, tidying a folder (she shows a plan first),
+  and "what did you do today?" with Undo.
+- ZETA remembers what matters by herself (Settings > AI > Memory, "What I
+  know about you", shows it, and you can delete anything); guest mode for
+  when someone else uses the computer.
+- Live captions of what the computer plays (SUPER + C), optionally
+  translated by the local model.
+- New natural voices (Giulia, Chiara, Marco, Luca: Settings > AI > Voice)
+  and an optional download, a model that lets ZETA look at the screen or a
+  picture.
+- New in the system: Photos, phone link (KDE Connect, installed when you
+  ask), Windows programs (Wine, installed when you ask), restore points
+  before updates, battery charge limit, fingerprint sign-in, screen time
+  and parental controls, on-screen keyboard, Wi-Fi hotspot, game mode,
+  Settings > Privacy (what uses the microphone, what leaves the computer).
+
+Upgrading from version 4.5, without reinstalling
   Download the upgrade file for your computer from zetarays.org (Download
   section), next to the images:
     zetarays-{VERSION}-upgrade-amd64.run    Intel and AMD PCs
@@ -54,15 +64,16 @@ Upgrading from version 4.0, without reinstalling
   Permissions, allow running it as a program, then double-click it and
   choose Run. A terminal window shows the progress and the system asks for
   the administrator password.
-  It checks the system first (version 4.0, architecture, free space, the
+  It checks the system first (version 4.5, architecture, free space, the
   Debian servers) and changes nothing if a check fails. Every file it
-  replaces is saved in /var/backups/zeta-rays-4.0-DATE/. Your files, apps
+  replaces is saved in /var/backups/zeta-rays-4.5-DATE/. Your files, apps
   and settings stay; a settings file you changed by hand is kept, and the
   new version is written next to it as FILE.dpkg-dist. Running it again is
   safe. To go back, run this and restart:
-    sudo bash /var/backups/zeta-rays-4.0-DATE/rollback.sh
-  The AI model is not in the file: the model you have keeps working, and
-  Settings > AI offers the new one with a Download button. Log:
+    sudo bash /var/backups/zeta-rays-4.5-DATE/rollback.sh
+  The AI models are not in the file: the models you have keep working, and
+  Settings > AI offers the new ones (for example search by meaning) with a
+  Download button. Log:
   /var/log/zeta-rays-upgrade.log.
   Data you cannot lose (a video archive, a NAS folder): before upgrading,
   write each folder on its own line in /etc/zeta/protected-paths. The
@@ -71,9 +82,9 @@ Upgrading from version 4.0, without reinstalling
   fingerprint of every file), stops if one cannot be read completely, and
   checks them again at the end. A NAS that is off is not a problem. Check
   them again later with: sudo zeta-upgrade-verify
-  Data disks mounted from /etc/fstab (like /srv/nas/...) are recorded even
+  Data disks mounted from /etc/fstab (like /mnt/data/...) are recorded even
   if you did not list them; listing them is still the safest choice.
-  Before upgrading, check that the disk is mounted: findmnt /srv/nas/NAME
+  Before upgrading, check that the disk is mounted: findmnt /mnt/data/NAME
   System settings files you changed yourself stay as they are. To keep
   others unchanged as well, list them (under /etc, one per line) in
   /etc/zeta/upgrade-keep. The firewall is not reloaded during the upgrade:
@@ -178,7 +189,7 @@ without a reason, and no feature that only works in a demo.
 
 From a USB stick (ISO)
 
-  1. Write the ISO to a stick of at least 8 GB with Rufus (Windows),
+  1. Write the ISO to a stick of at least 16 GB with Rufus (Windows),
      balenaEtcher (Windows, macOS, Linux) or dd (Linux, macOS).
      The image is hybrid: write it as it is, no conversion needed.
   2. Boot your computer from the stick. The boot menu offers:
@@ -208,6 +219,13 @@ In VirtualBox (OVA)
   1. VirtualBox, File > Import Appliance, pick the .ova file.
   2. Start the machine. It logs in automatically.
   The machine comes preset with 8 GB of memory and 4 processors.
+  On a Mac, the first time ZETA listens to your voice macOS asks whether
+  VirtualBox may use the microphone. Answer Allow: until the question is
+  answered the virtual machine stays frozen. If you said no, turn it on in
+  System Settings > Privacy & Security > Microphone. Without voice, turn off
+  "Enable Audio Input" in the machine's Settings > Audio.
+  On a Mac with Apple Silicon a restart can now and then stop on the logo:
+  choose Machine > Reset and the next start is normal.
 
 In VirtualBox (ISO)
 
@@ -317,7 +335,7 @@ Fonts
 
 Account
   Settings > Account shows your name and user and lets you choose your
-  picture: a .jpg or .png photo (cut to a circle from the centre, sharp at
+  picture: a .jpg or .png photo (cut to a circle from the center, sharp at
   every size) or a plain circle in one of the five system colors (blue,
   red, green, purple, white). By default the circle has the accent color and
   changes with it. It appears in the account and power menu (click it to
@@ -384,12 +402,13 @@ Firefox start page
 Look and feel
   Light and dark theme, with SUPER + T or from the Control Center. An accent
   color of your choice, which retints the bar, borders, launcher, wallpaper
-  and terminal together. The default wallpaper is the ZETA RAYS logo in the
-  accent color. Eight ZETA RAYS wallpapers (blue waves, green circuits, red
-  waves, terminal, and the logo in blue, green, red and white) are one click
-  away in Settings > Appearance > Wallpaper. The lock screen is always
-  plain black, on every display, also when waking from sleep (sleep waits
-  until the lock is on screen); the wallpaper comes back after unlocking.
+  and terminal together. The default wallpaper is the black pyramid. Twenty
+  ZETA RAYS wallpapers (six pyramids, the logo in five colors, waves,
+  circuits and more) are one click away in Settings > Appearance >
+  Wallpaper, or ask ZETA: "set the red pyramid wallpaper". The lock
+  screen is always plain black, on every display, also when waking from
+  sleep (sleep waits until the lock is on screen); the wallpaper comes back
+  after unlocking.
   The text editor can have a white or a black page (Settings > Appearance
   > Text Editor) while its window follows the theme of the desktop.
 
@@ -482,10 +501,14 @@ Printers
   address.
 
 Search
-  The magnifying glass in the bar finds apps, settings, your files and the
-  text inside your documents. Your own files come first, even ones you
-  created a second ago, each with the icon of its type; then external
-  disks, /opt and /etc. Internal system files are left out.
+  The magnifying glass in the bar (or SUPER + S) finds apps, settings, your
+  files and the text inside your documents. Your own files come first, even
+  ones you created a second ago, each with the icon of its type; then
+  external disks, /opt and /etc. Internal system files are left out.
+  It reads the words inside your documents from the first login (a line
+  shows how far it is), answers sums, conversions and dates on the first
+  row (Enter copies the result), understands "pdfs from yesterday" or
+  "large videos", and the last row sends your words to ZETA.
 
 Files and system folders
   In Files, right-click inside a system folder such as /opt: "Paste Here as
@@ -539,31 +562,31 @@ Terminal tools
 7. ZETA, THE AI
 -------------------------------------------------------------------------------
 
-ZETA is the assistant of ZETA RAYS. Open it from the Dock, or from the
-launcher (SUPER + SPACE, then ZETA). You can write or speak to it, in
+ZETA is the intelligence of ZETA RAYS. Open her from the Dock, or from the
+launcher (SUPER + SPACE, then ZETA). You can write or speak to her, in
 English or in Italian, whatever the system language.
 
-What it does
-  It really drives the system: 58 actions on apps, windows, files and
-  folders, settings, volume, brightness, Wi-Fi, Bluetooth, the Dock,
-  processes and software. After every action it checks the real state of
-  the system, and it only says "done" when the check agrees. Deleting,
-  installing or removing software, restarting and shutting down always ask
-  for your consent first, showing exactly what will be touched. "Close"
-  asks the app to close, so it can ask you to save; only "force close" ends
-  it, and asks first. ZETA never gets free root access and cannot run
-  arbitrary commands. Every action is written to
+What she does
+  She really drives the system: more than 180 actions on apps, windows,
+  files and folders, settings, volume, brightness, Wi-Fi, Bluetooth, the Dock,
+  processes, software, reminders, the weather and more. After every action she
+  checks the real state of the system, and she only says "done" when the check
+  agrees. Deleting, installing or removing software, restarting and shutting
+  down always ask for your consent first, showing exactly what will be
+  touched. "Close" asks the app to close, so it can ask you to save; only
+  "force close" ends it, and asks first. ZETA never gets free root access and
+  cannot run arbitrary commands. Every action is written to
   ~/.local/share/zeta/actions.log, with passwords hidden.
 
 Some things to say or type
   open firefox                         close firefox
   open downloads                       find the file invoice
-  create a folder trips on the desktop and then open it
+  create the folder Trip on the desktop and then open it
   move note.txt to documents           delete note.txt from the desktop
   how much ram am i using              which processes are using the most cpu
   set the volume to 60%                brightness to 50%
   connect to the wifi network HomeNet  turn off wifi
-  set the wallpaper to red waves       light theme
+  set the red pyramid wallpaper        light theme
   open sound settings                  lock the computer
   The same requests work in Italian ("apri firefox", "spegni il wifi").
 
@@ -576,10 +599,11 @@ Finding programs
   asks which one you mean: "open blender flatpak".
 
 Voice
-  ZETA reads its answers aloud by default, with a natural female voice
+  ZETA reads her answers aloud by default, with a natural female voice
   computed on your computer, starting with the first sentence while the
-  rest is still being written: Sara (Kokoro) in Italian, with Serena and
-  Paola (Piper) as alternatives, and Lessac (Piper) in English, chosen by the
+  rest is still being written: Sara (Kokoro) in Italian, with Giulia,
+  Chiara, Marco and Luca (Kitten) and Serena and Paola (Piper) as
+  alternatives, and Lessac (Piper) in English, chosen by the
   language of your question; other languages use espeak-ng. The speaker
   button next to the input field (or Settings > AI > Voice) turns it off;
   Settings > AI > Voice also chooses the voice, the speed and the volume. ZETA
@@ -589,7 +613,7 @@ Voice
 Local AI only
   ZETA answers only with AI models that run on your computer, through
   Ollama: no account, no API key, no online AI service, nothing you write or
-  say is sent anywhere. It also works without internet. The image includes
+  say is sent anywhere. She also works without internet. The image includes
   two models: Granite 4.2 3B (fast and light: low-power Intel N100/N150
   mini PCs and 8 GB computers) and Qwen3 4B Instruct (the best Italian:
   16 GB computers). ZETA picks the one that suits the computer and Settings >
@@ -603,12 +627,13 @@ Local AI only
   at login with 16 GB or more) and released when not needed.
 
 Memory
-  ZETA follows the conversation, and remembers for the long term only what
-  you ask: "remember that I prefer short answers", "forget my address",
-  "what do you know about me?". Each question gets only the memories that
-  match it. Everything stays in one file only you can read; Settings > AI >
-  Memory lists the memories, deletes them, exports them and chooses how long
-  the conversation is kept (30 days unless you change it). zeta --learn FILE
+  ZETA follows the conversation, remembers by herself what matters (your
+  name, your town, your preferences) and what you ask: "remember that I
+  prefer short answers", "forget my address", "what do you know about me?".
+  Each question gets only the memories that match it. Everything stays in
+  one file only you can read; Settings > AI > Memory lists the memories,
+  deletes them, exports them and chooses how long the conversation is kept
+  (30 days unless you change it). zeta --learn FILE
   gives ZETA a text file of yours as reference, on the computer.
 
 Current facts
@@ -617,12 +642,12 @@ Current facts
   some offices, with the date they were checked) and, for other questions
   about current facts, looks them up on Wikipedia (Settings > AI, on by
   default; only the question is sent). With the search off and nothing in
-  the reference, ZETA says it cannot verify instead of giving an old answer.
+  the reference, ZETA says she cannot verify instead of giving an old answer.
 
 You always know what is happening
-  Under the sphere, ZETA shows which AI and which model are answering, for
-  example "Ollama . qwen3:4b-instruct . local". While it works it says
-  whether it is loading the model or doing a command. Errors give the real
+  Under her face, ZETA shows which AI and which model are answering, for
+  example "Ollama . qwen3:4b-instruct . local". While she works she says
+  whether she is loading the model or doing a command. Errors give the real
   reason in plain words: not enough memory, model not installed, Ollama
   stopped. Answers are written and read aloud at the same time; under the
   input field you can pause the voice, stop it or have the answer read again.
@@ -656,9 +681,9 @@ import (WireGuard, OpenVPN) and proxy.
 Remote access (SSH)
   The SSH client and server are installed (with scp, sftp, sshfs, autossh,
   ssh-import-id and netcat).
-    Installed system   the server is ON, reachable from your local network
-                       and from the internet (if your router forwards port
-                       22), with the password you chose while installing.
+    Installed system   the server is ON for your local network only, with
+                       the password you chose while installing. Access
+                       from the internet is a separate switch (below).
     Live and OVA       the server is OFF, because they use the well-known
                        password "zeta".
   Turn it on or off in Settings > Wi-Fi & Network > Remote access, or in the
@@ -675,9 +700,10 @@ Remote access (SSH)
   computer on the same network:  ssh yourname@<address shown by zeta-ssh
   status>
 
-  From the internet: on by default on an installed system, off in the live
-  session and the OVAs (their password is known). Use the "Also from the
-  internet" switch, or sudo zeta-ssh remote on / remote off.
+  From the internet: off by default everywhere; turn it on only if you need
+  it (the live session and the OVAs keep SSH off: their password is
+  known). Use the "Also from the internet" switch, or sudo zeta-ssh remote
+  on / remote off.
   Check it with: sudo nft list set inet zeta remote_access
   (elements = { 22 }). Your router must also forward port 22 to this
   computer. Protections: root cannot log in, 4 attempts per connection, and
@@ -691,8 +717,8 @@ Firewall: on by default, nftables, table "inet zeta". Every incoming
 service is in one of three classes:
   LAN ONLY        local network only: name discovery (mDNS), ZETA Share,
                   SSH when turned on
-  REMOTE ENABLED  also from the internet: SSH (on by default once
-                  installed, off in the live session and the OVAs)
+  REMOTE ENABLED  also from the internet: SSH, only after you turn on
+                  "Also from the internet" (off by default)
   DISABLED        everything else, dropped
 Replies to connections you started, ping, DHCP and IPv6 always work.
 Refused SSH attempts are logged (at most 3 a minute):
@@ -763,17 +789,12 @@ Cannot connect with SSH from another computer
   internet is off (sudo zeta-ssh remote on). In the live session and
   the OVAs the server is off: sudo zeta-ssh on. On the local network,
   from the other computer, nc -vz <address> 22 tells whether the port
-  answers. A system installed with an earlier test image can be brought up
-  to date with the script update-network-zeta-rays.sh released with these
-  images: sudo bash update-network-zeta-rays.sh --dry-run analyzes and
-  checks without changing anything; then run it again without --dry-run.
-  If SSH is already open from the internet there, it stays open
-  (--lan-only closes it, --remote opens it).
+  answers.
 
 Kernel panic at boot in a virtual machine (VMware Fusion, Workstation...)
   Fixed in these images: the boot no longer needs more memory than a small
   virtual machine has. VMware creates Linux machines with only 768 MB:
-  give ZETA RAYS at least 4 GB of memory and turn on 3D acceleration
+  give ZETA RAYS at least 8 GB of memory and turn on 3D acceleration
   (Display settings), otherwise the desktop is slow or falls back to the
   installer only. The OVA asks VMware for 3D acceleration by itself.
 
@@ -831,8 +852,10 @@ files under /usr/share/zeta/legal/.
 
 Built on the work of Debian and the whole Linux community, Mozilla, the GNU
 project, Linus Torvalds and the Linux kernel developers, Hyprland, XFCE, GNOME,
-KDE, Ollama, the Qwen team for Qwen3, IBM for Granite, hexgrad for Kokoro, and
-everyone who wrote the free software that is in here.
+KDE, Ollama, the Qwen team for Qwen3, IBM for Granite, hexgrad for Kokoro,
+KittenML for Kitten TTS, and everyone who wrote the free software that is in
+here. Weather data by Open-Meteo.com (CC BY 4.0); place names by GeoNames
+(CC BY 4.0); Wikipedia text under CC BY-SA 4.0.
 
 
 12. PRIVACY
@@ -842,8 +865,11 @@ ZETA RAYS collects no data and sends no telemetry. The AI runs only on your
 own computer: what you write or say to ZETA, and what it remembers, never
 leaves it. The only things that leave your computer are the ones you ask for:
 package updates, pages you open in the browser, searches you start, the
-Wikipedia lookups for current facts (only the question, and you can turn
-them off) and models you choose to download.
+lookups for current facts (Wikipedia, the weather for the town you name,
+the news feeds you turn on, a web page whose address you give: only what is
+needed, and one switch turns them all off) and models you choose to
+download. Voice, captions, your files, your photos and your reminders stay
+on the computer.
 
 The full details are inside the system, under Settings > About > Privacy.
 

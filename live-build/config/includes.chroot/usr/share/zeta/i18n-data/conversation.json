@@ -1,0 +1,141 @@
+{
+ "goodbye": {
+  "it": [
+   "basta",
+   "basta così",
+   "grazie zeta",
+   "grazie mille zeta",
+   "a dopo",
+   "a più tardi",
+   "a presto",
+   "a domani",
+   "alla prossima",
+   "arrivederci",
+   "addio",
+   "ci sentiamo",
+   "ci sentiamo dopo",
+   "ci vediamo",
+   "ci vediamo dopo",
+   "buonanotte",
+   "buona notte",
+   "stop",
+   "fine",
+   "è tutto",
+   "questo è tutto",
+   "nient'altro",
+   "niente altro",
+   "ho finito",
+   "abbiamo finito",
+   "puoi andare",
+   "smetti di ascoltare",
+   "non ascoltare più",
+   "chiudi la conversazione",
+   "termina la conversazione",
+   "fine della conversazione"
+  ],
+  "en": [
+   "stop",
+   "that's all",
+   "that is all",
+   "that will be all",
+   "that's it",
+   "goodbye",
+   "good bye",
+   "bye",
+   "bye bye",
+   "see you",
+   "see you later",
+   "talk to you later",
+   "thanks zeta",
+   "thank you zeta",
+   "we're done",
+   "we are done",
+   "i'm done",
+   "i am done",
+   "nothing else",
+   "good night",
+   "enough",
+   "stop listening",
+   "end the conversation",
+   "end conversation"
+  ]
+ },
+ "fillers": {
+  "it": [
+   "ok",
+   "okay",
+   "va bene",
+   "bene",
+   "perfetto",
+   "grazie",
+   "grazie mille",
+   "zeta",
+   "ciao",
+   "per ora",
+   "per adesso",
+   "per oggi",
+   "adesso",
+   "ora",
+   "allora",
+   "dai",
+   "così",
+   "dopo",
+   "e"
+  ],
+  "en": [
+   "ok",
+   "okay",
+   "alright",
+   "all right",
+   "great",
+   "thanks",
+   "thank you",
+   "zeta",
+   "for now",
+   "for today",
+   "now",
+   "well",
+   "so",
+   "and",
+   "please"
+  ]
+ },
+ "interrupt": {
+  "it": [
+   "basta",
+   "stop",
+   "zeta",
+   "aspetta",
+   "ferma",
+   "fermati",
+   "silenzio",
+   "zitta",
+   "scusa"
+  ],
+  "en": [
+   "stop",
+   "zeta",
+   "wait",
+   "quiet",
+   "enough",
+   "sorry"
+  ]
+ },
+ "open_endings": {
+  "it": [
+   "e", "ed", "o", "ma", "che", "di", "a", "da", "in", "con", "su", "per", "tra", "fra",
+   "il", "lo", "la", "i", "gli", "le", "un", "uno", "una",
+   "del", "dello", "della", "dei", "degli", "delle",
+   "al", "allo", "alla", "ai", "agli", "alle",
+   "dal", "dallo", "dalla", "dai", "dagli", "dalle",
+   "nel", "nello", "nella", "nei", "negli", "nelle",
+   "sul", "sullo", "sulla", "sui", "sugli", "sulle",
+   "se", "anche", "però", "quindi", "oppure", "mentre", "cioè", "perché",
+   "mio", "mia", "tuo", "tua", "quel", "quella", "eh", "ehm"
+  ],
+  "en": [
+   "and", "or", "but", "the", "a", "an", "of", "to", "with", "from", "because", "if",
+   "my", "your", "um", "uh"
+  ]
+ }
+}

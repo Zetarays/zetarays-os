@@ -108,6 +108,15 @@ while read -r used free mp; do
     if [ "$used" -ge 95 ] || [ "$free" -lt 1500000 ]; then
         notify "disk-$(echo "$mp" | tr / _)" "$(gettext "Disk almost full")" \
             "$(printf "$(gettext 'On %s, only %s MB is left (%s%% free). When the disk is full, apps freeze.')" "$mp" "$((free / 1024))" "$((100 - used))")"
+    elif [ "$used" -ge 90 ] && case "$mp" in /|/home|/var) true ;; *) false ;; esac; then
+        # 5.0: an earlier, calmer notice for the system disks, once a day,
+        # pointing to ZETA, who tells what takes the space (intelligence/repair.py)
+        key="disk90-$(echo "$mp" | tr / _)"
+        if [ ! -f "$STATE_DIR/notified/$key" ] || [ $((NOW - $(cat "$STATE_DIR/notified/$key"))) -ge 86400 ]; then
+            rm -f "$STATE_DIR/notified/$key"
+            notify "$key" "$(printf "$(gettext 'The disk is %s%% full')" "$used")" \
+                "$(printf "$(gettext 'On %s, %s GB are left. Ask ZETA “is the disk full?”: she tells you what takes the space and what can be freed safely.')" "$mp" "$((free / 1048576))")"
+        fi
     fi
 done < <(df -k --output=pcent,avail,target -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x vfat -x iso9660 -x udf 2>/dev/null | tail -n +2)
 
@@ -131,6 +140,26 @@ while IFS=$'\t' read -r level unit since title why; do
     fi
 done < <(python3 -I /usr/lib/zeta/monitor/unitstate.py --health 2>/dev/null)
 find "$STATE_DIR/notified" -name 'service-*' -mtime +30 -delete 2>/dev/null
+
+# --- failed services of the people at the desktop (5.0) ---
+# Their own services (systemctl --user). Only when the list of a user's
+# failed services changed does zeta-repair-notice run, as that user: it
+# tells each failure once, with the Monitor's verdict, and that ZETA can
+# explain it. Nothing else runs for this.
+while read -r sid uid user _; do
+    [ "$(loginctl show-session "$sid" -p Type --value 2>/dev/null)" = wayland ] || continue
+    [ "$(loginctl show-session "$sid" -p Active --value 2>/dev/null)" = yes ] || continue
+    FAILED=$(runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" timeout 5 \
+        systemctl --user list-units --state=failed --type=service --no-legend --plain 2>/dev/null \
+        | awk '{print $1}' | sort | paste -sd' ' -)
+    LIST="$STATE_DIR/user-failed-$uid"
+    [ "$FAILED" = "$(cat "$LIST" 2>/dev/null)" ] && continue
+    echo "$FAILED" > "$LIST"
+    [ -n "$FAILED" ] || continue
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+        timeout 30 /usr/libexec/zeta-repair-notice >/dev/null 2>&1 || true
+done < <(loginctl list-sessions --no-legend 2>/dev/null)
 
 # --- graphics card ---
 # Only a hang of the GPU that draws the desktop is notified. Two kinds of

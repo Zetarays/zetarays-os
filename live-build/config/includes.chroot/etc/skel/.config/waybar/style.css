@@ -90,6 +90,24 @@ tooltip label {
   margin-top: -4px;
 }
 
+/* Microphone, camera or screen in use (the privacy module): a colored pill,
+   orange for the microphone, green for the camera and the shared screen */
+#privacy {
+  padding: 0 6px;
+  margin: 15px 6px 15px 0;
+  border-radius: 10px;
+  background: rgba(255, 159, 10, 0.16);
+}
+#privacy-item {
+  padding: 0 2px;
+}
+#privacy-item.audio-in {
+  color: #FF9F0A;
+}
+#privacy-item.screenshare {
+  color: #30D158;
+}
+
 /* Search: separate from the status group */
 #image.search {
   padding: 0 10px;

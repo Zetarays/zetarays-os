@@ -1,0 +1,19 @@
+{
+ "engine": "kitten",
+ "name": "Chiara",
+ "kitten": {
+  "voice": "chiara",
+  "language": "it"
+ },
+ "language": {
+  "code": "it_IT"
+ },
+ "audio": {
+  "sample_rate": 24000
+ },
+ "tuning": {
+  "length_scale": 1.0,
+  "sentence_silence": 0.2
+ },
+ "dataset": "Kitten TTS 2 Mini (KittenML), Apache-2.0"
+}

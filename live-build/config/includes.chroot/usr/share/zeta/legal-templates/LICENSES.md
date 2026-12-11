@@ -1,4 +1,4 @@
-# ZETA RAYS OS — third-party software and licenses
+# ZETA RAYS OS: third-party software and licenses
 
 *Generated automatically from the ZETA RAYS OS {version} image on {today}.*
 
@@ -56,12 +56,32 @@ licenses cover the code, not trademarks (GPL-3 §7e, Apache-2.0 §6).
 ## Included language models
 
 The image includes **Qwen3 4B Instruct (2507)** by the Qwen team (Alibaba
-Cloud) and **Granite 4.0 Micro (hybrid)** by IBM, both released under the
-*Apache License 2.0*. Each license text travels with its model and is copied
-to `qwen3/LICENSE.txt` and `granite4/LICENSE.txt` next to this document.
+Cloud) and **Granite 4.2 3B** by IBM, both released under the *Apache
+License 2.0*. Each license text travels with its model and is copied to a
+folder named after the model (`qwen3/LICENSE.txt`, `granite4.2/LICENSE.txt`)
+next to this document. The optional models offered in Settings › AI are
+downloaded only when you ask, each with its own license.
 
 ZETA's Italian voice, **Sara**, comes from **Kokoro-82M** by hexgrad, also
-under the *Apache License 2.0*: license and attribution in `kokoro/`.
+under the *Apache License 2.0*: license and attribution in `kokoro/`. The
+voices Giulia, Chiara, Marco and Luca come from **Kitten TTS 2 Mini** by
+KittenML, *Apache License 2.0*: license and attribution in `kitten/`.
+
+## Data from online services
+
+When you ask ZETA about today's facts (Settings › AI › Current Information
+on), the answers use data from these services, credited under each answer:
+
+- **Weather**: weather data by Open-Meteo.com (https://open-meteo.com/),
+  licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- **Place names**: GeoNames (https://www.geonames.org/), CC BY 4.0, through
+  the geocoding service of Open-Meteo.
+- **Wikipedia**: article text under CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/); the article is named
+  and linked under each answer.
+- **News**: the headlines belong to their publishers. ZETA reads them from
+  the public feeds you turn on, the way a feed reader does, and always names
+  the source.
 
 ## Non-free firmware
 

@@ -5,12 +5,31 @@
     zeta-snapshot [--lang=CODE] create manual
         a snapshot of the system files now (Settings > Backup)
     zeta-snapshot [--lang=CODE] create before-update
-        the same before the updates are installed (Software Update); only
-        the newest three of these automatic snapshots are kept
+        the same before packages change (the automatic restore points of
+        /usr/libexec/zeta-restore-point, run as root by the APT hook); only
+        the newest five of these automatic snapshots are kept
+    zeta-snapshot [--lang=CODE] auto on|off
+        the switch "Automatic restore points" of Settings > Backup
+        (/etc/zeta/restore-points.conf, read by the APT hook)
 
 Nothing else is accepted: the description of the snapshot is fixed here, no
 text from the caller reaches Timeshift. The snapshot is refused on the live
-system and when the disk has not enough free space for it. The result is one
+system and when the disk has not enough free space for it. Before a snapshot
+these are added to Timeshift's exclusions, so a snapshot never reads them and
+a restore never touches them:
+  - the folders of /etc/zeta/protected-paths;
+  - /srv, /mnt, /media and /run/media, where network shares and the user's
+    disks are mounted;
+  - every mount point (read from /proc/self/mountinfo at that moment) of a
+    network or FUSE filesystem, of an automount, or of a filesystem other
+    than the system's own (except /boot and a system folder with its own
+    partition, such as /var), so a share mounted anywhere is never copied
+    into /timeshift.
+The same entries are added to the exclusion list kept inside each existing
+snapshot (exclude.list), so restoring an older snapshot cannot write its
+copy back onto them either. Timeshift copies without --one-file-system
+(it must also copy a separate /boot), so without this a share would be
+copied, and a restore with --delete would overwrite it. The result is one
 JSON line on standard output.
 """
 import json
@@ -28,20 +47,37 @@ if len(sys.argv) > 1 and sys.argv[1].startswith("--lang="):
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
+from system import restore_points  # noqa: E402
 
 C = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C")
 TIMESHIFT = "/usr/bin/timeshift"
 SNAPSHOT_DIR = "/timeshift/snapshots"
 COMMENTS = {"manual": "ZETA RAYS: created in Settings",
             "before-update": "ZETA RAYS: before update"}
-KEEP_AUTOMATIC = 3
+KEEP_AUTOMATIC = restore_points.KEEP
 NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")
 TIMESHIFT_CONF = "/etc/timeshift/timeshift.json"
+TIMESHIFT_DEFAULT = "/etc/timeshift/default.json"
+PROTECTED_LIST = "/etc/zeta/protected-paths"
+MOUNTINFO = "/proc/self/mountinfo"
+# where shares and the user's own disks are mounted: never copied, never restored
+ALWAYS_EXCLUDED = ("/srv", "/mnt", "/media", "/run/media")
+# filesystems of the kernel and of memory: Timeshift skips their trees itself
+VIRTUAL_FS = {"proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "ramfs", "cgroup", "cgroup2", "securityfs",
+              "pstore", "efivarfs", "bpf", "debugfs", "tracefs", "configfs", "fusectl", "mqueue",
+              "hugetlbfs", "binfmt_misc", "rpc_pipefs", "nsfs", "selinuxfs"}
+NETWORK_FS = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "ncpfs", "afs", "ceph", "glusterfs", "9p", "davfs",
+              "sshfs", "lustre", "ocfs2", "gfs2", "autofs"}
+SKIPPED_TREES = ("/proc", "/sys", "/dev", "/run", "/boot")
+# parts of the system that may have a partition of their own (custom
+# partitioning): a local disk mounted exactly there is still copied, or a
+# restore would bring back a system without them (e.g. dpkg's database in
+# /var). A network or FUSE filesystem there is excluded all the same.
+SYSTEM_MOUNTS = ("/usr", "/usr/local", "/var", "/var/lib", "/var/log", "/var/cache", "/var/spool",
+                 "/var/tmp", "/opt")
+EXCLUDE_LIST = "exclude.list"       # inside each snapshot: what Timeshift skipped
 UUID_RE = re.compile(r"^[0-9A-Fa-f-]{4,64}$")
 GB = 1024 ** 3
-# the system folders a first snapshot copies (the personal folders are left
-# out by Timeshift's defaults)
-SYSTEM_DIRS = ("/usr", "/etc", "/var", "/opt", "/boot", "/srv")
 
 
 def out(code, **data):
@@ -67,21 +103,29 @@ def snapshots():
 
 
 def needed_bytes():
-    """Room a new snapshot needs. The first one copies the system files;
-    later ones only what changed (unchanged files are hard links)."""
+    """Room a new snapshot needs. The first one copies the system files:
+    1.2 x the estimate of system/restore_points (packages + the big trees
+    no package owns, never more than the used bytes; no scan of the whole
+    disk); later ones only what changed (unchanged files are hard links)."""
     if snapshots():
         return 2 * GB
-    total = 0
-    for d in SYSTEM_DIRS:
-        if not os.path.isdir(d):
-            continue
-        r = subprocess.run(["du", "-sx", "-B1", d], capture_output=True, text=True, env=C,
-                           timeout=600)
+    st = os.statvfs("/")
+    used = (st.f_blocks - st.f_bfree) * st.f_frsize
+    import time
+    state = restore_points.read_state()
+    try:
+        never = excluded_paths(protected_paths(), read_mounts())
+    except ValueError:
+        never = protected_paths() + read_mounts()
+    # the measure skips every tree with a share or another disk inside
+    size, new_state = restore_points.estimate_first(state, time.time(), used, measure=True,
+                                                    protected=never)
+    if new_state != state:
         try:
-            total += int(r.stdout.split()[0])
-        except (ValueError, IndexError):
+            restore_points.write_state(new_state)
+        except OSError:
             pass
-    return total + GB
+    return int(restore_points.FIRST_MARGIN * (size or used))
 
 
 def check_space():
@@ -125,12 +169,168 @@ def device_args():
     return ["--snapshot-device", "UUID=" + uuid] if UUID_RE.match(uuid) else []
 
 
+def protected_paths():
+    try:
+        with open(PROTECTED_LIST, encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip().startswith("/")]
+    except OSError:
+        return []
+
+
+def _unescape(field):
+    """A path of /proc/self/mountinfo: space, tab, newline and backslash are
+    written as octal escapes (\\040...)."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), field)
+
+
+def parse_mountinfo(text):
+    """[(mount point, filesystem type, device "major:minor")] in order. Pure."""
+    found = []
+    for line in (text or "").splitlines():
+        fields = line.split(" ")
+        if len(fields) < 10 or "-" not in fields[6:]:
+            continue
+        sep = fields.index("-", 6)
+        if sep + 1 >= len(fields):
+            continue
+        found.append((_unescape(fields[4]), fields[sep + 1], fields[2]))
+    return found
+
+
+def _under(path, tree):
+    return path == tree or path.startswith(tree.rstrip("/") + "/")
+
+
+def mount_excludes(mounts):
+    """The mount points a snapshot must never enter (see the module doc). Pure."""
+    root_dev = None
+    for point, _fs, dev in mounts:
+        if point == "/":
+            root_dev = dev                      # the last one: what is visible at /
+    out = []
+    for point, fs, dev in mounts:
+        if point == "/" or fs in VIRTUAL_FS or any(_under(point, t) for t in SKIPPED_TREES):
+            continue
+        network = fs in NETWORK_FS or fs == "fuse" or fs.startswith(("fuse.", "nfs"))
+        other_disk = root_dev is not None and dev != root_dev and point not in SYSTEM_MOUNTS
+        if network or other_disk:
+            if point not in out:
+                out.append(point)
+    return out
+
+
+def safe_entry(path):
+    """`path`, or the nearest folder above it that Timeshift's patterns can
+    name (no wildcard, newline or backslash): excluding a little more is
+    fine, excluding nothing is not. None when only "/" would do."""
+    path = os.path.normpath(str(path))
+    while path not in ("/", "") and any(c in path for c in "\n*?[]\\"):
+        path = os.path.dirname(path)
+    return None if path in ("/", "", ".") else path
+
+
+def excluded_paths(protected, mounts):
+    """Everything a snapshot must skip, as paths. ValueError when one of them
+    cannot be named without excluding the whole system. Pure."""
+    out = []
+    for path in list(ALWAYS_EXCLUDED) + list(protected) + list(mounts):
+        if not str(path).startswith("/") or os.path.normpath(str(path)) == "/":
+            continue
+        entry = safe_entry(path)
+        if entry is None:
+            raise ValueError("cannot exclude %r from the snapshots" % path)
+        if not any(_under(entry, e) for e in out):
+            out = [e for e in out if not _under(e, entry)] + [entry]
+    return out
+
+
+def read_mounts():
+    try:
+        with open(MOUNTINFO, encoding="utf-8", errors="surrogateescape") as f:
+            return mount_excludes(parse_mountinfo(f.read()))
+    except OSError:
+        return []
+
+
+def exclude_lines(paths):
+    """The lines of exclude.list for `paths` (the same form as merge_excludes)."""
+    return [p.rstrip("/") + "/***" for p in paths]
+
+
+def protect_old_snapshots(paths):
+    """Add the entries to the exclusion list kept in each existing snapshot,
+    so restoring it never writes over a share or a protected folder."""
+    lines = exclude_lines(paths)
+    for name, _comment in snapshots():
+        listed = os.path.join(SNAPSHOT_DIR, name, EXCLUDE_LIST)
+        if os.path.islink(listed) or not os.path.isfile(listed):
+            continue
+        with open(listed, encoding="utf-8", errors="surrogateescape") as f:
+            text = f.read()
+        have = set(text.splitlines())
+        missing = [l for l in lines if l not in have]
+        if not missing:
+            continue
+        tmp = listed + ".zeta-tmp"
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write(text + ("" if not text or text.endswith("\n") else "\n") + "\n".join(missing) + "\n")
+        os.chmod(tmp, os.stat(listed).st_mode & 0o7777)
+        os.replace(tmp, listed)
+
+
+def exclude_protected():
+    """The protected folders, the usual mount places and every share or
+    other disk mounted now in Timeshift's exclusions (Timeshift's own file,
+    or its default when it has none yet), and in the lists of the snapshots
+    already made."""
+    paths = excluded_paths(protected_paths(), read_mounts())
+    protect_old_snapshots(paths)
+    config = None
+    for name in (TIMESHIFT_CONF, TIMESHIFT_DEFAULT):
+        try:
+            with open(name, encoding="utf-8") as f:
+                config = json.load(f)
+            break
+        except (OSError, ValueError):
+            continue
+    if not isinstance(config, dict):
+        config = {}
+    config, changed = restore_points.merge_excludes(config, paths)
+    have = config.get("exclude", [])
+    missing = [p for p in paths if p.rstrip("/") + "/***" not in have and p not in have]
+    if missing:
+        raise ValueError("not excluded: %s" % ", ".join(missing))
+    if not changed:
+        return
+    os.makedirs(os.path.dirname(TIMESHIFT_CONF), exist_ok=True)
+    tmp = TIMESHIFT_CONF + ".zeta-tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, TIMESHIFT_CONF)
+
+
+def set_auto(on):
+    conf = restore_points.CONF
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+    tmp = conf + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(restore_points.conf_text(on))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, conf)
+    out(0, auto=bool(on))
+
+
 def create(kind):
     if os.path.exists("/run/live/medium"):
         out(2, error=tr("Snapshots need ZETA RAYS installed on the computer."))
     if not os.access(TIMESHIFT, os.X_OK):
         out(2, error=tr("Timeshift is not installed."))
     check_space()
+    try:
+        exclude_protected()
+    except (OSError, ValueError) as e:
+        out(1, error=tr("The snapshot could not be created."), detail=str(e)[:300])
     r = subprocess.run([TIMESHIFT, "--create", "--comments", COMMENTS[kind], "--tags", "O",
                         "--scripted"] + device_args(),
                        capture_output=True, text=True, env=C, timeout=3 * 3600)
@@ -147,7 +347,9 @@ def main(argv):
         out(2, error="must run through pkexec")
     if len(argv) == 2 and argv[0] == "create" and argv[1] in COMMENTS:
         create(argv[1])
-    out(2, error="usage: zeta-snapshot [--lang=CODE] create manual|before-update")
+    if len(argv) == 2 and argv[0] == "auto" and argv[1] in ("on", "off"):
+        set_auto(argv[1] == "on")
+    out(2, error="usage: zeta-snapshot [--lang=CODE] create manual|before-update | auto on|off")
 
 
 if __name__ == "__main__":

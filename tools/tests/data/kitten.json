@@ -1,0 +1,39 @@
+{
+ "_comment": "Italian sentences for tools/tests/test_kitten.py. raw: what espeak-ng 1.52 prints for each chunk in tie mode; phonemize: [text, expected phonemes] with that raw output.",
+ "raw": {
+  "Ciao": "t͡ʃˈaʊ",
+  "come stai": "kˈome stˈai",
+  "Buongiorno": "bwɔnd͡ʒˈorno",
+  "La pizza è buona": "la pˈitt͡sa ˈɛ bwˈɔna",
+  "un ristorante": "ˈun ristorˈante",
+  "Il Wi_Fi": "il (en)wˈaɪfaɪ(it)",
+  "la gazza": "la ɡˈadd͡za",
+  "pre-esistente": "pre-ezistˈɛnte"
+ },
+ "phonemize": [
+  [
+   "Ciao, come stai?",
+   "ʧˈaʊ, kˈome stˈai?",
+   "punctuation kept in place"
+  ],
+  [
+   "Buongiorno! La pizza è buona.",
+   "bwɔnʤˈorno! la pˈitʦa ˈɛ bwˈɔna.",
+   "two sentences"
+  ],
+  [
+   "Il Wi_Fi",
+   "il wˈaɪfaɪ",
+   "no flag letters left"
+  ],
+  [
+   "la gazza (un ristorante)",
+   "la ɡˈadʣa (ˈun ristorˈante)",
+   "brackets kept (they are in the vocabulary)"
+  ]
+ ],
+ "vocab_only": "pre-esistente",
+ "espeak": "Ciao, come stai? Mezzogiorno.",
+ "serve": "Ciao.",
+ "reply": "Buongiorno! Come stai oggi?"
+}

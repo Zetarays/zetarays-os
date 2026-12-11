@@ -50,15 +50,23 @@ def _sh(cmd, timeout=15):
 
 
 # ---------------------------------------------------------------- intents
+# Since 5.0 the agent understands commands alone (agent/understanding.py):
+# the old recognizer (intents.py, actions.py) is gone.
+def _first_capability(phrase):
+    from intelligence.agent.understanding import is_definition_question, understanding
+    if is_definition_question(phrase):
+        return None
+    acts = understanding(phrase)
+    return acts[0][0] if acts else None
+
+
 @test("intents")
 def intents_recognized():
     """Common phrases must not end up at the language model."""
-    from intelligence import intents
     expected_cases = _phrases("intents_recognized")
     wrong = []
     for phrase, expected_value in expected_cases:
-        i = intents.parse(phrase)
-        got = i.action if i else None
+        got = _first_capability(phrase)
         if got != expected_value:
             wrong.append("%r -> %s (expected %s)" % (phrase, got, expected_value))
     return not wrong, "; ".join(wrong) or "%d phrases recognized" % len(expected_cases)
@@ -66,64 +74,54 @@ def intents_recognized():
 
 @test("intents")
 def intents_without_false_positives():
-    """Ordinary phrases must NOT trigger a system command."""
-    from intelligence import intents
+    """Ordinary phrases must NOT trigger a system command (a ready answer,
+    how_to, runs nothing and is allowed)."""
     harmless = _phrases("intents_without_false_positives")
     hits = []
     for phrase in harmless:
-        i = intents.parse(phrase)
-        if i is not None:
-            hits.append("%r -> %s" % (phrase, i.action))
-    return not hits, "; ".join(hits) or "%d phrases left to the model" % len(harmless)
+        got = _first_capability(phrase)
+        if got not in (None, "how_to"):
+            hits.append("%r -> %s" % (phrase, got))
+    return not hits, "; ".join(hits) or "%d phrases run nothing" % len(harmless)
 
 
 @test("intents")
 def required_actions_available():
     """ZETA must be able to do the things the interface promises."""
-    from intelligence.actions import ActionEngine
-    e = ActionEngine()
+    from intelligence.agent.capabilities import REGISTRY
     expected = ["open_application", "open_folder", "open_file", "open_url",
-              "open_settings", "open_terminal", "open_system_monitor",
-              "open_security", "find_files", "set_wallpaper", "set_theme",
-              "set_accent", "cpu_usage", "memory_usage", "disk_usage",
-              "network_status", "ip_address", "system_info", "list_windows",
-              "lock_screen", "log_out", "suspend", "reboot", "power_off",
-              "set_volume", "set_brightness", "create_folder", "trash_file",
-              "empty_trash", "install_package", "remove_package", "wifi_toggle",
-              "run_command", "propose_command"]
-    missing = [a for a in expected if a not in e.actions]
+                "open_settings", "search_files", "find_in_files", "search_web",
+                "set_wallpaper", "set_theme", "set_accent_color", "system_status",
+                "network_status", "system_info", "uptime", "list_running_applications",
+                "lock_screen", "logout", "suspend_system", "restart_system",
+                "shutdown_system", "set_volume", "set_brightness", "create_folder",
+                "delete_item", "empty_trash", "install_package", "remove_package",
+                "wifi_off", "wifi_on"]
+    missing = [a for a in expected if a not in REGISTRY]
     return not missing, ", ".join(missing) or "%d of %d actions available" % (
-        len(expected), len(e.actions))
+        len(expected), len(REGISTRY))
 
 
 @test("intents")
-def zeta_can_do_everything_with_confirmation():
-    """run_command runs anything, but only after the user says yes."""
-    from intelligence.actions import ActionEngine
-    e = ActionEngine()
-    if "run_command" not in e.actions:
-        return False, "run_command is missing: ZETA cannot do everything"
-    if e.actions["run_command"].level < 4:
-        return False, "run_command should be level 4 (confirmation)"
-    r = e.run("run_command", {"command": "echo test"})
-    if not r.needs_confirmation:
-        return False, "runs without confirmation: dangerous"
-    r2 = e.run("run_command", {"command": "echo ok-zeta"}, authorized=True)
-    if not (r2.ok and "ok-zeta" in r2.output):
-        return False, "does not run even when confirmed"
-    return True, "runs any command, with confirmation up front"
+def changes_need_confirmation():
+    """Installing, removing and shutting down only run after the user says yes."""
+    from intelligence.agent.capabilities import REGISTRY
+    loose = [n for n in ("install_package", "remove_package", "shutdown_system", "restart_system")
+             if REGISTRY[n].risk != "confirm"]
+    if any(n in REGISTRY for n in ("run_command", "run_shell", "execute", "shell")):
+        return False, "a capability runs free-form commands"
+    return not loose, ", ".join(loose) or "confirmation up front, no free-form commands"
 
 
 @test("intents")
 def system_commands_recognized():
     """Computer-control phrases must reach the right action."""
-    from intelligence import intents
     pairs = _phrases("system_commands_recognized")
     wrong = []
     for phrase, expected_value in pairs:
-        i = intents.parse(phrase)
-        if (i.action if i else None) != expected_value:
-            wrong.append("%r -> %s" % (phrase, i.action if i else None))
+        got = _first_capability(phrase)
+        if got != expected_value:
+            wrong.append("%r -> %s" % (phrase, got))
     return not wrong, "; ".join(wrong) or "%d commands recognized" % len(pairs)
 
 

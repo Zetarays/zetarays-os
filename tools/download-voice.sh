@@ -48,16 +48,17 @@ fetch "$M/vosk-model-small-en-us-0.15.zip" "$C/vosk/models/vosk-model-small-en-u
 # as a source distribution: it is turned into a (pure Python) wheel here, so
 # the image never builds it. Building it inside the image with pip's isolated
 # setuptools broke in November 2026 ("cannot import name 'setup'").
+# Exact versions and PyPI SHA-256 of every file: tools/data/vosk-requirements.txt
+# (pip --require-hashes); the srt wheel is built offline, with the pinned
+# setuptools and wheel, from the pinned source.
+SRT=https://files.pythonhosted.org/packages/66/b7/4a1bc231e0681ebf339337b0cd05b91dc6a0d701fa852bb812e244b7a030/srt-3.5.3.tar.gz
 for a in x86_64 aarch64; do
     d="$C/vosk/$a"; mkdir -p "$d"
-    for p in vosk cffi pycparser requests urllib3 idna charset_normalizer certifi tqdm websockets; do
-        pip3 download --quiet --no-deps --only-binary=:all: \
-            --platform manylinux2014_$a --platform manylinux_2_17_$a --platform manylinux_2_28_$a \
-            --platform manylinux_2_12_$a --platform manylinux2010_$a \
-            --python-version 3.13 --implementation cp --abi cp313 --abi abi3 --abi none -d "$d" "$p"
-    done
-    pip3 download --quiet --no-deps --no-binary=:all: -d "$d" srt
-    pip3 wheel --quiet --no-deps -w "$d" "$d"/srt-*.tar.gz
-    pip3 download --quiet --no-deps --only-binary=:all: -d "$d" setuptools wheel
+    pip3 download --quiet --no-deps --only-binary=:all: --require-hashes -r "$ROOT/tools/data/vosk-requirements.txt" \
+        --platform manylinux2014_$a --platform manylinux_2_17_$a --platform manylinux_2_28_$a \
+        --platform manylinux_2_12_$a --platform manylinux2010_$a \
+        --python-version 3.13 --implementation cp --abi cp313 --abi abi3 --abi none -d "$d"
+    fetch "$SRT" "$d/srt-3.5.3.tar.gz" 4884315043a4f0740fd1f878ed6caa376ac06d70e135f306a6dc44632eed0cc0
+    pip3 wheel --quiet --no-deps --no-index --find-links "$d" -w "$d" "$d/srt-3.5.3.tar.gz"
 done
 echo "voice ready in $C/kokoro, $C/piper and $C/vosk"

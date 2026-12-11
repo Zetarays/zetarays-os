@@ -11,7 +11,7 @@
 
   "modules-left": ["image#launcher", "group/workspaces"],
   "modules-center": ["group/dock"],
-  "modules-right": ["custom/windows", "image#search", "image#net", "image#vol", "image#bat", "clock", "image#power"],
+  "modules-right": ["custom/windows", "privacy", "image#search", "image#net", "image#vol", "image#bat", "clock", "image#power"],
 
   "image#launcher": {
     "exec": "echo $HOME/.config/zeta/launcher.svg",
@@ -26,6 +26,18 @@
     "exec": "zeta-windows count", "interval": 30, "signal": 9,
     "tooltip": true, "tooltip-format": "Minimized windows",
     "on-click": "zeta-windows"
+  },
+
+  // Microphone, camera (through PipeWire) or screen in use: Waybar's own
+  // module, shown only then (PipeWire events, nothing polled). Hover: which
+  // programs; click: Settings › Privacy (usr/lib/zeta/ui/privacy_page.py).
+  "privacy": {
+    "icon-spacing": 6, "icon-size": 16, "transition-duration": 250,
+    "modules": [
+      { "type": "audio-in", "tooltip": true, "tooltip-icon-size": 20 },
+      { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 }
+    ],
+    "on-click": "zeta-settings privacy"
   },
 
   "image#search": {

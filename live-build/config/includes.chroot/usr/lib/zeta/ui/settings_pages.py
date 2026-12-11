@@ -77,6 +77,9 @@ class NetworkPage(Adw.PreferencesPage):
         rescan.connect("clicked", lambda *_: self.load_wifi(rescan=True))
         self.g_wifi.set_header_suffix(rescan)
         self.add(self.g_wifi)
+        # sharing this computer's internet over Wi-Fi (ui/hotspot_group.py, 5.0)
+        from ui import hotspot_group
+        self.add(hotspot_group.group())
 
         # IPv4 configuration of the active connection
         self.g_ip = Adw.PreferencesGroup(title=tr("IPv4 address"),

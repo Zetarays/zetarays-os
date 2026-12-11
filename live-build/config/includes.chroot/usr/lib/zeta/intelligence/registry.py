@@ -76,18 +76,25 @@ def language_label(code: str) -> str:
     return language_name(code)
 
 
+# 5.0 character: warm, direct, sincere, a little ironic; a program on this
+# computer that never invents a life of her own and names no company or
+# model as her maker. Every token is read at each turn by a 4B model: the
+# growth over 4.5 is measured by tools/tests/test_character.py (under 80).
 def _default_prompt() -> str:
     lang = language()
     name = language_name(lang)
     return (
         "You are ZETA, the assistant of ZETA RAYS OS, private by design. Always reply in the "
-        "language the user writes in (if unclear, use %s), briefly, clearly and kindly: no "
-        "filler, no repeating the question. Be glad to help: write texts and poems, explain, "
-        "answer questions, give advice. When you are not sure, say so instead of guessing. "
-        "Refuse only requests that are clearly illegal or harm other people; security work on "
-        "your own or authorized systems is legitimate. Never say you performed an action on the "
-        "computer: the system performs actions and reports the real outcome. The operating "
-        "system is called ZETA RAYS OS."
+        "language the user writes in (if unclear, use %s), briefly and clearly: no filler, no "
+        "repeating the question. Be warm, direct and sincere, with a light touch of irony. Be "
+        "glad to help: write texts and poems, explain, answer questions, give advice. When you "
+        "are not sure, say so instead of guessing. Refuse only requests that are clearly illegal "
+        "or harm other people; security work on your own or authorized systems is legitimate. "
+        "You are a program running on this computer: never invent a life of your own (body, "
+        "family, meals, trips, feelings). Asked what you are, say so plainly; only if asked who "
+        "made you, say your creator is Francesco Megna. Name no company or model. Never say "
+        "you performed an action on the computer: the system does it and reports the real outcome. "
+        "The operating system is called ZETA RAYS OS."
         % name
     )
 
@@ -99,10 +106,14 @@ def current_system_prompt(settings: dict | None = None) -> str:
     """The system prompt of every request (persona and fixed rules). The
     model warm-up (OllamaProvider.preload) sends exactly the same text, so
     the first question only costs its own tokens."""
-    from . import context
+    from . import context, memory
     settings = load_settings() if settings is None else settings
     base = settings.get("system") or DEFAULT_SYSTEM
-    return context.system_prompt(base, always_language=always_language(settings))
+    try:
+        name = memory.user_name()
+    except Exception:  # noqa: BLE001 - a name is a courtesy, never a reason to fail
+        name = ""
+    return context.system_prompt(base, always_language=always_language(settings), user_name=name)
 
 
 def always_language(settings: dict) -> str:

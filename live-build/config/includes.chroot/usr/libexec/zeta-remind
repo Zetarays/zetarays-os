@@ -1,0 +1,64 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-remind: what runs when a reminder, a timer or an alarm of ZETA is due.
+
+Started by the transient systemd user timer of the item (see
+/usr/lib/zeta/intelligence/reminders.py); nothing of it runs while waiting.
+
+    zeta-remind ID [DUE]         the item is due: notification, voice, sound
+    zeta-remind --rearm          at login (zeta-desktop-session): create the
+                                 timers of the pending items again, then show
+                                 once what was missed while the computer was off
+    zeta-remind --missed         only show what was missed and not shown yet
+    zeta-remind --snooze ID [MINUTES]   bring an item back later (default 10)
+
+DUE is the time the timer was made for: a timer left over from before the
+item was moved to another time does nothing.
+"""
+import os
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import reminders as R  # noqa: E402
+
+
+def main(argv):
+    args = argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if args else 2
+    store = R.Store()
+    if args[0] == "--rearm":
+        out = R.rearm(store)
+        if out.error:
+            print("zeta-remind: %s is not reachable: nothing armed" % out.error, file=sys.stderr)
+        else:
+            print("zeta-remind: %s armed %d, missed %d, failed %d" % (
+                time.strftime("%F %T"), len(out.armed), len(out.missed), len(out.failed)))
+        sys.stdout.flush()
+        R.show_missed(store)
+        return 1 if out.error or out.failed else 0
+    if args[0] == "--missed":
+        print(R.show_missed(store, wait="--now" not in args))
+        return 0
+    if args[0] == "--snooze" and len(args) >= 2 and args[1].isdigit():
+        item = store.get(int(args[1]))
+        if item is None:
+            return 1
+        minutes = int(args[2]) if len(args) > 2 and args[2].isdigit() else R.SNOOZE_SECONDS // 60
+        _again, ok, err = R.snooze(store, item, int(time.time()) + max(1, minutes) * 60)
+        if not ok:
+            print("zeta-remind: %s" % err, file=sys.stderr)
+        return 0 if ok else 1
+    if args[0].isdigit():
+        due = int(args[1]) if len(args) > 1 and args[1].isdigit() else None
+        print("zeta-remind: %s %s" % (args[0], R.fire(store, int(args[0]), due)))
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    sys.exit(main(sys.argv))

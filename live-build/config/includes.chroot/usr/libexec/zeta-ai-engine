@@ -76,6 +76,20 @@ def number(value, low, high, name):
     return n
 
 
+def own_projector(path: str) -> bool:
+    """A projector ZETA made faster for this user (BF16 weights turned into
+    F16): in ~/.cache/zeta/engine/vision, named after the original's digest,
+    owned by the user."""
+    import re
+    folder = os.path.realpath(os.path.join(STATE, "vision")) + "/"
+    try:
+        mine = os.stat(path).st_uid == os.getuid()
+    except OSError:
+        return False
+    return mine and path.startswith(folder) and \
+        re.fullmatch(r"[0-9a-f]{64}-f16\.gguf", os.path.basename(path)) is not None
+
+
 def load_request() -> dict:
     try:
         with open(RUN_FILE, encoding="utf-8") as f:
@@ -92,7 +106,16 @@ def load_request() -> dict:
     kv = req.get("kv", "q8_0")
     if kv not in ("q8_0", "f16", "q4_0"):
         fail("invalid cache type")
-    return {"gguf": gguf, "kv": kv,
+    # 5.0 the image part of a model that sees (its "projector" file): one of
+    # Ollama's, or the user's own faster copy of it (intelligence/vision.py),
+    # only when ZETA asked for it
+    mmproj = ""
+    if req.get("mmproj"):
+        mmproj = os.path.realpath(str(req["mmproj"]))
+        if not (mmproj.startswith(BLOBS) or own_projector(mmproj)) or not os.path.isfile(mmproj) \
+                or not os.access(mmproj, os.R_OK):
+            fail("the image file of the model is not one of Ollama's models")
+    return {"gguf": gguf, "kv": kv, "mmproj": mmproj,
             "ctx": number(req.get("ctx", 4096), 256, 262144, "context"),
             "threads": number(req.get("threads", 4), 1, 256, "threads")}
 
@@ -194,6 +217,8 @@ def main() -> int:
             "--threads", str(req["threads"]), "--jinja", "--reasoning", "off",
             "--slots", "--slot-save-path", PARK, "--cache-ram", "0",
             "--log-verbosity", "2", "--no-log-prefix", "--no-log-timestamps"]
+    if req["mmproj"]:
+        args += ["--mmproj", req["mmproj"], "--no-mmproj-offload"]
     env = dict(os.environ, LD_LIBRARY_PATH=LLAMA_LIBS)
     child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL)
 

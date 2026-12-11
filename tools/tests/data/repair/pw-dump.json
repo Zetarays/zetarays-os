@@ -1,0 +1,18 @@
+[
+  {"id": 0, "type": "PipeWire:Interface:Core", "info": {"name": "pipewire-0"}},
+  {"id": 33, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
+   "metadata": [
+     {"subject": 0, "key": "default.audio.sink", "type": "Spa:String:JSON", "value": {"name": "alsa_output.pci-0000_00_1f.3.hdmi-stereo"}},
+     {"subject": 0, "key": "default.audio.source", "type": "Spa:String:JSON", "value": "{\"name\": \"alsa_input.pci-0000_00_1f.3.analog-stereo\"}"}
+   ]},
+  {"id": 46, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
+     "node.name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "node.description": "Built-in Audio Analog Stereo"}}},
+  {"id": 47, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
+     "node.name": "alsa_output.pci-0000_00_1f.3.hdmi-stereo", "node.description": "Built-in Audio Digital Stereo (HDMI)"}}},
+  {"id": 48, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source",
+     "node.name": "alsa_input.pci-0000_00_1f.3.analog-stereo", "node.description": "Built-in Audio Analog Stereo"}}},
+  {"id": 77, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
+     "application.name": "Firefox", "node.name": "Firefox", "media.name": "YouTube"}}},
+  {"id": 78, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
+     "application.name": "Firefox", "node.name": "Firefox"}}}
+]

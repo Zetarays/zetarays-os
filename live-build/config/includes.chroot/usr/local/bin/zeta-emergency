@@ -135,12 +135,12 @@ class Panel(Gtk.ApplicationWindow):
         from system import power
         # (icon, label, action, dangerous: asks for confirmation)
         self.actions = [
-            [("utilities-system-monitor", tr("Task Manager"), lambda: _launch(["zeta-monitor", "processes"]), False),
-             ("window-close-symbolic", tr("Close a\nfrozen app"), lambda: _launch(["zeta-windows", "pick"]), False),
-             ("view-list-symbolic", tr("Force Quit:\nfull list"), lambda: _launch(["zeta-windows", "force"]), False),
-             ("utilities-terminal", tr("Terminal"), lambda: _launch(["foot"]), False),
-             ("zeta-monitor", tr("System\nMonitor"), lambda: _launch(["zeta-monitor"]), False),
-             ("view-refresh-symbolic", tr("Restore\nDesktop"), restore_desktop, False)],
+            [("zeta-tasks", tr("Task Manager"), lambda: _launch(["zeta-monitor", "processes"]), False),
+             ("zeta-close", tr("Close a\nfrozen app"), lambda: _launch(["zeta-windows", "pick"]), False),
+             ("zeta-list", tr("Force Quit:\nfull list"), lambda: _launch(["zeta-windows", "force"]), False),
+             ("zeta-terminal", tr("Terminal"), lambda: _launch(["foot"]), False),
+             ("zeta-gauge", tr("System\nMonitor"), lambda: _launch(["zeta-monitor"]), False),
+             ("zeta-refresh", tr("Restore\nDesktop"), restore_desktop, False)],
             [("zeta-lock", tr("Lock"), power.lock, False),
              ("zeta-logout", tr("Log Out"), power.logout, True),
              ("zeta-restart", tr("Restart"), power.reboot, True),

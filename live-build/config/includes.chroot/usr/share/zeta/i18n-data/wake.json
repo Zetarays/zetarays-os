@@ -1,0 +1,42 @@
+{
+ "phrases": {
+  "it": [
+   "ehi zeta",
+   "hey zeta"
+  ],
+  "en": [
+   "hey zeta"
+  ]
+ },
+ "names": {
+  "it": [
+   "zeta"
+  ],
+  "en": [
+   "zeta"
+  ]
+ },
+ "leads": {
+  "it": [
+   "ehi",
+   "hey",
+   "hei",
+   "ei",
+   "eh",
+   "le",
+   "e",
+   "lei",
+   "hai"
+  ],
+  "en": [
+   "hey",
+   "hay",
+   "hi",
+   "a"
+  ]
+ },
+ "second_check": {
+  "it": true,
+  "en": false
+ }
+}

@@ -8,7 +8,7 @@ They are data, not code: they live in JSON files under
 code only refers to them by key. The code stays English-only.
 
     from i18n_data import load
-    PATTERNS = load("intents")["open_app"]["it"]
+    COLORS = load("settings")["colors"]
 
 From the source tree (tests on a build machine) the folder is found relative
 to this file; ZETA_I18N_DATA overrides it.

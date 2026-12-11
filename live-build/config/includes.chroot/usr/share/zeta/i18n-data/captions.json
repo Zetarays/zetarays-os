@@ -1,0 +1,31 @@
+{
+ "_comment": "Live captions (intelligence/captions.py). noise_words: single words the small speech models write for a cough, a breath or a beat; an utterance made only of these words is not shown. A precaution: on the synthetic music of .cache/v50/captions-bench the models wrote nothing that stayed on screen. voice: the sentences of agent/cap_captions.py, matched in full against the sentence as understanding.py gives it (lowercase, no accents, polite words removed); {ON} {OFF} {NOUN} are the pieces below, {LANG} any language name of texts.json. 'on' and 'translate' may end with a rest: 'translated' (into {LANG} or the system language), 'target' (after «translate the captions»), 'language' (the audio's language, no translation) or 'original' (no translation).",
+ "noise_words": {
+  "it": [
+   "e",
+   "eh",
+   "uh",
+   "mh"
+  ],
+  "en": [
+   "the",
+   "a",
+   "uh",
+   "um",
+   "huh",
+   "hmm"
+  ]
+ },
+ "voice": {
+  "on_verb": "(?:attiva(?:mi)?|accendi(?:mi)?|avvia(?:mi)?|mostra(?:mi)?|metti(?:mi)?|fai partire|apri(?:mi)?|abilita(?:mi)?|voglio|vorrei|fammi vedere|turn on|switch on|put on|show(?: me)?|start|enable|open|i want|i'd like|give me)",
+  "off_verb": "(?:spegni|disattiva|togli|chiudi|nascondi|ferma|disabilita|leva|basta(?: con)?|turn off|switch off|shut off|hide|close|stop|disable|remove|no more)",
+  "noun": "(?:(?:i|gli|le|dei|the|some) )?(?:(?:live|automatic) )?(?:sottotitoli|didascalie|captions|subtitles)(?: (?:dal vivo|in diretta|in tempo reale|automatici|live))?",
+  "off": "{OFF} {NOUN}|(?:turn|switch) {NOUN} off|{NOUN} off",
+  "on": "(?:(?P<verb>{ON}) )?{NOUN}(?P<rest>(?: .+)?)|(?:turn|switch) {NOUN} on(?P<rest2>(?: .+)?)",
+  "translate": "(?:traduci(?:mi)?|translate) {NOUN}(?P<rest>(?: .+)?)",
+  "translated": "(?:tradott[ie]|con (?:la )?traduzione|e traducili|translated|with (?:a )?translation|and translate them)(?: (?:in|into|to|verso l') ?(?P<lang>{LANG}))?",
+  "target": "(?:in|into|to|verso l') ?(?P<lang>{LANG})",
+  "language": "(?:in|into) (?P<lang>{LANG})",
+  "original": "(?:non tradott[ie]|senza traduzione|in (?:lingua )?originale|untranslated|without (?:a )?translation|in the original(?: language)?)"
+ }
+}

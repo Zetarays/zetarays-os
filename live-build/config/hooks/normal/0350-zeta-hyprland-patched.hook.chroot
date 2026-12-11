@@ -7,20 +7,21 @@
 # crash in CPopup::coordsRelativeToParent. The package installed here is the
 # official Debian source with only that fix, built against the same libraries
 # as the official package (tools/build-hyprland-zeta.sh).
-# Version 0.55.2+ds-1~bpo13+1+zeta2, which also includes the fix for windows
-# maximized at startup (Blender). Held (apt-mark hold): a newer Hyprland from
+# Version 0.55.2+ds-1~bpo13+1+zeta3, which also includes the fix for windows
+# maximized at startup (Blender) and keeps floating windows inside the usable
+# area of their screen, while dragging and resizing too (5.0). Held (apt-mark hold): a newer Hyprland from
 # backports would drop the fix and changes the Lua configuration.
 #
 # Fatal: without the fix the image must not be produced.
 set -e
 D=/usr/share/zeta/hyprland-patched
 A=$(dpkg --print-architecture)
-DEB=$(ls "$D"/hyprland_*zeta2_"$A".deb)
+DEB=$(ls "$D"/hyprland_*zeta3_"$A".deb)
 echo "ZETA RAYS: installing $(basename "$DEB")"
 apt-get install -y --no-install-recommends "$DEB"
 V=$(dpkg-query -W -f='${Version}' hyprland)
 case "$V" in
-    *+zeta2) echo "ZETA RAYS: Hyprland $V" ;;
+    *+zeta3) echo "ZETA RAYS: Hyprland $V" ;;
     *) echo "ZETA RAYS: ERROR, installed Hyprland is $V" >&2; exit 1 ;;
 esac
 apt-mark hold hyprland

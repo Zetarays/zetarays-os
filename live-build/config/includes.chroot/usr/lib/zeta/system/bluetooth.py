@@ -9,7 +9,7 @@ import glob
 import json
 import os
 
-from . import run
+from . import run, tool
 
 
 def _adapter_path():
@@ -44,7 +44,7 @@ def set_power(on):
     if not path:
         return
     if on:
-        run(["rfkill", "unblock", "bluetooth"], timeout=4)
+        run([tool("rfkill"), "unblock", "bluetooth"], timeout=4)
     run(["busctl", "--system", "set-property", "org.bluez", path, "org.bluez.Adapter1",
          "Powered", "b", "true" if on else "false"], timeout=5)
 

@@ -327,6 +327,15 @@
    "home": "qwenlm.github.io"
   },
   {
+   "component": "Granite 4.2 3B",
+   "role": {
+    "en": "included language model",
+    "it": "modello linguistico incluso"
+   },
+   "license": "Apache-2.0",
+   "home": "ibm.com/granite"
+  },
+  {
    "component": "Vosk",
    "role": {
     "en": "offline speech recognition",
@@ -372,10 +381,19 @@
    "home": "huggingface.co/hexgrad/Kokoro-82M"
   },
   {
+   "component": "Kitten TTS 2 Mini (voices Giulia, Chiara, Marco, Luca)",
+   "role": {
+    "en": "other natural voices; notice in kitten/NOTICE.txt",
+    "it": "altre voci naturali; avviso in kitten/NOTICE.txt"
+   },
+   "license": "Apache-2.0",
+   "home": "huggingface.co/KittenML/kitten-tts-2-mini"
+  },
+  {
    "component": "ONNX Runtime",
    "role": {
-    "en": "runs the Kokoro voice model",
-    "it": "esecuzione del modello della voce Kokoro"
+    "en": "runs the Kokoro and Kitten voice models",
+    "it": "esecuzione dei modelli delle voci Kokoro e Kitten"
    },
    "license": "MIT",
    "home": "onnxruntime.ai"

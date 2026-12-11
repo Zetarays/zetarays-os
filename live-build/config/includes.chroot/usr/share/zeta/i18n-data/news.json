@@ -1,0 +1,59 @@
+{
+ "_comment": "Language data of intelligence/sources/news.py: what the user may say, in Italian and in English, matched on the normalized sentence (lowercase, no accents, straight apostrophes, no final punctuation). 'ask' = the headlines of the day; 'topic' = the headlines about something (group 'topic'); 'not_topic' = words that follow «news of/about» without being a topic; 'more' and 'read' start a request about one of the headlines just listed, 'filler' are the words between them and the number, 'ordinals' (first to fifth) and 'last' say which one; 'context' = a question about the news that is not a plain request for the list (the model answers it from the headlines).",
+ "ask": [
+  "^(?:(?:dimmi|dammi|leggimi|leggi|fammi sentire|fammi vedere|mostrami|mostra|quali sono|che|ci sono|hai|vediamo|sentiamo) )?(?:le |delle |un po' di |un po di )?(?:ultime |ultimissime |principali |prime )?(?:notizie|news|novita)(?: (?:di|del|della) (?:oggi|giorno|giornata)| (?:di |d')?oggi| principali| del mondo| dal mondo| piu importanti| importanti| ci sono| del momento| dell'ultima ora)*$",
+  "^(?:che |che cosa |cosa |cos')(?:e |c'e |ce |sta |e' )?(?:success[oa]|succede|accaduto|accade|capitato|capita|succedendo|accadendo)(?: oggi| nel mondo| in italia| in giro| di nuovo| di bello| di importante| ieri| stamattina| stanotte| in queste ore)*$",
+  "^(?:(?:dimmi|dammi|leggimi|leggi) )?(?:i )?(?:titoli|prima pagina|la prima pagina|rassegna stampa|la rassegna stampa)(?: (?:di |d')?oggi| del giorno| dei giornali)*$",
+  "^(?:che|quali) (?:notizie|novita) (?:ci sono|abbiamo|hai)(?: oggi| nel mondo| per me)*$",
+  "^(?:c'e|ci sono) (?:qualche |delle |qualcosa di )?(?:novita|notizie|nuovo)(?: oggi| nel mondo| importanti)*$",
+  "^(?:(?:tell me|give me|read me|read|show me|show|what's|whats|what is|what are|any|got any|let's hear) )?(?:the |some |me the )?(?:latest |top |today's |todays |main |breaking |big )?(?:news|headlines|top stories)(?: (?:today|of the day|for today|from today|right now|this morning|tonight|this evening|in the world|around the world))*$",
+  "^what(?:'s| is|s| has)? (?:happened|happening|going on|new|up in the world)(?: today| in the world| around the world| in the news| this morning| lately| out there)*$",
+  "^what(?:'s| is|s) in the (?:news|papers|headlines)(?: today)?$",
+  "^(?:anything|something) (?:new|happening|going on)(?: today| in the world| in the news)*$"
+ ],
+ "topic": [
+  "^(?:(?:dimmi|dammi|leggimi|leggi|mostrami|mostra|ci sono|hai|che|quali sono) )?(?:le |delle |qualche |qualche )?(?:ultime |ultimissime |principali )?(?:notizie|news|novita) (?:(?:sull'|dell'|d'|riguardo all')\\s*|(?:sullo|sulla|sugli|sulle|sul|sui|su|dello|della|degli|delle|del|dei|di|riguardo(?: a| al| alla| ai| alle)?|circa|a proposito di)\\s+)(?P<topic>.+)$",
+  "^(?:(?:tell me|give me|read me|read|show me|show|any|what's|whats|what is|got any) )?(?:the |some |me the )?(?:latest |top |today's |todays |main |breaking )?(?:news|headlines) (?:about|on|regarding|from|in|of|for)\\s+(?P<topic>.+)$",
+  "^(?:(?:dimmi|dammi|leggimi|mostrami|tell me|give me|read me|show me) )?(?:le |the )?(?:notizie|news|headlines) (?P<topic>sport|sportive|politica|politiche|economia|economiche|tecnologia|scienza|esteri|cronaca|cultura|spettacolo|calcio|sports|politics|political|business|economy|technology|tech|science|world|football|soccer|health|salute)$",
+  "^(?P<topic>sport|sports|politics|political|business|tech|technology|science|world|football|health|economy) (?:news|headlines)$"
+ ],
+ "not_topic": [
+  "oggi",
+  "giorno",
+  "giornata",
+  "ieri",
+  "adesso",
+  "ora",
+  "mondo",
+  "momento",
+  "ultima ora",
+  "today",
+  "now",
+  "the day",
+  "the world",
+  "the moment",
+  "me",
+  "noi",
+  "us",
+  "zeta",
+  "nuovo",
+  "new",
+  "bello",
+  "importante",
+  "questo",
+  "this",
+  "that"
+ ],
+ "more": "^(?:dimmi (?:di piu|qualcosa(?: in piu| di piu)?)|dimmi|approfondisci|approfondiamo|raccontami(?: di piu)?|parlami|spiegami(?: meglio)?|riassumi(?:mi)?|voglio sapere di piu|vorrei sapere di piu|fammi sapere di piu|di piu|piu dettagli|dettagli|e |tell me more|tell me|more details|more info|more|details|expand|summari[sz]e|explain|what about|go deeper|go into|elaborate|i want to know more|and )",
+ "read": "^(?:leggi(?:mi)?|leggimela|leggimelo|read(?: me| out| aloud)?) ",
+ "filler": "\\b(?:su|sul|sulla|sullo|sull'|about|on|of|di|del|della|dello|dell'|la|il|lo|l'|the|number|numero|n\\.?|notizia|news|headline|articolo|article|quella|quello|one|story|item|titolo|me|mi|per favore|please|a|ad|alla|allo|al|to|into)\\b",
+ "ordinals": [
+  "prim[ao]|1|1[ao°ª]|first|1st",
+  "second[ao]|2|2[ao°ª]|second|2nd|due|two",
+  "terz[ao]|3|3[ao°ª]|third|3rd|tre|three",
+  "quart[ao]|4|4[ao°ª]|fourth|4th|quattro|four",
+  "quint[ao]|5|5[ao°ª]|fifth|5th|cinque|five"
+ ],
+ "last": "ultim[ao]|last",
+ "context": "\\b(?:notizi[ae]|news|headlines?|novita|successo|succede|succedendo|accaduto|what happened|what's happening|whats happening|going on)\\b"
+}

@@ -1,0 +1,29 @@
+{
+ "_comment": "Sentences for tools/tests/test_privacy.py (guest mode by voice), in Italian and English, with the expected state; 'none' are sentences that must not touch guest mode. 'remember', 'note' and 'document' are sentences about the owner's things that guest mode must refuse.",
+ "guest": [
+  ["attiva la modalità ospite", "on"],
+  ["metti la modalità ospite", "on"],
+  ["entra in modalità ospite", "on"],
+  ["passa alla modalità ospite", "on"],
+  ["modalità ospite", "on"],
+  ["Attiva la modalità ospite, per favore", "on"],
+  ["turn on guest mode", "on"],
+  ["start guest mode", "on"],
+  ["guest mode", "on"],
+  ["disattiva la modalità ospite", "off"],
+  ["esci dalla modalità ospite", "off"],
+  ["termina la modalità ospite", "off"],
+  ["turn off guest mode", "off"],
+  ["exit guest mode", "off"],
+  ["sei in modalità ospite?", "status"],
+  ["è attiva la modalità ospite?", "status"],
+  ["are you in guest mode?", "status"],
+  ["is guest mode on?", "status"]
+ ],
+ "none": ["attiva la modalità aereo", "ho un ospite a cena stasera", "apri le impostazioni", "turn on airplane mode", "who is the guest of the show?"],
+ "remember": "ricordati che mia figlia si chiama Giulia",
+ "list_memories": "cosa sai di me?",
+ "note": "segnati che il codice del cancello è 4521",
+ "document": "in quale documento parlo del mutuo?",
+ "plain": "che ore sono?"
+}

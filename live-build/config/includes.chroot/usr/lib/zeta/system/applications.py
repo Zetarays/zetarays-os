@@ -132,6 +132,7 @@ SOURCES = {
     "apt": tr("System package (APT)"),
     "flatpak": "Flatpak",
     "appimage": "AppImage",
+    "wine": tr("Windows program (Wine)"),
     "opt": tr("Installed manually (/opt)"),
     "local": tr("Installed manually (/usr/local)"),
     "user": tr("User shortcut"),
@@ -273,6 +274,8 @@ def _program_path(argv, desktop_folder=None):
 def _source(app_id, desktop, kf_get):
     if kf_get("X-ZETA-AppImage"):
         return "appimage"
+    if kf_get("X-ZETA-Wine"):           # a Windows program (intelligence/winapps.py)
+        return "wine"
     if kf_get("X-ZETA-Opt"):
         return "opt"
     if kf_get("X-Flatpak") or "/flatpak/exports/" in desktop:

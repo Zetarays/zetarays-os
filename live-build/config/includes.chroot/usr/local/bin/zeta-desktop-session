@@ -156,6 +156,15 @@ if [ -r "$HOME/.config/zeta/graphics.env" ]; then
     done < "$HOME/.config/zeta/graphics.env"
 fi
 
+# --- ZETA reminders, timers and alarms -------------------------------------
+# Each one waits as a transient systemd user timer, and those are gone after
+# a logout or a restart: they are created again here, once per login. What
+# was due while the computer was off is shown once, in one notification,
+# when the notification service of this session is up (the helper waits for
+# it in the background, at most 90 seconds, then ends).
+[ -s "$HOME/.local/share/zeta/reminders.db" ] && \
+    /usr/libexec/zeta-remind --rearm >> "$LOGDIR/reminders.log" 2>&1 &
+
 # After a crash Hyprland restarts by itself, but in "safe mode", with an
 # emergency configuration: no bar, no ZETA RAYS shortcuts. zeta-recovery (a
 # user service) notices, leaves a marker here and shuts it down cleanly:
@@ -164,6 +173,9 @@ fi
 # zeta-recovery, which stops after 3 crashes in 10 minutes.
 MARKER="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/zeta-recovery"
 rm -f "$MARKER"
+# ZETA's guest mode ends with the session that turned it on (intelligence/guest.py):
+# the runtime folder can outlive a quick log out and back in
+rm -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/zeta/guest"
 # Hyprland refuses to run as root unless told so explicitly: the root
 # session exists only when the owner allowed it (Settings > Account).
 HYPR_ARGS=()

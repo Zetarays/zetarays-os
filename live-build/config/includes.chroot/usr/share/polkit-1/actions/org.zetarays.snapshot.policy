@@ -4,10 +4,10 @@
 <policyconfig>
   <vendor>ZETA RAYS</vendor>
   <action id="org.zetarays.snapshot">
-    <description>Create a system snapshot</description>
-    <description xml:lang="it">Creare un'istantanea del sistema</description>
-    <message>Enter your password to create a snapshot of the system files.</message>
-    <message xml:lang="it">Inserisci la password per creare un'istantanea dei file di sistema.</message>
+    <description>Create a restore point of the system</description>
+    <description xml:lang="it">Creare un punto di ripristino del sistema</description>
+    <message>Enter your password to create a restore point of the system files or to change the automatic restore points.</message>
+    <message xml:lang="it">Inserisci la password per creare un punto di ripristino dei file di sistema o per cambiare i punti di ripristino automatici.</message>
     <icon_name>document-save</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

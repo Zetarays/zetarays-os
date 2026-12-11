@@ -1,0 +1,633 @@
+{
+"_comment": "pw-dump --monitor --no-colors in a Debian 13 container (PipeWire 1.4.2, WirePlumber 0.5.8), trimmed to the fields captions.Playback reads: start, pw-play plays an 8 s tone to a null sink and ends. Made by .cache/v50/captions-bench/probe2.sh.",
+"batches": [
+[
+{
+"id": 0,
+"type": "PipeWire:Interface:Core",
+"info": {}
+},
+{
+"id": 2,
+"info": null
+},
+{
+"id": 1,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 4,
+"info": null
+},
+{
+"id": 3,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 5,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 6,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 7,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 8,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 9,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 10,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 11,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 12,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 13,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 14,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 15,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 16,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 17,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 18,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 19,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 20,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 21,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 22,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 23,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 24,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 25,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 26,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 27,
+"type": "PipeWire:Interface:Factory",
+"info": {}
+},
+{
+"id": 28,
+"type": "PipeWire:Interface:Module",
+"info": {}
+},
+{
+"id": 29,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"node.name": "Dummy-Driver"
+}
+}
+},
+{
+"id": 30,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"node.name": "Freewheel-Driver"
+}
+}
+},
+{
+"id": 31,
+"info": null
+},
+{
+"id": 32,
+"type": "PipeWire:Interface:Client",
+"info": {}
+},
+{
+"id": 33,
+"info": null
+},
+{
+"id": 35,
+"info": null
+},
+{
+"id": 37,
+"info": null
+},
+{
+"id": 40,
+"type": "PipeWire:Interface:Client",
+"info": {}
+},
+{
+"id": 42,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-speaker"
+}
+}
+},
+{
+"id": 41,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 43,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 44,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 45,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 46,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 48,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 49,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 50,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 51,
+"type": "PipeWire:Interface:Client",
+"info": {}
+},
+{
+"id": 52,
+"info": null
+},
+{
+"id": 57,
+"info": null
+},
+{
+"id": 59,
+"type": "PipeWire:Interface:Client",
+"info": {}
+},
+{
+"id": 61,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-speaker"
+}
+}
+},
+{
+"id": 64,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 63,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 62,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 60,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 66,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 69,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 68,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 67,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 65,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 70,
+"type": "PipeWire:Interface:Client",
+"info": {}
+}
+],
+[
+{
+"id": 71,
+"info": null
+}
+],
+[
+{
+"id": 71,
+"type": "PipeWire:Interface:Client",
+"info": {}
+},
+{
+"id": 72,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Stream/Output/Audio",
+"node.name": "pw-play",
+"application.name": "pw-play"
+}
+}
+}
+],
+[
+{
+"id": 72,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Stream/Output/Audio",
+"node.name": "pw-play",
+"application.name": "pw-play"
+}
+}
+},
+{
+"id": 73,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 74,
+"type": "PipeWire:Interface:Port",
+"info": {}
+}
+],
+[
+{
+"id": 46,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 48,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 49,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 50,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 73,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 74,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 75,
+"type": "PipeWire:Interface:Link",
+"info": {}
+},
+{
+"id": 76,
+"type": "PipeWire:Interface:Link",
+"info": {}
+}
+],
+[
+{
+"id": 75,
+"type": "PipeWire:Interface:Link",
+"info": {}
+},
+{
+"id": 76,
+"type": "PipeWire:Interface:Link",
+"info": {}
+}
+],
+[
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "running",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 72,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "running",
+"props": {
+"media.class": "Stream/Output/Audio",
+"node.name": "pw-play",
+"application.name": "pw-play"
+}
+}
+}
+],
+[
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "idle",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 72,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "idle",
+"props": {
+"media.class": "Stream/Output/Audio",
+"node.name": "pw-play",
+"application.name": "pw-play"
+}
+}
+},
+{
+"id": 73,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 74,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 75,
+"type": "PipeWire:Interface:Link",
+"info": {}
+},
+{
+"id": 76,
+"type": "PipeWire:Interface:Link",
+"info": {}
+}
+],
+[
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "running",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 72,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "running",
+"props": {
+"media.class": "Stream/Output/Audio",
+"node.name": "pw-play",
+"application.name": "pw-play"
+}
+}
+},
+{
+"id": 75,
+"type": "PipeWire:Interface:Link",
+"info": {}
+},
+{
+"id": 76,
+"type": "PipeWire:Interface:Link",
+"info": {}
+}
+],
+[
+{
+"id": 75,
+"info": null
+}
+],
+[
+{
+"id": 73,
+"info": null
+}
+],
+[
+{
+"id": 76,
+"info": null
+}
+],
+[
+{
+"id": 74,
+"info": null
+}
+],
+[
+{
+"id": 72,
+"info": null
+}
+],
+[
+{
+"id": 71,
+"info": null
+}
+],
+[
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "idle",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+},
+{
+"id": 46,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 48,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 49,
+"type": "PipeWire:Interface:Port",
+"info": {}
+},
+{
+"id": 50,
+"type": "PipeWire:Interface:Port",
+"info": {}
+}
+],
+[
+{
+"id": 47,
+"type": "PipeWire:Interface:Node",
+"info": {
+"state": "suspended",
+"props": {
+"media.class": "Audio/Sink",
+"node.name": "test-headphones"
+}
+}
+}
+]
+]
+}

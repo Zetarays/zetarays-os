@@ -1,0 +1,103 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-dictate: dictation into any program (Super + D).
+
+    zeta-dictate          start listening; while a dictation runs, the same
+                          command (the key pressed again) ends it
+    zeta-dictate --stop   end the dictation in progress, if there is one
+
+The offline recognizer of ZETA (Vosk, voice.py) listens; every piece said
+is typed into the window in front with wtype as soon as the voice pauses.
+Spoken punctuation becomes signs («comma», «period», «new line» and the
+words of the other languages: i18n-data/texts.json). It ends after 2
+seconds of silence, with the key pressed again, or after 8 seconds if
+nobody speaks. One notification shows that the microphone is on; it is
+closed at the end. Nothing keeps running afterwards, and no audio or text
+leaves the computer.
+"""
+import shutil
+import signal
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import tr  # noqa: E402
+from intelligence import texts as T  # noqa: E402
+
+ICON = "audio-input-microphone-symbolic"
+
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    single = T.Single("dictate")
+    if args and args[0] == "--stop":
+        single.tell(signal.SIGTERM)
+        return 0
+    if args:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if not single.acquire():
+        single.tell(signal.SIGTERM)      # the key again: end the one that listens
+        return 0
+
+    notice = T.Notice(ICON, urgency="critical")    # the microphone is on: shown also in Do Not Disturb
+    title = tr("Dictation")
+    if not shutil.which("wtype"):
+        notice.show(title, tr("Dictation needs wtype, which isn't installed."), timeout=5000)
+        return 1
+    from intelligence import voice
+    if not voice.available():
+        notice.show(title, voice.why_unavailable(), timeout=6000)
+        return 1
+
+    stop = threading.Event()
+    stopped_by_key = threading.Event()
+
+    def on_signal(_sig, _frame):
+        stopped_by_key.set()
+        stop.set()
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGUSR1):
+        signal.signal(sig, on_signal)
+
+    typist = T.Typist(voice.chosen_language())
+    listening = tr("Listening: speak now. Press Super + D again, or stay silent, to stop.")
+    typed = [0]
+    failed = [False]
+
+    def on_text(words):
+        text = typist.text(words)
+        if not text:
+            return
+        if stopped_by_key.is_set():
+            time.sleep(T.KEY_RELEASE_SECONDS)    # the key that stopped it: Super must be up first
+            stopped_by_key.clear()
+        if T.type_text(text):
+            typed[0] += len(text)
+        elif not failed[0]:
+            failed[0] = True
+            notice.show(title, tr("I couldn't type into the window in front."), timeout=5000)
+
+    notice.show(title, tr("Getting ready…"))
+    try:
+        why = T.dictate(stop, on_text, on_ready=lambda: notice.show(title, listening))
+    except voice.MicrophoneError as e:
+        notice.show(title, str(e), timeout=6000)
+        return 1
+    finally:
+        single.release()
+    if failed[0]:
+        return 1
+    if why == "nothing" and not typed[0]:
+        notice.show(title, tr("I didn't hear anything: dictation ended."), timeout=3000)
+    else:
+        notice.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

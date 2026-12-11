@@ -1,0 +1,8 @@
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+/dev/nvme0n1p2 / ext4 rw,relatime,errors=remount-ro 0 0
+/dev/nvme0n1p1 /boot/efi vfat rw,relatime,fmask=0077,dmask=0077 0 0
+/dev/nvme0n1p3 /home ext4 rw,relatime 0 0
+/dev/sda1 /run/live/medium iso9660 ro,noatime 0 0
+/dev/sdb1 /media/user/My\040Stick ext4 rw,nosuid,nodev,relatime 0 0
+/dev/sdc1 /srv/old ext4 ro,relatime 0 0

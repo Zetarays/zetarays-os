@@ -1,0 +1,145 @@
+{
+ "latitude": 45.46,
+ "longitude": 9.18,
+ "generationtime_ms": 1.0,
+ "utc_offset_seconds": 3600,
+ "timezone": "Europe/Rome",
+ "timezone_abbreviation": "GMT+1",
+ "elevation": 138.0,
+ "current_units": {
+  "time": "iso8601",
+  "interval": "seconds",
+  "temperature_2m": "°C",
+  "apparent_temperature": "°C",
+  "is_day": "",
+  "precipitation": "mm",
+  "weather_code": "wmo code",
+  "wind_speed_10m": "km/h",
+  "wind_direction_10m": "°"
+ },
+ "current": {
+  "time": "2026-12-07T19:30",
+  "interval": 900,
+  "temperature_2m": 2.2,
+  "apparent_temperature": -0.7,
+  "is_day": 0,
+  "precipitation": 0.0,
+  "weather_code": 0,
+  "wind_speed_10m": 4.3,
+  "wind_direction_10m": 294
+ },
+ "daily_units": {
+  "time": "iso8601",
+  "weather_code": "wmo code",
+  "temperature_2m_max": "°C",
+  "temperature_2m_min": "°C",
+  "precipitation_probability_max": "%",
+  "precipitation_sum": "mm",
+  "wind_speed_10m_max": "km/h",
+  "wind_direction_10m_dominant": "°",
+  "sunrise": "iso8601",
+  "sunset": "iso8601"
+ },
+ "daily": {
+  "time": [
+   "2026-12-07",
+   "2026-12-08",
+   "2026-12-09",
+   "2026-12-10",
+   "2026-12-11",
+   "2026-12-12",
+   "2026-12-13",
+   "2026-12-14"
+  ],
+  "weather_code": [
+   1,
+   63,
+   3,
+   73,
+   95,
+   45,
+   2,
+   999
+  ],
+  "temperature_2m_max": [
+   7.4,
+   6.8,
+   7.5,
+   1.3,
+   11.7,
+   7.0,
+   4.2,
+   3.9
+  ],
+  "temperature_2m_min": [
+   -2.1,
+   1.0,
+   0.5,
+   -3.2,
+   0.3,
+   -1.7,
+   -0.4,
+   null
+  ],
+  "precipitation_probability_max": [
+   0,
+   85,
+   30,
+   70,
+   55,
+   10,
+   5,
+   null
+  ],
+  "precipitation_sum": [
+   0.0,
+   12.4,
+   0.4,
+   6.0,
+   3.1,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "wind_speed_10m_max": [
+   4.4,
+   17.6,
+   6.1,
+   4.7,
+   43.0,
+   5.3,
+   7.2,
+   7.9
+  ],
+  "wind_direction_10m_dominant": [
+   268,
+   135,
+   251,
+   342,
+   225,
+   51,
+   268,
+   201
+  ],
+  "sunrise": [
+   "2026-12-07T07:49",
+   "2026-12-08T07:50",
+   "2026-12-09T07:51",
+   "2026-12-10T07:51",
+   "2026-12-11T07:52",
+   "2026-12-12T07:53",
+   "2026-12-13T07:54",
+   "2026-12-14T07:55"
+  ],
+  "sunset": [
+   "2026-12-07T16:40",
+   "2026-12-08T16:39",
+   "2026-12-09T16:39",
+   "2026-12-10T16:39",
+   "2026-12-11T16:39",
+   "2026-12-12T16:39",
+   "2026-12-13T16:40",
+   "2026-12-14T16:40"
+  ]
+ }
+}

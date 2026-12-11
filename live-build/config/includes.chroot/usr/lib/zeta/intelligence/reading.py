@@ -191,11 +191,29 @@ def ocr(path: str) -> str:
     return r.stdout
 
 
+def _window_text(w) -> str:
+    """The window's own text, through the accessibility bus (system/ui.py):
+    exact, complete and instant, where text recognition guesses from pixels.
+    "" when the app does not show it (a terminal, a game, a picture)."""
+    try:
+        from system import ui
+        r = ui.call("text", w)
+    except Exception:  # noqa: BLE001 - text recognition is still there
+        return ""
+    text = clean(r.get("text") or "") if r.get("ok") else ""
+    return text if len(text) >= 80 and has_words(text) else ""
+
+
 def screen_text() -> Document:
-    """The text of the window in front (or of the whole screen)."""
+    """The text of the window in front (or of the whole screen): its own
+    text when the app shows it, otherwise recognized from a capture."""
     w = target_window()
     geometry, source = None, tr("the screen")
     if w:
+        title = (w.get("title") or "").strip()
+        own = _window_text(w)
+        if own:
+            return Document("screen", title[:80] or w.get("class") or source, own)
         (x, y), (wd, ht) = w.get("at") or (0, 0), w.get("size") or (0, 0)
         geometry = "%d,%d %dx%d" % (x, y, wd, ht)
         title = (w.get("title") or "").strip()

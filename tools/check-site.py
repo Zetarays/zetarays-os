@@ -17,7 +17,10 @@ Checks:
 - the downloads table lists the four images and the two upgrade files with
   64-character SHA-256 codes, and every download link shows its size (both
   are written by tools/sync-site.sh at release time);
-- every wallpaper thumbnail is exactly as wide as the page says.
+- every wallpaper thumbnail is exactly as wide as the page says;
+- every screenshot the page shows exists (both sizes of its srcset) and is
+  exactly as wide as its srcset says, and every screenshot has a description
+  in both languages.
 
 Exit code 1 when a check fails.
 """
@@ -87,6 +90,27 @@ def jpeg_size(path):
     return None
 
 
+def webp_size(path):
+    """(width, height) of a WebP file, or None (lossy, lossless or extended)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(30)
+    except OSError:
+        return None
+    if head[:4] != b"RIFF" or head[8:12] != b"WEBP":
+        return None
+    kind = head[12:16]
+    if kind == b"VP8 ":
+        return (int.from_bytes(head[26:28], "little") & 0x3FFF,
+                int.from_bytes(head[28:30], "little") & 0x3FFF)
+    if kind == b"VP8L":
+        bits = int.from_bytes(head[21:25], "little")
+        return ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
+    if kind == b"VP8X":
+        return (int.from_bytes(head[24:27], "little") + 1, int.from_bytes(head[27:30], "little") + 1)
+    return None
+
+
 def main(argv):
     path = argv[1] if len(argv) > 1 else "site-zetarays/index.html"
     text = open(path, encoding="utf-8").read()
@@ -144,6 +168,24 @@ def main(argv):
         elif size[0] != int(m.group(2)):
             problems.append("wallpapers: %s is %d px wide, the page expects %s px"
                             % (m.group(1), size[0], m.group(2)))
+
+    # The screenshots: every picture of a srcset exists at the width it
+    # declares (a missing or wrong file shows a broken or blurry screen)
+    for m in re.finditer(r'<img src="screenshots/[^"]*"[^>]*>', body):
+        tag = m.group(0)
+        srcset = re.search(r'srcset="([^"]*)"', tag)
+        if not srcset:
+            problems.append("screenshots: no srcset in %s" % tag[:70])
+            continue
+        for item in srcset.group(1).split(","):
+            name, width = item.split()
+            size = webp_size(os.path.join(base, name))
+            if size is None:
+                problems.append("screenshots: %s is missing or not a WebP" % name)
+            elif "%dw" % size[0] != width:
+                problems.append("screenshots: %s is %d px wide, the srcset says %s" % (name, size[0], width))
+        if not re.search(r'\salt="[^"]+"', tag) or not re.search(r'data-en-alt="[^"]+"', tag):
+            problems.append("screenshots: a picture without a description in both languages: %s" % tag[:70])
 
     for line in problems:
         print("site: %s" % line)

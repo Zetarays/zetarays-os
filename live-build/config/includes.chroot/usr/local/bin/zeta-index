@@ -8,12 +8,18 @@
                         as type:pdf after:2026-01 size:>1M are allowed)
   zeta-index --watch    near real-time updates while files change (run by
                         zeta-index-watch.service, only on AC power)
+  zeta-index --status   prints whether the index exists and how far its first
+                        build is (JSON, for diagnostics)
 
-Meant to run at low priority (nice/ionice) from a user timer. When run by
-that timer (zeta-index.service), it also starts the watcher service; the
-watcher itself refuses to start on battery (ConditionACPower) and stops when
-the computer goes on battery.
+Meant to run at low priority (nice/ionice) from a user unit: at the first
+login of a user, while there is no index yet (zeta-index-first.service), and
+then every hour (zeta-index.timer). The first build reads Documents, Desktop
+and Downloads first and images last, and reports its progress to the search
+panel (search/progress.py). When run by a unit, it also starts the watcher
+service; the watcher itself refuses to start on battery (ConditionACPower)
+and stops when the computer goes on battery.
 """
+import json
 import os
 import subprocess
 import sys
@@ -45,12 +51,24 @@ def main(argv):
     if len(argv) > 1 and argv[1] == "--watch":
         from search import watcher
         return watcher.run()
+    if len(argv) > 1 and argv[1] == "--status":
+        print(json.dumps(indexer.status()))
+        return 0
     full = "--full" in argv[1:]
+    if os.environ.get("INVOCATION_ID") and indexer.status()["building"]:
+        # the hourly pass met the first build still at work (it was started
+        # at login): nothing to add, the next hour comes soon enough
+        return 0
     with indexer.run_lock():
         stats = indexer.reindex(full=full)
     print(tr("Index updated: {added} new, {updated} updated, {removed} removed.").format(
         added=stats["added"], updated=stats["updated"], removed=stats["removed"]))
     _start_watcher()
+    try:
+        from search import semantic          # 5.0: documents waiting for search by meaning
+        semantic.update_todo_flag()
+    except Exception as e:  # noqa: BLE001 - optional, never fails the index
+        print("zeta-index: semantic flag: %s" % e, file=sys.stderr)
     return 0
 
 

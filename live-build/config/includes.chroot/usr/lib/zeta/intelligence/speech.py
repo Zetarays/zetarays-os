@@ -2,8 +2,11 @@
 """ZETA RAYS Intelligence — offline text-to-speech.
 
 Natural voices, computed on the computer: Sara (Kokoro) for Italian, with
-Serena and Paola (Piper) as alternatives; Lessac (Piper) for English. Other
-languages use espeak-ng, which covers them all but sounds synthetic.
+Nicola (Kokoro), the four Italian voices of Kitten (5.0), Serena and Paola
+(Piper) as alternatives; Heart (Kokoro) and Lessac (Piper) for English.
+Other languages use espeak-ng, which covers them all but sounds synthetic.
+Kokoro and Kitten are read by the same helper, /usr/libexec/zeta-kokoro
+(--engine kitten), with the same protocol.
 
 Reads ZETA's answers aloud, on by default since 2.5. Everything is local: no
 text leaves the computer. If neither Piper nor espeak-ng is usable,
@@ -14,6 +17,12 @@ Two ways in: say(text) reads a finished text (previews, "read again");
 Stream reads a reply while the model is still writing it, sentence by
 sentence, so the voice starts with the first sentence. One reading at a
 time: a new one stops the previous one (stop(), pause(), resume()).
+
+A voice conversation (conversation.py) uses a Session: the synthesizer is
+started once and stays loaded until the conversation ends, its replies
+start with their first few words instead of the first whole sentence, and
+it runs at a better priority than the language model, so the voice does not
+wait for the processor while the model is still writing.
 
 Before synthesis the reply goes through speech_text.normalize(): Markdown,
 URLs and emoji are removed, numbers, times, dates and units become words.
@@ -28,13 +37,15 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import threading
 
 from i18n import language, tr
 from i18n_data import load
 
-from .speech_text import normalize
+from . import voice_mood
+from .speech_text import clause_cut, first_chunk, normalize
 
 
 # The voice uses the same language the microphone listens in: getting an
@@ -73,6 +84,11 @@ VOICES = {"it": "it_IT-sara-kokoro", "en": "en_US-heart-kokoro"}
 # Kokoro needs about 400 MB while it reads: with less free memory than this
 # the next voice of the language (Piper, about 100 MB) reads instead.
 KOKORO_MIN_FREE_MB = 900
+# Kitten (5.0): same rule; it needs less memory than Kokoro (docs/AI.md, "Voice")
+KITTEN_MIN_FREE_MB = 700
+# the engines read by zeta-kokoro (one model loaded, the --serve protocol)
+SERVED_ENGINES = ("kokoro", "kitten")
+MIN_FREE_MB = {"kokoro": KOKORO_MIN_FREE_MB, "kitten": KITTEN_MIN_FREE_MB}
 
 # Synthesis settings per voice: pace (length_scale, > 1 is slower), the
 # variation of the voice (noise_scale) and of the rhythm (noise_w), and the
@@ -96,6 +112,9 @@ TUNING = {
     "en_US-michael-kokoro": {"length_scale": 1.0, "sentence_silence": 0.2},
     "en_GB-george-kokoro": {"length_scale": 1.0, "sentence_silence": 0.2},
 }
+# A voice not listed here uses the "tuning" of its description file (the
+# Kitten voices: the model's own pace, 0.2 s after each sentence).
+
 
 # Speaking speed chosen in Settings: a factor on the voice's length_scale.
 SPEEDS = {"slow": 1.15, "normal": 1.0, "fast": 0.87}
@@ -146,11 +165,30 @@ def _kokoro_ready() -> bool:
         return False
 
 
+def _kitten_ready(cfg: dict) -> bool:
+    try:
+        from . import kitten
+        language = str(cfg.get("kitten", {}).get("language", "it"))
+        return os.access(KOKORO, os.X_OK) and kitten.available(language)
+    except Exception:  # noqa: BLE001 - the voice must never bring ZETA down
+        return False
+
+
+def _engine_ready(cfg: dict) -> bool:
+    """The engine of a voice description (Kokoro or Kitten) can run."""
+    engine = cfg.get("engine")
+    if engine == "kokoro":
+        return _kokoro_ready()
+    if engine == "kitten":
+        return _kitten_ready(cfg)
+    return False
+
+
 def _usable(name: str) -> bool:
-    """A Piper voice needs its model; a Kokoro voice needs Kokoro."""
+    """A Piper voice needs its model; a Kokoro or Kitten voice its engine."""
     if os.path.isfile(os.path.join(VOICES_DIR, name + ".onnx")):
         return True
-    return _voice_config(name).get("engine") == "kokoro" and _kokoro_ready()
+    return _engine_ready(_voice_config(name))
 
 
 def installed_voices(lang: str) -> list[str]:
@@ -166,15 +204,28 @@ def installed_voices(lang: str) -> list[str]:
     return sorted(names, key=lambda n: (n != default, n))
 
 
+def _tuning(name: str, cfg: dict | None = None) -> dict:
+    """Synthesis settings of a voice: TUNING, else its description file."""
+    if name in TUNING:
+        return TUNING[name]
+    tuning = (cfg if cfg is not None else _voice_config(name)).get("tuning", {})
+    return tuning if isinstance(tuning, dict) else {}
+
+
 def voice_label(name: str) -> str:
     """"Serena · high quality" for it_IT-serena-high; English voices also
-    say their accent ("George · British · Kokoro")."""
+    say their accent ("George · British · Kokoro"). A description file with
+    a "name" gives the name (the Kitten files are named after the voice's
+    slot in the model, it_IT-f1-kitten)."""
     parts = name.split("-")
     if len(parts) < 3:
         return name
+    given = _voice_config(name).get("name")
+    if isinstance(given, str) and given.strip():
+        parts[1] = given.strip()
     quality = {"high": tr("high quality"), "medium": tr("medium quality"),
                "low": tr("low quality"), "x_low": tr("low quality"),
-               "kokoro": "Kokoro"}.get(parts[2], parts[2])
+               "kokoro": "Kokoro", "kitten": "Kitten"}.get(parts[2], parts[2])
     accent = {"en_US": tr("American"), "en_GB": tr("British")}.get(parts[0])
     return " · ".join([parts[1].capitalize()] + ([accent] if accent else []) + [quality])
 
@@ -233,21 +284,24 @@ def _free_mb() -> int:
     return 1 << 20
 
 
-def _natural_voice(lang: str, name: str | None = None):
+def _natural_voice(lang: str, name: str | None = None, _skip: tuple = ()):
     """The natural voice that will read, as a dict (name, engine, model, rate,
-    config), or None. A Kokoro voice gives way to the next voice of the
-    language when memory is short."""
+    config), or None. A Kokoro or Kitten voice gives way to the next voice of
+    the language (the default first: Sara) when its engine cannot run or
+    memory is short; `_skip` holds the engines already given up."""
     name = name or chosen_voice(lang)
     if not name or not shutil.which("pw-play"):
         return None
     cfg = _voice_config(name)
     rate = int(cfg.get("audio", {}).get("sample_rate", 22050) or 22050)
-    if cfg.get("engine") == "kokoro":
-        if _kokoro_ready() and _free_mb() >= KOKORO_MIN_FREE_MB:
-            return {"name": name, "engine": "kokoro", "rate": rate, "config": cfg}
+    engine = cfg.get("engine")
+    if engine in SERVED_ENGINES:
+        if _engine_ready(cfg) and _free_mb() >= MIN_FREE_MB[engine]:
+            return {"name": name, "engine": engine, "rate": rate, "config": cfg}
+        skip = _skip + (engine,)
         others = [n for n in installed_voices(lang)
-                  if n != name and _voice_config(n).get("engine") != "kokoro"]
-        return _natural_voice(lang, others[0]) if others else None
+                  if n != name and _voice_config(n).get("engine") not in skip]
+        return _natural_voice(lang, others[0], skip) if others else None
     model = os.path.join(VOICES_DIR, name + ".onnx")
     if not os.access(PIPER, os.X_OK) or not os.path.isfile(model):
         return None
@@ -371,14 +425,24 @@ def speaking() -> bool:
         return _proc is not None and _proc.running()
 
 
-def kokoro_options(name: str, cfg: dict, speed_name: str | None = None) -> list[str]:
-    """Command-line options of zeta-kokoro for a voice at a speed."""
-    tuning = TUNING.get(name, {})
-    length = tuning.get("length_scale", 1.0) * SPEEDS.get(speed_name or speed(), 1.0)
+def served_voice(cfg: dict) -> tuple[str, str]:
+    """(voice, espeak or language) given to zeta-kokoro for a voice description."""
+    if cfg.get("engine") == "kitten":
+        k = cfg.get("kitten", {})
+        return str(k.get("voice", "giulia")), str(k.get("language", "it"))
     k = cfg.get("kokoro", {})
-    return ["--voice", str(k.get("voice", "if_sara")), "--espeak", str(k.get("espeak", "it")),
-            "--speed", "%.3f" % (1.0 / length),
-            "--pause", str(tuning.get("sentence_silence", 0.25))]
+    return str(k.get("voice", "if_sara")), str(k.get("espeak", "it"))
+
+
+def kokoro_options(name: str, cfg: dict, speed_name: str | None = None) -> list[str]:
+    """Command-line options of zeta-kokoro for a voice (Kokoro or Kitten) at a speed."""
+    tuning = _tuning(name, cfg)
+    length = tuning.get("length_scale", 1.0) * SPEEDS.get(speed_name or speed(), 1.0)
+    voice, espeak = served_voice(cfg)
+    engine = ["--engine", "kitten"] if cfg.get("engine") == "kitten" else []
+    return engine + ["--voice", voice, "--espeak", espeak,
+                     "--speed", "%.3f" % (1.0 / length),
+                     "--pause", str(tuning.get("sentence_silence", 0.25))]
 
 
 def _estimated_duration(text: str) -> float:
@@ -394,14 +458,35 @@ def _estimated_duration(text: str) -> float:
     return seconds * 1.5 + 3.0 + LEAD_IN
 
 
-def _start_voice(voice: dict, text: str | None):
+def _player_command(rate: int, target: str | None = None) -> list[str]:
+    """pw-play for raw mono audio on its standard input; `target`: the name
+    of the output to play on (the echo canceller's during a conversation)."""
+    command = ["pw-play", "--raw", "--rate", str(rate), "--channels", "1",
+               "--format", "s16", "--volume", "%.2f" % (volume() / 100.0)]
+    if target:
+        command += ["--target", target]
+    return command + ["-"]
+
+
+def _with_priority(command: list[str], priority: int) -> list[str]:
+    """The command at `priority` (a nice level; 0 = like the desktop)."""
+    if priority > 0 and shutil.which("nice"):
+        return ["nice", "-n", str(priority)] + command
+    return command
+
+
+def _start_voice(voice: dict, text: str | None, priority: int = 5, threads: int = 0,
+                 target: str | None = None):
     """Synthesis → pipe → pw-play: audio plays while it is being generated.
 
     With text None the synthesis program is left waiting for lines on its
-    standard input, which is returned with the reading (Stream)."""
+    standard input, which is returned with the reading (Stream). `priority`,
+    `threads` and `target` are set by a voice conversation (see Session)."""
     rate, name = voice["rate"], voice["name"]
-    if voice["engine"] == "kokoro":
+    if voice["engine"] in SERVED_ENGINES:
         command = [KOKORO] + kokoro_options(name, voice["config"])
+        if threads:
+            command += ["--threads", str(threads)]
     else:
         command = [PIPER, "--model", voice["model"], "--output_raw", "-q"] + piper_options(name)
     read_end, write_end = os.pipe()
@@ -413,15 +498,13 @@ def _start_voice(voice: dict, text: str | None):
         os.write(write_end, b"\0" * (int(rate * LEAD_IN) * 2))
         # a little below the desktop's priority: the voice must never make
         # the windows stutter (the language model runs at the same level)
-        if shutil.which("nice"):
-            command = ["nice", "-n", "5"] + command
+        command = _with_priority(command, priority)
         synth = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=write_end, stderr=subprocess.DEVNULL,
             process_group=0)
         try:
             player = subprocess.Popen(
-                ["pw-play", "--raw", "--rate", str(rate), "--channels", "1",
-                 "--format", "s16", "--volume", "%.2f" % (volume() / 100.0), "-"],
+                _player_command(rate, target),
                 stdin=read_end, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 process_group=synth.pid)
         except OSError:
@@ -441,11 +524,13 @@ def _start_voice(voice: dict, text: str | None):
     return reading
 
 
-def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None = None) -> bool:
+def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None = None,
+        mood: str | None = None) -> bool:
     """Reads the text without blocking. False if speech synthesis is unavailable.
 
     lang and voice_name are for previews (Settings): by default the language
-    is the one ZETA listens in and the voice is the user's choice."""
+    is the one ZETA listens in and the voice is the user's choice. mood:
+    happy, sad or calm (voice_mood); None reads it in the mood of its words."""
     global _proc
     lang = (lang or _voice() or VOICE).split("_")[0]
     natural = _natural_voice(lang, voice_name)
@@ -455,15 +540,27 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
     if not clean:
         return False
     stop()
+    mood = voice_mood.valid(mood) or voice_mood.of_text(text)
     try:
-        reading = _start_voice(natural, clean) if natural else _espeak(clean, lang)
+        if natural is None:
+            reading = _espeak(clean, lang, mood)
+        elif mood and natural["engine"] in SERVED_ENGINES:
+            reading, stdin = _start_voice(natural, None)
+            try:
+                stdin.write(("%sM %s\n%s\n" % (_CONTROL, mood, clean.replace("\n", " ")))
+                            .encode("utf-8"))
+                stdin.close()
+            except OSError:
+                pass
+        else:
+            reading = _start_voice(natural, clean)
     except OSError:
         return False
     with _lock:
         _proc = reading
 
     limit = _estimated_duration(clean)
-    if natural and natural["engine"] == "kokoro":
+    if natural and natural["engine"] in SERVED_ENGINES:
         # loading the model takes a few seconds, and an old processor may
         # compute little faster than it speaks
         limit = limit * 2 + 15
@@ -474,8 +571,22 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
 def _watch(reading: _Reading, limit: float, on_done=None) -> None:
     """Wait for the reading to end (in a thread), with a watchdog."""
     def wait():
+        global _proc
+        import time
+        left = limit
         try:
-            reading.waited.wait(timeout=limit)
+            # in slices: the time spent in pause is not counted, a long
+            # pause never cuts the reading
+            while True:
+                t0 = time.monotonic()
+                try:
+                    reading.waited.wait(timeout=min(1.0, max(0.05, left)))
+                    break
+                except subprocess.TimeoutExpired:
+                    if not (_paused and _proc is reading):
+                        left -= time.monotonic() - t0
+                    if left <= 0:
+                        raise
         except subprocess.TimeoutExpired:
             # it finished speaking but does not exit: close it (the whole group)
             reading.kill()
@@ -490,7 +601,6 @@ def _watch(reading: _Reading, limit: float, on_done=None) -> None:
             reading.kill()                # playback failed: do not leave Piper behind
         reading.reap()
         with _lock:
-            global _proc
             if _proc is reading:
                 _proc = None
         if on_done is not None:
@@ -499,11 +609,13 @@ def _watch(reading: _Reading, limit: float, on_done=None) -> None:
     threading.Thread(target=wait, daemon=True).start()
 
 
-def _espeak(text: str, lang: str) -> _Reading:
-    espeak_speed = str(int(int(SPEED) / SPEEDS[speed()]))
-    amplitude = str(int(100 * volume() / 100))
+def _espeak(text: str, lang: str, mood: str | None = None) -> _Reading:
+    pace = voice_mood.SPEED.get(mood, 1.0)
+    espeak_speed = str(int(int(SPEED) * pace / SPEEDS[speed()]))
+    amplitude = str(int(100 * volume() / 100 * voice_mood.GAIN.get(mood, 1.0)))
+    pitch = str(voice_mood.ESPEAK_PITCH.get(mood, PITCH))
     p = subprocess.Popen(
-        ["espeak-ng", "-v", lang, "-s", espeak_speed, "-p", PITCH, "-a", amplitude, "--", text],
+        ["espeak-ng", "-v", lang, "-s", espeak_speed, "-p", pitch, "-a", amplitude, "--", text],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
     return _Reading(p.pid, p)
 
@@ -537,6 +649,8 @@ def set_enabled(value: bool) -> None:
 # Where a reply can be cut into lines for the voice: after the end of a
 # sentence (with any closing quote or bracket) or at a line break.
 _CUT = re.compile(r"(?<=[.!?…:;])[\"'»”)\]]*\s+|\n+")
+# a piece that ends with a mark of its own (see Stream._say_piece)
+_ENDS_MARKED = re.compile(r"[.!?…:;,][\"'»”’)\]*_]*\s*$")
 FIRST_PIECE = 12      # characters: a shorter first sentence waits for more
 PIECE = 60            # later lines: fewer, longer lines sound more natural
 
@@ -551,11 +665,24 @@ class Stream:
     line and pw-play plays while the next line is computed: the voice starts
     after the first sentence instead of after the whole reply. Code blocks
     are skipped. finish() says what is left; cancel() stops everything.
+
+    conversation=True (a voice conversation): the first thing said is the
+    first clause or the first few words of the reply (speech_text.first_chunk)
+    instead of the first whole sentence, so the voice starts sooner; the rest
+    follows clause by clause (speech_text.clause_cut), so she never waits
+    for a whole long sentence in the middle of one. on_audio, if set, is
+    called once when the voice starts. Without it nothing changes.
     """
 
-    def __init__(self, lang: str | None = None, on_done=None):
+    def __init__(self, lang: str | None = None, on_done=None, conversation: bool = False,
+                 priority: int = 5, threads: int = 0, target: str | None = None):
         self.lang = (lang or _voice() or VOICE).split("_")[0]
         self.on_done = on_done
+        self.on_audio = None
+        self.conversation = conversation
+        self._priority, self._threads, self._target = priority, threads, target
+        self._short_first = False     # the piece being said was cut out of a clause
+        self._started = False         # on_audio has been called
         self._raw = ""            # received, not yet spoken
         self._fenced = False      # inside a ``` code block
         self._spoken = ""         # everything given to the voice
@@ -563,6 +690,11 @@ class Stream:
         self._stdin = None
         self._engine = ""
         self._espeak_text: list[str] | None = None
+        # the mood of the reply (voice_mood): set by the caller from the
+        # action it ran (the whole reply), else found in the words
+        self.mood: str | None = None
+        self._word_mood: str | None = None
+        self._sent_mood: str | None = None      # the mood the synthesizer reads in
         self._closed = False
         self._lock = threading.Lock()
 
@@ -577,7 +709,8 @@ class Stream:
             self._espeak_text = []          # espeak-ng reads the whole text at the end
             return True
         try:
-            self._reading, self._stdin = _start_voice(natural, None)
+            self._reading, self._stdin = _start_voice(natural, None, self._priority,
+                                                      self._threads, self._target)
         except OSError:
             return False
         self._engine = natural["engine"]
@@ -607,7 +740,7 @@ class Stream:
                     self.on_done()
                 return
             try:
-                reading = _espeak(text, self.lang)
+                reading = _espeak(text, self.lang, voice_mood.valid(self.mood) or self._word_mood)
             except OSError:
                 if self.on_done:
                     self.on_done()
@@ -626,7 +759,7 @@ class Stream:
                 self.on_done()
             return
         limit = _estimated_duration(self._spoken)
-        if self._engine == "kokoro":
+        if self._engine in SERVED_ENGINES:
             limit = limit * 2 + 15
         _watch(self._reading, limit + 15, self.on_done)
 
@@ -656,6 +789,17 @@ class Stream:
             if final:
                 self._raw = ""
             return None
+        if self.conversation:
+            # a conversation: the first clause or the first few words at
+            # once, then clause by clause
+            if not self._spoken:
+                cut = first_chunk(self._raw, final)
+            else:
+                cut = clause_cut(self._raw, final, TALK_PIECE_WORDS)
+            if cut and self._raw[:cut].strip() and not self._inside_code(self._raw[:cut]):
+                # words cut out of a clause, unless they are the whole reply
+                self._short_first = bool(self._raw[cut:].strip()) or not final
+                return cut
         minimum = FIRST_PIECE if not self._spoken else PIECE
         for m in _CUT.finditer(self._raw):
             if m.end() >= minimum and not self._inside_code(self._raw[:m.end()]):
@@ -672,14 +816,359 @@ class Stream:
         raw = ("```" + piece) if self._fenced else piece   # a code block still open
         self._fenced = (int(self._fenced) + piece.count("```")) % 2 == 1
         clean = normalize(raw, self.lang)
+        short, self._short_first = self._short_first, False
+        if short and clean.endswith(".") and not _ENDS_MARKED.search(piece):
+            # normalize() ends every line with a full stop; these words are
+            # the beginning of a clause, and the voice must not drop its tone
+            clean = clean[:-1].rstrip()
         if not clean:
             return
         self._spoken += " " + clean
+        # the words as they are said (code blocks and links already left out)
+        self._word_mood = voice_mood.of_text(clean) or self._word_mood
         if self._espeak_text is not None:
             self._espeak_text.append(clean)
             return
+        mood = voice_mood.valid(self.mood) or self._word_mood
+        if mood != self._sent_mood and self._engine in SERVED_ENGINES:
+            self._write_line("%sM %s" % (_CONTROL, mood or "-"))
+            self._sent_mood = mood
+        self._write_line(clean)
+        if not self._started:
+            self._started = True
+            self._voice_started()
+
+    def _write_line(self, clean: str) -> None:
         try:
             self._stdin.write((clean + "\n").encode("utf-8"))
             self._stdin.flush()
         except (OSError, ValueError, AttributeError):
             pass                                # stopped meanwhile
+
+    def _voice_started(self) -> None:
+        """The first line went to the synthesizer: the closest this class can
+        tell to "the voice starts" (Session's streams know the real moment)."""
+        if self.on_audio is not None:
+            self.on_audio()
+
+
+# --- the voice of a conversation -------------------------------------------
+# Priority (nice level) of the synthesizer during a voice conversation. The
+# language model runs at 5: at the same level the two share the processors
+# evenly and the voice, which has to keep ahead of what is being played,
+# falls behind while the model writes. At 0 the voice gets the processor
+# when it needs it; the model loses a little speed only while she speaks.
+# Measured on 4 processors with the model at nice 5 (docs/AI.md, "Voice
+# conversation"): the first sound of the answer comes after 4.0 s at nice 5
+# and 3.0 s at nice 0, the model engine untouched.
+TALK_PRIORITY = 0
+# A piece of a conversation with no comma or full stop in sight is cut after
+# this many words (0: never). The model writes about as fast as she speaks:
+# waiting for the end of a long clause leaves her silent in the middle of a
+# sentence (measured: 5 s of such silences in five answers, 0.8 s with 7).
+TALK_PIECE_WORDS = 7
+_CONTROL = "\x1e"           # starts a control line of zeta-kokoro (--serve, and "M" moods)
+_FRAME = struct.Struct("<cII")
+
+
+def talk_threads() -> int:
+    """Processor threads of Kokoro during a conversation: two on a computer
+    with four or more processors, one below. With one thread per core (the
+    default outside conversations) the voice and the model, which uses every
+    core, keep interrupting each other: measured, more and longer silences
+    inside the answers. Two or three threads start equally soon; two leave
+    more to the model."""
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        cpus = os.cpu_count() or 1
+    return 2 if cpus >= 4 else 1
+
+
+def _start_player(rate: int, target: str | None = None) -> subprocess.Popen:
+    """pw-play waiting for audio on its standard input, with the lead-in
+    already written."""
+    player = subprocess.Popen(_player_command(rate, target), stdin=subprocess.PIPE,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              process_group=0)
+    try:
+        try:
+            fcntl.fcntl(player.stdin.fileno(), fcntl.F_SETPIPE_SZ, PIPE_SIZE)
+        except (OSError, AttributeError):
+            pass
+        player.stdin.write(b"\0" * (int(rate * LEAD_IN) * 2))
+        player.stdin.flush()
+    except OSError:
+        player.kill()
+        raise
+    return player
+
+
+class Session:
+    """The voice of one conversation.
+
+    open() starts Kokoro once (`zeta-kokoro --serve`) and keeps it loaded:
+    no reload between replies. stream() gives the Stream of one reply;
+    close() ends the synthesizer and frees its memory. When the voice of a
+    reply is not Kokoro (Piper, espeak-ng, or too little free memory),
+    stream() returns an ordinary Stream in conversation mode: the reply is
+    still spoken, with that voice's own start-up time.
+
+    The audio goes through this class (a thread copies it from the
+    synthesizer to the player of the current reply): that is how a reply can
+    be interrupted at once without stopping the synthesizer, and how the
+    conversation knows when the voice really starts and ends.
+    """
+
+    def __init__(self, target: str | None = None):
+        self.target = target          # where to play (the echo canceller's sink)
+        self._synth: subprocess.Popen | None = None
+        self._lock = threading.Lock()
+        self._current: "_ServedStream | None" = None
+        self._turns = 0
+        self.engine = ""                      # the engine loaded: kokoro or kitten
+        self.ready = threading.Event()        # the model is loaded
+
+    # --- the synthesizer ---------------------------------------------------
+    def open(self, lang: str | None = None) -> bool:
+        """Start Kokoro (or Kitten) if it is the voice of `lang`. False: no
+        synthesizer is kept (each reply starts its own voice)."""
+        if self.alive():
+            return True
+        lang = (lang or _voice() or VOICE).split("_")[0]
+        natural = _natural_voice(lang)
+        if natural is None or natural["engine"] not in SERVED_ENGINES:
+            return False
+        command = _with_priority(
+            [KOKORO, "--serve", "--threads", str(talk_threads())]
+            + kokoro_options(natural["name"], natural["config"]), TALK_PRIORITY)
+        try:
+            self._synth = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                           stderr=subprocess.DEVNULL, process_group=0)
+        except OSError:
+            self._synth = None
+            return False
+        self.engine = natural["engine"]
+        self.ready.clear()
+        threading.Thread(target=self._relay, args=(self._synth,), daemon=True).start()
+        return True
+
+    def alive(self) -> bool:
+        return self._synth is not None and self._synth.poll() is None
+
+    def close(self) -> None:
+        """End the synthesizer and whatever is still playing."""
+        with self._lock:
+            synth, self._synth = self._synth, None
+            current, self._current = self._current, None
+        if current is not None:
+            current.cancel()
+        if synth is None:
+            return
+        try:
+            synth.stdin.close()               # its input ends: it leaves by itself
+        except OSError:
+            pass
+        try:
+            synth.wait(timeout=1.5)
+        except subprocess.TimeoutExpired:
+            for operation in (synth.terminate, synth.kill):
+                try:
+                    operation()
+                    synth.wait(timeout=2)
+                    break
+                except (OSError, subprocess.SubprocessError):
+                    continue
+        try:
+            synth.stdout.close()
+        except OSError:
+            pass
+
+    # --- a reply -----------------------------------------------------------
+    def stream(self, lang: str | None = None, on_done=None, on_audio=None) -> "Stream | None":
+        """The Stream of the next reply, already prepared; None when nothing
+        can speak. `on_audio` is called when the voice starts, `on_done`
+        when it has finished."""
+        lang = (lang or _voice() or VOICE).split("_")[0]
+        name = chosen_voice(lang)
+        cfg = _voice_config(name) if name else {}
+        if (self.alive() and cfg.get("engine") == (self.engine or "kokoro")
+                and shutil.which("pw-play")):
+            # the loaded synthesizer reads it (its memory is already in use:
+            # the free-memory check of _natural_voice is for a cold start)
+            rate = int(cfg.get("audio", {}).get("sample_rate", 24000) or 24000)
+            served = _ServedStream(self, {"name": name, "config": cfg, "rate": rate},
+                                   lang, on_done, on_audio)
+            if served.prepare():
+                return served
+        plain = Stream(lang, on_done, conversation=True, priority=TALK_PRIORITY,
+                       threads=talk_threads(), target=self.target)
+        plain.on_audio = on_audio
+        return plain if plain.prepare() else None
+
+    def say(self, text: str, lang: str | None = None, on_done=None) -> bool:
+        """Read a finished text with the conversation's voice."""
+        stream = self.stream(lang, on_done)
+        if stream is None:
+            return False
+        stream.feed(text)
+        stream.finish()
+        return bool(stream.spoken)
+
+    # --- used by the streams -----------------------------------------------
+    def _begin(self, stream: "_ServedStream") -> bool:
+        voice, espeak = served_voice(stream.voice["config"])
+        tuning = _tuning(stream.voice["name"], stream.voice["config"])
+        length = tuning.get("length_scale", 1.0) * SPEEDS.get(speed(), 1.0)
+        with self._lock:
+            self._turns += 1
+            stream.turn = self._turns
+            self._current = stream
+            return self._write("%sT %d %s %s %.3f %s\n" % (
+                _CONTROL, stream.turn, voice, espeak,
+                1.0 / length, tuning.get("sentence_silence", 0.25)))
+
+    def _send(self, stream: "_ServedStream", line: str) -> bool:
+        with self._lock:
+            if self._current is not stream:
+                return False
+            return self._write(line)
+
+    def _drop(self, stream: "_ServedStream") -> None:
+        """The reply was stopped: its audio is no longer wanted, and the
+        synthesizer forgets what it had not read yet."""
+        with self._lock:
+            if self._current is not stream:
+                return
+            self._current = None
+            self._turns += 1
+            self._write("%sT %d\n" % (_CONTROL, self._turns))
+
+    def _write(self, line: str) -> bool:
+        synth = self._synth
+        if synth is None or synth.poll() is not None:
+            return False
+        try:
+            synth.stdin.write(line.encode("utf-8"))
+            synth.stdin.flush()
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def _relay(self, synth: subprocess.Popen) -> None:
+        """Copy the audio of the current reply from the synthesizer to its
+        player (a thread, for the whole conversation)."""
+        out = synth.stdout
+
+        def read(n: int) -> bytes:
+            data = b""
+            while len(data) < n:
+                more = out.read(n - len(data))
+                if not more:
+                    raise EOFError
+                data += more
+            return data
+
+        try:
+            while True:
+                kind, turn, size = _FRAME.unpack(read(_FRAME.size))
+                content = read(size) if size else b""
+                if kind == b"R":
+                    self.ready.set()
+                    continue
+                with self._lock:
+                    stream = self._current
+                if stream is None or stream.turn != turn:
+                    continue                  # audio of a reply that was stopped
+                if kind == b"A":
+                    stream._audio(content)
+                elif kind == b"E":
+                    stream._audio_ended()
+        except (EOFError, OSError, ValueError, struct.error):
+            pass
+        # the synthesizer is gone (closed, or it failed): a reply still
+        # waiting for audio must not wait forever
+        with self._lock:
+            stream = self._current if self._synth is synth or self._synth is None else None
+        if stream is not None:
+            stream._audio_ended()
+
+
+class _ServedStream(Stream):
+    """One reply read by the synthesizer of a Session."""
+
+    def __init__(self, session: Session, voice: dict, lang: str, on_done=None, on_audio=None):
+        super().__init__(lang, on_done, conversation=True)
+        self.on_audio = on_audio
+        self.voice = voice
+        self.turn = 0
+        self._session = session
+        self._player: subprocess.Popen | None = None
+        self._heard = False           # audio has reached the player
+        self._ended = False
+
+    def prepare(self) -> bool:
+        global _proc
+        stop()
+        try:
+            self._player = _start_player(self.voice["rate"], self._session.target)
+        except OSError:
+            return False
+        self._reading = _Reading(self._player.pid, self._player)
+        self._engine = self.voice["config"].get("engine", "kokoro")
+        with _lock:
+            _proc = self._reading
+        if not self._session._begin(self):
+            self._reading.kill()
+            return False
+        return True
+
+    def _write_line(self, clean: str) -> None:
+        self._session._send(self, clean + "\n")
+
+    def _voice_started(self) -> None:
+        pass                          # on_audio waits for the real audio (_audio)
+
+    def finish(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._flush(final=True)
+            self._closed = True
+        if not self._spoken.strip() or not self._session._send(self, _CONTROL + "E\n"):
+            self._audio_ended()       # nothing to say, or no synthesizer left
+
+    def cancel(self) -> None:
+        with self._lock:
+            self._closed = True
+        self._session._drop(self)
+        with _lock:
+            mine = _proc is self._reading
+        if mine:
+            stop()
+        elif self._reading is not None and self._reading.running():
+            self._reading.kill()
+
+    # --- called by the session's thread --------------------------------------
+    def _audio(self, data: bytes) -> None:
+        first, self._heard = not self._heard, True
+        if first and self.on_audio is not None:
+            self.on_audio()
+        try:
+            self._player.stdin.write(data)
+            self._player.stdin.flush()
+        except (OSError, ValueError):
+            self._session._drop(self)         # the player was stopped
+
+    def _audio_ended(self) -> None:
+        """Everything has been synthesized: the player ends when it has
+        played it, and on_done follows."""
+        with self._lock:
+            if self._ended:
+                return
+            self._ended = True
+        try:
+            self._player.stdin.close()
+        except (OSError, ValueError):
+            pass
+        _watch(self._reading, _estimated_duration(self._spoken) * 2 + 30, self.on_done)

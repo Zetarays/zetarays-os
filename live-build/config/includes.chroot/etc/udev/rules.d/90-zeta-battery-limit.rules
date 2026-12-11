@@ -1,0 +1,5 @@
+# ZETA RAYS: the battery charge limit (Settings > Power & Battery) is applied
+# again when a battery with a charge threshold appears (at boot): many laptops
+# forget it when they are turned off. The service does nothing until the
+# limit was chosen once (/etc/zeta/battery.conf).
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT*", TEST=="charge_control_end_threshold", TAG+="systemd", ENV{SYSTEMD_WANTS}+="zeta-battery-limit.service"

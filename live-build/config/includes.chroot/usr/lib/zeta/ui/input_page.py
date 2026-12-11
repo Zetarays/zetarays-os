@@ -23,7 +23,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from ui.page_tools import hypr_eval, lua_literal, scale_row, write_if_changed  # noqa: E402
+from ui.page_tools import full_value, hypr_eval, lua_literal, scale_row, write_if_changed  # noqa: E402
 
 PREFS = os.path.expanduser("~/.config/zeta/input.json")
 LUA = os.path.expanduser("~/.config/hypr/zeta_input.lua")
@@ -140,8 +140,9 @@ class KeyboardMousePage(Adw.PreferencesPage):
         names = layout_names()
         gk = Adw.PreferencesGroup(
             title=tr("Keyboards"),
-            description=tr("The keyboard layouts are chosen in Language & Region: they apply to "
-                           "the login screen too."))
+            # the description is markup: «&» must be escaped or the text is not shown
+            description=GLib.markup_escape_text(tr("The keyboard layouts are chosen in Language & Region: "
+                                                   "they apply to the login screen too.")))
         current = Adw.ActionRow(title=tr("Keyboard layouts"), use_markup=False, activatable=True,
                                 subtitle=", ".join(names.get(c, c) for c in layouts.split(",")))
         current.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
@@ -157,7 +158,7 @@ class KeyboardMousePage(Adw.PreferencesPage):
         self.switch_row.set_sensitive("," in layouts)
         self.switch_row.connect("notify::selected", lambda r, _p: self._set(
             "switch", SWITCHES[r.get_selected()]))
-        gk.add(self.switch_row)
+        gk.add(full_value(self.switch_row))
         self.add(gk)
 
         # --- typing

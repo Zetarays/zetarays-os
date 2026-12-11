@@ -1,0 +1,42 @@
+{
+  "_comment": "Photos, calendar and contacts (agent/cap_calendar.py, zeta-photos, system/photos.py). Patterns run on the sentence in lower case without accents, after the polite words of reminders.json (preamble, trailing) are taken away. Italian and English.",
+  "add_event": [
+    "(?:(?:crea|creami|aggiungi|aggiungimi|metti|mettimi|segna|segnami|inserisci|fissa|fissami|programma|organizza|prendi|nuovo|nuova)(?: un| una| un'| il| l'| la| nel| nell'| in| al| sul)? )(?:nuovo |nuova )?(?:evento|appuntamento|impegno|(?P<noun>riunione|incontro))\\b(?P<body>.*)",
+    "(?:aggiungi|aggiungimi|metti|mettimi|segna|segnami|inserisci|scrivi|salva)(?: in| nel| nell'| sul| al| all') (?:mio |mia )?(?:calendario|agenda)\\b(?P<body>.*)",
+    "(?:aggiungi|aggiungimi|metti|mettimi|segna|segnami|inserisci|scrivi|salva) (?P<body>.+?) (?:in|nel|nell'|sul|al|all') (?:mio |mia )?(?:calendario|agenda)(?P<body2>(?: .*)?)",
+    "(?:evento|appuntamento|(?P<noun>riunione))(?P<body> .*)",
+    "(?:create|add|make|schedule|set up|book|put|plan|new)(?: me)?(?: an?| the| new)* (?:event|appointment|(?P<noun>meeting))\\b(?P<body>.*)",
+    "(?:add|put|schedule|write|save)(?: it)? (?:to|on|in|into) (?:my |the )?(?:calendar|agenda|diary)\\b(?P<body>.*)",
+    "(?:add|put|schedule|write|save) (?P<body>.+?) (?:to|on|in|into) (?:my |the )?(?:calendar|agenda|diary)(?P<body2>(?: .*)?)"
+  ],
+  "event_needs_time": [
+    "(?:evento|appuntamento|(?P<noun>riunione))(?P<body> .*)"
+  ],
+  "connectors": ["per", "il", "lo", "la", "l'", "di", "a", "al", "alle", "con", "che", "e", "ed", ":", "-", "for", "the", "a", "an", "at", "on", "to", "with", "and", "about", "called", "named", "titled", "chiamato", "intitolato"],
+  "range": [
+    {"pattern": "\\b(?:dalle|dalle ore|dall'|da) (?P<a>\\d{1,2}(?:[:.]\\d{2})?) (?:alle|all'|a) (?P<b>\\d{1,2}(?:[:.]\\d{2})?)\\b", "at": "alle"},
+    {"pattern": "\\b(?:from|between) (?P<a>\\d{1,2}(?:[:.]\\d{2})?(?: ?[ap]m)?) (?:to|until|till|and|-) (?P<b>\\d{1,2}(?:[:.]\\d{2})?(?: ?[ap]m)?)\\b", "at": "at"}
+  ],
+  "duration_lead": "(?:per|della durata di|durata|for|lasting) ",
+  "open_calendar": [
+    "(?:apri|aprimi|avvia|mostrami|mostra|fammi vedere|vai al|vai nel) (?:il |l'|la |mio |mia |il mio |la mia )*(?:app (?:del |di )?)?(?P<app>calendario)",
+    "(?:apri|aprimi|avvia|mostrami|mostra|fammi vedere|vai alla|vai nella) (?:i |la |l'|le |miei |mia |la mia |i miei |le mie )*(?:app (?:dei |della )?)?(?P<app>contatti|rubrica)",
+    "(?:open|show|launch|start|show me)(?: my| the)*(?: app)? (?P<app>calendar|contacts|address book)(?: app)?"
+  ],
+  "install_calendar": [
+    "(?:installa|installami|scarica|aggiungi|metti) (?:il |l'|la |i |le )?(?:app (?:del |dei |di )?)?(?P<app>calendario|contatti|rubrica)(?: e (?:i |il |la )?(?:contatti|calendario|rubrica))?",
+    "(?:install|download|add|get)(?: the| me the| me)? (?P<app>calendar|contacts|address book)(?: app)?(?: and (?:the )?(?:contacts|calendar))?"
+  ],
+  "app_words": {"calendario": "calendar", "calendar": "calendar", "contatti": "contacts", "rubrica": "contacts", "contacts": "contacts", "address book": "contacts"},
+  "show_photos": [
+    "(?:mostrami|mostra|fammi vedere|fai vedere|trova|trovami|cerca|cercami|vedi|voglio vedere|apri|aprimi) (?:tutte )?(?:le )?(?:mie )?(?:foto|fotografie|immagini scattate)(?P<q> (?:di|del|della|dello|dell'|dei|delle|degli|al|allo|alla|all'|ai|alle|in|nel|nella|a|con|da|dal|dalla|sul|sulla|fatte|scattate|che|dove) .+)",
+    "(?:show me|show|find|search for|search|look for|open)(?: all)?(?: of)?(?: my| the)? (?:photos|pictures|pics)(?P<q> (?:of|from|at|in|on|with|taken|where|when) .+)"
+  ],
+  "open_photos": [
+    "(?:apri|aprimi|avvia|lancia) (?:l'app |l'applicazione |app )(?:foto|delle foto)",
+    "(?:apri|avvia) foto",
+    "(?:open|launch|start) (?:the )?(?:photos|photo)(?: app)?"
+  ],
+  "photo_kind_words": ["foto", "photos"],
+  "photo_stopwords": ["foto", "fotografie", "photo", "photos", "pictures", "pics", "di", "del", "della", "dello", "dell", "dei", "delle", "degli", "al", "allo", "alla", "all", "ai", "alle", "in", "nel", "nella", "a", "con", "da", "dal", "dalla", "sul", "sulla", "fatte", "scattate", "che", "dove", "ho", "fatto", "sono", "le", "la", "il", "lo", "gli", "i", "mie", "miei", "of", "from", "at", "on", "with", "taken", "the", "my", "where", "when", "we", "were", "was", "i", "me"]
+}

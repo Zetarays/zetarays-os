@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <!-- Settings › Phone: opening or closing the ports of the phone link
+       (KDE Connect, 1714-1764, local network only). auth_admin_keep: turning
+       it off right after turning it on asks for the password once. -->
+  <action id="org.zetarays.phone">
+    <description>Open or close the firewall ports of the phone link</description>
+    <description xml:lang="it">Aprire o chiudere le porte del firewall per il collegamento col telefono</description>
+    <message>Enter your password to change the firewall for the phone link.</message>
+    <message xml:lang="it">Inserisci la password per cambiare il firewall per il collegamento col telefono.</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-phone-firewall</annotate>
+  </action>
+</policyconfig>

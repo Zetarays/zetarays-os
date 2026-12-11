@@ -1,0 +1,20 @@
+{
+ "_comment": "Italian request patterns of intelligence/vision.py (the English ones are in the code). 'look', 'window_words', 'screen_words', 'text_verbs' and 'image' are matched on the normalized text (lowercase, no accents, apostrophes as '); 'image_file' on the text as written, ignoring case (paths keep their case). 'look': requests to look at the screen that intelligence/reading.py does not already recognize.",
+ "look": [
+  "^(?:e )?(?:dimmi )?(?:che )?cosa (?:vedi|riesci a vedere)(?: adesso| ora| qui)?\\s*[?.!]?$",
+  "^(?:zeta,? )?(?:guarda|dai un'occhiata a|dai un occhio a) (?:lo schermo|il mio schermo|questa finestra|questa pagina|qui)\\b",
+  "\\b(?:spiega(?:mi)?|descrivi(?:mi)?|dimmi) (?:cosa (?:fa|mostra|c'e in|vedi in) )?(?:questa|la) (?:finestra|app|applicazione|schermata)\\b",
+  "\\b(?:cosa|a cosa) serve (?:questa|la) (?:finestra|app|applicazione|schermata)\\b",
+  "\\b(?:che )?cos(?:a|') ?(?:e|e') (?:questa|la) (?:finestra|app|applicazione|schermata) (?:aperta|davanti)\\b"
+ ],
+ "window_words": "\\b(?:finestra|pagina|app|applicazione|programma|schermata)\\b",
+ "screen_words": "\\b(?:schermo|monitor|display|finestra|pagina|schermata)\\b",
+ "text_verbs": "\\b(?:leggi(?:mi)?|riassumi(?:mi)?|traduci(?:mi)?|correggi|controlla|fammi un riassunto)\\b",
+ "image": [
+  "^(?:per favore\\s+)?(?:puoi\\s+|potresti\\s+)?(?:descrivi(?:mi)?|leggi(?:mi)?|spiega(?:mi)?|guarda|cosa (?:c'e|mostra|rappresenta|dice) (?:in |nel(?:la|l')? ?)?|(?:che )?cos(?:a|') ?(?:e|e') |dimmi cosa (?:c'e in|mostra|rappresenta) )\\s*(?:quest[ao']?|quell[ao']?|l'|la|il|lo)\\s?(?:immagine|foto(?:grafia)?|figura|disegno|grafico|screenshot)\\b"
+ ],
+ "clipboard_words": "\\b(?:appunti|copiat[ao]|che ho copiato|incollat[ao])\\b",
+ "image_file": [
+  "^(?:per favore\\s+)?(?:puoi\\s+|potresti\\s+)?(?:descrivi(?:mi)?|leggi(?:mi)?|spiega(?:mi)?|guarda|cosa c'[eè] (?:in|nel(?:la|l')?)|dimmi cosa c'[eè] (?:in|nel(?:la|l')?)|cosa (?:mostra|rappresenta))\\s*(?:quest[ao']?|l'|la|il|lo)?\\s?(?:immagine|foto(?:grafia)?|figura|disegno|grafico|screenshot|file)?\\s*[“\"«']?(?P<path>[~/][^“”\"«»]*?)[”\"»']?\\s*[.?!]?$"
+ ]
+}

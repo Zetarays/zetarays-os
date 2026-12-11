@@ -1,0 +1,503 @@
+{
+ "_comment": "What the user says to change Settings by voice, in Italian and English (agent/cap_settings.py), and the requests only the old recognizer understood (agent/cap_system.py: \"system\"). The patterns are matched on the sentence in lowercase without accents, after the polite words at both ends are removed.",
+ "patterns": {
+  "question": "^(?:ma |e |allora |scusa |and |but |so )?(?:come|perche|cosa|che cos|cos'|quando|dove|dov'|chi|qual|quale|quali|quanto|quanta|quanti|quante|in che modo|how|why|what|when|where|who|which|is |are |does |do you|can i|should|si puo|posso)\\b",
+  "settings_page": "\\b(?:impostazion\\w*|preferenz\\w*|settings|preferences|pannello|panel)\\b",
+  "writing": "\\b(?:scriv\\w*|riscriv\\w*|traduc\\w*|tradur\\w*|riassum\\w*|corregg\\w*|correggi|leggi\\w*|write|rewrite|translate|summari[sz]e|correct|draft|read)\\b",
+  "statement": "\\b(?:sono|era|erano|sara|sarebbe|sembra|mi piace|preferisco|is|are|was|were|seems|looks|i like|i prefer|i love)\\b",
+  "set_verb": "^(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset)\\b",
+  "on": "^(?:attiva|attivami|attivare|accendi|accendere|abilita|abilitare|metti|mettere|mettimi|turn on|switch on|enable|activate|put on|start)\\b|\\b(?:on|acceso|accesa|accesi|attivo|attiva|attivi|attivato|attivata|abilitato|abilitata)$",
+  "off": "^(?:disattiva|disattivami|disattivare|spegni|spegnere|disabilita|disabilitare|togli|togliere|leva|levare|turn off|switch off|disable|deactivate|stop|exit|esci da|esci dalla)\\b|\\b(?:off|spento|spenta|spenti|disattivo|disattivato|disattivata|disabilitato|disabilitata)$|^non (?:voglio|mostrare|far vedere)\\b|^(?:don't|do not) (?:show|want)\\b",
+  "number": "\\b(\\d{1,3})(?:[.,](\\d{1,2}))?\\b",
+  "percent": "\\b(\\d{1,3}) ?(?:%|per ?cento|percent)",
+  "dnd": "^(?:(?:(?:attiva|attivami|attivare|accendi|accendere|abilita|abilitare|metti|mettere|mettimi|turn on|switch on|enable|activate|put on|start)|(?:disattiva|disattivami|disattivare|spegni|spegnere|disabilita|disabilitare|togli|togliere|leva|levare|turn off|switch off|disable|deactivate|stop|exit|esci da|esci dalla)) )?(?:(?:in|la|il|lo|the|on) )*(?:(?:la )?modalita )?(?:non disturbare|do not disturb|don't disturb|dnd)(?: mode)?(?: (?:on|acceso|accesa|accesi|attivo|attiva|attivi|attivato|attivata|abilitato|abilitata)| (?:off|spento|spenta|spenti|disattivo|disattivato|disattivata|disabilitato|disabilitata)| per favore| please)?$",
+  "dnd_on": "^(?:silenzia|zittisci|silence|mute|hush)(?: tutte)?(?: le| the| all(?: the)?| all my)? (?:notifiche|notifications)$",
+  "dnd_off": "^(?:riattiva|unmute|unsilence|rimetti)(?: le| the| my)? (?:notifiche|notifications)$|^(?:mostra|fai vedere|show)(?: di nuovo)?(?: le| the| my)? (?:notifiche|notifications) (?:di nuovo|again)$",
+  "text": "\\b(?:testo|testi|scritte|scritta|caratteri|carattere|font|fonts|lettere|text|letters|lettering)\\b",
+  "text_other": "\\b(?:finestr\\w*|window\\w*|cartell\\w*|folder\\w*|icon\\w*|file|immagin\\w*|image\\w*|foto|photo\\w*|video\\w*|cursor\\w*|puntator\\w*|pointer\\w*|mouse|interfaccia|interface|tutto|everything|scala|scale|schermo|screen|messaggio|message|email|mail|documento|document|pdf|nota|note|selezion\\w*|selected|selection|questo|this|copia|copy|incolla|paste|libro|book)\\b",
+  "bigger": "\\b(?:piu grand\\w*|piu gross\\w*|piu leggibil\\w*|piu alto|ingrandisci|ingrandire|ingrandiscimi|aumenta|aumentare|alza|alzare|grande|grandi|bigger|larger|increase|enlarge|raise|big|large)\\b",
+  "smaller": "\\b(?:piu piccol\\w*|meno grand\\w*|rimpicciolisci|rimpicciolire|diminuisci|diminuire|riduci|ridurre|abbassa|abbassare|piccolo|piccoli|piccola|smaller|decrease|reduce|shrink|lower|small)\\b",
+  "fast": "\\b(?:fast|veloce)\\b",
+  "slow": "\\b(?:slow|lento|lenta)\\b",
+  "mode_word": "\\b(?:modalita|profilo|mode|profile)\\b",
+  "reset": "\\b(?:reset\\w*|ripristin\\w*|resetta\\w*|restore)\\b",
+  "mute": "^(?:mute|muta|silenzia\\w*|zittisci|ammutolisci|silence)\\b",
+  "normal": "\\b(?:normale|normali|predefinit\\w*|di default|standard|di prima|originale|normal|default|usual|original)\\b",
+  "much": "\\b(?:molto|tanto|parecchio|much|a lot|way)\\b",
+  "pointer": "\\b(?:puntatore|cursore|freccia(?: del mouse)?|pointer|cursor|mouse pointer|mouse cursor)\\b",
+  "pointer_device": "\\b(?:mouse|puntatore|cursore|touchpad|trackpad|pointer|cursor)\\b",
+  "speed": "\\b(?:velocita|veloce|lento|lenta|rapido|rapida|sensibilita|accelerazione|speed|fast|faster|quick|quicker|slow|slower|sensitivity|acceleration)\\b",
+  "faster": "\\b(?:piu veloce|piu rapid\\w*|piu sensibile|velocizza|accelera|aumenta|aumentare|alza|alzare|faster|quicker|increase|speed up|raise|more sensitive)\\b",
+  "slower": "\\b(?:piu lent\\w*|meno veloce|meno sensibile|rallenta|rallentare|diminuisci|diminuire|riduci|ridurre|abbassa|abbassare|slower|decrease|slow down|reduce|lower|less sensitive)\\b",
+  "pointer_size_words": "\\b(?:piu grand\\w*|piu piccol\\w*|grand\\w*|piccol\\w*|dimensione|grandezza|ingrandisci|rimpicciolisci|big|bigger|small|smaller|size|larger|large)\\b",
+  "natural": "\\b(?:scorrimento naturale|scroll naturale|scrolling naturale|scorrimento inverso|scorrimento invertito|natural scroll(?:ing)?|reverse scroll(?:ing)?|inverted scroll(?:ing)?)\\b",
+  "touchpad": "\\b(?:touchpad|trackpad)\\b",
+  "mouse": "\\b(?:mouse|rotellina|wheel)\\b",
+  "scale": "\\b(?:scala|scalatura|ridimensionamento|scaling|ui scale|interface scale|display scale|screen scale|the scale|scale of the (?:interface|screen|display))\\b",
+  "scale_up": "^(?:(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset) )?(?:tutto|l'interfaccia|interfaccia|everything|the interface|interface)(?: un po'?| a bit| a little)? (?:piu grand\\w*|bigger|larger)$|^(?:ingrandisci|ingrandire|enlarge|zoom in on) (?:tutto|l'interfaccia|everything|the interface)$",
+  "scale_down": "^(?:(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset) )?(?:tutto|l'interfaccia|interfaccia|everything|the interface|interface)(?: un po'?| a bit| a little)? (?:piu piccol\\w*|smaller)$|^(?:rimpicciolisci|rimpicciolire|shrink) (?:tutto|l'interfaccia|everything|the interface)$",
+  "auto": "\\b(?:automatic\\w*|auto)\\b",
+  "times": "\\b([12](?:[.,]\\d{1,2})?) ?x\\b",
+  "power_saver": "\\b(?:risparmio energetico|risparmio (?:di )?energia|risparmio (?:della )?batteria|modalita risparmio|power sav(?:er|ing)(?: mode)?|battery saver|energy saving|low power mode|eco mode|modalita eco)\\b",
+  "performance": "\\b(?:(?:modalita|profilo) (?:ad |ad alte |di |delle )?(?:alte |massime )?prestazioni|massime prestazioni|alte prestazioni|prestazioni (?:massime|alte|elevate)|modalita performance|performance mode|high performance|maximum performance|best performance|performance)\\b",
+  "balanced": "\\b(?:(?:modalita|profilo) (?:bilanciat[ao]|equilibrat[ao]|normale)|bilanciat[ao]|equilibrat[ao]|balanced(?: mode)?)\\b",
+  "power_context": "\\b(?:modalita|profilo|energia|energetic\\w*|alimentazione|risparmio|prestazioni|batteria|mode|profile|power|performance|balanced|saver|battery|energy)\\b",
+  "lock": "\\b(?:blocc\\w*|blocco|lock|locks|locking|locked)\\b",
+  "lock_object": "\\b(?:schermo|screen|computer|pc|automaticamente|automatico|automatica|automatically|automatic|auto[ -]?lock)\\b|^auto[ -]?lock\\b|\\bauto[ -]?lock$",
+  "screen_off_verb": "\\b(?:spegni\\w*|spegner\\w*|spegnimento|spegne|turn\\w* off|turns off|switch\\w* off|blank\\w*|sleep)\\b",
+  "screen": "\\b(?:schermo|monitor|display|screen)\\b",
+  "minutes": "\\b(\\d{1,3}) ?(?:minuti|minuto|min|minutes|minute|mins)\\b",
+  "hours": "\\b(\\d{1,2}) ?(?:ore|ora|hours|hour)\\b",
+  "never": "\\b(?:mai|never|non (?:bloccare|bloccarlo|bloccarti|spegnere|spegnerlo)|don't (?:lock|turn off)|do not (?:lock|turn off)|no automatic lock|stop locking|stop turning off)\\b",
+  "delay_lead": "\\b(?:dopo|after|al|a|to|ogni|every|per|for|di inattivita|of inactivity|of idle|idle)\\b",
+  "one_shot": "\\b(?:tra|fra|in|entro|within)\\b \\d",
+  "sounds": "\\b(?:suon\\w* (?:delle |per le |alle |di )?notifich\\w*|notification sounds?|sounds? (?:of|for) (?:the )?notifications|suoni|sounds)\\b",
+  "hidden": "\\b(?:file nascost\\w*|cartelle nascoste|file e (?:le )?cartelle nascost\\w*|elementi nascosti|hidden (?:files|folders|items)(?: and folders)?|dotfiles|dot files)\\b",
+  "show": "\\b(?:mostra\\w*|fai vedere|fammi vedere|far vedere|vedere|visualizza\\w*|attiva|show|display|reveal|see|unhide)\\b",
+  "hide": "\\b(?:nascondi|nascondere|nascondimi|non mostrare|smetti di mostrare|togli|disattiva|hide|don't show|do not show|stop showing)\\b",
+  "night": "\\b(?:luce notturna|filtro (?:della )?luce blu|night ?light|night shift|blue light filter)\\b",
+  "from_to": "\\b(?:dalle ore|dalle|dall'|da|from|between)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?\\s+(?:alle ore|alle|all'|fino alle|a|to|until|till|and)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?\\b",
+  "sunset": "\\b(?:tramonto|al calar del sole|quando tramonta(?: il sole)?|sunset|dusk|sundown)\\b",
+  "always": "\\b(?:sempre|tutto il giorno|tutto il tempo|giorno e notte|always|all day|all the time|permanently|day and night)\\b",
+  "keyboard": "\\b(?:tastiera|tastiere|layout(?: (?:della|di) tastiera)?|disposizione (?:della )?tastiera|keyboard(?: layout)?|keymap)\\b",
+  "keyboard_next": "^(?:cambia|cambiare|passa|passare|alterna|switch|change|toggle|next)(?: la| the| my| alla| to the)?(?: (?:altra|successiva|prossima|other|next))? (?:tastiera|keyboard(?: layout)?|layout)(?: (?:successiva|seguente|next|other))?$|^(?:tastiera|keyboard) (?:successiva|seguente|next)$|^next keyboard(?: layout)?$",
+  "language": "\\b(?:lingua|idioma|language)\\b",
+  "language_exclude": "\\b(?:tastiera|keyboard|rispond\\w*|parla\\w*|answer\\w*|speak\\w*|reply|talk\\w*|dimmi|tell|voce|voice|imparare|learn\\w*|studi\\w*)\\b",
+  "language_system": "^(?:(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset)) (?:il computer|il sistema|il pc|tutto|zeta rays|the computer|the system|everything) in (\\w+)$",
+  "bar": "\\b(?:barra(?: delle applicazioni)?|dock|bar|taskbar|pannello in basso)\\b",
+  "bar_verb": "^(?:sposta|spostare|spostami|metti|mettere|porta|portare|move|put|place|set|dock)\\b",
+  "autohide": "\\b(?:nascond\\w*|sparisc\\w*|scompa\\w*|hide|hides|hiding|disappear\\w*)\\b[^.]{0,40}\\b(?:automaticamente|da sola|da se|automatically|by itself|on its own|when not in use)\\b|\\bauto[ -]?hid\\w*\\b|\\bautohid\\w*\\b",
+  "top": "\\b(?:in alto|sopra|in cima|su in alto|top|at the top|up top|up)\\b",
+  "bottom": "\\b(?:in basso|sotto|in fondo|giu|bottom|at the bottom|down)\\b",
+  "accent": "\\b(?:colore (?:d'|di )?accento|accento|colore principale|colore del sistema|colore di sistema|colore dell'interfaccia|colore dei bordi|colori del sistema|accent colou?r|accent|system colou?r|interface colou?r|highlight colou?r)\\b",
+  "accent_loose": "^(?:(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset)) (?:il |l'|the |i |tutti i )?(?:colore|colori|colou?r|colou?rs)\\b",
+  "accent_exclude": "\\b(?:cartell\\w*|folder\\w*|sfondo|wallpaper|background|testo|text|font|scritt\\w*|tema|theme|icon\\w*|luce|light|cursor\\w*|puntator\\w*|pointer|capelli|hair|auto|car|macchina|muro|wall|stanza|room|occhi|eyes|vestito|dress|maglia|shirt)\\b"
+ },
+ "colors": {
+  "blu": "blue",
+  "azzurro": "blue",
+  "celeste": "blue",
+  "blue": "blue",
+  "light blue": "blue",
+  "rosso": "red",
+  "rossa": "red",
+  "red": "red",
+  "verde": "green",
+  "green": "green",
+  "viola": "purple",
+  "violetto": "purple",
+  "porpora": "purple",
+  "purple": "purple",
+  "violet": "purple",
+  "bianco": "white",
+  "bianca": "white",
+  "white": "white",
+  "giallo": "#FFB020",
+  "yellow": "#FFB020",
+  "arancione": "#FF8A34",
+  "arancio": "#FF8A34",
+  "orange": "#FF8A34",
+  "rosa": "#FF6FA5",
+  "pink": "#FF6FA5",
+  "turchese": "#2DD4BF",
+  "turquoise": "#2DD4BF",
+  "teal": "#2DD4BF",
+  "grigio": "#8A8A8E",
+  "gray": "#8A8A8E",
+  "grey": "#8A8A8E"
+ },
+ "layouts": {
+  "italiano": [
+   "it"
+  ],
+  "italiana": [
+   "it"
+  ],
+  "italian": [
+   "it"
+  ],
+  "inglese": [
+   "us",
+   "gb"
+  ],
+  "english": [
+   "us",
+   "gb"
+  ],
+  "americano": [
+   "us"
+  ],
+  "americana": [
+   "us"
+  ],
+  "american": [
+   "us"
+  ],
+  "us": [
+   "us"
+  ],
+  "usa": [
+   "us"
+  ],
+  "uk": [
+   "gb"
+  ],
+  "britannica": [
+   "gb"
+  ],
+  "britannico": [
+   "gb"
+  ],
+  "british": [
+   "gb"
+  ],
+  "tedesco": [
+   "de"
+  ],
+  "tedesca": [
+   "de"
+  ],
+  "german": [
+   "de"
+  ],
+  "francese": [
+   "fr"
+  ],
+  "french": [
+   "fr"
+  ],
+  "spagnolo": [
+   "es"
+  ],
+  "spagnola": [
+   "es"
+  ],
+  "spanish": [
+   "es"
+  ],
+  "portoghese": [
+   "pt",
+   "br"
+  ],
+  "portuguese": [
+   "pt",
+   "br"
+  ],
+  "brasiliana": [
+   "br"
+  ],
+  "brazilian": [
+   "br"
+  ],
+  "russo": [
+   "ru"
+  ],
+  "russa": [
+   "ru"
+  ],
+  "russian": [
+   "ru"
+  ],
+  "greco": [
+   "gr"
+  ],
+  "greca": [
+   "gr"
+  ],
+  "greek": [
+   "gr"
+  ],
+  "svizzero": [
+   "ch"
+  ],
+  "svizzera": [
+   "ch"
+  ],
+  "swiss": [
+   "ch"
+  ],
+  "olandese": [
+   "nl"
+  ],
+  "dutch": [
+   "nl"
+  ],
+  "polacco": [
+   "pl"
+  ],
+  "polacca": [
+   "pl"
+  ],
+  "polish": [
+   "pl"
+  ],
+  "arabo": [
+   "ara"
+  ],
+  "araba": [
+   "ara"
+  ],
+  "arabic": [
+   "ara"
+  ],
+  "ucraino": [
+   "ua"
+  ],
+  "ucraina": [
+   "ua"
+  ],
+  "ukrainian": [
+   "ua"
+  ],
+  "turco": [
+   "tr"
+  ],
+  "turca": [
+   "tr"
+  ],
+  "turkish": [
+   "tr"
+  ],
+  "giapponese": [
+   "jp"
+  ],
+  "japanese": [
+   "jp"
+  ],
+  "cinese": [
+   "cn"
+  ],
+  "chinese": [
+   "cn"
+  ],
+  "coreano": [
+   "kr"
+  ],
+  "coreana": [
+   "kr"
+  ],
+  "korean": [
+   "kr"
+  ]
+ },
+ "languages": [
+  "italiano",
+  "inglese",
+  "francese",
+  "tedesco",
+  "spagnolo",
+  "portoghese",
+  "russo",
+  "greco",
+  "olandese",
+  "polacco",
+  "arabo",
+  "ucraino",
+  "turco",
+  "giapponese",
+  "cinese",
+  "coreano",
+  "italian",
+  "english",
+  "french",
+  "german",
+  "spanish",
+  "portuguese",
+  "russian",
+  "greek",
+  "dutch",
+  "polish",
+  "arabic",
+  "ukrainian",
+  "turkish",
+  "japanese",
+  "chinese",
+  "korean"
+ ],
+ "durations": {
+  "un'ora": 60,
+  "un ora": 60,
+  "una ora": 60,
+  "mezz'ora": 30,
+  "mezzora": 30,
+  "mezz ora": 30,
+  "un quarto d'ora": 15,
+  "un minuto": 1,
+  "due ore": 120,
+  "an hour": 60,
+  "one hour": 60,
+  "half an hour": 30,
+  "a quarter of an hour": 15,
+  "a minute": 1,
+  "one minute": 1,
+  "two hours": 120
+ },
+ "power_modes": {
+  "risparmio": "power-saver",
+  "risparmio energetico": "power-saver",
+  "power saver": "power-saver",
+  "power-saver": "power-saver",
+  "saver": "power-saver",
+  "eco": "power-saver",
+  "bilanciata": "balanced",
+  "bilanciato": "balanced",
+  "equilibrata": "balanced",
+  "normale": "balanced",
+  "balanced": "balanced",
+  "normal": "balanced",
+  "prestazioni": "performance",
+  "massime prestazioni": "performance",
+  "performance": "performance",
+  "high performance": "performance"
+ },
+ "positions": {
+  "alto": "top",
+  "in alto": "top",
+  "sopra": "top",
+  "top": "top",
+  "up": "top",
+  "basso": "bottom",
+  "in basso": "bottom",
+  "sotto": "bottom",
+  "bottom": "bottom",
+  "down": "bottom"
+ },
+ "schedules": {
+  "sempre": "always",
+  "always": "always",
+  "tramonto": "sunset",
+  "sunset": "sunset",
+  "personalizzato": "custom",
+  "orari": "custom",
+  "custom": "custom"
+ },
+ "devices": {
+  "mouse": "mouse",
+  "touchpad": "touchpad",
+  "trackpad": "touchpad",
+  "entrambi": "both",
+  "both": "both",
+  "tutti": "both",
+  "all": "both"
+ },
+ "system": {
+  "web_search": [
+   "^(?:cerca|cercami|trova|trovami|guarda|cerchi|search(?: for)?|look up|look for|find|google)\\s+(?:mi\\s+)?(.{2,80}?)\\s+(?:su|sul|in|nel|on|in)\\s+(?:the\\s+)?(google|internet|web|duckduckgo|youtube|wikipedia|rete)$",
+   "^(?:cerca|cercami|trova|trovami|search|look up)\\s+(?:su|sul|in|nel|on)?\\s*(?:the\\s+)?(google|internet|web|duckduckgo|youtube|wikipedia)\\s+(?:for\\s+)?(.{2,80})$"
+  ],
+  "engines": {
+   "google": "google",
+   "youtube": "youtube",
+   "wikipedia": "wikipedia",
+   "duckduckgo": "duckduckgo",
+   "internet": "duckduckgo",
+   "web": "duckduckgo",
+   "rete": "duckduckgo"
+  },
+  "screen_off": "^(?:spegni|spegnere|spegnimi|turn off|switch off|blank)(?: lo| il| the| my)? (?:schermo|monitor|display|screen)(?: adesso| ora| subito| now| for now)?$|^(?:turn|switch) (?:the |my )?(?:screen|monitor|display) off$|^screen off$|^schermo spento$",
+  "system_info": "a che rete|come mi chiamo in rete|nome del computer|^hostname$|computer name|what'?s my computer called|\\b(?:che|quale|quali)(?: tipo di| modello di)? (?:processore|cpu|scheda (?:video|grafica)|gpu)\\b|\\bmodello (?:del |della )?(?:processore|cpu|scheda (?:video|grafica))\\b|\\b(?:what|which)(?: kind of| model of)? (?:cpu|processor|graphics card|gpu)\\b|\\b(?:cpu|processor|gpu) model\\b|\\bcom'?e fatto il (?:mio )?(?:computer|pc)\\b|\\b(?:caratteristiche|specifiche|hardware) (?:del |di questo )?(?:mio )?(?:computer|pc)\\b|\\bmy (?:computer|pc) specs\\b|\\bhardware info\\b|informazioni.*(?:sistema|zeta)|system info|che sistema|what system|about this (?:computer|system)|che versione (?:di|del) (?:sistema|zeta)|what version of (?:the system|zeta)",
+  "uptime": "da quanto.*acces[oa]|\\buptime\\b|tempo di attivita|how long (?:has|have|is|was) [^.?!]{0,25}\\b(?:on|running|up)\\b",
+  "find_in_files": [
+   "^(?:quale|quali|che|in quale|in quali|in che) (?:file|documento|documenti)[^.?!]{0,20}?(?:parla di|parlano di|contiene|contengono|dice|dicono|menziona|nomina|cita)\\s+(.{2,60})$",
+   "^(?:which|what|in which) (?:files?|documents?)[^.?!]{0,20}?(?:talks? about|contains?|mentions?|says?|has the word)\\s+(.{2,60})$"
+  ],
+  "consuming": "\\bcosa (?:sta |stanno )?consum\\w*\\b|\\bchi (?:sta )?consum\\w*\\b|\\bwhat(?:'s| is) (?:consuming|eating|using up)\\b",
+  "windows": "^(?:quante|quali) finestre (?:ho|ci sono|sono)(?: aperte)?$|^quante finestre(?: aperte)?$|^(?:mostrami|elenca|dimmi|fammi vedere) (?:le |quali |tutte le )?finestre(?: aperte)?$|^how many windows(?: are open| do i have open| do i have)?$|^(?:list|show me|show|tell me)(?: the| my| all the| all)? (?:open )?windows$",
+  "question": "^(?:ma |e |allora |scusa |so |and |but |hey )?(?:come|dove|dov|in che modo|how|where)\\b",
+  "how_to": [
+   [
+    "(?:recuper|ripristin)\\w*[^.?!]{0,25}\\b(?:file|document\\w*|cartell\\w*|foto|cestin\\w*|eliminat\\w*|cancellat\\w*)|(?:file|documento|cartella|foto)[^.?!]{0,25}(?:eliminat|cancellat|cestinat|pers)|\\b(?:restore|recover|undelete)\\w*[^.?!]{0,25}\\b(?:files?|documents?|folders?|photos?|trash)\\b|\\b(?:files?|documents?|folders?)\\b[^.?!]{0,25}\\b(?:deleted|removed|trashed|lost)",
+    "trash_restore"
+   ],
+   [
+    "svuot\\w*[^.?!]{0,12}cestino|\\bempty\\w*[^.?!]{0,12}\\b(?:trash|bin)\\b",
+    "trash_empty"
+   ],
+   [
+    "cestino|\\btrash\\b|recycle bin",
+    "trash"
+   ],
+   [
+    "sfondo|wallpaper|desktop background|background (?:image|picture)",
+    "wallpaper"
+   ],
+   [
+    "colore (?:d'|di )?accento|accento|colori del sistema|colore del sistema|\\baccent\\b|\\b(?:cambi\\w*|change) (?:il |the )?(?:colore|colou?r)$",
+    "accent"
+   ],
+   [
+    "\\btema\\b|tema chiaro|tema scuro|modalita (?:notte|scura|chiara)|\\btheme\\b|dark mode|light mode|night mode",
+    "theme"
+   ],
+   [
+    "(?:nascond\\w*|hide|auto[ -]?hide)[^.?!]{0,30}\\b(?:dock|barra|bar|taskbar)\\b|\\b(?:dock|barra|bar)\\b[^.?!]{0,20}(?:sparire|scompar\\w*|nascost\\w*|disappear|hidden|auto[ -]?hide)",
+    "dock_autohide"
+   ],
+   [
+    "\\bdock\\b|\\bbarra\\b|taskbar|\\bbar\\b",
+    "bar"
+   ],
+   [
+    "terminale|\\bterminal\\b|console|riga di comando|command line",
+    "terminal"
+   ],
+   [
+    "\\bbrowser\\b|navigare|navigatore|\\bbrowse\\b",
+    "browser"
+   ],
+   [
+    "gestore (?:dei )?file|file manager|esplora risorse|file explorer",
+    "files"
+   ],
+   [
+    "impostazion|\\bsettings\\b|\\bpreferences\\b",
+    "settings"
+   ],
+   [
+    "\\beditor\\b|blocco note|scrivere (?:un )?testo|notepad|write (?:a )?text",
+    "editor"
+   ],
+   [
+    "calcolatric|calculator",
+    "calculator"
+   ],
+   [
+    "monitor di sistema|system monitor|processi|task manager|\\bprocesses\\b",
+    "monitor"
+   ],
+   [
+    "stamp|\\bprint",
+    "printers"
+   ],
+   [
+    "(?:apr|legg|vede|guarda|ascolt)\\w*[^.?!]{0,20}\\b(?:file|pdf|foto|immagine|video|documento|zip|rar|archivio|canzone|mp3)\\b|\\b(?:open|read|view|see|watch|listen|play)\\w*[^.?!]{0,20}\\b(?:files?|pdfs?|photos?|pictures?|images?|videos?|documents?|zip|rar|archives?|songs?|mp3)\\b",
+    "open_file"
+   ],
+   [
+    "documenti|\\bdocuments\\b",
+    "documents"
+   ],
+   [
+    "download|scaricat",
+    "downloads"
+   ],
+   [
+    "immagini|\\bfoto\\b|\\bpictures\\b|\\bphotos\\b|\\bimages\\b",
+    "pictures"
+   ],
+   [
+    "musica|\\bmusic\\b",
+    "music"
+   ],
+   [
+    "\\bvideos?\\b",
+    "videos"
+   ],
+   [
+    "\\bhome\\b|cartella personale|miei file|my files|home folder",
+    "home"
+   ]
+  ],
+  "creator": "(?:(?:ma |e |allora |scusa |dimmi |senti |hey |so |and |but |tell me |zeta,? )*)(?:chi (?:ti |t')?ha (?:creat|fatt|programmat|svilupp|ideat|inventat|costruit|progettat)\\w*(?: zeta(?: rays)?)?|chi (?:e|ha creato|ha fatto) (?:il )?(?:tuo |il )?(?:creatore|autore|inventore|sviluppatore|papa|ideatore)(?: di zeta(?: rays)?)?|chi e il (?:creatore|autore|inventore|ideatore) di (?:zeta|zeta rays|zeta rays os)|da chi sei stat[ao] (?:creat|fatt|programmat|svilupp|ideat|inventat)\\w*|chi (?:e che )?ti ha (?:creat|fatt)\\w*|who (?:created|made|built|programmed|developed|designed|invented|coded) (?:you|zeta|zeta rays(?: os)?)|who(?: is|'s|s) (?:your|the) (?:creator|maker|author|developer|inventor|father|designer)(?: of (?:zeta|zeta rays(?: os)?))?|who (?:is|was) (?:zeta|zeta rays)(?:'s| os's)? (?:creator|maker|author)|by whom (?:were|was) (?:you|zeta) (?:created|made|built))"
+ }
+}

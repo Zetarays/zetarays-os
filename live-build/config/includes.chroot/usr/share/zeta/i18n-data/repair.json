@@ -1,0 +1,91 @@
+{
+  "_comment": "Language data of intelligence/repair.py and agent/cap_repair.py (5.0, «Spiega e ripara»). Every pattern is matched on the normalized text: lowercase, no accents, single spaces, ’ written as ', no final punctuation. 'things' and 'broken' are joined by the code in both orders («il wifi non va», «non va il wifi»); 'questions' are whole patterns, tried in the order of 'order'. 'fixes' are commands (anchored), 'pick' and 'do_it' answer the list of fixes ZETA has just proposed. 'error_kinds' tell which checks go with an error text (English and Italian messages of programs).",
+  "order": ["error", "bluetooth", "wifi", "network", "audio", "disk", "slow", "health"],
+  "broken": "non (?:mi |ci )?(?:va|vanno|funziona|funzionano|parte|partono|si (?:connette|connettono|collega|collegano|accende|accendono|sente|sentono)|riesco a (?:connettermi|collegarmi|usarl[oa]|sentire))|(?:doesn'?t|does not|don'?t|do not|isn'?t|is not|aren'?t|are not|won'?t|will not|can'?t|cannot|stopped) (?:work|working|connect|connecting|turn on|play|playing)|not working|(?:e |si e )?(?:guast[oa]|rott[oa]|bloccat[oa])|broken|smesso di funzionare",
+  "broken_split": ["(?:doesn'?t|does not|don'?t|do not|won'?t|will not|isn'?t|is not|aren'?t|are not)", "(?:work|working|connect|connecting|play|playing|turn on)"],
+  "things": {
+    "bluetooth": "bluetooth|blue tooth",
+    "wifi": "wi-?fi|wireless|wlan",
+    "network": "internet|rete|connessione(?: di rete)?|network|connection|ethernet|cavo di rete|online",
+    "audio": "audio|suono|volume|casse|altoparlant\\w*|cuffie|auricolari|microfono|speakers?|sound|headphones|headset|microphone"
+  },
+  "questions": {
+    "error": [
+      "\\b(?:spiega(?:mi|ci)?|che (?:cosa )?(?:significa|vuol dire)|cosa (?:significa|vuol dire|dice)|traduci(?:mi)?|aiutami (?:a capire|con))\\b.{0,12}\\b(?:quest[oa]?|quell[oa]?|l'ultim[oa]|ultim[oa]|l'|la|il|lo)\\s?'?(?:errore|messaggio di errore|messaggio|notifica|avviso)\\b",
+      "\\b(?:explain|what does|what do|what is|what'?s|help me (?:understand|with)|translate)\\b.{0,12}\\b(?:this|that|the last|the|these)\\b (?:error(?: message)?s?|message|notification|warning)\\b"
+    ],
+    "network": [
+      "\\bnon (?:ho|abbiamo|c'e|prende|va) (?:piu )?(?:internet|la rete|rete|connessione|linea)\\b",
+      "\\b(?:sono|siamo) (?:senza (?:internet|rete|connessione)|offline)\\b",
+      "\\bnon riesco (?:a|ad) (?:connettermi|collegarmi|navigare|andare (?:su|in) internet)\\b",
+      "\\b(?:internet|connessione|rete|network|connection)\\b.{0,25}\\b(?:lent\\w*|slow)\\b",
+      "\\b(?:lent\\w*|slow)\\b.{0,15}\\b(?:internet|connessione|rete|network|connection)\\b",
+      "\\b(?:no|lost|without) internet(?: connection)?\\b",
+      "\\bi (?:have no|don'?t have) internet\\b",
+      "\\b(?:i )?can'?t (?:get online|go online|get on the internet|browse the web)\\b",
+      "\\bwhy (?:am i|is the computer|is my computer) (?:offline|not connected)\\b"
+    ],
+    "audio": [
+      "\\bnon (?:sento|si sente|si sentono|esce) (?:piu )?(?:niente|nulla|l'audio|il suono|la musica|nessun suono|audio|suono)\\b",
+      "\\b(?:niente|nessun|senza) (?:audio|suono)\\b",
+      "\\b(?:i )?can'?t hear (?:anything|any sound|the sound|the audio|music|you)\\b",
+      "\\b(?:there'?s |there is )?no (?:sound|audio)\\b"
+    ],
+    "disk": [
+      "\\b(?:disco|hard disk|ssd|spazio(?: su disco| sul disco| libero)?)\\b.{0,25}\\b(?:pien\\w*|esaurit\\w*|finit\\w*|terminat\\w*|al limite)\\b",
+      "\\b(?:finit\\w*|esaurit\\w*)\\b.{0,15}\\bspazio\\b",
+      "\\b(?:liber\\w*|fa(?:i|re|mmi)|recuper\\w*) (?:un po' di |dello |lo |del |piu )?spazio\\b",
+      "\\bcosa (?:occupa|sta occupando|riempie|mi riempie|mi occupa) (?:tutto )?(?:lo spazio|il disco|lo spazio su disco)\\b",
+      "\\b(?:disk|drive|hard drive|ssd|storage)\\b.{0,20}\\b(?:full|filling up|out of space)\\b",
+      "\\b(?:running|ran|run) out of (?:disk |storage )?space\\b",
+      "\\b(?:low|no) (?:disk|storage) space\\b|\\bno space left\\b",
+      "\\bfree up (?:some )?(?:disk |storage )?space\\b",
+      "\\bwhat(?:'s| is) (?:taking|using|filling) (?:up )?(?:all )?(?:the |my )?(?:disk|storage|space)\\b"
+    ],
+    "slow": [
+      "\\b(?:computer|pc|portatile|sistema|macchina|notebook|laptop)\\b.{0,30}\\b(?:lent\\w*|rallent\\w*|impallat\\w*|si impalla|scatt\\w*|si blocca|bloccat\\w*|a rilento)\\b",
+      "\\b(?:lent\\w*|rallentat\\w*)\\b.{0,20}\\b(?:computer|pc|portatile|sistema)\\b",
+      "\\btutto (?:e |va )?(?:cosi |molto |troppo )?lent\\w*\\b",
+      "\\b(?:computer|pc|laptop|system|machine|everything)\\b.{0,30}\\b(?:slow|sluggish|laggy|lagging|freezing|freezes|hangs|hanging)\\b",
+      "\\b(?:slow|sluggish|laggy)\\b.{0,10}\\b(?:computer|pc|laptop|system)\\b"
+    ],
+    "health": [
+      "\\bcosa (?:c'e che )?non va (?:nel|col|con il|con|in questo|nel mio|con il mio) (?:mio )?(?:computer|pc|sistema|portatile)\\b",
+      "\\bc'e qualcosa che non va (?:nel|col|con il|con) (?:mio )?(?:computer|pc|sistema|portatile)\\b",
+      "^(?:controlla|verifica|fai un controllo (?:del|al|sul)|fai (?:una )?diagnosi (?:del|al)) (?:il |lo stato del |il mio |del mio )?(?:computer|pc|sistema|portatile)$",
+      "\\bwhat'?s wrong with (?:my |the |this )?(?:computer|pc|laptop|system)\\b",
+      "^(?:check|diagnose) (?:up )?(?:my |the |this )?(?:computer|pc|laptop|system)(?: health)?$",
+      "\\bis (?:my |the |this )?(?:computer|pc|laptop|system) (?:ok|okay|healthy|all right|fine)\\b"
+    ]
+  },
+  "error_from_request": "(?:errore|error|messaggio|message)\\s*[:«\"“]\\s*(.{6,})$",
+  "notification_words": "\\b(?:notifica|notifiche|avviso|notification|warning)\\b",
+  "error_kinds": {
+    "disk": "no space left|disk (?:is )?full|not enough (?:disk )?space|out of (?:disk )?space|spazio (?:esaurito|insufficiente)|disco pieno|nessuno spazio",
+    "network": "could not resolve|name resolution|network is unreachable|connection (?:refused|timed out|reset)|no route to host|temporary failure|unable to connect|no internet|offline|rete non raggiungibile|impossibile (?:risolvere|connettersi|contattare)|connessione (?:rifiutata|scaduta|interrotta)",
+    "audio": "no sound|audio device|sound card|pulseaudio|pipewire|wireplumber|\\balsa\\b|scheda audio|dispositivo audio",
+    "memory": "out of memory|cannot allocate memory|not enough memory|memoria (?:esaurita|insufficiente)|oom",
+    "bluetooth": "bluetooth|bluez"
+  },
+  "topic_words": {
+    "slow": "slow|lent|rallent|speed|veloc|freez|bloccat|impall",
+    "wifi": "wi-?fi|wireless|wlan",
+    "network": "network|internet|rete|connession|connection|ethernet|online",
+    "audio": "audio|sound|suono|volume|speaker|altoparlant|cuffie|headphone|microfon|microphone",
+    "bluetooth": "bluetooth",
+    "disk": "disk|disco|space|spazio|storage|ssd|full|pieno",
+    "error": "error|errore|notific|message|messaggio|warning|avviso",
+    "health": "health|check|controll|salute|diagnos|stato|status|general"
+  },
+  "fixes": {
+    "clean_package_cache": "^(?:pulisci|svuota|cancella|elimina|clean|clear|empty|delete)(?: la| the)? (?:cache (?:di apt|dei pacchetti|degli aggiornamenti)|(?:apt|package|packages) cache|pacchetti scaricati|downloaded packages)$|^apt(?:-get)? clean$",
+    "vacuum_journal": "^(?:pulisci|svuota|riduci|accorcia|cancella|clean|clear|shrink|vacuum|trim)(?: i| il| gli| the)? (?:log|logs|registro|registri|journal)(?: di sistema| del sistema| system)?$|^(?:clean|clear|shrink|vacuum|trim)(?: the)? system (?:log|logs|journal)$",
+    "clear_caches": "^(?:svuota|pulisci|cancella|elimina|clear|clean|empty|delete|remove)(?: la| le| i| gli| the| my| all| all the)? (?:cache|caches|miniature|anteprime|thumbnails|cache e (?:le )?miniature|caches and thumbnails|cache delle app|app caches)$",
+    "restart_audio": "^(?:riavvia|riavviare|ricarica|resetta|reimposta|fai ripartire|restart|reset|reload)(?: l'| il| the| lo)? ?(?:audio|suono|sistema audio|servizio audio|pipewire|wireplumber|sound|sound system|audio service)$",
+    "restart_network": "^(?:riavvia|riavviare|resetta|fai ripartire|restart|reset)(?: la| il| l'| the)? ?(?:rete|connessione|connessione di rete|wi-?fi|internet|network|connection|network connection)$|^(?:riconnetti(?:ti)?|ricollegati|ricollega|reconnect)(?: (?:alla|al|a|all'|to|to the) ?(?:rete|wi-?fi|internet|network))?$"
+  },
+  "pick": "^(?:(?:ok|si|va bene|allora|yes|okay|alright),? )?(?:fai|applica|prova|esegui|usa|scegli|do|apply|try|run|use|pick)(?: pure)?(?: la| il| the| option| opzione| soluzione| fix| numero| number)* (?P<n>\\d|prima|seconda|terza|uno|due|tre|first|second|third|one|two|three)(?: (?:soluzione|cosa|opzione|one|fix|option))?$",
+  "ordinals": {"1": 1, "2": 2, "3": 3, "prima": 1, "seconda": 2, "terza": 3, "uno": 1, "due": 2, "tre": 3,
+               "first": 1, "second": 2, "third": 3, "one": 1, "two": 2, "three": 3},
+  "do_it": "^(?:(?:ok|si|va bene|yes|okay),? )?(?:fallo|fai pure|procedi|riparalo|sistemalo|risolvilo|do it|go ahead|fix it|repair it)$"
+}

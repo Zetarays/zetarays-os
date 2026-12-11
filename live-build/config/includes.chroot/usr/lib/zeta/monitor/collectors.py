@@ -537,6 +537,37 @@ def sockets_all():
     return rows
 
 
+def _ephemeral_start():
+    """First port of the range the kernel hands out to outgoing sockets."""
+    try:
+        with open("/proc/sys/net/ipv4/ip_local_port_range") as f:
+            return int(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 32768
+
+
+def exposed_services(rows):
+    """The services other computers can reach: listening sockets not bound to
+    loopback, counted once per protocol and port (IPv4 and IPv6 are one
+    service). UDP sockets on ephemeral ports are queries going out (mDNS,
+    DNS), not services."""
+    first = _ephemeral_start()
+    seen = set()
+    for s in rows or []:
+        if s["state"] not in ("LISTEN", "UNCONN"):
+            continue
+        host = s["lhost"]
+        if host.startswith("127.") or host == "::1":
+            continue
+        if not str(s["lport"]).isdigit():
+            continue
+        port = int(s["lport"])
+        if s["proto"] == "UDP" and port >= first:
+            continue
+        seen.add((s["proto"], port))
+    return seen
+
+
 STATE_IT = {"ESTAB": tr("Established"), "LISTEN": tr("Listening"), "UNCONN": tr("Listening (UDP)"),
             "TIME-WAIT": tr("Closing"), "CLOSE-WAIT": tr("Closing"), "SYN-SENT": tr("Opening"),
             "SYN-RECV": tr("Opening"), "FIN-WAIT-1": tr("Closing"), "FIN-WAIT-2": tr("Closing"),

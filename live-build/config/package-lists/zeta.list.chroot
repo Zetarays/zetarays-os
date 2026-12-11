@@ -130,8 +130,8 @@ slurp
 wf-recorder
 swappy
 # Color picker of the screenshot toolbar: only in the official backports
-# (trixie-backports 0.4.7-1~bpo13+1, amd64 and arm64), like Hyprland itself;
-# it needs libhyprutils10, pinned to backports by the libhypr* rule.
+# (trixie-backports 0.4.8-1~bpo13+1, amd64 and arm64), like Hyprland itself;
+# it needs libhyprutils13 (0.14.4), pinned to backports by the libhypr* rule.
 hyprpicker
 brightnessctl
 hyprlock
@@ -222,9 +222,15 @@ adwaita-icon-theme
 
 # --- ZETA RAYS Intelligence (AI assistant) ---
 python3-gi-cairo
-libsecret-tools
-gir1.2-secret-1
 python3-psutil
+# numpy: the particle avatar (core/particles.py) and the semantic search
+python3-numpy
+# ZETA's hands: the buttons and fields of the window in front, read through
+# the accessibility bus (system/ui.py); usbutils and lm-sensors: lsusb and
+# sensors, which ZETA runs when asked (system/terminal.py READ_ONLY)
+gir1.2-atspi-2.0
+usbutils
+lm-sensors
 # OpenMP runtime of the optional Colibri engine (ZETA CORE, Settings › AI)
 libgomp1
 
@@ -276,6 +282,10 @@ iputils-ping
 net-tools
 ethtool
 iw
+# dnsmasq-base: the DHCP and DNS server NetworkManager starts for a shared
+# connection (Settings > Wi-Fi > Hotspot); only the program, no service of
+# its own. Without it every hotspot failed: "Could not find dnsmasq" (9 Dec)
+dnsmasq-base
 # rfkill: tells whether Wi-Fi is turned off by a key or a switch (diagnostics)
 rfkill
 # tracepath (path and MTU without root)
@@ -467,3 +477,17 @@ gnome-disk-utility
 # mode on the ext4 system the installer creates, 5 MB)
 deja-dup
 timeshift
+# Settings > Account > Fingerprint (5.0): fprintd 1.94.5 (1.1 MB) with
+# libfprint-2-2 1.94.9 (0.9 MB) and the PAM module libpam-fprintd (53 kB);
+# its own profile stays off, ZETA's zeta-fingerprint profile is turned on
+# only from Settings
+fprintd
+libpam-fprintd
+# On-screen keyboard (5.0, Settings > Accessibility): wvkbd 0.15 (0.8 MB, cairo/pango only)
+wvkbd
+# Hotspot QR code (5.0, Settings > Wi-Fi): qrencode 4.1.1 (79 kB + libqrencode4)
+qrencode
+# Game mode (5.0): Feral GameMode 1.8.2 (gamemode + gamemode-daemon, about 0.5 MB)
+gamemode
+# Parental controls (5.0, Settings > Users): setfacl closes a blocked app to one account; acl 2.3.2 (231 kB)
+acl

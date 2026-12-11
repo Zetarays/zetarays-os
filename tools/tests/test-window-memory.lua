@@ -32,7 +32,9 @@ eq("record class", c, "thunar")
 eq("record w", p.w, 1000); eq("record x relative", p.x, 300); eq("record monitor", p.monitor, "HDMI-A-1")
 check("dialog not recorded", M.record(win({ w = 300, h = 200 }), AREA) == nil)
 check("tiled not recorded", M.record(win({ floating = false }), AREA) == nil)
-check("fullscreen not recorded", M.record(win({ fullscreen = 1 }), AREA) == nil)
+check("fullscreen not recorded", M.record(win({ fullscreen = 2 }), AREA) == nil)
+local mc, mp = M.record(win({ fullscreen = 1, x = 0, y = 32, w = 1920, h = 976 }), AREA)
+eq("maximized recorded", mc, "thunar"); check("maximized flag", mp and mp.maximized == true)
 check("minimized not recorded", M.record(win({ special = true }), AREA) == nil)
 check("no class not recorded", M.record(win({ class = "" }), AREA) == nil)
 check("tab in class not recorded", M.record(win({ class = "a\tb" }), AREA) == nil)
@@ -43,6 +45,24 @@ local back = M.parse(text)
 eq("round trip w", back.thunar.w, 1000)
 eq("round trip empty monitor", back["org.gnome.Calculator"].monitor, "")
 eq("garbage ignored", next(M.parse("nonsense\n\t\t\n")), nil)
+-- the maximized flag: written as a 7th field, old 6-field lines still read
+check("round trip not maximized", back.thunar.maximized == false)
+local mx = M.parse(M.serialize({ thunar = { w = 900, h = 600, x = 1, y = 2, monitor = "eDP-1", maximized = true } }))
+check("round trip maximized", mx.thunar.maximized == true)
+local old6 = M.parse("thunar\t900\t600\t1\t2\teDP-1\nfoot\t700\t400\t5\t6\t\n")
+eq("6 fields: w", old6.thunar.w, 900); eq("6 fields: monitor", old6.thunar.monitor, "eDP-1")
+check("6 fields: not maximized", old6.thunar.maximized == false)
+eq("6 fields, empty monitor", old6.foot.monitor, "")
+eq("bad 7th field ignored", next(M.parse("thunar\t900\t600\t1\t2\teDP-1\tyes\n")), nil)
+
+-- reopen_normal: a program asking to start maximized
+local normal = { w = 880, h = 540, x = 200, y = 94, monitor = "HDMI-A-1", maximized = false }
+check("opened maximized, was normal: back to normal", M.reopen_normal(win({ fullscreen = 1 }), normal))
+check("opened maximized, was maximized: kept",
+      not M.reopen_normal(win({ fullscreen = 1 }), { w = 880, h = 540, x = 0, y = 0, monitor = "", maximized = true }))
+check("opened maximized, first start: kept (Blender)", not M.reopen_normal(win({ fullscreen = 1 }), nil))
+check("opened normal: nothing to do", not M.reopen_normal(win(), normal))
+check("opened fullscreen: not touched", not M.reopen_normal(win({ fullscreen = 2 }), normal))
 
 -- place: same monitor, exact place
 local q = M.place(win({ x = 460, y = 154, w = 640, h = 480 }), p, AREA, 32)
@@ -86,6 +106,14 @@ st.put("thunar", p)
 check("same place is not a change", not st.dirty)
 local st2 = M.store("/tmp/places", fake_io)
 eq("store reads back", st2.get("thunar").w, 1000)
+-- closed maximized: the place it had before stays, with the flag
+st2.put("thunar", { w = 1920, h = 976, x = 0, y = 32, monitor = "HDMI-A-1", maximized = true })
+eq("maximized keeps the old width", st2.get("thunar").w, 1000)
+check("maximized flag stored", st2.get("thunar").maximized == true and st2.dirty)
+st2.put("thunar", p)
+check("closed normal again: flag cleared", st2.get("thunar").maximized ~= true)
+st2.put("gimp", { w = 1920, h = 976, x = 0, y = 32, monitor = "HDMI-A-1", maximized = true })
+eq("maximized with no earlier place: its own size", st2.get("gimp").w, 1920)
 os.rename = real_rename
 
 print(string.format("window memory: %d passed, %d failed", passed, failed))

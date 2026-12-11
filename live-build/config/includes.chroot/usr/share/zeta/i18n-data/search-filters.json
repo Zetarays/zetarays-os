@@ -16,5 +16,49 @@
  "dates": {
   "today": ["oggi"],
   "yesterday": ["ieri"]
+ },
+ "natural": {
+  "fillers": ["di", "del", "dello", "della", "dei", "degli", "delle", "dell'", "d'", "il", "lo",
+              "la", "i", "gli", "le", "l'", "un", "uno", "una", "in", "nel", "nello", "nella",
+              "nei", "negli", "nelle", "nell'", "a", "al", "allo", "alla", "ai", "agli", "alle",
+              "all'", "che", "ho", "mio", "mia", "miei", "mie", "tutti", "tutte", "tutto",
+              "durante"],
+  "since": ["da", "dal", "dallo", "dalla", "dai", "dall'"],
+  "generic": ["file", "files", "elementi", "cose", "roba"],
+  "modified": ["modificato", "modificata", "modificati", "modificate", "cambiato", "cambiata",
+               "cambiati", "cambiate", "creato", "creata", "creati", "create", "salvato",
+               "salvata", "salvati", "salvate", "scaricato", "scaricata", "scaricati",
+               "scaricate", "aggiornato", "aggiornata", "aggiornati", "aggiornate", "scritto",
+               "scritta", "scritti", "scritte", "fatto", "fatta", "fatti", "fatte", "ricevuto",
+               "ricevuta", "ricevuti", "ricevute", "aggiunto", "aggiunta", "aggiunti", "aggiunte"],
+  "recent": ["recente", "recenti", "ultimi", "ultime"],
+  "times": {
+   "today": ["oggi"],
+   "yesterday": ["ieri"],
+   "this_week": ["questa settimana"],
+   "last_week": ["settimana scorsa", "scorsa settimana"],
+   "past_week": ["ultima settimana"],
+   "this_month": ["questo mese"],
+   "last_month": ["mese scorso", "scorso mese"],
+   "past_month": ["ultimo mese"],
+   "this_year": ["quest'anno", "questo anno"],
+   "last_year": ["anno scorso", "scorso anno"]
+  },
+  "last": ["ultimi", "ultime", "scorsi", "scorse"],
+  "ago": ["fa"],
+  "units": {
+   "day": ["giorno", "giorni"],
+   "week": ["settimana", "settimane"],
+   "month": ["mese", "mesi"],
+   "year": ["anno", "anni"]
+  },
+  "months": [["gennaio"], ["febbraio"], ["marzo"], ["aprile"], ["maggio"], ["giugno"], ["luglio"],
+             ["agosto"], ["settembre"], ["ottobre"], ["novembre"], ["dicembre"]],
+  "sizes": {
+   "big": ["grande", "grandi", "grosso", "grossa", "grossi", "grosse", "pesante", "pesanti"],
+   "huge": ["enorme", "enormi", "gigante", "giganti"],
+   "small": ["piccolo", "piccola", "piccoli", "piccole", "leggero", "leggera", "leggeri",
+             "leggere"]
+  }
  }
 }

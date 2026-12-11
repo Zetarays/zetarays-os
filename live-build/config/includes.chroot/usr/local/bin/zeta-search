@@ -5,12 +5,27 @@
 # PDF text, office documents and image OCR). All from the keyboard: type, arrows
 # to choose, Space to preview (Quick Look), Enter to open, Esc to close.
 # Filters: tokens in the text (type:pdf kind:image after:2026-01 size:>10M, see
-# search/query.py) and the chips under the search field.
+# search/query.py), the chips under the search field, or plain words ("pdfs from
+# yesterday", "large videos": search/natural.py).
+# Answers without opening anything (search/answers.py): arithmetic, unit
+# conversions and dates are the first row, Enter copies the result. A text of
+# two or more words always ends with an "Ask ZETA" row.
+# While the first content index of a user is being built, one quiet line says
+# how far it is (search/progress.py); what is already indexed is found.
+#
+# The panel stays in memory, hidden, and must appear and take the first letter
+# at once: nothing here reads files, starts programs or imports modules when it
+# is shown. The answers and the plain-word filters are pure functions (a few
+# microseconds) whose language data is loaded when the panel starts; the state
+# of the index is one small file, read after the window is on screen and then
+# once a second only while a first build is running and the panel is visible.
 import glob
+import locale
 import os
 import subprocess
 import sys
 import threading
+import time
 
 # gtk4-layer-shell must be loaded before libwayland: re-exec with LD_PRELOAD
 if "ZETA_SEARCH_PRELOADED" not in os.environ:
@@ -31,7 +46,7 @@ except (ValueError, ImportError):
     LayerShell = None
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from search import indexer  # noqa: E402
+from search import answers, indexer, natural, progress, semantic  # noqa: E402
 from search import query as Q  # noqa: E402
 from system import applications as reg  # noqa: E402
 from ui import app_menu, popup  # noqa: E402
@@ -78,6 +93,8 @@ window.zeta-search { background: @scrim_strong; }
 .sp-row { padding: 9px 14px; }
 .sp-title { font-size: 14px; color: @ink; }
 .sp-sub { font-size: 11.5px; color: @ink_dim; }
+.sp-detail { font-size: 10.5px; color: @ink_dim; opacity: 0.8; }
+.sp-note { color: @ink_dim; font-size: 11.5px; }
 .sp-cat { font-size: 10px; letter-spacing: 0.06em; color: @ink_dim; }
 .sp-empty { color: @ink_dim; font-size: 14px; margin-top: 20px; }
 .sp-tips { color: @ink_dim; font-size: 11.5px; }
@@ -130,6 +147,12 @@ OTHER_PLACES = ("/media/", "/mnt/", "/run/media/", "/opt/", "/srv/", "/etc/")
 # external disks are not in the plocate index (Debian excludes /media):
 # they are scanned directly, like home
 DISKS = ("/media/" + os.environ.get("USER", ""), "/run/media/" + os.environ.get("USER", ""))
+
+# Search by meaning (5.0, optional model, search/semantic.py): asked only once
+# the typing pauses, one query at a time, for typed words of this length
+MEANING_PAUSE = 0.4
+MEANING_CHARS = 4
+_MEANING_LOCK = threading.Lock()
 
 _RUNNING_PROCS = set()                 # find/plocate of the current search
 _RUNNING_LOCK = threading.Lock()
@@ -266,9 +289,32 @@ def file_results(q, limit=8):
     return out
 
 
-HINT = tr("Type to search apps, files, documents and settings.")
-TIPS = tr("Filters: type:pdf  kind:image  after:2026-01  before:2026-06  size:>10M. "
+HINT = tr("Type to search apps, settings, files and the words inside your documents.")
+TIPS = tr("Try “pdfs from yesterday”, “large videos”, “12*45”, “5 miles in km”. "
+          "Filters: type:pdf  kind:image  after:2026-01  size:>10M. "
           "Arrows to choose, Space to preview.")
+ASK_WORDS = 2                          # the "Ask ZETA" row: from this many words
+NAMES_AS_TYPED = 3                     # files named exactly as typed, before an understood question
+
+
+def grouped(n):
+    """1240 as "1,240" (or "1.240"): the digit grouping of the user's language."""
+    try:
+        return locale.format_string("%d", n, grouping=True)
+    except (ValueError, TypeError):
+        return str(n)
+
+
+def copy_text(text):
+    """To the clipboard, off the UI thread (wl-copy stays behind to serve
+    the clipboard: its output must not be a pipe)."""
+    def run():
+        try:
+            subprocess.run(["wl-copy", "--type", "text/plain;charset=utf-8"], input=text.encode(),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    threading.Thread(target=run, daemon=True).start()
 
 # filter chips: (family of search/query.py, label); dates and sizes: one of
 # each group at most (a second click clears it). Plain toggle buttons, no
@@ -306,6 +352,10 @@ class SearchWindow(Gtk.ApplicationWindow):
         self.search.connect("activate", lambda *_: self._activate_selected())
         root.append(self.search)
         root.append(self._chip_row())
+        # what a question in plain words was understood as ("pdfs from yesterday")
+        self.note = Gtk.Label(css_classes=["sp-note"], visible=False, wrap=True,
+                              justify=Gtk.Justification.CENTER, max_width_chars=80)
+        root.append(self.note)
 
         self.listbox = Gtk.ListBox(css_classes=["sp-list"], selection_mode=Gtk.SelectionMode.SINGLE)
         self.listbox.set_size_request(660, -1)
@@ -321,6 +371,25 @@ class SearchWindow(Gtk.ApplicationWindow):
         self.tips = Gtk.Label(label=TIPS, css_classes=["sp-tips"], wrap=True,
                               justify=Gtk.Justification.CENTER, max_width_chars=80)
         root.append(self.tips)
+        # the first content index of this user is being built: how far it is
+        self.progress = Gtk.Label(css_classes=["sp-note"], visible=False)
+        root.append(self.progress)
+        self._progress_timer = 0
+        self._ask_row = None
+        # the decimal mark and the order of day and month of the user's
+        # language, for the answers (GTK has set the locale by now); the
+        # language data of the answers and of the plain-word filters is
+        # read here, once, not at the first letter
+        self._decimal = "," if locale.localeconv().get("decimal_point") == "," else "."
+        try:
+            self._day_first = not locale.nl_langinfo(locale.D_FMT).startswith("%m")
+        except (AttributeError, ValueError):
+            self._day_first = True
+        for warm in (answers.warm, natural.warm):
+            try:
+                warm()
+            except Exception as e:  # noqa: BLE001  (bad language data: search still works)
+                print("zeta-search: %s" % e, file=sys.stderr)
         # right-click menu on apps: above the results, inside the window
         overlay = Gtk.Overlay(child=root)
         self.menu = app_menu.OverlayMenu(overlay)
@@ -390,9 +459,32 @@ class SearchWindow(Gtk.ApplicationWindow):
                 b.set_active(False)
         self.search.set_text("")
         self._clear()
+        self.note.set_visible(False)
         self.empty.set_label(HINT)
         self.empty.set_visible(True)
         self.tips.set_visible(True)
+
+    def watch_index(self):
+        """Called after the window is shown: the progress of a first index
+        build, if one is running. Never before the window is on screen."""
+        if self._progress_timer:
+            GLib.source_remove(self._progress_timer)
+        self._progress_timer = GLib.idle_add(self._index_progress, priority=GLib.PRIORITY_LOW)
+
+    def _index_progress(self):
+        """One small file read. Repeats once a second only while the panel
+        is visible and a first build is running; otherwise it stops."""
+        self._progress_timer = 0
+        state = progress.read(str(indexer.STATE)) if self.get_visible() else None
+        numbers = progress.counts(state) if progress.building(state) else None
+        if numbers is None:
+            self.progress.set_visible(False)
+            return False
+        self.progress.set_label(tr("Reading your files: {done} of about {total}").format(
+            done=grouped(numbers[0]), total=grouped(numbers[1])))
+        self.progress.set_visible(True)
+        self._progress_timer = GLib.timeout_add_seconds(1, self._index_progress)
+        return False
 
     # -------- search --------
     def _schedule(self):
@@ -411,8 +503,18 @@ class SearchWindow(Gtk.ApplicationWindow):
     def _run_query(self):
         self._timer = 0
         typed = self.search.get_text().strip()
-        q = Q.parse_query(typed).merged(self._chip_query())
-        query = q.text
+        parsed = Q.parse_query(typed)
+        chips = self._chip_query()
+        # a question in plain words ("pdfs from yesterday") becomes filters;
+        # explicit filter tokens win, and what is not understood stays text
+        understood = None
+        if parsed.text and not parsed.has_filters():
+            try:
+                understood = natural.interpret(parsed.text)
+            except Exception as e:  # noqa: BLE001
+                print("zeta-search: %s" % e, file=sys.stderr)
+        q = (understood or parsed).merged(chips)
+        plain = parsed.text                  # the words as typed, without filter tokens
         self._clear()
         # Every search has a number: slow results arriving after the user
         # kept typing belong to an old search and must be thrown away, not
@@ -421,48 +523,68 @@ class SearchWindow(Gtk.ApplicationWindow):
         gen = self._gen
         stop_searches()
         self.tips.set_visible(not typed and not q.has_filters())
-        if not query and not q.has_filters():
+        if understood is not None:
+            self.note.set_label(tr("Understood as: {filters}").format(
+                filters=(understood.text + " " + Q.filter_tokens(understood)).strip()))
+        self.note.set_visible(understood is not None)
+        if not q.text and not q.has_filters():
             self.empty.set_label(HINT)
             self.empty.set_visible(True)
             return False
         rows = []
-        low = query.casefold()
-        if q.has_filters() or not query:
-            # filters ask for files: no apps or settings among them
-            self._show(rows)
-            threading.Thread(target=self._search_files, args=(q, gen), daemon=True).start()
-            return False
+        free_text = bool(plain) and not parsed.has_filters()
+        if free_text:
+            # an answer at a glance: arithmetic, a conversion, a date
+            try:
+                found = answers.answer(typed, decimal=self._decimal, day_first=self._day_first)
+            except Exception as e:  # noqa: BLE001
+                found = None
+                print("zeta-search: %s" % e, file=sys.stderr)
+            if found is not None:
+                rows.append((tr("Answer"), found.text, tr("Enter copies the result"),
+                             "accessories-calculator", lambda v=found.value: self._copy(v), None))
+        if free_text and not chips.has_filters():
+            low = plain.casefold()
+            # 1) applications: name, source and path; most relevant first
+            matching = []
+            for app in self._app_infos():
+                name = app.name.casefold()
+                hay = " ".join([name, app.id, os.path.basename(app.executable),
+                                app.description] + app.keywords).casefold()
+                if all(w in hay for w in low.split()):
+                    weight = 0 if name.startswith(low) else 1 if any(p.startswith(low) for p in name.split()) else 2
+                    matching.append((weight, name, app))
+            for _p, _n, app in sorted(matching, key=lambda t: (t[0], t[1]))[:8]:
+                location = app.flatpak_id if app.source == "flatpak" else (app.appimage or app.executable or app.desktop)
+                sub = "%s · %s" % (reg.SOURCES.get(app.source, app.source), (location or "").replace(HOME, "~"))
+                rows.append((tr("App"), app.name, sub, app.icon, lambda a=app: self._launch_app(a), app))
+            # 2) actions and settings
+            for title, sub, icon, words, cmd in ACTIONS:
+                if all(any(w in field for field in (title.casefold(), words)) for w in low.split()):
+                    rows.append((tr("Action"), title, sub, icon, lambda c=cmd: (spawn(c), self.close()), None))
+            # 3) the same words for ZETA: always the last row
+            if len(plain.split()) >= ASK_WORDS:
+                self._ask_row = self._make_row(
+                    "ZETA", tr("Ask ZETA"), "“%s”" % plain, "zeta-core",
+                    lambda t=plain: (spawn(["zeta-core", "--ask", t]), self.close()), None)
 
-        # 1) applications: name, source and path; most relevant first
-        found = []
-        for app in self._app_infos():
-            name = app.name.casefold()
-            hay = " ".join([name, app.id, os.path.basename(app.executable),
-                            app.description] + app.keywords).casefold()
-            if all(w in hay for w in low.split()):
-                weight = 0 if name.startswith(low) else 1 if any(p.startswith(low) for p in name.split()) else 2
-                found.append((weight, name, app))
-        for _p, _n, app in sorted(found, key=lambda t: (t[0], t[1]))[:8]:
-            location = app.flatpak_id if app.source == "flatpak" else (app.appimage or app.executable or app.desktop)
-            sub = "%s · %s" % (reg.SOURCES.get(app.source, app.source), (location or "").replace(HOME, "~"))
-            rows.append((tr("App"), app.name, sub, app.icon, lambda a=app: self._launch_app(a), app))
-        # 2) actions and settings
-        for title, sub, icon, words, cmd in ACTIONS:
-            if all(any(w in field for field in (title.casefold(), words)) for w in low.split()):
-                rows.append((tr("Action"), title, sub, icon, lambda c=cmd: (spawn(c), self.close()), None))
-
-        # Apps and actions are instant: show them right away.
+        # Answers, apps and actions are instant: show them right away.
         self._show(rows)
 
         # Files and content are not: the index and plocate can take seconds,
         # and waiting for them here would freeze the window on every keystroke.
-        threading.Thread(target=self._search_files, args=(q, gen),
+        typed_query = Q.Query(text=plain) if understood is not None else None
+        threading.Thread(target=self._search_files, args=(q, gen, typed_query),
                          daemon=True).start()
         return False
 
-    def _search_files(self, q, gen):
+    def _search_files(self, q, gen, typed=None):
         """The slow part of the search, off the UI thread. A problem in one of
-        the two searches does not wipe out the results of the other."""
+        the two searches does not wipe out the results of the other.
+        typed: the words exactly as typed when q is what a question in plain
+        words was understood as. They are never dropped: files with that
+        very name come first, and when the understood question finds
+        nothing the typed words are searched as plain text."""
         contents, paths = [], []
         many = 16 if q.has_filters() else 8
         try:
@@ -476,7 +598,55 @@ class SearchWindow(Gtk.ApplicationWindow):
             paths = file_results(q, limit=many)
         except Exception as e:  # noqa: BLE001
             print("zeta-search: file search failed: %s" % e, file=sys.stderr)
+        if typed is not None and gen == getattr(self, "_gen", 0):
+            try:
+                as_typed = file_results(typed, limit=8)
+                if contents or paths:
+                    first = as_typed[:NAMES_AS_TYPED]
+                    paths = first + [p for p in paths if p not in first]
+                else:
+                    q, paths = typed, as_typed
+                    contents = [r for r in indexer.search(typed, limit=6) if os.path.exists(r["path"])]
+            except Exception as e:  # noqa: BLE001
+                print("zeta-search: file search failed: %s" % e, file=sys.stderr)
         GLib.idle_add(self._files_ready, gen, q, contents, paths)
+        self._by_meaning(gen, q, contents, paths)
+
+    def _by_meaning(self, gen, q, contents, paths):
+        """After the files found by the words, the ones that say the same
+        thing in other words, in the hybrid order (search/semantic.py), as
+        a section of their own: nothing moves under the pointer. Only for
+        typed words without filters, after the typing pauses, one query at
+        a time; without the optional model nothing happens at all."""
+        text = (q.text or "").strip()
+        if len(text) < MEANING_CHARS or q.has_filters() or not semantic.ready():
+            return
+        time.sleep(MEANING_PAUSE)
+        with _MEANING_LOCK:
+            if gen != getattr(self, "_gen", 0):
+                return                        # the user typed on
+            try:
+                extra = semantic.related(text, [r["path"] for r in contents],
+                                         shown=[p for p, _f in paths], limit=4)
+            except Exception as e:  # noqa: BLE001 - the words alone stay
+                print("zeta-search: search by meaning failed: %s" % e, file=sys.stderr)
+                return
+        extra = [r for r in extra if os.path.exists(r["path"])]
+        if extra:
+            GLib.idle_add(self._meaning_ready, gen, extra)
+
+    def _meaning_ready(self, gen, extra):
+        if gen != getattr(self, "_gen", 0):
+            return False
+        rows = []
+        for r in extra:
+            path = r["path"]
+            name = os.path.basename(path)
+            rows.append((tr("By meaning"), name, r["snippet"], self._path_icon(path, False),
+                         lambda p=path: self._open_path(p), None, None, None, path,
+                         os.path.dirname(path).replace(HOME, "~")))
+        self._show(rows, add=True)
+        return False
 
     def _files_ready(self, gen, query, contents, paths):
         if gen != getattr(self, "_gen", 0):
@@ -490,31 +660,40 @@ class SearchWindow(Gtk.ApplicationWindow):
         by_name, in_text, seen = [], [], set()
         for path, folder in paths:
             seen.add(path)
-            by_name.append((path, folder, ""))
+            by_name.append((path, folder, "", None))
         for r in contents:
             if r["path"] in seen:
                 continue
             seen.add(r["path"])
             if not q or q in r["name"].casefold() or not r.get("marked"):
-                by_name.append((r["path"], False, ""))
+                by_name.append((r["path"], False, "", None))
             else:
-                in_text.append((r["path"], False, r["marked"]))
+                in_text.append((r["path"], False, r["marked"], r.get("page")))
         rows = []
-        for category, listing in ((tr("File"), by_name), (tr("Content"), in_text)):
-            for path, folder, excerpt in listing:
+        # found by name: the name and its folder. Found by the words inside:
+        # the name, the sentence with the words in bold, then the folder
+        # (and the page of a PDF when the index knows it)
+        for category, listing in ((tr("File"), by_name), (tr("Inside files"), in_text)):
+            for path, folder, excerpt, page in listing:
                 name = os.path.basename(path)
+                where = os.path.dirname(path).replace(HOME, "~")
+                detail = None
                 if excerpt:
                     sub, sub_markup = Q.strip_marks(excerpt), Q.highlight_markup(excerpt)
+                    detail = where if not page else "%s · %s" % (where, tr("page {n}").format(n=page))
                 else:
-                    sub, sub_markup = os.path.dirname(path).replace(HOME, "~"), None
+                    sub, sub_markup = where, None
                 rows.append((category, name, sub, self._path_icon(path, folder),
                              lambda p=path: self._open_path(p), None,
-                             Q.name_markup(name, words), sub_markup, path))
+                             Q.name_markup(name, words), sub_markup, path, detail))
         self._show(rows, add=True)
         return False
 
     def _show(self, rows, add=False):
         existing = 0
+        ask = self._ask_row
+        if ask is not None and ask.get_parent() is self.listbox:
+            self.listbox.remove(ask)         # it goes back below, as the last row
         if add:
             c = self.listbox.get_first_child()
             while c:
@@ -522,6 +701,8 @@ class SearchWindow(Gtk.ApplicationWindow):
                 c = c.get_next_sibling()
         for row in rows[:max(0, 24 - existing)]:
             self.listbox.append(self._make_row(*row))
+        if ask is not None:
+            self.listbox.append(ask)
         if add:
             # Only now do we really know if there is nothing: files were missing before.
             if existing == 0 and not rows:
@@ -536,7 +717,7 @@ class SearchWindow(Gtk.ApplicationWindow):
                 self.listbox.select_row(first)
 
     def _make_row(self, cat, title, sub, icon, action, app=None, title_markup=None,
-                  sub_markup=None, path=None):
+                  sub_markup=None, path=None, detail=None):
         box = Gtk.Box(spacing=12, css_classes=["sp-row"])
         img = Gtk.Image(pixel_size=30)
         if isinstance(icon, Gio.Icon):
@@ -564,6 +745,9 @@ class SearchWindow(Gtk.ApplicationWindow):
             s.set_markup(sub_markup)
         txt.append(t)
         txt.append(s)
+        if detail:
+            txt.append(Gtk.Label(label=detail, xalign=0, css_classes=["sp-detail"],
+                                 ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=64))
         box.append(txt)
         box.append(Gtk.Label(label=cat, css_classes=["sp-cat"], valign=Gtk.Align.CENTER))
         row = Gtk.ListBoxRow(child=box)
@@ -623,6 +807,11 @@ class SearchWindow(Gtk.ApplicationWindow):
         spawn(["xdg-open", path])
         self.close()
 
+    def _copy(self, value):
+        """Enter on an answer: the result goes to the clipboard."""
+        copy_text(value)
+        self.close()
+
     def _preview(self, path):
         """Quick Look of a result. Search is a layer above every window, so
         it steps aside; closing Quick Look brings it back with the same
@@ -636,6 +825,7 @@ class SearchWindow(Gtk.ApplicationWindow):
         while child:
             self.listbox.remove(child)
             child = self.listbox.get_first_child()
+        self._ask_row = None
 
     def _move(self, delta):
         rows = []
@@ -736,6 +926,7 @@ class App(Gtk.Application):
             return
         self.win.present()
         self.win.search.grab_focus_without_selecting()
+        self.win.watch_index()
 
     def toggle(self):
         if self.win is not None and self.win.get_visible():
@@ -746,6 +937,7 @@ class App(Gtk.Application):
         self.win.prepare()
         self.win.present()
         self.win.search.grab_focus()
+        self.win.watch_index()
 
 
 if __name__ == "__main__":

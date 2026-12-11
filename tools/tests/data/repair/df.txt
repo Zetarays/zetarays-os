@@ -1,0 +1,6 @@
+Type     1K-blocks      Used Available Use% Mounted on
+ext4      61255492  56201220   1910348  97% /
+ext4     409538560 301234512  87431248  78% /home
+ext4      30566236  12000000  17000000  42% /media/user/My Stick
+ext4      10000000  10000000         0 100% /srv/old
+ext4        999999     99999    900000  10% /run/something

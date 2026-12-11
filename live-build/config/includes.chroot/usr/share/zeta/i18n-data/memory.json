@@ -2,16 +2,48 @@
  "secret": "(?i)\\b(password|passwd|pass|chiave|psk|pin|token|passphrase|passcode|key)\\b(\\s*[:=]?\\s*)\\S+",
  "commands": {
   "remember": [
-   "^(?:zeta[,\\s]+)?(?:ricorda(?:ti)?|memorizza|tieni a mente|segnati)(?:\\s+che)?\\s+(?P<text>.{3,})$",
-   "^(?:zeta[,\\s]+)?(?:please\\s+)?(?:remember|keep in mind|note)(?:\\s+that)?\\s+(?P<text>.{3,})$"
+   "^(?:zeta[,\\s]+)?(?:ricorda(?:ti)?|memorizza|tieni a mente)(?:\\s+che)?\\s+(?P<text>.{3,})$",
+   "^(?:zeta[,\\s]+)?(?:please\\s+)?(?:remember|keep in mind)(?:\\s+that)?\\s+(?P<text>.{3,})$"
   ],
   "forget": [
    "^(?:zeta[,\\s]+)?(?:dimentica|scordati|cancella dalla (?:tua )?memoria)(?:\\s+(?:che|quello che|di|il fatto che))?\\s+(?P<text>.{3,})$",
-   "^(?:zeta[,\\s]+)?(?:please\\s+)?forget(?:\\s+that|\\s+about|\\s+what)?\\s+(?P<text>.{3,})$"
+   "^(?:zeta[,\\s]+)?(?:please\\s+)?forget(?:\\s+that|\\s+about|\\s+what)?\\s+(?P<text>.{3,})$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:puoi|potresti|per favore)\\s+(?:dimenticare|scordarti|cancellare dalla (?:tua )?memoria)(?:\\s+(?:che|quello che|il fatto che))?\\s+(?P<text>.{3,}?)\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:can|could) you (?:please\\s+)?forget(?:\\s+that|\\s+about|\\s+what)?\\s+(?P<text>.{3,}?)\\s*\\??$"
   ],
   "list": [
    "^(?:zeta[,\\s]+)?(?:(?:che\\s+)?cosa|che)\\s+(?:ti ricordi|ricordi|sai)\\s+(?:di me|su di me)\\s*\\??$",
-   "^(?:zeta[,\\s]+)?what do you (?:remember|know) about me\\s*\\??$"
+   "^(?:zeta[,\\s]+)?what do you (?:remember|know) about me\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:dimmi\\s+|mi dici\\s+)?(?:(?:che\\s+)?cosa|che|quello che|tutto quello che)\\s+(?:ti ricordi|ricordi|sai|hai imparato|conosci|hai salvato)\\s+(?:di me|su di me|riguardo a me|sul mio conto)\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:please\\s+)?(?:tell me\\s+)?what (?:do you|have you) (?:remember|know|learned|learnt|saved) about me\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:tell me\\s+)?what you (?:know|remember) about me\\s*\\??$"
+  ],
+  "forget_all": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:per favore\\s+)?(?:dimentica|scordati|cancella|elimina)\\s+tutto(?:\\s+(?:di me|su di me|quello che sai(?: di me)?|ciò che sai(?: di me)?|cio' che sai(?: di me)?))?(?:\\s+per favore)?\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:please\\s+)?(?:forget|erase|delete)\\s+everything(?:\\s+(?:about me|you know(?: about me)?))?(?:\\s+please)?\\s*[.!]*$"
+  ],
+  "forget_last": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:no[,\\s]+)?(?:per favore[,\\s]+)?(?:non\\s+(?:ricordarlo|ricordartelo|te lo ricordare|lo ricordare|memorizzarlo|salvarlo|tenerlo a mente)|dimenticalo|dimenticatelo|scordalo|scordatelo|cancellalo(?:\\s+dalla\\s+(?:tua\\s+)?memoria)?|toglilo(?:\\s+dalla\\s+(?:tua\\s+)?memoria)?)(?:[,\\s]+per favore)?\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:no[,\\s]+)?(?:please\\s+)?(?:(?:don'?t|do not)\\s+(?:remember|save|keep|store)\\s+(?:that|it|this)|forget\\s+(?:that|it|this)|delete\\s+(?:that|it)\\s+from\\s+(?:your\\s+)?memory)(?:[,\\s]+please)?\\s*[.!]*$"
+  ],
+  "ask_name": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:(?:lo\\s+)?sai\\s+|ti ricordi\\s+|ricordi\\s+)?(?:come mi chiamo|qual(?:\\s+è|\\s+e'|')\\s+il mio nome|come ti ho detto di chiamarmi)\\s*\\?*\\s*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:(?:do you\\s+)?(?:know|remember)\\s+my name|(?:do you (?:know|remember)\\s+)?what(?:'s|\\s+is)\\s+my name|what do you call me)\\s*\\?*\\s*$"
+  ],
+  "name": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:(?:da ora in poi|da adesso in poi|da ora|d'ora in poi|da adesso|d'ora in avanti)[,\\s]+)?(?:per favore[,\\s]+)?(?:chiamami|puoi chiamarmi|mi puoi chiamare|chiamatemi)(?:\\s+pure)?\\s+(?P<name>.+?)(?:[,\\s]+(?:per favore|grazie))?\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:ciao[,\\s]+)?(?:io\\s+)?mi chiamo\\s+(?P<name>.+?)\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:ciao[,\\s]+)?il mio nome (?:è|e'|e)\\s+(?P<name>.+?)\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:(?:from now on|please)[,\\s]+)*(?:call me|you can call me|just call me)\\s+(?P<name>.+?)(?:[,\\s]+please)?\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:hi[,\\s]+|hello[,\\s]+)?(?:my name is|i'm called|i am called)\\s+(?P<name>.+?)\\s*[.!]*$"
+  ],
+  "remind_to": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:per favore\\s+)?(?:ricordati|ricorda)\\s+di\\s+(?P<text>(?:non\\s+)?[^\\W\\d_]+(?:are|ere|ire|rre)(?:lo|la|li|le|mi|ti|si|ci|vi|ne|gli|glielo|gliela|melo|mela)?\\b.*)$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:please\\s+)?remember\\s+to\\s+(?P<text>.{3,})$"
+  ],
+  "remind_that": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:per favore\\s+)?(?:ricordami|ricordarmi)\\s+(?P<lead>che)\\s+(?P<text>.{3,})$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:please\\s+)?remind me\\s+(?P<lead>that)\\s+(?P<text>.{3,})$"
   ]
  },
  "stopwords": {
@@ -128,5 +160,6 @@
    "they",
    "them"
   ]
- }
+ },
+ "name_words": "(?i)\\b(?:(?:il\\s+)?mio nome|come mi chiamo|come ti ho detto di chiamarmi|my name|what i'm called|what to call me)\\b"
 }

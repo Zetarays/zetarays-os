@@ -73,7 +73,7 @@ def check_firewall() -> Check:
         if blocks:
             parts.append(tr("unsolicited incoming traffic blocked"))
         return Check("firewall", tr("Firewall"), ACTIVE, " · ".join(parts))
-    if shutil.which("nft"):
+    if shutil.which("nft") or os.path.exists("/usr/sbin/nft"):     # /usr/sbin: not in a user's PATH
         return Check("firewall", tr("Firewall"), NOT_CONFIGURED,
                      tr("nftables installed but not active"))
     return Check("firewall", tr("Firewall"), NOT_CONFIGURED, tr("no active firewall"))
@@ -126,10 +126,33 @@ def check_audit() -> Check:
     return Check("audit", tr("Audit log"), NOT_CONFIGURED, tr("auditd not active"))
 
 
+def exposed_ports(ss_out: str) -> set:
+    """Services reachable from other computers in «ss -tulnH» output: not on
+    loopback, once per protocol and port (IPv4 and IPv6 are one service),
+    without UDP sockets on ephemeral ports (queries going out, like mDNS)."""
+    try:
+        with open("/proc/sys/net/ipv4/ip_local_port_range") as f:
+            first = int(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        first = 32768
+    seen = set()
+    for line in ss_out.splitlines():
+        f = line.split()
+        if len(f) < 5:
+            continue
+        proto, local = f[0], f[4]
+        host, _, port = local.rpartition(":")
+        host = host.strip("[]").split("%")[0]
+        if host.startswith("127.") or host == "::1" or not port.isdigit():
+            continue
+        if proto == "udp" and int(port) >= first:
+            continue
+        seen.add((proto, int(port)))
+    return seen
+
+
 def check_network() -> Check:
-    listening = _run(["sh", "-c",
-                      "ss -tulnH 2>/dev/null | grep -vE '127\\.0\\.0\\.1|::1' | wc -l"])
-    n = int(listening) if listening.isdigit() else 0
+    n = len(exposed_ports(_run(["ss", "-tulnH"])))
     if n == 0:
         return Check("network", tr("Network"), ACTIVE, tr("no services exposed to the outside"))
     return Check("network", tr("Network"), CONFIGURED,

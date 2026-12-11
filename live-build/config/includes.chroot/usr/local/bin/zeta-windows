@@ -19,8 +19,7 @@
   zeta-windows recover      bring every window back inside the screen, with
                              the title bar within reach (Super+Shift+W)
   zeta-windows preview N    thumbnail N of the bar (path and tooltip)
-  zeta-windows restore-n N | close-n N | menu-n N
-                             act on thumbnail N of the bar
+  zeta-windows close-n N    close thumbnail N of the bar (middle click)
 
 The «minimize» button of the title bars runs «zeta-windows minimize»: the
 window disappears from the screen and comes back from here.
@@ -156,15 +155,12 @@ def cli():
             print(mini)
             print(tr("{title} (click to reopen)").format(title=title[:60]))
         return 0
-    if cmd in ("restore-n", "close-n", "menu-n") and len(sys.argv) > 2:
+    # restoring and the thumbnail menu are zeta-minimize's (restore-n, menu)
+    if cmd == "close-n" and len(sys.argv) > 2:
         try:
             addr, _info = windows.minimized_in_order()[int(sys.argv[2])]
         except (ValueError, IndexError):
             return 1
-        if cmd == "restore-n":
-            return _minimize("restore", addr)
-        if cmd == "menu-n":
-            return _minimize("menu", sys.argv[2])
         windows.restore(addr)
         return 0 if windows.close(addr) else 1
     if cmd == "button":
@@ -324,6 +320,19 @@ def _list_height():
 def icon_for(cls):
     from gi.repository import Gdk
     theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    # the icon of the app's .desktop entry first, matched like the bar's
+    # thumbnails do (StartupWMClass, id, program): the class alone can name
+    # a different icon («thunar» is not Files' «org.xfce.thunar»)
+    c = (cls or "").lower()
+    try:
+        from system import applications
+        for a in applications.all_apps():
+            names = {(a.wm_class or "").lower(), a.id[:-8].lower(),
+                     os.path.basename(a.executable or "").lower()}
+            if c and c in names and a.icon and not a.icon.startswith("/") and theme.has_icon(a.icon):
+                return a.icon
+    except Exception:  # noqa: BLE001 - the names below are enough to fall back on
+        pass
     for name in (cls, cls.lower(), cls.lower().replace(" ", "-")):
         if name and theme.has_icon(name):
             return name

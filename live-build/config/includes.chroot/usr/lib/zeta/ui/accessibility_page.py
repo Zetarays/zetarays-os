@@ -81,6 +81,33 @@ def appearance_value(key, default):
         return default
 
 
+def _captions_on():
+    from intelligence.texts import Single
+    return bool(Single("captions").holder())
+
+
+def _captions_available():
+    from intelligence import captions
+    return bool(captions.available_languages())
+
+
+def _captions_translating():
+    from intelligence import captions
+    return captions.load_config()["translate"]
+
+
+def _captions_set_translate(on):
+    """Saved for the next captions; a bar on screen reads it at once."""
+    from intelligence import captions
+    cfg = captions.load_config()
+    cfg["translate"] = bool(on)
+    try:
+        captions.save_config(cfg)
+    except OSError:
+        return
+    spawn("/usr/libexec/zeta-captions", "--reload")
+
+
 def _nearest(values, v):
     return min(range(len(values)), key=lambda i: abs(values[i] - v))
 
@@ -154,6 +181,33 @@ class AccessibilityPage(Adw.PreferencesPage):
             "animations", "0" if r.get_active() else "1"))
         gm.add(self.calm)
         self.add(gm)
+
+        # --- typing: the on-screen keyboard (ui/osk_group.py, 5.0)
+        from ui import osk_group
+        self.add(osk_group.group())
+
+        # --- hearing: live captions (usr/libexec/zeta-captions)
+        gh = Adw.PreferencesGroup(title=tr("Hearing"))
+        self.captions = Adw.SwitchRow(
+            title=tr("Live captions"),
+            subtitle=tr("Shows the words of what the computer plays at the bottom of the screen, "
+                        "recognized on this computer. Super + C turns them on or off."),
+            active=_captions_on())
+        if not _captions_available():
+            self.captions.set_subtitle(tr("Not installed"))
+            self.captions.set_sensitive(False)
+        self.captions.connect("notify::active", lambda r, _p: spawn(
+            "/usr/libexec/zeta-captions", "--on" if r.get_active() else "--off"))
+        gh.add(self.captions)
+        self.translate = Adw.SwitchRow(
+            title=tr("Translate the captions"),
+            subtitle=tr("Into the language of the system, with the AI model on this computer. "
+                        "Each line arrives a few seconds after the words."),
+            active=_captions_translating())
+        self.translate.set_sensitive(_captions_available())
+        self.translate.connect("notify::active", lambda r, _p: _captions_set_translate(r.get_active()))
+        gh.add(self.translate)
+        self.add(gh)
 
     # ------------------------------------------------------------ actions
     def _on_reader(self, row, _p):

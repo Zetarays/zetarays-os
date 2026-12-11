@@ -1,0 +1,5 @@
+{
+ "_comment": "The mood of a reply, for ZETA's voice and avatar (intelligence/voice_mood.py). Searched at the start of a sentence (or after a comma) on the normalized text: lowercase, no accents. 'sad' comes first: «purtroppo non è andata, ma ottimo lavoro» is sad. Keep these short and unambiguous: a wrong mood is worse than none.",
+ "sad": "(?:mi dispiace|mi spiace|purtroppo|scusami|scusa(?:,| se| ma)|ahime|non sono riuscita|non ci sono riuscita|non riesco|non e andata|condoglianze|sono triste|che peccato|peccato(?:,|!| che)|i'?m (?:so |really |very )?sorry|sorry[,!.]|unfortunately|sadly|i couldn'?t (?:do|find|open|reach|get|make)|i could not|i can'?t (?:do|find|open|reach)|it didn'?t work|my condolences|what a pity|too bad)(?!\\w)",
+ "happy": "(?:fatto!|evviva|(?:perfetto|ottimo|benissimo|fantastico|bravo|brava|bravissim[oa]|complimenti|auguri|tutto a posto|tutto ok)[!,.]|che bello|che bella notizia|ce l'?ho fatta|ci sono riuscita|congratulazioni|buon compleanno|done!|hooray|yay|(?:perfect|great|awesome|wonderful|fantastic|well done|all good|all set)[!,.]|congratulations|happy birthday)(?!\\w)"
+}

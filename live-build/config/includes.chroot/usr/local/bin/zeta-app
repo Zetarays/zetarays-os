@@ -478,6 +478,27 @@ def uninstall_window(a):
                          name=a.name, path=a.appimage), "",
                      [(tr("Remove from menu only"), menu_only, None),
                       (tr("Move file to Trash"), also_file, "destructive-action")])
+        elif a.source == "wine":         # a Windows program: its prefix (intelligence/winapps.py)
+            from intelligence import winapps
+            try:
+                with open(a.desktop, encoding="utf-8") as f:
+                    rp = winapps.removal_plan(winapps.parse_desktop(f.read()).get("X-ZETA-Wine", ""))
+            except (OSError, ValueError):
+                rp = None
+
+            def remove_program(reveal):
+                gone = [x for x in reg.all_apps(reread=True) if x.desktop in rp["entries"]]
+                ok, msg = winapps.remove(rp["name"])
+                if ok:
+                    for x in gone:
+                        reg.after_uninstall(x)
+                return ok, msg
+            if rp is None:
+                end_with_error(tr("Can't find the Windows program of “{name}”.").format(name=a.name))
+            else:
+                confirm(winapps.removal_text(rp), "", [(tr("Move to Trash"), lambda: op.launch(
+                    tr("Removing {name}…").format(name=rp["label"]), remove_program,
+                    lambda ok, m: fine_ok(m, False) if ok else end_with_error(m)), "destructive-action")])
         else:   # user entry in ~/.local/share/applications
             def trash_entry():
                 try:

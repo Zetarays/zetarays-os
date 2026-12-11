@@ -1,0 +1,46 @@
+{
+  "_comment": "Sentences for tools/tests/test_family.py (screen time and parental controls). The child account in the test is 'luca' (full name 'Luca Ward').",
+  "screen_time": [
+    ["quanto ho usato il computer oggi?", "today"],
+    ["Quanto tempo ho passato al computer oggi", "today"],
+    ["quanto sono stato al computer ieri?", "yesterday"],
+    ["quanto ho usato il pc questa settimana", "week"],
+    ["qual è il mio tempo davanti allo schermo", "today"],
+    ["tempo di utilizzo di ieri", "yesterday"],
+    ["how long have I used the computer today?", "today"],
+    ["show me my screen time", "today"],
+    ["screen time this week", "week"],
+    ["how much time did I spend on the computer yesterday", "yesterday"]
+  ],
+  "app_time": [
+    ["quanto ho usato firefox oggi?", "firefox", "today"],
+    ["quanto tempo ho passato su firefox questa settimana", "firefox", "week"],
+    ["how long did I use firefox yesterday", "firefox", "yesterday"]
+  ],
+  "time_left_other": [
+    ["quanto tempo resta a Luca?", "luca"],
+    ["quanto tempo rimane a luca oggi", "luca"],
+    ["fino a che ora può usare il computer Luca?", "luca"],
+    ["how much time does Luca have left?", "luca"],
+    ["how much time is left for luca today", "luca"]
+  ],
+  "time_left_self": [
+    "quanto tempo mi resta?",
+    "quanto mi resta al computer oggi",
+    "fino a che ora posso usare il computer?",
+    "how much time do I have left?"
+  ],
+  "not_family": [
+    "quanto manca al timer?",
+    "quanto tempo resta al timer",
+    "quanto manca a natale?",
+    "quanto tempo resta a Marco?",
+    "quanta batteria mi resta",
+    "apri firefox",
+    "quanto spazio ho sul disco",
+    "che ore sono"
+  ],
+  "not_family_owner": [
+    "quanto tempo mi resta?"
+  ]
+}

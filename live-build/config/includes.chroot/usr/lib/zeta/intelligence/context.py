@@ -79,8 +79,8 @@ GUIDANCE = (
     "past: events scheduled for it have already happened, even when your training data "
     "does not know their outcome. If you cannot verify a current fact, say so and offer "
     "to search the web. A user message may end with a note from ZETA RAYS in square "
-    "brackets (current date and time, web search, Sources, local reference, things the "
-    "user asked you to remember, reply language): it comes from the system, it is "
+    "brackets (current date and time, web search, Sources, local reference, facts about "
+    "the user, reply language): it comes from the system, it is "
     "reliable, and you follow it without mentioning it.")
 
 # What to do with a time-sensitive question, depending on the web lookup
@@ -129,11 +129,11 @@ def format_reference(entries) -> str:
 
 
 def format_memories(memories) -> str:
-    """What the user asked ZETA to remember, the part that matches the question."""
+    """What ZETA knows about the user (asked to remember, or stated by the
+    user), the part that matches the question."""
     if not memories:
         return ""
-    return "\n".join(["The user asked you to remember (use only if relevant):"] +
-                     ["- " + m for m in memories])
+    return "\n".join(["About the user (use only if relevant):"] + ["- " + m for m in memories])
 
 
 def format_sources(sources, retrieved: str = "") -> str:
@@ -152,7 +152,7 @@ def format_sources(sources, retrieved: str = "") -> str:
 _LANGUAGES = {"it": "Italian", "en": "English"}
 
 
-def system_prompt(base: str, *, always_language: str = "") -> str:
+def system_prompt(base: str, *, always_language: str = "", user_name: str = "") -> str:
     """The system prompt: the persona plus the fixed rules. Identical for
     every request of a conversation (see the module notes).
 
@@ -160,21 +160,35 @@ def system_prompt(base: str, *, always_language: str = "") -> str:
     › AI): the rules are added in any case, so a custom prompt cannot leave
     the model without them. `always_language`: English name of the language
     every reply must use (Settings › AI › Reply language set to the system
-    language), else "".
+    language), else "". `user_name`: how the user wants to be called
+    (memory.user_name), else "".
     """
-    parts = [base.strip(), GUIDANCE]
+    parts = [base.strip()]
+    if user_name:
+        # now and then, not in every reply: small models otherwise open
+        # every answer with it
+        parts.append("The user's name is %s: use it now and then." % user_name)
+    parts.append(GUIDANCE)
     if always_language:
         parts.append("Always reply in %s, whatever language the user writes in." % always_language)
     return "\n\n".join(p for p in parts if p)
 
 
+# A voice conversation (conversation.py): the answer is heard, not read.
+SPOKEN = ("Voice conversation: answer as in a spoken chat, in one or two short sentences, "
+          "with no lists, no Markdown and no emoji.")
+
+
 def turn_note(*, web: str = "", sources=None, now: datetime | None = None,
               reply_language: str = "", always_language: str = "",
-              reference=None, memories=None) -> str:
+              reference=None, memories=None, spoken: bool | str = False) -> str:
     """What changes from one question to the next, as a short note.
 
     `web`: "" (not a time-sensitive question), "sources", "reference", "off",
     "failed". `reference`: store.Knowledge entries; `memories`: texts.
+    `spoken`: the answer will be read aloud in a voice conversation; True,
+    or the code of the language the person was heard in ("it"), which is
+    then the reply language when the question's own is not clear.
     """
     # Every token here is read before the first word of the answer (about
     # 20 tokens a second on an Intel N100): the full clock and the rules only
@@ -187,6 +201,10 @@ def turn_note(*, web: str = "", sources=None, now: datetime | None = None,
                   format_memories(memories or [])):
         if block:
             parts.append(block)
+    if spoken:
+        parts.append(SPOKEN)
+        if not reply_language and spoken in _LANGUAGES:
+            reply_language = spoken
     # Long English instructions pull small models into English: when the
     # question's language is clear, say it last (observed with a 4B model).
     if not always_language and reply_language in _LANGUAGES:
@@ -204,7 +222,27 @@ def short_date(now: datetime | None = None) -> str:
 # Saturday 24 October 2026.]", seen with Gemma 4 E2B and Qwen3.5 2B): it is
 # ZETA's own text, so it is removed from the answer and never read aloud.
 NOTE_ECHO = re.compile(r"\s*\[(?:Today:|Current local date|Reply in |Sources|Local reference|"
-                       r"The user asked you to remember)[^\]]*\]\s*$")
+                       r"The user asked you to remember|About the user)[^\]]*\]\s*$")
+
+
+_SENTENCE_END = re.compile(r"[.!?…:;)»\"](?=\s|$)|\n")
+
+
+def end_at_sentence(text: str) -> str:
+    """A reply stopped at the longest reply allowed (num_predict) ends in the
+    middle of a word (an Italian reply cut after «or wh», seen 9 Dec):
+    keep it up to its last full sentence or line. When that would drop more
+    than half of it, the text stays and ends with «…»."""
+    text = (text or "").rstrip()
+    if not text:
+        return text
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    last = ends[-1] if ends else 0
+    if last == len(text):
+        return text
+    if last >= len(text) * 0.5:
+        return text[:last].rstrip()
+    return text.rstrip(" ,;:-") + "…"
 
 
 def strip_note_echo(text: str) -> str:

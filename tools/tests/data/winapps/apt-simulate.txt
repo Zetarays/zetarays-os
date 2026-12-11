@@ -1,0 +1,23 @@
+NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+      Keep also in mind that locking is deactivated,
+      so don't depend on the relevance to the real current situation!
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  fonts-wine libwine libz-mingw-w64 wine64
+The following NEW packages will be installed:
+  fonts-wine libwine libz-mingw-w64 wine wine64
+0 upgraded, 5 newly installed, 0 to remove and 0 not upgraded.
+Inst libz-mingw-w64 (1.3.1+dfsg-1 Debian:13.2/stable [all])
+Inst libwine (10.0~repack-6 Debian:13.2/stable [amd64])
+Inst fonts-wine (10.0~repack-6 Debian:13.2/stable [all])
+Inst wine64 (10.0~repack-6 Debian:13.2/stable [amd64])
+Inst wine (10.0~repack-6 Debian:13.2/stable [all])
+Inst libgnutls30t64 [3.8.9-2] (3.8.9-3 Debian-Security:13/stable-security [amd64])
+Conf libz-mingw-w64 (1.3.1+dfsg-1 Debian:13.2/stable [all])
+Conf libwine (10.0~repack-6 Debian:13.2/stable [amd64])
+Conf fonts-wine (10.0~repack-6 Debian:13.2/stable [all])
+Conf wine64 (10.0~repack-6 Debian:13.2/stable [amd64])
+Conf wine (10.0~repack-6 Debian:13.2/stable [all])

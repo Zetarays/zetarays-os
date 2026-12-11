@@ -529,8 +529,8 @@ def render_config(dock: list[dict]) -> dict:
         ("margin-bottom" if position() == "bottom" else "margin-top"): 12,
         "modules-left": ["image#launcher", "group/workspaces"],
         "modules-center": ["group/dock", "group/minimized"],
-        "modules-right": ["custom/windowlist", "custom/keyboard", "image#dnd", "image#search", "image#net",
-                          "image#vol", "image#bat", "clock", "image#power"],
+        "modules-right": ["custom/windowlist", "custom/keyboard", "image#osk", "image#dnd", "privacy", "image#search",
+                          "image#net", "image#vol", "image#bat", "clock", "image#power"],
         # Windows list button, only when the windows have no title bars
         # (hyprbars not loaded): then it is the mouse way to reach, close and
         # minimize every window. Otherwise zeta-windows prints nothing and
@@ -548,6 +548,14 @@ def render_config(dock: list[dict]) -> dict:
             "interval": 300, "signal": 14,
             "on-click": "zeta-keyboard next", "tooltip": True,
         },
+        # On-screen keyboard button, only on touch screens or when the
+        # keyboard is always on (Settings › Accessibility); otherwise zeta-osk
+        # prints a word that is not a file and Waybar hides it. Refreshed by
+        # SIGRTMIN+16 (zeta-osk, after a change or a device plugged in or out).
+        "image#osk": {
+            "exec": "zeta-osk bar", "interval": 3600, "signal": 16, "size": 18,
+            "tooltip": False, "on-click": "zeta-osk toggle",
+        },
         # Do Not Disturb: a crossed-out bell only while it is on (otherwise
         # zeta-dnd prints nothing and Waybar hides it). Updated by zeta-dnd
         # and zeta-appearance (SIGRTMIN+15). Click: recent notifications;
@@ -556,6 +564,16 @@ def render_config(dock: list[dict]) -> dict:
             "exec": "zeta-dnd bar", "interval": 300, "signal": 15, "size": 18,
             "tooltip": False, "on-click": "zeta-dnd history",
             "on-click-right": "zeta-dnd off",
+        },
+        # Microphone, camera (through PipeWire) or screen in use: Waybar's own
+        # module, visible only then; it follows PipeWire's events (nothing
+        # polled, no process of ours). Hover: which programs; click: Settings ›
+        # Privacy, which also lists programs that open the camera directly (5.0)
+        "privacy": {
+            "icon-spacing": 6, "icon-size": 16, "transition-duration": 250,
+            "modules": [{"type": "audio-in", "tooltip": True, "tooltip-icon-size": 20},
+                        {"type": "screenshare", "tooltip": True, "tooltip-icon-size": 20}],
+            "on-click": "zeta-settings privacy",
         },
         "image#launcher": {
             "exec": "echo $HOME/.config/zeta/launcher.svg",
@@ -596,7 +614,9 @@ def render_config(dock: list[dict]) -> dict:
         # behind as a zombie process on every bar reload.
         **{"custom/workspace%d" % n: {
             "exec": "zeta-workspaces status %d" % n, "return-type": "json",
-            "interval": 120, "signal": 10,
+            # every workspace event sends the signal: the interval is only a
+            # safety net (3 modules x 120 s were 90 Python starts an hour)
+            "interval": 600, "signal": 10,
             "on-click": "zeta-workspaces go %d" % n, "tooltip": False,
         } for n in (1, 2, 3)},
         "group/dock": {"orientation": "horizontal", "modules": dock_modules},

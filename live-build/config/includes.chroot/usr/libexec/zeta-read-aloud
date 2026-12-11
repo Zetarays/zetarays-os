@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-read-aloud: read the selected text aloud (Super + R).
+
+    zeta-read-aloud              read the selected text (else the copied
+                                 text); while it reads, the same command
+                                 (the key pressed again) stops it
+    zeta-read-aloud --clipboard  read the copied text
+    zeta-read-aloud --stop       stop the reading in progress (Escape)
+
+The voice is ZETA's own (speech.Stream: Kokoro, Piper or espeak-ng, on this
+computer). While it reads, Escape stops it too: the Escape binding of
+hyprland.lua (zeta_reading_escape) is enabled at the start and disabled at
+the end, so Escape works as usual the rest of the time. Nothing keeps
+running after the reading.
+"""
+import signal
+import sys
+import threading
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import tr  # noqa: E402
+from intelligence import texts as T  # noqa: E402
+
+ICON = "audio-speakers-symbolic"
+
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    single = T.Single("read-aloud")
+    if args and args[0] == "--stop":
+        if not single.tell(signal.SIGTERM):
+            T.escape_stops_reading(False)     # nothing reads: Escape back to normal
+        return 0
+    if args and args[0] != "--clipboard":
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if not single.acquire():
+        single.tell(signal.SIGTERM)          # the key again: stop the reading
+        return 0
+
+    notice = T.Notice(ICON)
+    title = tr("Reading aloud")
+    from intelligence import speech
+    try:
+        text, _origin = T.selected_text("clipboard" if args else "")
+        if not text.strip():
+            notice.show(title, tr("Select some text first, then press Super + R."), timeout=4000)
+            return 1
+        if not speech.available():
+            notice.show(title, speech.why_unavailable(), timeout=6000)
+            return 1
+        body, cut = T.reading_text(text)
+        stop = threading.Event()
+        done = threading.Event()
+
+        def on_signal(_sig, _frame):
+            stop.set()
+
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGUSR1):
+            signal.signal(sig, on_signal)
+
+        stream = speech.Stream(T.text_language(body) or None, on_done=done.set)
+        if not stream.prepare():
+            notice.show(title, speech.why_unavailable(), timeout=6000)
+            return 1
+        T.escape_stops_reading(True)
+        hint = tr("Escape or Super + R stops the reading.")
+        if cut:
+            hint += "\n" + tr("The text is long: I'll read only the first part.")
+        notice.show(title, hint)
+        try:
+            stream.feed(body)
+            stream.finish()
+            while not done.wait(0.3):
+                if stop.is_set():
+                    stream.cancel()
+                    break
+        finally:
+            T.escape_stops_reading(False)
+            notice.close()
+        return 0
+    finally:
+        single.release()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

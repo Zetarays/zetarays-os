@@ -1,0 +1,5 @@
+wlp2s0:wifi:connected:Home Net\:5G
+enp3s0:ethernet:unavailable:
+p2p-dev-wlp2s0:wifi-p2p:disconnected:
+lo:loopback:connected (externally):lo
+virbr0:bridge:connected (externally):virbr0

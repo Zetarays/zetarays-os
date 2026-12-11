@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!-- Written by hand for the tests: RSS 1.0, items next to the channel, Latin-1. -->
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel rdf:about="https://old.example.net/"><title>Old Wire</title><link>https://old.example.net/</link></channel>
+  <item rdf:about="https://old.example.net/a">
+    <title>Caffè più caro da gennaio</title>
+    <link>https://old.example.net/a</link>
+    <description>Il prezzo sale di dieci centesimi.</description>
+    <dc:date>2026-12-07T08:00:00Z</dc:date>
+  </item>
+</rdf:RDF>

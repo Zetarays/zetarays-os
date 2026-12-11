@@ -1,0 +1,24 @@
+[Unit]
+Description=ZETA RAYS: first content index of a user, right after the first login
+# Search must find words inside files from the first minute: without this
+# the first index waited for the hourly timer (90 seconds after login).
+# Runs only while the user has no index at all; later the timer
+# (zeta-index.timer) and the watcher (zeta-index-watch.service) keep it fresh.
+ConditionPathExists=!%h/.cache/zeta/index.db
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/zeta-index
+# Same limits as the hourly update (zeta-index.service): always in the
+# background, CPU and disk only when nobody else wants them, OCR on one thread.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+CPUSchedulingPolicy=idle
+Environment=OMP_THREAD_LIMIT=1
+MemoryHigh=20%
+MemoryMax=35%
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=default.target

@@ -307,6 +307,17 @@ for _, name in ipairs({ "zeta_input", "zeta_accessibility", "zeta_windows" }) do
         end
     end
 end
+-- The pointer stays where it is when a window comes forward from the
+-- keyboard or from ZETA (Alt+Tab, Ctrl+Tab, a thumbnail, zeta-core --talk):
+-- with click to focus (follow_mouse 2, the default) nothing needs it over
+-- the window. It jumped to the middle of ZETA's window, over a label, and
+-- opened its tooltip (9 Dec). With focus-follows-pointer it must follow.
+local zeta_win = zeta_user.zeta_windows
+local zeta_fm = zeta_win and type(zeta_win.config) == "table" and type(zeta_win.config.input) == "table"
+    and zeta_win.config.input.follow_mouse or nil
+if zeta_fm == nil or zeta_fm == 2 then
+    hl.config({ cursor = { no_warps = true } })
+end
 -- the shortcut that switches keyboard layouts (only with two or more)
 local zeta_inp = zeta_user.zeta_input
 if zeta_inp and type(zeta_inp.kb_switch) == "string" and (kb.options or ""):find("grp:", 1, true) then
@@ -415,6 +426,7 @@ hl.layer_rule({ name = "zeta-control-blur",  match = { namespace = "^zeta-contro
 hl.layer_rule({ name = "zeta-clipboard-blur", match = { namespace = "^zeta-clipboard$" }, blur = true, ignore_alpha = 0.1 })
 hl.layer_rule({ name = "zeta-power-blur",    match = { namespace = "^zeta-power-menu$" },  blur = true, ignore_alpha = 0.1 })
 hl.layer_rule({ name = "zeta-switcher-blur", match = { namespace = "^zeta-switcher$" }, blur = true, ignore_alpha = 0.1 })
+hl.layer_rule({ name = "zeta-captions-blur", match = { namespace = "^zeta-captions$" }, blur = true, ignore_alpha = 0.1 })
 -- the snapshot of the window being minimized must appear instantly, on top
 -- of the real window: with a fade a jump would be visible (zeta-minimize)
 hl.layer_rule({ name = "zeta-minimize-instant", match = { namespace = "^zeta-minimize$" }, no_anim = true })
@@ -901,6 +913,27 @@ local function zeta_open_size(w, m, a)
     return true
 end
 
+-- Windows that opened maximized: Hyprland has no earlier size for them, so
+-- when the user restores one it would take the program's own default size;
+-- it takes the remembered size and place instead (window.fullscreen below).
+zeta_born_max = {}
+hl.on("window.fullscreen", function(w)
+    if not (w and zeta_born_max[w.address]) or w.fullscreen ~= 0 then return end
+    zeta_born_max[w.address] = nil
+    local addr = w.address
+    hl.timer(function()
+        for _, x in ipairs(hl.get_windows()) do
+            if x.address == addr and x.fullscreen == 0 and x.monitor then
+                local xa = zeta_area(x.monitor)
+                if xa then pcall(zeta_memory_place, x, x.monitor, xa) end
+            end
+        end
+    end, { timeout = 80, type = "oneshot" })
+end)
+hl.on("window.close", function(w)
+    if w then zeta_born_max[w.address] = nil end
+end)
+
 hl.on("window.open", function(w)
     -- Blender on Wayland draws a smaller interface at fractional scales: a
     -- Blender just started on Wayland (downloaded from blender.org and run
@@ -925,6 +958,25 @@ hl.on("window.open", function(w)
             hl.timer(function() zg_guard.check_one(addr, "strict") end, { timeout = t, type = "oneshot" })
         end
     end
+
+    -- Opened maximized because the program asked for it, while it was a
+    -- normal window when it last closed (Files, Text Editor: Hyprland tells
+    -- every window it is maximized, they save it and ask again): back to
+    -- the remembered size and place (window_memory.lua, reopen_normal)
+    if w.fullscreen == 1 and wm_lib and wm_store and zeta_window_memory and wm_lib.reopen_normal
+            and zeta_is_main_window(w) and wm_lib.reopen_normal(zeta_snapshot(w), wm_store.get(w.class)) then
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = w }))
+        hl.timer(function()
+            for _, x in ipairs(hl.get_windows()) do
+                if x.address == addr and x.fullscreen == 0 and x.monitor then
+                    local xa = zeta_area(x.monitor)
+                    if xa then pcall(zeta_memory_place, x, x.monitor, xa) end
+                end
+            end
+        end, { timeout = 80, type = "oneshot" })
+        return
+    end
+    if w.fullscreen == 1 then zeta_born_max[addr] = true end
 
     if not w.floating or w.fullscreen ~= 0 then return end
     local m = w.monitor
@@ -979,6 +1031,19 @@ hl.bind(mod .. " + E",           hl.dsp.exec_cmd("zeta-default-app file"))
 hl.bind(mod .. " + B",           hl.dsp.exec_cmd("zeta-default-app browser"))
 hl.bind(mod .. " + I",           hl.dsp.exec_cmd("zeta-settings"))
 hl.bind(mod .. " + T",           hl.dsp.exec_cmd("zeta-appearance toggle-theme"))
+-- talk with ZETA: starts a voice conversation; again: she stops and listens, or it ends
+hl.bind(mod .. " + J",           hl.dsp.exec_cmd("zeta-core --talk"))
+-- ZETA mode: ZETA's window full screen, with the pyramid; again: back to the window
+hl.bind(mod .. " + SHIFT + J",   hl.dsp.exec_cmd("zeta-core --mode"))
+-- dictation: what you say is typed into the window in front; again (or 2 s of silence): it ends
+hl.bind(mod .. " + D",           hl.dsp.exec_cmd("/usr/libexec/zeta-dictate"))
+-- read the selected text aloud; again: it stops. Escape stops it too, only
+-- while she reads: zeta-read-aloud enables this binding and disables it at the end
+hl.bind(mod .. " + R",           hl.dsp.exec_cmd("/usr/libexec/zeta-read-aloud"))
+zeta_reading_escape = hl.bind("ESCAPE", hl.dsp.exec_cmd("/usr/libexec/zeta-read-aloud --stop"))
+if zeta_reading_escape then zeta_reading_escape:set_enabled(false) end
+-- live captions of what the computer plays, in a bar at the bottom; again: off
+hl.bind(mod .. " + C",           hl.dsp.exec_cmd("/usr/libexec/zeta-captions"))
 -- The ways out of any window state work from the keyboard too, also when a
 -- window covers the bar or has no title bar: close, minimize, maximize,
 -- full screen, Windows list, bring back (Super + Shift + W), force quit.

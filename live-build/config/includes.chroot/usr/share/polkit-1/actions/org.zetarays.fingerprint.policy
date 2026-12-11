@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <action id="org.zetarays.fingerprint">
+    <description>Use the fingerprint for administrator prompts</description>
+    <description xml:lang="it">Usare l'impronta digitale per le richieste da amministratore</description>
+    <message>Enter your password to change whether the fingerprint can replace the administrator password.</message>
+    <message xml:lang="it">Inserisci la password per cambiare se l'impronta digitale può sostituire la password da amministratore.</message>
+    <icon_name>auth-fingerprint</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-fingerprint</annotate>
+  </action>
+</policyconfig>

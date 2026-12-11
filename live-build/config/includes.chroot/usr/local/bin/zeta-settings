@@ -25,6 +25,7 @@ from system import dock as dockmod  # noqa: E402
 from system import notifications as notif  # noqa: E402
 from system import wallpapers  # noqa: E402
 from ui import accent, theme  # noqa: E402
+from ui.page_tools import full_value  # noqa: E402
 
 TITLES = {"account": tr("Account"), "users": tr("Users"), "appearance": tr("Appearance"), "desktop": tr("Desktop & Icons"),
           "windows": tr("Windows & Multitasking"),
@@ -38,7 +39,9 @@ TITLES = {"account": tr("Account"), "users": tr("Users"), "appearance": tr("Appe
           "keyboard": tr("Keyboard & Mouse"), "datetime": tr("Date & Time"),
           "accessibility": tr("Accessibility"), "storage": tr("Storage"), "backup": tr("Backup"),
           "security": tr("Security"), "watch": "ZETA WATCH",
-          "firewall": tr("Firewall & SSH"), "startup": tr("Startup Applications")}
+          "firewall": tr("Firewall & SSH"), "startup": tr("Startup Applications"),
+          "privacy": tr("Privacy"), "phone": tr("Phone"), "screen-time": tr("Screen Time"),
+          "apps": tr("Photos & Calendar")}
 
 # Pages are built the first time they are shown, not when the window opens:
 # building all of them up front (network, printers, fonts, update lists...)
@@ -68,7 +71,11 @@ PAGE_CLASSES = {"account": ("ui.account_page", "AccountPage"),
                 "backup": ("ui.backup_page", "BackupPage"),
                 "watch": ("ui.watch_page", "WatchPage"),
                 "firewall": ("ui.firewall_page", "FirewallPage"),
-                "startup": ("ui.startup_page", "StartupPage")}
+                "startup": ("ui.startup_page", "StartupPage"),
+                "privacy": ("ui.privacy_page", "PrivacyPage"),
+                "screen-time": ("ui.screentime_page", "ScreenTimePage"),
+                "phone": ("ui.phone_page", "PhonePage"),
+                "apps": ("ui.photos_page", "PhotosCalendarPage")}
 # sidebar entries that open another app instead of a page
 EXTERNAL = {"security": ("zeta-security",)}
 ICONS = {"account": "zeta-account", "users": "zeta-switch-user", "appearance": "zeta-palette", "desktop": "zeta-desktop-icons",
@@ -78,19 +85,21 @@ ICONS = {"account": "zeta-account", "users": "zeta-switch-user", "appearance": "
          "network": "zeta-wifi", "bluetooth": "zeta-bluetooth", "printers": "zeta-printer",
          "displays": "zeta-displays", "audio": "zeta-volume", "keyboard": "zeta-keyboard",
          "power": "zeta-power", "datetime": "zeta-clock", "language": "zeta-language",
-         "storage": "zeta-storage", "backup": "zeta-backup", "default-apps": "zeta-app",
+         "storage": "zeta-storage", "backup": "zeta-backup", "default-apps": "zeta-apps-glyph",
          "software-update": "zeta-update", "info": "zeta-info", "accessibility": "zeta-accessibility",
-         "ai": "zeta-ai", "security": "zeta-shield", "watch": "zeta-watch", "firewall": "zeta-security", "startup": "zeta-restart"}
+         "ai": "zeta-ai", "security": "zeta-shield", "watch": "zeta-watch", "firewall": "zeta-firewall-glyph", "startup": "zeta-restart",
+         "privacy": "zeta-mic", "phone": "zeta-phone", "screen-time": "zeta-hourglass",
+         "apps": "zeta-photos-glyph"}
 # Sidebar sections, as on macOS and Windows: a small heading, or a plain
 # separator when the title is empty. Software Update replaced the old
 # "Packages" entry (Synaptic stays reachable from inside it, "Advanced").
 SECTIONS = [("", ["account", "users"]),
             (tr("Personal"), ["appearance", "desktop", "windows", "dock", "notifications", "lock-screen", "font"]),
-            (tr("Connections"), ["network", "firewall", "bluetooth", "printers"]),
+            (tr("Connections"), ["network", "firewall", "bluetooth", "phone", "printers"]),
             (tr("Devices"), ["displays", "audio", "keyboard", "power"]),
-            (tr("System"), ["datetime", "language", "storage", "backup", "default-apps", "startup",
-                            "software-update", "info"]),
-            ("", ["accessibility", "ai", "watch", "security"])]
+            (tr("System"), ["datetime", "language", "storage", "backup", "default-apps", "apps",
+                            "startup", "software-update", "info"]),
+            ("", ["accessibility", "ai", "privacy", "screen-time", "watch", "security"])]
 
 
 def page_available(key):
@@ -490,7 +499,7 @@ class Window(Adw.ApplicationWindow):
         theme_row.set_selected(self._themes.index(self._pref("theme")))
         theme_row.connect("notify::selected",
                           lambda c, _p: self.set_appearance("theme", self._themes[c.get_selected()]))
-        theme_group.add(theme_row)
+        theme_group.add(full_value(theme_row))
 
         # The text editor is not a ZETA RAYS app: it does not read colors.css
         # and has its own preference. Here it can be kept light on a dark
@@ -506,7 +515,7 @@ class Window(Adw.ApplicationWindow):
         editor_row.connect("notify::selected",
                             lambda c, _p: self.set_appearance(
                                 "editor-theme", self._editor_themes[c.get_selected()]))
-        theme_group.add(editor_row)
+        theme_group.add(full_value(editor_row))
 
         theme_group.add(self._spin(tr("Text size"), tr("Text of menus, panels and apps"),
                             "font-size", 8, 16))
@@ -1185,7 +1194,7 @@ class Window(Adw.ApplicationWindow):
         preload_row.connect("notify::selected",
                          lambda c, _p: self.set_appearance("ai-preload",
                                                         self._preload_options[c.get_selected()]))
-        pg.add(preload_row)
+        pg.add(full_value(preload_row))
         return page
 
     # --- About ---

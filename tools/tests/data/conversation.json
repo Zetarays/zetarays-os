@@ -1,0 +1,313 @@
+{
+ "_comment": "Test data of tools/tests/test_conversation.py: the Italian sentences are language data (the test itself is English only). 'first': [reply so far, what is said first or null] for speech_text.first_chunk; 'first_final': the same with a complete reply; 'clauses': [text, next piece or null] for speech_text.clause_cut; 'clause_limit': [text, most words, piece]; 'reply' and what follows: a whole reply and the lines given to the voice; 'goodbye', 'not_goodbye', 'interrupts', 'not_interrupts': what the person says.",
+ "first": [
+  [
+   "Buongiorno! Stamattina va",
+   "Buongiorno! "
+  ],
+  [
+   "Ciao, ho capito, stai male. Tieni",
+   "Ciao, ho capito, "
+  ],
+  [
+   "La Luna ha un campo magnetico, molto",
+   "La Luna ha un campo magnetico, "
+  ],
+  [
+   "Sì. Posso farlo",
+   "Sì. "
+  ],
+  [
+   "Sono le 14:30, quindi",
+   "Sono le 14:30, "
+  ],
+  [
+   "Oggi è lunedì 7 dicembre 2026, una",
+   "Oggi è lunedì 7 dicembre 2026, "
+  ],
+  [
+   "Una stella cadente brilla quando entra nell'atmosfera",
+   "Una stella cadente brilla quando "
+  ],
+  [
+   "Una stella cadente brilla quando entra",
+   null
+  ],
+  [
+   "Una stella cadente brilla quando entra ",
+   "Una stella cadente brilla quando "
+  ],
+  [
+   "Un buco nero è una regione dello spazio",
+   "Un buco nero "
+  ],
+  [
+   "Un buco nero è una regione",
+   null
+  ],
+  [
+   "Un buco nero è una regione ",
+   "Un buco nero "
+  ],
+  [
+   "A black hole is a region of space where",
+   "A black hole "
+  ],
+  [
+   "La Luna ha un cratere chiamato Tycho",
+   "La Luna ha un cratere "
+  ],
+  [
+   "È una piccola parte di una stella",
+   "È una piccola parte "
+  ],
+  [
+   "Io non lo so più di te",
+   "Io non lo so più "
+  ],
+  [
+   "Ciao, ",
+   null
+  ],
+  [
+   "Certo, ecco ",
+   null
+  ],
+  [
+   "L'atmosfera dell'esosfera è un po' più rarefatta di",
+   "L'atmosfera dell'esosfera è un po' "
+  ],
+  [
+   "La Luna ha un \"cervo volante\" disegnato sopra di",
+   "La Luna ha un "
+  ],
+  [
+   "La Luna ha «un mare di» lava scura che",
+   "La Luna ha "
+  ],
+  [
+   "Il cratere \"Aristarchus\" è il più luminoso",
+   "Il cratere \"Aristarchus\" "
+  ],
+  [
+   "La Luna dista circa 384.400 km dalla Terra e",
+   "La Luna dista "
+  ],
+  [
+   "Costa 3,5 euro al chilo, più o meno",
+   "Costa 3,5 euro al chilo, "
+  ],
+  [
+   "Il dott. Morgan è un medico molto bravo",
+   "Il dott. Morgan "
+  ],
+  [
+   "J. R. R. Tolkien scrisse Il Signore degli",
+   "J. R. R. Tolkien scrisse "
+  ],
+  [
+   "1. Apri il terminale e scrivi il comando",
+   "1. Apri il terminale "
+  ],
+  [
+   "**Un buco nero è una regione** dello spazio",
+   "**Un buco nero è una regione** "
+  ],
+  [
+   "Usa il comando `ls -la /tmp` per vedere i file",
+   "Usa il comando "
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "   ",
+   null
+  ],
+  [
+   "Un buco",
+   null
+  ]
+ ],
+ "first_final": [
+  [
+   "Va bene",
+   "Va bene"
+  ],
+  [
+   "Certo",
+   "Certo"
+  ],
+  [
+   "Sì.",
+   "Sì."
+  ],
+  [
+   "Un buco nero è una regione dello spazio",
+   "Un buco nero è una "
+  ]
+ ],
+ "first_waits": "Sì.",
+ "clauses": [
+  [
+   "Sì. Posso",
+   "Sì. "
+  ],
+  [
+   "regione dello spazio. Nemmeno",
+   "regione dello spazio. "
+  ],
+  [
+   "chiamato Tycho, che è stato creato",
+   "chiamato Tycho, "
+  ],
+  [
+   "rosso, verde, blu e giallo",
+   "rosso, verde, "
+  ],
+  [
+   "ti spiego: prima apri",
+   "ti spiego: "
+  ],
+  [
+   "più o meno; il resto",
+   "più o meno; "
+  ],
+  [
+   "primo punto\nsecondo punto",
+   "primo punto\n"
+  ],
+  [
+   "che è stato creato da un'esplosione",
+   null
+  ],
+  [
+   "chiamato Tycho,",
+   null
+  ],
+  [
+   "costa 3,5 euro al chilo e",
+   null
+  ],
+  [
+   "il dott. Morgan arriva domani e",
+   null
+  ],
+  [
+   "con \"un pacco, grande\" e pesante, credo",
+   "con \"un pacco, grande\" e pesante, "
+  ],
+  [
+   "prova (se vuoi, dopo) questo, poi",
+   "prova (se vuoi, dopo) questo, "
+  ],
+  [
+   "scrivi `ls -la, ora` nel terminale. Poi",
+   "scrivi `ls -la, ora` nel terminale. "
+  ],
+  [
+   "",
+   null
+  ]
+ ],
+ "clause_final": "che nulla può uscire",
+ "clause_long": "è una regione dello spazio dove la gravità è così forte che nulla può uscire",
+ "clause_limit": [
+  [
+   "è una regione dello spazio dove la gravità è così forte che nulla può uscire",
+   10,
+   "è una regione dello spazio dove la gravità è così "
+  ],
+  [
+   "è stato creato da una grande esplosione di un meteorite che cadde",
+   7,
+   "è stato creato da una grande esplosione "
+  ],
+  [
+   "è stato creato da una grande esplosione di un meteorite che cadde",
+   8,
+   "è stato creato da una grande esplosione di un meteorite "
+  ],
+  [
+   "la distanza media tra la Terra e la Luna è di 384.400 km circa in tutto",
+   10,
+   "la distanza media tra la Terra e la Luna è di 384.400 km "
+  ]
+ ],
+ "reply": "Un buco nero è una regione dello spazio, dove la gravità è così forte che nulla può uscire. Nemmeno la luce ci riesce.",
+ "reply_lines": [
+  "Un buco nero",
+  "è una regione dello spazio,",
+  "dove la gravità è così forte che nulla può uscire.",
+  "Nemmeno la luce ci riesce."
+ ],
+ "reply_plain": [
+  "Un buco nero è una regione dello spazio, dove la gravità è così forte che nulla può uscire.",
+  "Nemmeno la luce ci riesce."
+ ],
+ "reply_limit": [
+  8,
+  [
+   "dove la gravità è così forte che nulla",
+   "può uscire."
+  ]
+ ],
+ "short_clause": [
+  "Buongiorno! Stamattina va bene, grazie.",
+  "Buongiorno!"
+ ],
+ "numbers": [
+  "Sono le 14:30, quindi è presto.",
+  "Sono le quattordici"
+ ],
+ "short_reply": [
+  "Va bene",
+  [
+   "Va bene."
+  ]
+ ],
+ "code_reply": "```\nls -la\n```\nEcco fatto, guarda il risultato.",
+ "goodbye": [
+  "basta",
+  "basta così grazie",
+  "grazie zeta",
+  "Grazie ZETA, a dopo!",
+  "a dopo",
+  "stop",
+  "grazie zeta dopo",
+  "ok grazie zeta",
+  "va bene basta così per oggi",
+  "ciao zeta a dopo",
+  "that's all",
+  "That’s all, thanks.",
+  "ok that's it for now",
+  "goodbye zeta",
+  "nient'altro grazie",
+  "buonanotte zeta"
+ ],
+ "not_goodbye": [
+  "",
+  "grazie",
+  "ciao zeta",
+  "ok",
+  "dopo",
+  "stop the music",
+  "basta parlare di questo",
+  "a dopo ti dico come è andata la giornata di oggi con il capo",
+  "dimmi a che ora devo fare stop",
+  "che cos'è un buco nero",
+  "thanks",
+  "see you at the station tomorrow"
+ ],
+ "interrupts": [
+  "stop",
+  "zeta aspetta"
+ ],
+ "not_interrupts": [
+  "basta così grazie",
+  ""
+ ],
+ "mood_sad_reply": "Mi dispiace, non ho trovato il file. ",
+ "mood_caller_reply": "Ho aperto Firefox."
+}

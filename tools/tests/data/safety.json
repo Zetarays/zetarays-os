@@ -1,0 +1,450 @@
+{
+ "_comment": "Phrases for tools/tests/test_safety.py: sentence -> [capability, arguments] (null = not a safety command).",
+ "understood": [
+  [
+   "crea un punto di ripristino",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "Crea un punto di ripristino adesso",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "fai un punto di ripristino",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "fammi un'istantanea del sistema",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "create a restore point",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "make a restore point now",
+   [
+    "create_restore_point",
+    {}
+   ]
+  ],
+  [
+   "torna a ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "Torna a ieri.",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "riporta il computer a ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "ripristina il sistema a ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "torna a com'era ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "riportami a ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "torna all'altro ieri",
+   [
+    "restore_point_choice",
+    {
+     "day": 2
+    }
+   ]
+  ],
+  [
+   "riporta il sistema a 3 giorni fa",
+   [
+    "restore_point_choice",
+    {
+     "day": 3
+    }
+   ]
+  ],
+  [
+   "torna alla settimana scorsa",
+   [
+    "restore_point_choice",
+    {
+     "day": 7
+    }
+   ]
+  ],
+  [
+   "go back to yesterday",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "restore the system to yesterday",
+   [
+    "restore_point_choice",
+    {
+     "day": 1
+    }
+   ]
+  ],
+  [
+   "take the computer back to 2 days ago",
+   [
+    "restore_point_choice",
+    {
+     "day": 2
+    }
+   ]
+  ],
+  [
+   "ripristina il sistema",
+   [
+    "restore_point_choice",
+    {}
+   ]
+  ],
+  [
+   "ripristina un punto di ripristino",
+   [
+    "restore_point_choice",
+    {}
+   ]
+  ],
+  [
+   "torna al punto di ripristino",
+   [
+    "restore_point_choice",
+    {}
+   ]
+  ],
+  [
+   "system restore",
+   [
+    "restore_point_choice",
+    {}
+   ]
+  ],
+  [
+   "torna a prima dell'aggiornamento",
+   [
+    "restore_point_choice",
+    {
+     "before_update": true
+    }
+   ]
+  ],
+  [
+   "voglio tornare a prima dell'aggiornamento",
+   [
+    "restore_point_choice",
+    {
+     "before_update": true
+    }
+   ]
+  ],
+  [
+   "go back to before the update",
+   [
+    "restore_point_choice",
+    {
+     "before_update": true
+    }
+   ]
+  ],
+  [
+   "quali punti di ripristino ho?",
+   [
+    "list_restore_points",
+    {}
+   ]
+  ],
+  [
+   "ci sono punti di ripristino?",
+   [
+    "list_restore_points",
+    {}
+   ]
+  ],
+  [
+   "quando è stato fatto l'ultimo punto di ripristino?",
+   [
+    "list_restore_points",
+    {}
+   ]
+  ],
+  [
+   "show me the restore points",
+   [
+    "list_restore_points",
+    {}
+   ]
+  ],
+  [
+   "limita la carica all'80%",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "limita la carica della batteria all'80%",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "limita la carica a ottanta per cento",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "tieni la batteria all'80%",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "attiva il limite di carica",
+   [
+    "battery_limit",
+    {
+     "state": "on"
+    }
+   ]
+  ],
+  [
+   "proteggi la batteria",
+   [
+    "battery_limit",
+    {
+     "state": "on"
+    }
+   ]
+  ],
+  [
+   "keep the battery at 80%",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "limit charging to 80 percent",
+   [
+    "battery_limit",
+    {
+     "state": "on",
+     "percent": 80
+    }
+   ]
+  ],
+  [
+   "turn on the charge limit",
+   [
+    "battery_limit",
+    {
+     "state": "on"
+    }
+   ]
+  ],
+  [
+   "togli il limite di carica",
+   [
+    "battery_limit",
+    {
+     "state": "off"
+    }
+   ]
+  ],
+  [
+   "carica la batteria al 100%",
+   [
+    "battery_limit",
+    {
+     "state": "off"
+    }
+   ]
+  ],
+  [
+   "carica la batteria completamente",
+   [
+    "battery_limit",
+    {
+     "state": "off"
+    }
+   ]
+  ],
+  [
+   "remove the charge limit",
+   [
+    "battery_limit",
+    {
+     "state": "off"
+    }
+   ]
+  ],
+  [
+   "charge the battery to 100%",
+   [
+    "battery_limit",
+    {
+     "state": "off"
+    }
+   ]
+  ],
+  [
+   "la carica è limitata?",
+   [
+    "battery_limit",
+    {
+     "state": "status"
+    }
+   ]
+  ],
+  [
+   "c'è un limite di carica?",
+   [
+    "battery_limit",
+    {
+     "state": "status"
+    }
+   ]
+  ],
+  [
+   "is the battery limited?",
+   [
+    "battery_limit",
+    {
+     "state": "status"
+    }
+   ]
+  ]
+ ],
+ "not_ours": [
+  "torna indietro",
+  "annulla",
+  "volume all'80%",
+  "luminosità all'80%",
+  "torna a casa",
+  "ripristina la finestra",
+  "come sta la batteria?",
+  "quanta batteria ho?",
+  "apri il backup",
+  "che tempo fa ieri?",
+  "cosa hai fatto ieri?",
+  "riprendi da dove eri",
+  "ripristina il file dal cestino",
+  "go back",
+  "undo that",
+  "how much battery do I have?",
+  "charge my phone"
+ ],
+ "days": [
+  [
+   "12 giorni fa",
+   12
+  ],
+  [
+   "3 days ago",
+   3
+  ],
+  [
+   "ieri",
+   1
+  ],
+  [
+   "l'altro ieri",
+   2
+  ],
+  [
+   "la settimana scorsa",
+   7
+  ],
+  [
+   "yesterday",
+   1
+  ],
+  [
+   "domani",
+   null
+  ],
+  [
+   "tomorrow",
+   null
+  ]
+ ]
+}

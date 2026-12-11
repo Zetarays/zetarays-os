@@ -1,5 +1,126 @@
 # Changelog
 
+## 5.0 - 2026-12-11
+
+Upgrade from 4.5 without reinstalling: `zetarays-5.0-upgrade-{amd64,arm64}.run`.
+Full notes: `docs/RELEASE-5.0.md`.
+
+### ZETA, someone you talk to
+- **Voice conversation** (`Super + J`): ZETA answers aloud and listens again;
+  optional "Hey ZETA" (off by default). New voices Giulia, Chiara, Marco and
+  Luca (Kitten TTS 2 Mini) next to Sara.
+- **ZETA's face**: thousands of particles that rest scattered, gather into
+  the ZETA RAYS symbol and take the form of what she does (a shield, a
+  folder, a terminal...). While she speaks they become an oscilloscope that
+  follows her voice. Happy or sad, it shows in the colors and in her voice
+  (a little brighter and quicker, or lower, slower and softer). The
+  particles take the accent color you choose (White makes them silver), at
+  once, also while ZETA is open. ZETA mode (`Super + Shift + J`, `F11`) is
+  the same window in real full screen: a window that opens comes in front,
+  and `F11` gives ZETA the whole screen again.
+- **Welcome and good morning**, **character and memory** with a page that
+  shows and deletes everything ZETA knows.
+- **Today's facts** (weather, chosen news feeds, Wikipedia, a web page you
+  name), one switch turns them all off.
+- **Reminders, timers, alarms and notes** without the model; answers from
+  **your documents**; **search by meaning** (granite-embedding:278m, built
+  only while idle and on AC power).
+- **Your own text** (correct, shorten, translate; `Super + D` dictation,
+  `Super + R` read aloud), **email drafts** (never sent by ZETA), **settings
+  by voice**, **what ZETA did and Undo**, **pick up where you left off** and
+  scenes, **explain and repair**, **tidy a folder** (plan first, Undo),
+  **ZETA sees** (optional 3.3 GB download).
+
+### ZETA at work
+- **Plans in one sentence**: "create the folder trip on the desktop and then
+  open it", up to six steps, one confirmation for the whole plan when a
+  step needs it; "undo" undoes all of it, "undo only the second" one step.
+- **Follow-ups**: "close it", "do it again", "Firefox too", "and tomorrow?"
+  after the weather.
+- **Without the model**: "open Firefox and go to wikipedia.org", "what time
+  is it in Tokyo?" (the system's time zones, nothing goes online), "what's my
+  name?" (from her memory, never made up), "who created you?" ("My creator
+  is Francesco Megna.").
+- **ZETA's hands**: "press Send", "write example.org in the address bar and
+  then press Enter", "what can I press?". Buttons that send, buy or delete are
+  always confirmed; password fields and the lock screen are never touched.
+- **Terminal**: "ls -la", "cd Documents", "ping google.com", "scan my
+  network", "update the system" (a confirmation, then a terminal for the
+  password). Scans stay on this computer and the local network.
+- **Mail**: "do I have new email?", "read Marco's email", "reply to it" (a
+  draft, never sent by ZETA).
+- **Network administrator**: "is my network safe?", "who is connected?",
+  "block 203.0.113.5 for an hour"; the local network is never blocked by
+  default.
+- **Safe by design**: a plan step whose button, target or window changed
+  after the confirmation is asked again; ZETA types only into the window it
+  found, only while that window is in front, and never while the screen is
+  locked; "undo" on a field puts the old text back only if nobody typed there
+  since, and no typed text is written to disk. Buttons such as OK, Yes,
+  Allow, Replace or Close without saving are confirmed too. Commands that
+  would run other programs, scans outside the home network and Wi-Fi
+  passwords go to the terminal or are refused; a command that prints without
+  end is stopped, and command lines never reach the logs. "Unblock
+  everything" is always confirmed. In guest mode the terminal, the firewall
+  and the home network's devices are closed.
+
+### The system
+- Live captions (`Super + C`), phone link (KDE Connect, on demand), Windows
+  programs (Wine on demand), restore points before system updates
+  (Timeshift), battery charge limit, fingerprint sign-in, game mode.
+- Screen time and parental controls, on-screen keyboard, Wi-Fi hotspot with
+  QR code.
+- Privacy: a sign in the bar while the microphone, the camera or screen
+  sharing is in use; guest mode; Settings › Privacy generated from the real
+  switches.
+- Search (`Super + S`) reads inside files from the first login; the new
+  Photos app; GNOME Calendar shows ZETA's reminders (installed on request).
+
+### Changes
+- "Remind me to ..." creates a reminder; "Note that ..." saves a note.
+- One engine understands simple commands; the 4.x recognizer is gone.
+- `steam-devices` is no longer in the image (installed with Steam).
+- BBC News is off by default in the news sources.
+- The installer's Partitions page has no preselected choice: the user picks
+  Erase disk, Alongside, Replace or Manual (Erase was preselected, also next
+  to another system).
+
+### Security, memory and fixes (final audit)
+- Devices on the hotspot reach the internet only: never this computer's
+  services or the home network (NAS, printers, media servers, VPN overlays).
+- Restore points never copy shares and network or external mounts
+  (/srv, /mnt, /media, NFS, SMB, FUSE), also when restoring an older one.
+- The text of notes and reminders never goes into ZETA's action log, which
+  is now readable by its owner only; guest mode also closes the calendar and
+  the `zeta` memory commands.
+- The battery charge limit asks for an administrator's password.
+- Memory on 8 GB: the AI engine gets 55 % / 65 %, describing photos and
+  preparing documents never run together, search by meaning reads its
+  index in small batches (19.8 MB per query instead of up to 125 MB).
+- Photos with names that are not UTF-8, recurring online calendar events,
+  tidying photos already in place and two reminders ringing at once fixed.
+- Found while writing the manual: the voice conversation heard nothing in
+  languages that write decimals with a comma (Italian included); the Wi-Fi
+  hotspot never started (dnsmasq was missing); the pointer jumped to the
+  window that took the focus; Users showed SSH and background sessions as
+  "at this computer"; ZETA WATCH reported avahi's random port after every
+  restart; the "Wine is needed" title broke after every word. All fixed. On
+  audio with long buffers (virtual machines) talking over ZETA falls back to
+  taking turns instead of a garbled voice.
+- Settings: own icons for Firewall, Default apps and Photos.
+- Last checks before the release: "explain and repair" no longer shows the
+  model's citation marks ([1], [2]) and names ZETA's own processes in words
+  ("ZETA's voice" instead of "zeta-kokoro"); ZETA's replies are signed
+  "ZETA"; the Italian texts use «» everywhere; the particles of a resting
+  ZETA mode now follow an accent change too. Asked who made her, ZETA
+  answers "My creator is Francesco Megna."
+
+### Known limits
+- On a Mac with Apple Silicon, VirtualBox can stop on the logo now and then
+  during a restart (about 1 time in 8 in our tests; VMware Fusion: 0 in 11).
+  Machine › Reset starts it normally.
+- The other limits are in docs/RELEASE-5.0.md.
+
 ## 4.5 - 2026-12-06
 
 Upgrade from 4.0 without reinstalling: `zetarays-4.5-upgrade-{amd64,arm64}.run`.

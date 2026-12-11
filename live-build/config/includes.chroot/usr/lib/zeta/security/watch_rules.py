@@ -49,6 +49,7 @@ _ADD_GROUP_MEMBER = re.compile(
     r"|^user (?P<user2>\S+) added by \S+ to group (?P<group2>\S+))")
 _PASSWORD_CHANGED = re.compile(r"password changed for (?P<user>\S+)")
 _FW_SSH_REJECTED = re.compile(r"zeta-fw ssh rejected: .*SRC=(?P<addr>[0-9a-fA-F:.]+)")
+_FW_SCAN = re.compile(r"zeta-fw scan: .*SRC=(?P<addr>[0-9a-fA-F:.]+).*?DPT=(?P<port>\d+)")
 
 ADMIN_GROUPS = ("sudo", "root", "adm", "wheel", "lpadmin", "netdev", "disk", "shadow")
 # services where a local password is typed: login screen, lock screen,
@@ -191,6 +192,10 @@ def from_journal(entry):
         m = _FW_SSH_REJECTED.search(msg)
         if m:
             out.append(ev("ssh_rejected", "info", "network", m["addr"], address=m["addr"]))
+        m = _FW_SCAN.search(msg)
+        if m:
+            out.append(ev("port_scan", "warning", "network", m["addr"], address=m["addr"],
+                          port=int(m["port"]), local=is_local_address(m["addr"])))
     return out
 
 
@@ -266,6 +271,13 @@ COMMON_REMOTE_PORTS = {22, 53, 80, 123, 143, 443, 465, 587, 853, 993, 995, 5222,
 TEMP_PLACES = ("/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/")
 
 
+# UDP sockets a system program opens on a random port every time it starts:
+# avahi-daemon (printers and devices on the network) keeps one besides 5353
+# for its own queries. A new number after every restart is not a new
+# service: it was reported as "New open port" after each reboot (9 Dec 2026).
+RANDOM_PORT_PROGRAMS = {("udp", "avahi-daemon")}
+
+
 def new_listeners(before, now):
     """Listening sockets (proto, address, port, program) present now and not
     before, reachable from other computers (not loopback)."""
@@ -273,6 +285,8 @@ def new_listeners(before, now):
     for item in sorted(set(now) - set(before)):
         proto, addr, port, program = item
         if addr.startswith("127.") or addr in ("::1", "[::1]"):
+            continue
+        if (proto, program) in RANDOM_PORT_PROGRAMS and port >= 1024:
             continue
         out.append(ev("new_listener", "warning", "network", "%s/%s" % (proto, port),
                       proto=proto, port=port, address=addr, program=program))

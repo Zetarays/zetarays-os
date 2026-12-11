@@ -1,4 +1,4 @@
-# ZETA RAYS OS — software di terze parti e licenze
+# ZETA RAYS OS: software di terze parti e licenze
 
 *Generato automaticamente dall'immagine di ZETA RAYS OS {version} il {today}.*
 
@@ -54,13 +54,34 @@ software libero riguardano il codice, non i marchi (GPL-3 §7e, Apache-2.0 §6).
 ## Modelli linguistici inclusi
 
 L'immagine include **Qwen3 4B Instruct (2507)** del team Qwen (Alibaba
-Cloud) e **Granite 4.0 Micro (ibrido)** di IBM, entrambi distribuiti con la
-*Apache License 2.0*. Il testo di ogni licenza viaggia con il suo modello ed
-è copiato in `qwen3/LICENSE.txt` e `granite4/LICENSE.txt` accanto a questo
-documento.
+Cloud) e **Granite 4.2 3B** di IBM, entrambi distribuiti con la *Apache
+License 2.0*. Il testo di ogni licenza viaggia con il suo modello ed è copiato
+in una cartella con il nome del modello (`qwen3/LICENSE.txt`,
+`granite4.2/LICENSE.txt`) accanto a questo documento. I modelli facoltativi
+proposti in Impostazioni › AI si scaricano solo se lo chiedi, ognuno con la
+sua licenza.
 
 La voce italiana di ZETA, **Sara**, viene da **Kokoro-82M** di hexgrad, anche
-questo con la *Apache License 2.0*: licenza e attribuzione in `kokoro/`.
+questo con la *Apache License 2.0*: licenza e attribuzione in `kokoro/`. Le
+voci Giulia, Chiara, Marco e Luca vengono da **Kitten TTS 2 Mini** di
+KittenML, *Apache License 2.0*: licenza e attribuzione in `kitten/`.
+
+## Dati da servizi online
+
+Quando chiedi a ZETA i fatti di oggi (Impostazioni › AI › Informazioni
+aggiornate acceso), le risposte usano i dati di questi servizi, citati sotto
+ogni risposta:
+
+- **Meteo**: dati meteo di Open-Meteo.com (https://open-meteo.com/), con
+  licenza CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- **Nomi dei luoghi**: GeoNames (https://www.geonames.org/), CC BY 4.0,
+  attraverso il servizio di ricerca dei luoghi di Open-Meteo.
+- **Wikipedia**: testo delle voci con licenza CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/); la voce è nominata e
+  collegata sotto ogni risposta.
+- **Notizie**: i titoli appartengono ai loro editori. ZETA li legge dalle
+  fonti pubbliche che accendi tu, come fa un lettore di notizie, e cita
+  sempre la fonte.
 
 ## Firmware non libero
 

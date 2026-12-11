@@ -1,0 +1,21 @@
+[Unit]
+Description=ZETA RAYS Photos: describe photos with the optional vision model
+# never on battery
+ConditionACPower=true
+# written by Photos only when the vision model is installed, describing is
+# on and not paused, and some photos are not described yet
+ConditionPathExists=%h/.cache/zeta/photos-describe.todo
+
+[Service]
+Type=oneshot
+# only while the screen is locked: the user is away
+ExecCondition=/usr/bin/pgrep -x -u %U hyprlock
+# never together with the other model job while the user is away: the vision
+# model (about 4.2 GB) and the embedding model (0.8 GB) would not fit 8 GB
+# next to the apps left open
+ExecCondition=/bin/sh -c '! systemctl --user -q is-active zeta-semantic.service'
+ExecStart=/usr/local/bin/zeta-photos --describe
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+TimeoutStartSec=6h

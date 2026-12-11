@@ -1,0 +1,270 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-wake: listens for "Hey ZETA" (the phrases of each language are in
+i18n-data/wake.json) and starts a conversation.
+
+Run by the user unit zeta-wake.service, which exists only while the switch
+in Settings › AI › Voice is on (off by default). The logic is in
+intelligence/wake.py; this file is the process around it:
+
+  - one pw-record stream (16 kHz mono, application.name "ZETA") while it may
+    listen, none while it pauses: screen locked, on battery below 20%, a
+    conversation or a dictation holding the microphone;
+  - events only: inotify on the runtime folders (the screen lock flag of the
+    hyprlock wrapper, the conversation and dictation locks), UPower's
+    signals on a laptop (gdbus monitor), and the recorder's own audio;
+  - on the phrase: a short sound, `zeta-core --talk`, then a pause until
+    that conversation has ended.
+
+    zeta-wake            run (the unit does this)
+    zeta-wake --status   print the spotter's state as JSON
+"""
+import ctypes
+import errno
+import json
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import wake  # noqa: E402
+
+# inotify (linux/inotify.h)
+IN_MODIFY, IN_CLOSE_WRITE = 0x002, 0x008
+IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE = 0x040, 0x080, 0x100, 0x200
+IN_NONBLOCK, IN_CLOEXEC = 0o4000, 0o2000000
+RECHECK = 0.5          # a lock is released right after the write we saw: look again shortly after
+RETRY = (2, 4, 8, 15, 30, 60)       # the recorder died (PipeWire restarted): wait, then again
+
+
+class Stop(Exception):
+    pass
+
+
+class Inotify:
+    def __init__(self):
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.fd = self.libc.inotify_init1(IN_NONBLOCK | IN_CLOEXEC)
+        if self.fd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_init1")
+
+    def add(self, path, mask):
+        wd = self.libc.inotify_add_watch(self.fd, path.encode(), mask)
+        if wd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_add_watch %s" % path)
+        return wd
+
+    def names(self):
+        """Names of the files the pending events are about."""
+        out = []
+        while True:
+            try:
+                data = os.read(self.fd, 65536)
+            except BlockingIOError:
+                return out
+            except OSError as e:
+                if e.errno == errno.EINTR:
+                    continue
+                return out
+            i = 0
+            while i + 16 <= len(data):
+                _wd, _mask, _cookie, size = struct.unpack_from("iIII", data, i)
+                out.append(data[i + 16:i + 16 + size].split(b"\0", 1)[0].decode(errors="replace"))
+                i += 16 + size
+
+
+class Recorder:
+    def __init__(self):
+        self.proc = None
+        self.buf = b""
+
+    def start(self):
+        cmd = wake.recorder_command()
+        if not cmd:
+            return False
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+        except OSError:
+            self.proc = None
+            return False
+        os.set_blocking(self.proc.stdout.fileno(), False)
+        self.buf = b""
+        return True
+
+    def fd(self):
+        return self.proc.stdout.fileno() if self.proc else None
+
+    def chunks(self):
+        """Whole 0.1 s chunks ready; None when the recorder ended."""
+        try:
+            data = os.read(self.fd(), 65536)
+        except BlockingIOError:
+            return []
+        if not data:
+            return None
+        self.buf += data
+        n = len(self.buf) // wake.CHUNK * wake.CHUNK
+        out = [self.buf[i:i + wake.CHUNK] for i in range(0, n, wake.CHUNK)]
+        self.buf = self.buf[n:]
+        return out
+
+    def stop(self):
+        p, self.proc = self.proc, None
+        if p is None:
+            return
+        try:
+            p.terminate()
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+        except OSError:
+            pass
+        try:
+            p.stdout.close()
+        except OSError:
+            pass
+
+
+def battery_monitor():
+    """gdbus monitor on UPower's display device: a line for each change of
+    the battery (percentage, charger). None on a computer without battery."""
+    if not wake.has_battery():
+        return None
+    try:
+        p = subprocess.Popen(["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UPower",
+                              "--object-path", "/org/freedesktop/UPower/devices/DisplayDevice"],
+                             stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    os.set_blocking(p.stdout.fileno(), False)
+    return p
+
+
+def main(argv):
+    if len(argv) > 1 and argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if len(argv) > 1 and argv[1] == "--status":
+        print(json.dumps(wake.read_state() or {"state": "off"}))
+        return 0
+
+    def on_signal(_sig, _frame):
+        raise Stop()
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+
+    from intelligence import voice
+    if not voice.available() or not voice.preload():
+        wake.write_state("unavailable", voice.why_unavailable())
+        print("zeta-wake: %s" % voice.why_unavailable(), file=sys.stderr)
+        return 0                     # nothing to retry: the unit stays inactive, Settings says why
+    import vosk
+    vosk.SetLogLevel(-1)
+    lang = voice._model_language or voice.chosen_language()
+    wanted = wake.phrases(lang)
+    rec = vosk.KaldiRecognizer(voice._model, wake.RATE, wake.grammar(lang))
+    rec.SetWords(True)
+    transcribe = wake.transcriber(voice._model) if wake.second_check(lang) else None
+    spotter = wake.Spotter(rec, wanted, wake.Gate(), transcribe=transcribe, lang=lang)
+
+    runtime = os.path.dirname(wake.screen_flag())
+    zeta_dir = wake.runtime_dir()
+    os.makedirs(zeta_dir, mode=0o700, exist_ok=True)
+    watch = Inotify()
+    watch.add(runtime, IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO)
+    watch.add(zeta_dir, IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_DELETE | IN_MOVED_TO)
+    interesting = {os.path.basename(wake.screen_flag())} | {os.path.basename(p) for p in wake.lock_files().values()}
+    battery = battery_monitor()
+    recorder = Recorder()
+    talk_until = 0.0                 # after the phrase: paused until the conversation took the microphone
+    recheck_at = 0.0
+    retry_at, failures = 0.0, 0
+    children = []                    # the chime players, reaped as they end
+    shown = None
+    reason = ""
+    dirty = True                     # something happened: work out again whether to listen
+    print("zeta-wake: listening for %s (%s)" % (", ".join(wanted), lang), file=sys.stderr, flush=True)
+    try:
+        while True:
+            now = time.monotonic()
+            children = [c for c in children if c.poll() is None]
+            if dirty:
+                dirty = False
+                pending = now < talk_until
+                if pending and wake.held(wake.lock_files()[wake.CONVERSATION]):
+                    talk_until, pending = 0.0, False   # the conversation's lock decides from now on
+                reason = wake.current_reason(talk_pending=pending)
+                if reason and recorder.proc:
+                    recorder.stop()
+                elif not reason and not recorder.proc and now >= retry_at:
+                    if not recorder.start():
+                        wake.write_state("unavailable", voice.why_unavailable())
+                        return 0
+                    spotter.reset()
+                    if spotter.gate is not None:
+                        spotter.gate = wake.Gate()
+                state = ("paused", reason) if reason else ("listening", "") if recorder.proc else ("paused", "")
+                if state != shown:
+                    wake.write_state(*state)
+                    shown = state
+            fds = [watch.fd] + ([recorder.fd()] if recorder.proc else []) + ([battery.stdout.fileno()] if battery else [])
+            deadlines = [t for t in (talk_until, recheck_at, retry_at if not recorder.proc else 0.0,
+                                     now + 1.0 if children else 0.0) if t > now]
+            timeout = max(0.0, min(deadlines) - now) if deadlines else None
+            ready, _w, _x = select.select(fds, [], [], timeout)
+            if not ready:
+                dirty = True                    # a deadline passed
+                continue
+            if watch.fd in ready and interesting & set(watch.names()):
+                dirty = True
+                recheck_at = time.monotonic() + RECHECK
+            if battery and battery.stdout.fileno() in ready:
+                dirty = True
+                try:
+                    if not os.read(battery.stdout.fileno(), 65536):
+                        battery = None          # UPower went away: the other events still count
+                except BlockingIOError:
+                    pass
+            if recorder.proc and recorder.fd() in ready:
+                chunks = recorder.chunks()
+                if chunks is None:              # the recorder ended (PipeWire restarted?)
+                    recorder.stop()
+                    retry_at = time.monotonic() + RETRY[min(failures, len(RETRY) - 1)]
+                    failures += 1
+                    dirty = True
+                    continue
+                failures = 0
+                for c in chunks:
+                    phrase = spotter.feed(c)
+                    if phrase:
+                        recorder.stop()         # the conversation needs the microphone
+                        print("zeta-wake: heard %r" % phrase, file=sys.stderr, flush=True)
+                        chime = wake.chime_command()
+                        if chime:
+                            try:
+                                children.append(subprocess.Popen(chime, stdout=subprocess.DEVNULL,
+                                                                 stderr=subprocess.DEVNULL))
+                            except OSError:
+                                pass
+                        if wake.start_talk():
+                            talk_until = time.monotonic() + wake.TALK_GRACE
+                        dirty = True
+                        break
+    except Stop:
+        pass
+    finally:
+        recorder.stop()
+        if battery:
+            battery.terminate()
+        wake.clear_state()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

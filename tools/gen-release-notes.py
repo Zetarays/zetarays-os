@@ -67,7 +67,7 @@ def main(argv):
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             sys.exit("not a SHA-256 checksum in %s.sha256" % path)
         size = os.path.getsize(path) / 1e9
-        shown = "%.2f GB" % size if size >= 0.1 else "%.0f MB" % (size * 1000)
+        shown = "%.2f GB" % size if size >= 1 else "%.0f MB" % (size * 1000)
         rows.append("| [`%s`](%s/%s/%s/%s/%s) | %s | `%s` |"
                     % (name, BASE, version, arch, kind, name, shown, digest))
     text = (section + "\n### Downloads\n\n| File | Size | SHA-256 |\n|---|---|---|\n"

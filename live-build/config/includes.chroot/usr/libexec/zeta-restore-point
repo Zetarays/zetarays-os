@@ -1,0 +1,143 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: restore points (5.0).
+
+    zeta-restore-point apt
+        run as root by the APT hook /etc/apt/apt.conf.d/80zeta-restore-point
+        (DPkg::Pre-Invoke) before packages are installed or removed: makes
+        an automatic restore point when system/restore_points.decide() says
+        it is due (6 hours apart; room for the first full copy, then 10% and
+        5 GB free; 30% of battery when unplugged; the switch in Settings >
+        Backup on). Always exits 0: a
+        failed or skipped restore point never stops apt. Each decision is
+        logged (journalctl -t zeta-restore-point).
+
+    zeta-restore-point now
+        run as the user (ZETA's «create a restore point»): takes one through
+        pkexec /usr/libexec/zeta-snapshot create manual, then says how it
+        went in a notification. Started detached: the conversation goes on.
+
+Nothing else is accepted.
+"""
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+
+SNAPSHOT_HELPER = "/usr/libexec/zeta-snapshot"
+TAG = "zeta-restore-point"
+
+
+def log(message):
+    try:
+        import syslog
+        syslog.openlog(TAG, 0, syslog.LOG_DAEMON)
+        syslog.syslog(syslog.LOG_INFO, message)
+    except Exception:  # noqa: BLE001 - logging must never stop apt
+        pass
+
+
+def protected_paths():
+    try:
+        with open("/etc/zeta/protected-paths", encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip().startswith("/")]
+    except OSError:
+        return []
+
+
+def apt_mode():
+    from system import restore_points as R
+    from system import snapshots
+    listing = snapshots.listing()
+    state = R.read_state()
+    now = time.time()
+    on_ac, battery = R.power_state()
+    fraction, free, used = R.disk_facts("/")
+    chroot, live = R.in_chroot(), snapshots.is_live()
+    size = None
+    if not listing and not chroot and not live and R.enabled():
+        # the first copy: its size (the extra trees measured at most once a day)
+        size, state = R.estimate_first(state, now, used, measure=True, protected=protected_paths())
+    ok, reason = R.decide(now, R.last_time(listing, state), fraction, on_ac, battery,
+                          free_bytes=free, previous=bool(listing), first_size=size,
+                          is_enabled=R.enabled(), live=live, chroot=chroot,
+                          timeshift=os.access("/usr/bin/timeshift", os.X_OK))
+    if not ok:
+        if reason not in (R.CHROOT, R.LIVE):
+            gb = lambda n: "?" if n is None else "%.1f GB" % (n / R.GB)  # noqa: E731
+            log("no restore point before this package change: %s (free %s, first copy %s)"
+                % (reason, gb(free), gb(size) if not listing else "-"))
+            if size is not None:
+                try:
+                    R.write_state(state)          # keep the measured trees for a day
+                except OSError:
+                    pass
+        return
+    # the attempt is noted first: a failing Timeshift is not retried at
+    # every apt run, only after the same 6 hours
+    try:
+        state["last_attempt"] = time.time()
+        R.write_state(state)
+    except OSError as e:
+        log("cannot write %s: %s" % (R.STATE, e))
+    from i18n import tr
+    print(tr("Creating a restore point of the system before the change (Timeshift)…"), flush=True)
+    log("creating a restore point before a package change")
+    started = time.time()
+    try:
+        r = subprocess.run([SNAPSHOT_HELPER, "create", "before-update"], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=3 * 3600)
+        rc, out = r.returncode, (r.stdout or "").strip().splitlines()
+    except (OSError, subprocess.SubprocessError) as e:
+        rc, out = -1, [str(e)]
+    took = round(time.time() - started)
+    if rc == 0:
+        state["last_ok"] = time.time()
+        try:
+            R.write_state(state)
+        except OSError:
+            pass
+        log("restore point created in %d s" % took)
+    else:
+        log("restore point failed (exit %s, %d s): %s" % (rc, took, (out[-1] if out else "")[:400]))
+
+
+def now_mode():
+    from i18n import tr
+    from system import snapshots
+    ok, message = snapshots.create("manual")
+    if message is None:            # the password window was closed
+        message = tr("No restore point was made: the administrator password was not given.")
+    elif ok:
+        message = tr("Restore point created. You find it in Settings › Backup.")
+    try:
+        subprocess.run(["notify-send", "-a", "ZETA", "-i", "document-save-symbolic",
+                        tr("Restore point"), message], timeout=10,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main(argv):
+    if argv == ["apt"]:
+        if os.geteuid() != 0:
+            return 0
+        try:
+            apt_mode()
+        except Exception as e:  # noqa: BLE001 - never make apt fail
+            log("restore point skipped after an error: %r" % e)
+        return 0
+    if argv == ["now"]:
+        if os.geteuid() == 0:
+            print("zeta-restore-point now: run it as the user", file=sys.stderr)
+            return 2
+        now_mode()
+        return 0
+    print("usage: zeta-restore-point apt|now", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

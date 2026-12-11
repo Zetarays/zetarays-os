@@ -1,0 +1,574 @@
+{
+ "_comment": "Words and patterns of time expressions, Italian and English, matched on text in lowercase without accents (timeparse.py). @name@ is replaced with the words of that table. Patterns are tried in this order at every word.",
+ "numbers": {
+  "zero": 0,
+  "uno": 1,
+  "due": 2,
+  "tre": 3,
+  "quattro": 4,
+  "cinque": 5,
+  "sei": 6,
+  "sette": 7,
+  "otto": 8,
+  "nove": 9,
+  "dieci": 10,
+  "undici": 11,
+  "dodici": 12,
+  "tredici": 13,
+  "quattordici": 14,
+  "quindici": 15,
+  "sedici": 16,
+  "diciassette": 17,
+  "diciotto": 18,
+  "diciannove": 19,
+  "one": 1,
+  "two": 2,
+  "three": 3,
+  "four": 4,
+  "five": 5,
+  "six": 6,
+  "seven": 7,
+  "eight": 8,
+  "nine": 9,
+  "ten": 10,
+  "eleven": 11,
+  "twelve": 12,
+  "thirteen": 13,
+  "fourteen": 14,
+  "fifteen": 15,
+  "sixteen": 16,
+  "seventeen": 17,
+  "eighteen": 18,
+  "nineteen": 19,
+  "una": 1,
+  "venti": 20,
+  "ventuno": 21,
+  "ventidue": 22,
+  "ventitre": 23,
+  "ventiquattro": 24,
+  "venticinque": 25,
+  "ventisei": 26,
+  "ventisette": 27,
+  "ventotto": 28,
+  "ventinove": 29,
+  "trenta": 30,
+  "trentuno": 31,
+  "trentadue": 32,
+  "trentatre": 33,
+  "trentaquattro": 34,
+  "trentacinque": 35,
+  "trentasei": 36,
+  "trentasette": 37,
+  "trentotto": 38,
+  "trentanove": 39,
+  "quaranta": 40,
+  "quarantuno": 41,
+  "quarantadue": 42,
+  "quarantatre": 43,
+  "quarantaquattro": 44,
+  "quarantacinque": 45,
+  "quarantasei": 46,
+  "quarantasette": 47,
+  "quarantotto": 48,
+  "quarantanove": 49,
+  "cinquanta": 50,
+  "cinquantuno": 51,
+  "cinquantadue": 52,
+  "cinquantatre": 53,
+  "cinquantaquattro": 54,
+  "cinquantacinque": 55,
+  "cinquantasei": 56,
+  "cinquantasette": 57,
+  "cinquantotto": 58,
+  "cinquantanove": 59,
+  "sessanta": 60,
+  "settanta": 70,
+  "ottanta": 80,
+  "novanta": 90,
+  "twenty": 20,
+  "twenty one": 21,
+  "twenty-one": 21,
+  "twenty two": 22,
+  "twenty-two": 22,
+  "twenty three": 23,
+  "twenty-three": 23,
+  "twenty four": 24,
+  "twenty-four": 24,
+  "twenty five": 25,
+  "twenty-five": 25,
+  "twenty six": 26,
+  "twenty-six": 26,
+  "twenty seven": 27,
+  "twenty-seven": 27,
+  "twenty eight": 28,
+  "twenty-eight": 28,
+  "twenty nine": 29,
+  "twenty-nine": 29,
+  "thirty": 30,
+  "thirty one": 31,
+  "thirty-one": 31,
+  "thirty two": 32,
+  "thirty-two": 32,
+  "thirty three": 33,
+  "thirty-three": 33,
+  "thirty four": 34,
+  "thirty-four": 34,
+  "thirty five": 35,
+  "thirty-five": 35,
+  "thirty six": 36,
+  "thirty-six": 36,
+  "thirty seven": 37,
+  "thirty-seven": 37,
+  "thirty eight": 38,
+  "thirty-eight": 38,
+  "thirty nine": 39,
+  "thirty-nine": 39,
+  "forty": 40,
+  "forty one": 41,
+  "forty-one": 41,
+  "forty two": 42,
+  "forty-two": 42,
+  "forty three": 43,
+  "forty-three": 43,
+  "forty four": 44,
+  "forty-four": 44,
+  "forty five": 45,
+  "forty-five": 45,
+  "forty six": 46,
+  "forty-six": 46,
+  "forty seven": 47,
+  "forty-seven": 47,
+  "forty eight": 48,
+  "forty-eight": 48,
+  "forty nine": 49,
+  "forty-nine": 49,
+  "fifty": 50,
+  "fifty one": 51,
+  "fifty-one": 51,
+  "fifty two": 52,
+  "fifty-two": 52,
+  "fifty three": 53,
+  "fifty-three": 53,
+  "fifty four": 54,
+  "fifty-four": 54,
+  "fifty five": 55,
+  "fifty-five": 55,
+  "fifty six": 56,
+  "fifty-six": 56,
+  "fifty seven": 57,
+  "fifty-seven": 57,
+  "fifty eight": 58,
+  "fifty-eight": 58,
+  "fifty nine": 59,
+  "fifty-nine": 59,
+  "sixty": 60,
+  "seventy": 70,
+  "eighty": 80,
+  "ninety": 90,
+  "cento": 100,
+  "centoventi": 120
+ },
+ "articles": {
+  "un": 1,
+  "uno": 1,
+  "una": 1,
+  "un'": 1,
+  "a": 1,
+  "an": 1
+ },
+ "ordinals": {
+  "primo": 1,
+  "first": 1,
+  "second": 2,
+  "third": 3
+ },
+ "units": {
+  "secondo": 1,
+  "secondi": 1,
+  "sec": 1,
+  "secs": 1,
+  "second": 1,
+  "seconds": 1,
+  "minuto": 60,
+  "minuti": 60,
+  "min": 60,
+  "mins": 60,
+  "minute": 60,
+  "minutes": 60,
+  "ora": 3600,
+  "ore": 3600,
+  "h": 3600,
+  "hr": 3600,
+  "hrs": 3600,
+  "hour": 3600,
+  "hours": 3600,
+  "giorno": 86400,
+  "giorni": 86400,
+  "day": 86400,
+  "days": 86400,
+  "settimana": 604800,
+  "settimane": 604800,
+  "week": 604800,
+  "weeks": 604800
+ },
+ "duration_special": {
+  "mezz'ora": 1800,
+  "mezzora": 1800,
+  "mezza ora": 1800,
+  "un quarto d'ora": 900,
+  "quarto d'ora": 900,
+  "tre quarti d'ora": 2700,
+  "mezzo minuto": 30,
+  "un paio di minuti": 120,
+  "un paio d'ore": 7200,
+  "un paio di ore": 7200,
+  "un paio di giorni": 172800,
+  "half an hour": 1800,
+  "half hour": 1800,
+  "half a hour": 1800,
+  "a quarter of an hour": 900,
+  "quarter of an hour": 900,
+  "three quarters of an hour": 2700,
+  "half a minute": 30,
+  "a couple of minutes": 120,
+  "a couple of hours": 7200,
+  "a couple of days": 172800
+ },
+ "fraction_before": {
+  "and a half": 0.5
+ },
+ "fraction_after": {
+  "e mezza": 0.5,
+  "e mezzo": 0.5,
+  "e un quarto": 0.25,
+  "e tre quarti": 0.75,
+  "and a half": 0.5,
+  "and a quarter": 0.25,
+  "and three quarters": 0.75
+ },
+ "duration_join": [
+  "e",
+  "and"
+ ],
+ "minute_words": {
+  "mezza": 30,
+  "mezzo": 30,
+  "un quarto": 15,
+  "tre quarti": 45,
+  "half": 30,
+  "a quarter": 15,
+  "quarter": 15
+ },
+ "direction": {
+  "past": 1,
+  "after": 1,
+  "to": -1,
+  "till": -1,
+  "before": -1
+ },
+ "named_times": {
+  "mezzogiorno": 720,
+  "mezzodi": 720,
+  "mezzanotte": 0,
+  "noon": 720,
+  "midday": 720,
+  "midnight": 0
+ },
+ "ampm": {
+  "am": "am",
+  "a.m.": "am",
+  "a.m": "am",
+  "pm": "pm",
+  "p.m.": "pm",
+  "p.m": "pm"
+ },
+ "parts": {
+  "mattina": "morning",
+  "mattino": "morning",
+  "mattinata": "morning",
+  "mattine": "morning",
+  "pomeriggio": "afternoon",
+  "pomeriggi": "afternoon",
+  "sera": "evening",
+  "serata": "evening",
+  "sere": "evening",
+  "notte": "night",
+  "nottata": "night",
+  "notti": "night",
+  "morning": "morning",
+  "mornings": "morning",
+  "afternoon": "afternoon",
+  "afternoons": "afternoon",
+  "evening": "evening",
+  "evenings": "evening",
+  "night": "night",
+  "nights": "night"
+ },
+ "part_phrases": {
+  "di mattina": "morning",
+  "del mattino": "morning",
+  "della mattina": "morning",
+  "al mattino": "morning",
+  "in mattinata": "morning",
+  "la mattina": "morning",
+  "di pomeriggio": "afternoon",
+  "del pomeriggio": "afternoon",
+  "nel pomeriggio": "afternoon",
+  "al pomeriggio": "afternoon",
+  "il pomeriggio": "afternoon",
+  "di sera": "evening",
+  "della sera": "evening",
+  "in serata": "evening",
+  "la sera": "evening",
+  "di notte": "night",
+  "della notte": "night",
+  "la notte": "night",
+  "in the morning": "morning",
+  "in the afternoon": "afternoon",
+  "in the evening": "evening",
+  "at night": "night"
+ },
+ "part_times": {
+  "morning": "08:00",
+  "afternoon": "15:00",
+  "evening": "20:00",
+  "night": "22:00"
+ },
+ "days": {
+  "oggi": 0,
+  "domani": 1,
+  "dopodomani": 2,
+  "dopo domani": 2,
+  "ieri": -1,
+  "today": 0,
+  "tomorrow": 1,
+  "the day after tomorrow": 2,
+  "day after tomorrow": 2,
+  "yesterday": -1
+ },
+ "day_parts": {
+  "stasera": [
+   0,
+   "evening"
+  ],
+  "questa sera": [
+   0,
+   "evening"
+  ],
+  "stamattina": [
+   0,
+   "morning"
+  ],
+  "stamani": [
+   0,
+   "morning"
+  ],
+  "questa mattina": [
+   0,
+   "morning"
+  ],
+  "stanotte": [
+   0,
+   "night"
+  ],
+  "questa notte": [
+   0,
+   "night"
+  ],
+  "questo pomeriggio": [
+   0,
+   "afternoon"
+  ],
+  "domattina": [
+   1,
+   "morning"
+  ],
+  "tonight": [
+   0,
+   "evening"
+  ],
+  "this morning": [
+   0,
+   "morning"
+  ],
+  "this afternoon": [
+   0,
+   "afternoon"
+  ],
+  "this evening": [
+   0,
+   "evening"
+  ]
+ },
+ "weekdays": {
+  "lunedi": 0,
+  "martedi": 1,
+  "mercoledi": 2,
+  "giovedi": 3,
+  "venerdi": 4,
+  "sabato": 5,
+  "domenica": 6,
+  "monday": 0,
+  "tuesday": 1,
+  "wednesday": 2,
+  "thursday": 3,
+  "friday": 4,
+  "saturday": 5,
+  "sunday": 6
+ },
+ "months": {
+  "gennaio": 1,
+  "febbraio": 2,
+  "marzo": 3,
+  "aprile": 4,
+  "maggio": 5,
+  "giugno": 6,
+  "luglio": 7,
+  "agosto": 8,
+  "settembre": 9,
+  "ottobre": 10,
+  "novembre": 11,
+  "dicembre": 12,
+  "january": 1,
+  "february": 2,
+  "march": 3,
+  "april": 4,
+  "may": 5,
+  "june": 6,
+  "july": 7,
+  "august": 8,
+  "september": 9,
+  "october": 10,
+  "november": 11,
+  "december": 12,
+  "jan": 1,
+  "feb": 2,
+  "aug": 8,
+  "sept": 9,
+  "sep": 9,
+  "oct": 10,
+  "nov": 11,
+  "dec": 12
+ },
+ "patterns": [
+  {
+   "kind": "repeat",
+   "value": "weekdays",
+   "re": "(?:ogni|tutti i|nei) giorn[oi] ferial[ei]|(?:dal )?lunedi al venerdi|(?:da )?lunedi a venerdi|every weekday|each weekday|on weekdays|weekdays|(?:from )?monday (?:to|through) friday"
+  },
+  {
+   "kind": "repeat",
+   "value": "monthly",
+   "re": "(?:ogni mese|tutti i mesi|every month|each month|monthly)(?: (?:il giorno|il|on the|on day|on))? (?P<d>\\d{1,2})(?:st|nd|rd|th)?"
+  },
+  {
+   "kind": "repeat",
+   "value": "monthly",
+   "re": "(?:il giorno |il |l'|on the |the )?(?P<d>\\d{1,2})(?:st|nd|rd|th)? (?:di ogni mese|di tutti i mesi|of every month|of each month|every month|each month)"
+  },
+  {
+   "kind": "repeat",
+   "value": "weekly",
+   "re": "(?:ogni|tutti i|tutte le|every|each) (?P<wd>@weekday@)"
+  },
+  {
+   "kind": "repeat",
+   "value": "weekly",
+   "re": "(?:on )?(?P<wd>@weekday@)s"
+  },
+  {
+   "kind": "repeat",
+   "value": "daily",
+   "re": "(?:ogni|tutte le|tutti i|every|each) (?P<part>@part@)"
+  },
+  {
+   "kind": "repeat",
+   "value": "daily",
+   "re": "ogni giorno|tutti i giorni|ogni santo giorno|every day|each day|every single day|everyday|daily"
+  },
+  {
+   "kind": "relative",
+   "re": "(?:tra|fra|in|entro|within)(?: circa| about| around)? (?P<dur>@dur@)"
+  },
+  {
+   "kind": "relative",
+   "re": "(?P<dur>@dur@) (?:from now|da adesso|da ora|da questo momento)"
+  },
+  {
+   "kind": "daypart",
+   "re": "(?:per |entro |for |by )?(?P<dp>@daypart@)"
+  },
+  {
+   "kind": "day",
+   "re": "(?:per |entro |for |by |di |on )?(?P<day>@day@)"
+  },
+  {
+   "kind": "date",
+   "re": "(?:per |entro |for |by )?(?:il giorno |il |l'|del |dell'|on the |on |the )?(?P<d>\\d{1,2}|@ordinal@)(?:st|nd|rd|th|°|º)? (?:di |of )?(?P<mon>@month@)(?:,? (?:del )?(?P<y>\\d{4}))?"
+  },
+  {
+   "kind": "date",
+   "re": "(?:for |by |on )?(?P<mon>@month@) (?:the )?(?P<d>\\d{1,2}|@ordinal@)(?:st|nd|rd|th)?(?:,? (?P<y>\\d{4}))?"
+  },
+  {
+   "kind": "weekday",
+   "re": "(?:per |entro |for |by |on |di |this |questo |questa )?(?:(?P<next>prossimo|prossima|next) )?(?P<wd>@weekday@)(?: (?P<next2>prossimo|prossima))?"
+  },
+  {
+   "kind": "dom",
+   "re": "(?:per |entro |for |by )?(?:il giorno |giorno |il |l'|on the |the )(?P<d>\\d{1,2})(?:st|nd|rd|th|°|º)?(?! ?(?:@unit@)\\b|[%:.,]?\\d)"
+  },
+  {
+   "kind": "clock",
+   "re": "(?:a |at |verso |around |entro |by |per |for )?(?P<named>@named@)(?: e (?P<mw>@minute@))?"
+  },
+  {
+   "kind": "clock",
+   "re": "(?:at |around |by )?(?P<mw>half|a quarter|quarter) (?P<dir>@direction@) (?P<h>@n@)(?: ?(?P<ap>@ampm@))?(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "clock",
+   "re": "(?:at|around|by) (?P<mw>@n@)(?: minutes?)? (?P<dir>@direction@) (?P<h>@n@)(?: ?(?P<ap>@ampm@))?(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "clock",
+   "re": "(?:alle ore |alle |all'|alla |verso le |verso l'|per le |per l'|entro le |entro l'|at around |at about |at |around |by )(?P<h>@n@)(?:[:.,h](?P<m>\\d{2})| e (?P<mw>@minute@|\\d{2}|@word@)| meno (?P<mminus>@minute@|\\d{1,2}|@word@)| (?P<m2>\\d{2}|oh five|ten|fifteen|twenty(?: five)?|thirty(?: five)?|forty(?: five)?|fifty(?: five)?))?(?: (?:o'clock|in punto|precise|sharp))?(?: ?(?P<ap>@ampm@))?(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "clock",
+   "re": "(?P<h>\\d{1,2}):(?P<m>\\d{2})(?: ?(?P<ap>@ampm@))?(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "clock",
+   "re": "(?P<h>\\d{1,2}|@word@)(?: o'clock)? ?(?P<ap>@ampm@)"
+  },
+  {
+   "kind": "clock",
+   "re": "(?P<h>\\d{1,2}|@word@) o'clock(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "part",
+   "re": "(?P<pp>@partphrase@)"
+  },
+  {
+   "kind": "part",
+   "adjacent": true,
+   "re": "(?P<part>@part@)"
+  },
+  {
+   "kind": "clock",
+   "lenient": true,
+   "re": "(?:le |l'|per le |per l'|per |for |ore )?(?P<h>\\d{1,2}|@word@)(?:[:.,h](?P<m>\\d{2})| e (?P<mw>@minute@|\\d{2}|@word@)| meno (?P<mminus>@minute@|\\d{1,2}|@word@))?(?: (?P<pp>@partphrase@))?"
+  },
+  {
+   "kind": "relative",
+   "lenient": true,
+   "re": "(?P<dur>@dur@)"
+  },
+  {
+   "kind": "part",
+   "lenient": true,
+   "re": "(?:di |del |della |nel |in |al |la |il |the |in the )?(?P<part>@part@)"
+  }
+ ]
+}

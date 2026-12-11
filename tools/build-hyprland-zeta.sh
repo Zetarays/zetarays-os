@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Rebuilds Hyprland 0.55.2 (official Debian source, trixie-backports) with
-# two fixes:
+# these fixes:
 #  - the official #15416 (Hyprland 0.56.0), «desktop/popup: fix crash on
 #    destroy»: without it, abruptly closing a program with a popup menu open
 #    (Firefox hanging, a forced quit) takes down the whole desktop;
@@ -18,7 +18,7 @@ mkdir -p "$OUT"
 # backports as they were on September 27, 2026 (snapshot.debian.org), i.e.
 # the same libraries as the official package and the images: reproducible build.
 SNAP="${SNAPSHOT:-20260927T000000Z}"
-docker run --rm --platform "linux/$ARCH" -e PARALLEL="${PARALLEL:-}" -e SNAP="$SNAP" -v "$OUT:/out" debian:trixie bash -euxo pipefail -c '
+docker run --rm --platform "linux/$ARCH" -e PARALLEL="${PARALLEL:-}" -e SNAP="$SNAP" -v "$OUT:/out" -v "$ROOT/tools/data/hyprland:/zeta:ro" debian:trixie bash -euxo pipefail -c '
   echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/$SNAP trixie-backports main" > /etc/apt/sources.list.d/bp.list
   echo "deb-src [check-valid-until=no] http://snapshot.debian.org/archive/debian/$SNAP trixie-backports main" >> /etc/apt/sources.list.d/bp.list
   echo "Acquire::Retries \"5\";" > /etc/apt/apt.conf.d/80retry
@@ -118,11 +118,15 @@ rep("src/desktop/view/Window.cpp",
 """)
 print("fix 3 applied (initial maximize)")
 PY
-  DEBEMAIL="zeta@zetarays.org" DEBFULLNAME="ZETA RAYS" dch -v "$(dpkg-parsechangelog -S Version)+zeta2" "Official fix #15416 (Hyprland 0.56.0): no crash when a popup menu is destroyed together with its window. A maximized window requested at startup is now honored (previously it was discarded)."
+  # Fix 4: floating windows always stay inside the usable area of their
+  # screen, while dragging too (tools/data/hyprland/keep_inside.py)
+  python3 /zeta/keep_inside.py
+  DEBEMAIL="zeta@zetarays.org" DEBFULLNAME="ZETA RAYS" dch -v "$(dpkg-parsechangelog -S Version)+zeta3" "Official fix #15416 (Hyprland 0.56.0): no crash when a popup menu is destroyed together with its window. A maximized window requested at startup is now honored (previously it was discarded). Floating windows always stay inside the usable area of their screen, while dragging and resizing too."
   DEB_BUILD_OPTIONS="nocheck parallel=${PARALLEL:-$(nproc)}" dpkg-buildpackage -b -uc -us 2>&1 | tail -5
-  dpkg-deb -f ../hyprland_*zeta2_*.deb Depends | tr "," "\n" | grep -E "aquamarine|hypr"
-  dpkg-deb -f ../hyprland_*zeta2_*.deb Depends | grep -q "libaquamarine10 " || { echo "DEPENDENCIES DIFFER FROM THE OFFICIAL PACKAGE"; exit 1; }
-  rm -f /out/*.deb
+  dpkg-deb -f ../hyprland_*zeta3_*.deb Depends | tr "," "\n" | grep -E "aquamarine|hypr"
+  dpkg-deb -f ../hyprland_*zeta3_*.deb Depends | grep -q "libaquamarine10 " || { echo "DEPENDENCIES DIFFER FROM THE OFFICIAL PACKAGE"; exit 1; }
+  # the old packages go, but not libhyprutils-dev (build.sh downloads it once from snapshot.debian.org)
+  find /out -maxdepth 1 -name "*.deb" ! -name "libhyprutils-dev_*" -delete
   cp -v ../*.deb /out/
   # the aquamarine 0.11 headers are also needed to build hyprbars
   cp -v /aq/libaquamarine10_*.deb /aq/libaquamarine-dev_*.deb /out/

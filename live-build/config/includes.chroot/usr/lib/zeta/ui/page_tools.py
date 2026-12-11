@@ -99,6 +99,32 @@ def pkexec_helper(helper, *argv, timeout=900):
     return r.returncode == 0, outcome
 
 
+def full_value(row):
+    """A ComboRow that shows its value in full. libadwaita lets the value
+    shrink to «Sem…» when the row also has a long subtitle or a button after
+    it (Settings › AI › Voice, seen 9 Dec): the value labels stop ellipsizing,
+    the subtitle wraps instead. Again after each choice, the label can be new."""
+    from gi.repository import Pango
+
+    def apply(*_a):
+        stack = [row]
+        while stack:
+            w = stack.pop()
+            if isinstance(w, Gtk.Popover):
+                continue                        # the list of choices: unchanged
+            if isinstance(w, Gtk.Label) and not (w.has_css_class("title") or w.has_css_class("subtitle")):
+                w.set_ellipsize(Pango.EllipsizeMode.NONE)
+            child = w.get_first_child()
+            while child is not None:
+                stack.append(child)
+                child = child.get_next_sibling()
+        return False
+    # the value label is made when the row is shown, and again after a choice
+    row.connect("map", lambda *_a: GLib.idle_add(apply))
+    row.connect("notify::selected", lambda *_a: GLib.idle_add(apply))
+    return row
+
+
 def scale_row(title, subtitle, lo, hi, step, value, on_change, marks=()):
     """An Adw.ActionRow with a slider; on_change(value) runs when it moves."""
     from gi.repository import Adw

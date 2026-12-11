@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Uninstall Notepad++
+Exec=env WINEPREFIX="@PREFIX@" wine C:\\\\ProgramData\\\\Microsoft\\\\Windows\\\\Start\\ Menu\\\\Programs\\\\Notepad++\\\\Uninstall.lnk
+Type=Application
+Icon=1A2B_uninstall.0

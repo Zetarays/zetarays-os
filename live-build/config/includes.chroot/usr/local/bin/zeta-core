@@ -10,12 +10,20 @@ without Internet and without an AI model; open-ended questions go to the
 language model only if one has been configured in Settings › AI. Actions
 that change the system ask for confirmation.
 
-The orb at the top shows the state: idle · listening · processing · replying.
+ZETA's face at the top (core/particles.py; the glass pyramid of
+core/presence.py when numpy or the forms are missing) shows the state: idle ·
+listening · processing · replying, the form of what she did and her mood. ZETA mode (5.0, core/zeta_mode.py) is the
+same window in full screen; a window that opens comes in front and ZETA
+steps out of full screen (other windows are never hidden out of reach): F11, Super + Shift + J, `zeta-core --mode` or
+the button in the corner of her face; Escape or "Classic desktop" goes back.
+`zeta-core --welcome` (5.0, core/welcome_ui.py) opens ZETA mode with ZETA's
+introduction of the first start; zeta-greeting runs it once per user.
 """
 import os
 import re
 import sys
 import threading
+import time
 
 sys.path.insert(0, "/usr/lib/zeta")
 
@@ -25,11 +33,27 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from core.orb import Orb  # noqa: E402
+from core import opened, screen  # noqa: E402
+from core.presence import Presence  # noqa: E402
+from core.welcome_ui import WelcomeRun  # noqa: E402
+from core.zeta_mode import CSS as ZETA_MODE_CSS, ZetaMode, draw_wave  # noqa: E402
 from ui import accent  # noqa: E402
 from ui import theme  # noqa: E402
 from intelligence import speech  # noqa: E402
+from system import windows  # noqa: E402
 from i18n import speaking, speaking_language, tr  # noqa: E402
+
+APP_ID = "org.zetarays.Core"
+
+
+def _make_body():
+    """ZETA's body: the particle avatar (core/particles.py); the glass
+    pyramid if numpy or the forms are missing."""
+    try:
+        from core.particles import Particles
+        return Particles()
+    except Exception:  # noqa: BLE001
+        return Presence()
 
 HYPRBARS = "/usr/lib/zeta/hypr/hyprbars.so"
 
@@ -59,7 +83,14 @@ window.zeta-core { background: @surface; }
 .choices { margin: 0 6px 6px 6px; }
 .voice-control { min-width: 30px; min-height: 30px; border-radius: 15px; color: @ink_dim; }
 .voice-control:hover { background: @hover; color: @ink; }
-"""
+.stage { background: #000000; }
+.to-zeta-mode { min-width: 32px; min-height: 32px; border-radius: 16px; margin: 10px;
+                background: rgba(255,255,255,0.08); color: #F2F2F5; }
+.to-zeta-mode:hover { background: rgba(255,255,255,0.18); }
+.net { font-size: 11px; color: @ink_dim; margin-bottom: 6px; }
+.net-dot { min-width: 7px; min-height: 7px; border-radius: 4px; background: #3DD68C; }
+.net-dot.online { background: #F5A524; }
+""" + ZETA_MODE_CSS
 
 
 def _md(text):
@@ -77,14 +108,18 @@ def _is_report(text):
     """System report (table, list or «Label: 12 …»): monospace font.
     It does not depend on the language of the replies."""
     text = text or ""
-    return "\n" in text or bool(re.match(r"[^\n:]{1,30}:\s*\d", text))
+    if "\n" in text:
+        return True
+    # «CPU: 12%» is a report; «It's 14:05 on Tuesday» is a sentence with a time
+    return bool(re.match(r"[^\n:]{1,30}:\s*\d", text)) and \
+        not re.match(r"[^\n:]{0,30}\d:\d\d(?!\d)", text)
 
 
 def read_color():
-    """The orb color is the system accent color.
+    """The light of the pyramid is the system accent color.
 
     There is no copy of it here: if there were, changing the accent from
-    Settings would leave the orb behind and the interface would say two
+    Settings would leave the pyramid behind and the interface would say two
     different things at the same time.
     """
     return accent.color_rgb()
@@ -99,18 +134,41 @@ def _in_language(lang, fn):
     return run
 
 
+def _guest_chip():
+    """The text of the "Guest" chip, "" when guest mode is off."""
+    try:
+        from intelligence import guest
+        return guest.chip()
+    except Exception:  # noqa: BLE001 - no guest module: no chip
+        return ""
+
+
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="ZETA")
         self.set_default_size(600, 800)
         self.add_css_class("zeta-core")
         self.color = read_color()
-        # The orb follows the accent while the user changes it: there is no
-        # need to reopen ZETA to see it in the right color.
+        # The pyramid follows the accent while the user changes it: there is
+        # no need to reopen ZETA to see it in the right color.
         self._watchers = accent.follow(self._change_color)
         self.state = "idle"
         self.t = 0.0
-        self.orb = Orb()
+        self.presence = _make_body()
+        self._rest_id = 0                # the next resting form of the avatar
+        self.mode = "compact"            # or "zeta": ZETA mode, the whole screen above the bar (5.0)
+        self._session = time.time()      # "this session": what ZETA opened and did since
+        self._normal_place = None        # (x, y, w, h) before ZETA mode, to go back to
+        self._site = None                # the site being looked up online, if any
+        self._site_since = 0.0
+        self._site_timer = 0
+        self._recording = False          # the microphone button is recording
+        self._conv_state = "idle"        # the state of the voice conversation
+        self._state_serial = 0
+        self._confirm_box = None
+        self._turn_started = 0.0         # when the current question was asked
+        self._mood = None                # the mood of the last reply (voice_mood)
+        self._replace_button = None      # «Replace» under a rewritten text (task W2-D)
         self.assistant = None            # created on first use (in a thread)
         self._busy = False
         self._pending = None
@@ -119,7 +177,13 @@ class Window(Gtk.ApplicationWindow):
         self._assistant_lock = threading.Lock()
         self._consent_wait = None  # (event, answer) while «Search the web?» is shown
         self._voice = None         # speech.Stream reading the current reply
-        self._last_spoken = ("", None)   # (text, language) for «Read again»
+        self._last_spoken = ("", None, None)   # (text, language, mood) for «Read again»
+        self._talk = None          # the voice conversation in progress (5.0)
+        self._talk_label = None    # the bubble of the reply she is giving
+        self._talk_text = ""
+        self._talk_chunks = 0
+        self.welcome = WelcomeRun(self)  # the first start's introduction (5.0)
+        self._welcome_box = None
 
         # Title bar: ZETA RAYS draws it (hyprbars) for every window. Only if
         # the plugin is missing do we add our own, otherwise the title would
@@ -132,14 +196,31 @@ class Window(Gtk.ApplicationWindow):
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 
-        # --- orb ---
+        # --- ZETA's face, with the way to ZETA mode in its corner ---
+        stage = Gtk.Overlay(css_classes=["stage"])
         self.area = Gtk.DrawingArea(content_height=330, hexpand=True)
         self.area.set_draw_func(self.on_draw)
-        root.append(self.area)
+        stage.set_child(self.area)
+        to_mode = Gtk.Button(icon_name="view-fullscreen-symbolic", css_classes=["flat", "to-zeta-mode"],
+                             halign=Gtk.Align.END, valign=Gtk.Align.START,
+                             tooltip_text=tr("ZETA mode: full screen (F11)"))
+        to_mode.connect("clicked", lambda *_: self.enter_zeta_mode())
+        stage.add_overlay(to_mode)
+        root.append(stage)
         # which local model answers; «not ready» when it can't answer
         self.engine = Gtk.Label(label="", css_classes=["engine"], ellipsize=3,
                                 tooltip_text=tr("Change it in Settings › AI"))
         root.append(self.engine)
+        # the network chip, small: nothing leaves the computer, or which site
+        net = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, css_classes=["net"])
+        self.net_dot = Gtk.Box(css_classes=["net-dot"], valign=Gtk.Align.CENTER)
+        self.net_label = Gtk.Label(css_classes=["net"], ellipsize=3)
+        net.append(self.net_dot)
+        net.append(self.net_label)
+        # guest mode: a small "Guest" label next to it (intelligence/guest.py)
+        self.guest_label = Gtk.Label(css_classes=["net", "guest"], visible=False)
+        net.append(self.guest_label)
+        root.append(net)
         threading.Thread(target=self._read_engine, daemon=True).start()
 
         # --- transcript ---
@@ -182,6 +263,11 @@ class Window(Gtk.ApplicationWindow):
         self.mic = Gtk.Button(css_classes=["circle"], tooltip_text=tr("Speak"))
         self.mic.set_child(Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic"))
         self.mic.connect("clicked", lambda *_: self.on_mic())
+        # second mode of the microphone: a whole conversation, not one sentence
+        self.talk = Gtk.Button(css_classes=["circle"], tooltip_text=tr(
+            "Talk with ZETA: she answers aloud and listens again"))
+        self.talk.set_child(Gtk.Image.new_from_icon_name("audio-headset-symbolic"))
+        self.talk.connect("clicked", lambda *_: self.toggle_talk())
         self.send = send = Gtk.Button(css_classes=["send"], tooltip_text=tr("Send"))
         self.send_icon = Gtk.Image.new_from_icon_name("go-up-symbolic")
         send.set_child(self.send_icon)
@@ -197,69 +283,472 @@ class Window(Gtk.ApplicationWindow):
             self.voice_button.connect("toggled", self.on_voice_toggled)
         row.append(self.entry)
         row.append(self.mic)
+        row.append(self.talk)
         if self.voice_button is not None:
             row.append(self.voice_button)
         row.append(send)
         root.append(row)
-        self.set_child(root)
+
+        # --- ZETA mode: the same window, as large as the screen above the bar (5.0) ---
+        self.zeta = ZetaMode(self)
+        self.stack = Gtk.Stack(hhomogeneous=False, vhomogeneous=False,
+                               transition_type=Gtk.StackTransitionType.CROSSFADE,
+                               transition_duration=180)
+        self.stack.add_named(root, "compact")
+        self.stack.add_named(self.zeta, "zeta")
+        self.set_child(self.stack)
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
         self.add_controller(keys)
+        self.connect("close-request", self._closing)
+        if self.find_property("suspended"):    # back on screen: the face moves again
+            self.connect("notify::suspended", lambda *_: self._wake())
 
+        # The pyramid is drawn only while it moves: at rest the timer stops
+        # (Presence.animated) and a hidden window draws nothing at all.
         self._last_tick = GLib.get_monotonic_time()
         self._tick_id = 0
-        self._schedule_tick()
+        for area in (self.area, self.zeta.area):
+            area.connect("map", lambda *_: self._wake())
+        self._network(None)
+        opened.install()
         self._say_zeta(tr("Hi, I'm ZETA. Tell me what to do: “open settings”, "
                           "“how much RAM am I using”, “open the terminal”."))
         GLib.idle_add(lambda: (self.entry.grab_focus(), False)[1])
         self._prepare_voice()
         self._prepare_model()
 
-    # ---------- orb ----------
+    # ---------- the avatar ----------
     def on_draw(self, _a, ctx, w, h):
-        self.orb.draw(ctx, w, h, self.t, self.color, self.state)
+        self.draw_presence(ctx, w, h)
 
-    # How many frames per second for the orb. It used to be always 60, even
-    # with the window idle or behind others: almost half a core busy for nothing.
+    def draw_presence(self, ctx, w, h):
+        # the stage behind is already black (CSS): black only under the
+        # picture, where the light is blended
+        ctx.rectangle(*self.presence.box(w, h))
+        ctx.set_source_rgb(0, 0, 0)
+        ctx.fill()
+        # level: neither the recognizer nor the voice tells it cheaply: the
+        # avatar makes its own (the pyramid breathes, the particles read
+        # the letters of the sentence)
+        self.presence.draw(ctx, w, h, self.t, self.color, self.state, None)
+
+    def draw_wave(self, ctx, w, h):
+        voice = getattr(self.presence, "voice", None)
+        wave = voice.wave if voice is not None and voice.on else None
+        draw_wave(ctx, w, h, self.t, self.state, self.color, wave)
+
+    # ---- what the avatar is told ----
+    def _avatar_react(self, answer=""):
+        """The form and mood of the action this question ran, if any; else
+        the mood of the reply's words (intelligence/voice_mood.py). The voice
+        reads the reply in the same mood (self._mood, _finish_voice)."""
+        self._mood = None
+        try:
+            from intelligence import voice_mood
+            from intelligence.agent import agent
+            done = agent.last_action(self._turn_started)
+            if done and done.get("mood") == "neutral":
+                done = None                  # the user said no: no cross, no sad face
+            self._mood = voice_mood.of_action(done)
+            # the words as the voice reads them (no ** or #): the face and
+            # the voice agree
+            from intelligence import speech_text
+            words = None if done else voice_mood.of_text(speech_text.normalize(answer or ""))
+        except Exception:  # noqa: BLE001 - the avatar must never stop a reply
+            return
+        if done:
+            react = getattr(self.presence, "react", None)
+            if react is None:
+                return
+            try:
+                from core.particles import action_form
+                react(done["ok"], done.get("mood"), action_form(done["name"], done.get("form")))
+            except Exception:  # noqa: BLE001
+                return
+            self._wake()
+        elif words:
+            feel = getattr(self.presence, "feel", None)
+            if feel is not None:
+                feel(words)
+                self._wake()
+
+    def _avatar_say(self, text):
+        say = getattr(self.presence, "say", None)
+        if say is not None and text:
+            say(text)
+            self._wake()
+
+    def _avatar_extend(self, text):
+        """More of the reply being read: the oscilloscope goes on, from
+        where it is (a reply read while it is written)."""
+        extend = getattr(self.presence, "extend", None)
+        if extend is not None and text:
+            extend(text)
+            self._wake()
+
+    def _avatar_quiet(self):
+        quiet = getattr(self.presence, "quiet", None)
+        if quiet is not None:
+            quiet()
+
+    def _rest_wake(self):
+        """At rest and in view, the avatar changes form now and then
+        (Particles.next_wake): one one-shot timer, none while hidden, none
+        after a few quiet minutes."""
+        if self._rest_id or not hasattr(self.presence, "next_wake") or self.state != "idle":
+            return
+        if not self.get_mapped() or not self._visible_area().get_mapped() \
+                or getattr(self.props, "suspended", False):
+            return
+        secs = self.presence.next_wake()
+        if secs is None:
+            return
+
+        def fire():
+            self._rest_id = 0
+            if self.state == "idle" and self.get_mapped() and self._visible_area().get_mapped() \
+                    and not getattr(self.props, "suspended", False):
+                self.presence.idle_step()
+                self._wake()
+            return False
+        self._rest_id = GLib.timeout_add(int(secs * 1000) + 1, fire)
+
+    def _visible_area(self):
+        return self.zeta.area if self.mode == "zeta" else self.area
+
+    # How many frames per second for the pyramid: none at rest or when
+    # hidden, 30 while it moves (half with software rendering, where every
+    # frame recomputes the window on the CPU: virtual machines without
+    # acceleration, GSK_RENDERER=cairo).
     def _fps(self):
-        if not self.get_mapped() or not self.area.get_mapped():
+        if not self.get_mapped() or not self._visible_area().get_mapped():
             return 0                      # hidden or minimized: nothing
-        # With software rendering (virtual machines without acceleration,
-        # GSK_RENDERER=cairo) every frame recomputes the window on the CPU:
-        # halve it.
+        try:
+            if self.get_property("suspended"):
+                return 0                  # on another workspace, not drawn (GTK 4.12)
+        except TypeError:
+            pass
+        if not self.presence.animated(self.state):
+            return 0                      # at rest: the glass as it is, no timer
         k = 2 if os.environ.get("GSK_RENDERER") == "cairo" else 1
-        if self.state != "idle":
-            return 30 // k                # listening, thinking, replying
-        return (15 if self.is_active() else 5) // k or 2
+        return 30 // k
 
-    def _schedule_tick(self):
+    def _wake(self):
+        """Start the timer if the pyramid has something to show."""
+        if self._tick_id:
+            return
         fps = self._fps()
-        self._tick_id = GLib.timeout_add(1000 // fps if fps else 500, self._tick)
+        if fps:
+            self._last_tick = GLib.get_monotonic_time()
+            self._tick_id = GLib.timeout_add(1000 // fps, self._tick)
+        else:
+            self._visible_area().queue_draw()       # one still frame (a new color, a new view)
+            self._rest_wake()
 
     def _tick(self):
         now = GLib.get_monotonic_time()
-        # the animation time follows the clock, not the frame count: the orb
-        # spins at the same speed at 8 or 30 fps
+        # the animation time follows the clock, not the frame count: the
+        # light moves at the same speed at 15 or 30 fps
         self.t += min(0.25, (now - self._last_tick) / 1e6)
         self._last_tick = now
+        area = self._visible_area()
+        area.queue_draw()
+        if self.mode == "zeta":
+            self.zeta.wave.queue_draw()
         if self._fps():
-            self.area.queue_draw()
-        self._schedule_tick()
+            return True
+        self._tick_id = 0                 # at rest or hidden: stop until the next change
+        area.queue_draw()                 # the last frame, with the light gone
+        if self.mode == "zeta":
+            self.zeta.wave.queue_draw()
+        self._rest_wake()
         return False
 
     def set_state(self, state, revert_after=0):
         self.state = state
+        self._state_serial += 1
+        if state != "idle" and hasattr(self.presence, "touch"):
+            self.presence.touch()
+        self.zeta.set_state(state)
+        self._update_mic()
+        self._wake()
         if revert_after:
-            GLib.timeout_add(revert_after, lambda: (setattr(self, "state", "idle"), False)[1])
+            serial = self._state_serial
+
+            def back():
+                if serial == self._state_serial:   # nothing new happened meanwhile
+                    self.set_state("idle")
+                return False
+            GLib.timeout_add(revert_after, back)
+
+    # ---------- ZETA mode (5.0) ----------
+    def enter_zeta_mode(self):
+        if self.mode == "zeta":
+            return
+        self.mode = "zeta"
+        self.zeta.entry.set_text(self.entry.get_text())
+        self.stack.set_visible_child_name("zeta")
+        self._move_question()
+        self._fill_screen(10)
+        self.zeta.entry.grab_focus()
+        self.refresh_side()
+        self._wake()
+
+    def leave_zeta_mode(self):
+        if self.mode != "zeta":
+            return
+        self.mode = "compact"
+        self.entry.set_text(self.zeta.entry.get_text())
+        self.stack.set_visible_child_name("compact")
+        self._move_question()
+        if self.is_fullscreen():
+            self.unfullscreen()
+        if self._normal_place:
+            self._put_back(self._normal_place)
+            self._normal_place = None
+        elif not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            self.unmaximize()
+        self.entry.grab_focus()
+        self._wake()
+
+    def toggle_zeta_mode(self):
+        if self.mode == "zeta":
+            self.leave_zeta_mode()
+        else:
+            self.enter_zeta_mode()
+
+    def mode_key(self, was_in_front=None):
+        """zeta-core --mode (Super + Shift + J): into ZETA mode; again while
+        ZETA mode is in front: back to the compact window. `was_in_front`:
+        whether ZETA was the active window before the command brought it
+        forward (behind another window, the key brings ZETA mode back)."""
+        if was_in_front is None:
+            was_in_front = self.is_active()
+        if self.mode == "zeta" and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            # on Hyprland the compositor knows: ZETA with the whole screen ->
+            # back to the compact window; behind another window or out of full
+            # screen -> the whole screen again (GTK's "active" is not reliable
+            # for a window put in full screen by the compositor)
+            def ask():
+                w = windows.own_window(window_class=APP_ID)
+                on_top = bool(w and w.get("fullscreen"))
+                GLib.idle_add(lambda: (self.leave_zeta_mode() if on_top else self._fill_screen(10)) and False)
+            threading.Thread(target=ask, name="zeta-mode", daemon=True).start()
+            return False
+        if self.mode == "zeta" and was_in_front:
+            self.leave_zeta_mode()
+        elif self.mode == "zeta":
+            # a window opened meanwhile took ZETA out of full screen: the
+            # key gives her the whole screen again
+            self._fill_screen(10)
+        else:
+            self.enter_zeta_mode()
+        return False
+
+    # ZETA mode is the whole screen. On Hyprland ZETA never asks the toolkit
+    # for it (GTK's fullscreen() and maximize() are requests the compositor
+    # applied again over every window opened later, which stayed hidden
+    # behind ZETA with no way to reach it). The window is first sized to the
+    # usable area, then Hyprland is asked for the full screen: when another
+    # window opens (a folder ZETA opened, an app), Hyprland takes ZETA out of
+    # full screen (misc:on_focus_under_fullscreen = 2) and the new window
+    # comes in front, with ZETA still as large as the usable area behind it.
+    # Super + Shift + J gives her the whole screen again.
+    # The questions to Hyprland run in a thread: the window never waits for
+    # the compositor (the face keeps moving, a click is taken at once).
+    def _fill_screen(self, tries):
+        if self.mode != "zeta":
+            return False
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            self.maximize()              # not Hyprland: the toolkit's own way
+            return False
+
+        def work():
+            w = windows.own_window(window_class=APP_ID)
+            if w is None:
+                if tries > 0:            # just opened: Hyprland maps it a moment later
+                    GLib.timeout_add(120, self._fill_screen, tries - 1)
+                return
+            if w.get("fullscreen") or self.mode != "zeta":
+                return
+            (x, y), (ww, hh) = w["at"], w["size"]
+            filled = windows.fill_work_area(w)
+            if self.mode == "zeta":
+                windows.fullscreen(w["address"], True)
+            GLib.idle_add(self._filled, (x, y, ww, hh) if filled else None)
+        threading.Thread(target=work, name="zeta-mode", daemon=True).start()
+        return False
+
+    def _filled(self, place):
+        """In the GTK thread, after the window filled the screen. Never a
+        maximized window on Hyprland (it would cover every window opened
+        later): if it could not grow, it stays as it is."""
+        if place is None:
+            return False
+        if self.mode == "zeta":
+            if self._normal_place is None:
+                self._normal_place = place
+        else:
+            self._put_back(place)        # ZETA mode was left meanwhile
+        return False
+
+    def _put_back(self, place):
+        def work():
+            w = windows.own_window(window_class=APP_ID)
+            if w:
+                if w.get("fullscreen"):
+                    windows.fullscreen(w["address"], False)
+                windows.place(w["address"], *place)
+        threading.Thread(target=work, name="zeta-mode", daemon=True).start()
+
+    def refresh_side(self):
+        """The two columns of ZETA mode: what ZETA opened and what it did in
+        this session. After every turn and every undo; never on a timer."""
+        since = self._session
+
+        def job():
+            rows = screen.actions_since(since)
+            GLib.idle_add(self._side_ready, rows, opened.last(since), _guest_chip())
+        threading.Thread(target=job, daemon=True).start()
+
+    def _side_ready(self, rows, item, guest_text=""):
+        self.zeta.set_actions(rows)
+        self.zeta.set_opened(item)
+        self.zeta.set_guest(guest_text)
+        self.guest_label.set_text(guest_text)
+        self.guest_label.set_visible(bool(guest_text))
+        return False
+
+    def undo_action(self, entry_id):
+        def job():
+            ok, message = screen.undo(entry_id)
+            GLib.idle_add(self._undone, ok, message)
+        threading.Thread(target=job, daemon=True).start()
+
+    def _undone(self, ok, message):
+        if message:
+            self._say_zeta(message)
+        self.refresh_side()
+        return False
+
+    def show_opened(self, item):
+        cmd = opened.show_command(item)
+        if not cmd:
+            return
+        try:
+            from intelligence.agent import state
+            state.launch(cmd)
+        except Exception as e:  # noqa: BLE001
+            self._say_zeta(tr("I can't open it: {error}").format(error=e))
+
+    # ---------- «Replace»: a rewritten text in place of the selection ----------
+    def _offer_replace(self):
+        """rewrite_text left a text that can go back in place of the selected
+        one (Outcome.data["replaceable"]): a button under the answer runs
+        replace_selection through the agent."""
+        self._withdraw_replace()
+        if not opened.replaceable(self._turn_started):
+            return
+        button = Gtk.Button(label=tr("Replace"), halign=Gtk.Align.START, margin_start=6,
+                            css_classes=["suggested-action"],
+                            tooltip_text=tr("Put it in place of the text you selected"))
+        button.connect("clicked", self._replace_clicked)
+        self._replace_button = button
+        self._question_parent().append(button)
+        GLib.idle_add(self._scroll_end)
+
+    def _withdraw_replace(self):
+        button, self._replace_button = self._replace_button, None
+        if button is None:
+            return
+        parent = button.get_parent()
+        if parent is self.zeta.slot:
+            parent.remove(button)           # ZETA mode keeps only what can still be clicked
+        else:
+            button.set_sensitive(False)     # the chat keeps it, greyed
+
+    def _replace_clicked(self, button):
+        button.set_sensitive(False)
+        # the text goes back into the program it came from: that window must
+        # come to the front, which a full-screen ZETA would cover
+        self.leave_zeta_mode()
+
+        def job():
+            try:
+                from intelligence.agent import agent
+                outcome = agent.execute("replace_selection", {}, confirm=self._confirm, origin="local")
+                message = outcome.message
+            except Exception as e:  # noqa: BLE001
+                message = tr("An error occurred: {error}").format(error=e)
+            GLib.idle_add(self._replaced, message)
+        threading.Thread(target=job, daemon=True).start()
+
+    def _replaced(self, message):
+        if message:
+            self._say_zeta(message)
+        self.refresh_side()
+        return False
+
+    def on_send_from(self, entry):
+        if self._busy and not entry.get_text().strip():
+            self.cancel()
+        else:
+            self.submit(entry.get_text())
+
+    # ---------- the chips: network and microphone ----------
+    def _on_network(self, site):
+        """Assistant.on_network: any thread."""
+        GLib.idle_add(self._network, site)
+
+    def _network(self, site):
+        if self._site_timer:
+            GLib.source_remove(self._site_timer)
+            self._site_timer = 0
+        if site:
+            self._site, self._site_since = site, time.monotonic()
+        elif self._site:
+            # a quick lookup must still be seen: keep it for NETWORK_HOLD
+            left = screen.NETWORK_HOLD - (time.monotonic() - self._site_since)
+            if left > 0:
+                self._site_timer = GLib.timeout_add(int(left * 1000), self._network_off)
+                return False
+            self._site = None
+        text, kind = screen.network_chip_short(self._site)
+        self.net_label.set_text(text)
+        if kind == "online":
+            self.net_dot.add_css_class("online")
+        else:
+            self.net_dot.remove_css_class("online")
+        self.zeta.set_network(self._site)
+        return False
+
+    def _network_off(self):
+        self._site_timer = 0
+        self._site = None
+        return self._network(None)
+
+    def _bind_assistant(self, assistant):
+        """The network chip follows the assistant's lookups."""
+        try:
+            if assistant is not None and assistant.on_network != self._on_network:
+                assistant.on_network = self._on_network
+        except Exception:  # noqa: BLE001 - an older assistant: no chip changes
+            pass
+
+    def _update_mic(self):
+        talking = self._talking()
+        duplex = bool(talking and getattr(self._talk, "duplex", False))
+        self.zeta.set_mic(screen.mic_on(talking, self._conv_state, duplex, self._recording))
 
     # ---------- transcript ----------
     def _bubble(self, who, text, info=False):
-        lbl_who = Gtk.Label(label=who, xalign=0 if who == "ZETA RAYS" else 1, css_classes=["who"])
+        lbl_who = Gtk.Label(label=who, xalign=0 if who == "ZETA" else 1, css_classes=["who"])
         bubble = Gtk.Label(label=text, xalign=0, wrap=True, selectable=True,
                            wrap_mode=Pango.WrapMode.WORD_CHAR,
-                           max_width_chars=52, halign=Gtk.Align.START if who == "ZETA RAYS" else Gtk.Align.END)
-        cls = ["bubble", "zeta" if who == "ZETA RAYS" else "user"]
+                           max_width_chars=52, halign=Gtk.Align.START if who == "ZETA" else Gtk.Align.END)
+        cls = ["bubble", "zeta" if who == "ZETA" else "user"]
         if info:
             cls.append("info")
         for c in cls:
@@ -273,13 +762,33 @@ class Window(Gtk.ApplicationWindow):
         return False
 
     def _keep_at_end(self, adj):
+        # Deferred to idle: "changed" fires while GTK is still allocating the
+        # pane, and a value set there is lost, so the last reply stayed just
+        # below the bottom edge until the next message (seen 9 Dec, 5.0 VM).
+        if not getattr(self, "_end_queued", False):
+            self._end_queued = True
+            GLib.idle_add(self._apply_end, adj)
+
+    def _apply_end(self, adj):
+        self._end_queued = False
         adj.set_value(max(0.0, adj.get_upper() - adj.get_page_size()))
+        return False
 
     def _say_user(self, text):
         self._bubble(tr("You"), text)
+        self.zeta.set_you(text)
+        self._answer("")
+        self._turn_started = time.time()
+        self._withdraw_replace()
 
     def _say_zeta(self, text):
-        self._bubble("ZETA RAYS", text, info=_is_report(text))
+        self._bubble("ZETA", text, info=_is_report(text))
+        self._answer(text)
+
+    def _answer(self, text):
+        """ZETA's answer in large type in ZETA mode (kept up to date in the
+        compact window too, so switching shows the latest one)."""
+        self.zeta.set_answer(text, accent.color_hex())
 
     # ---------- command execution ----------
     def on_send(self, _b=None):
@@ -319,6 +828,7 @@ class Window(Gtk.ApplicationWindow):
         self.send_icon.set_from_icon_name(
             "process-stop-symbolic" if busy else "go-up-symbolic")
         self.send.set_tooltip_text(tr("Stop") if busy else tr("Send"))
+        self.zeta.set_busy(busy)
 
     def submit(self, text):
         """Sends a question. A new question while the previous one is still
@@ -326,14 +836,26 @@ class Window(Gtk.ApplicationWindow):
         text = (text or "").strip()
         if not text:
             return
+        if not self._busy and self.welcome.active() and self.welcome.typed(text):
+            self.entry.set_text("")       # an answer to a step of the first start
+            self.zeta.entry.set_text("")
+            return
+        if self._talking():
+            # a typed question ends the voice conversation: detached now, so
+            # its last callbacks (idle, end) never touch the new question
+            conv = self._talk
+            self._talk_end(conv, "typed")
+            conv.stop()
         if self._busy:
             if self.state == "listening":
                 return                    # the microphone is in use
             self.cancel(quiet=True)
         self.entry.set_text("")
+        self.zeta.entry.set_text("")
         self._say_user(text)
         self._busy = True
         self._streamed = ""
+        self._phase_text = ""
         self._request += 1
         self._send_mode(True)
         self.set_state("processing")
@@ -374,7 +896,7 @@ class Window(Gtk.ApplicationWindow):
         return False
 
     def _pending_bubble(self, text=None):
-        self.log.append(Gtk.Label(label="ZETA RAYS", xalign=0, css_classes=["who"]))
+        self.log.append(Gtk.Label(label="ZETA", xalign=0, css_classes=["who"]))
         lbl = Gtk.Label(label=text or tr("Working on it…"), xalign=0, wrap=True,
                         halign=Gtk.Align.START, css_classes=["bubble", "zeta", "pending"])
         self.log.append(lbl)
@@ -403,6 +925,7 @@ class Window(Gtk.ApplicationWindow):
                 if created:
                     from intelligence.assistant import Assistant
                     self.assistant = Assistant(prov)
+                    self._bind_assistant(self.assistant)
             if not created:
                 # a provider changed in Settings applies from the next question,
                 # without closing ZETA (the conversation is kept)
@@ -412,7 +935,6 @@ class Window(Gtk.ApplicationWindow):
                     self.assistant.provider = prov
             prov = self.assistant.provider
             GLib.idle_add(self.engine.set_text, self._describe(prov))
-            self._phase_text = ""
             from intelligence.providers.ollama import OllamaProvider
             from intelligence.agent.understanding import understanding
             # in the language of the question, like the answer
@@ -431,7 +953,6 @@ class Window(Gtk.ApplicationWindow):
                 else:
                     phase = tr("Working on it…")
             GLib.idle_add(self._phase, phase, request)
-            self._streamed = ""
             kw = {"confirm": self._confirm,
                   "on_text": lambda c: GLib.idle_add(self._chunk, c, request),
                   "consent": lambda services: self._consent(services, request)}
@@ -475,7 +996,7 @@ class Window(Gtk.ApplicationWindow):
             b.connect("clicked", lambda _b, k=key: self._answer_consent(k))
             row.append(b)
         box.append(row)
-        self.log.append(box)
+        self._question_parent().append(box)
         self._consent_wait = (ev, out, box)
         GLib.idle_add(self._scroll_end)
 
@@ -486,7 +1007,26 @@ class Window(Gtk.ApplicationWindow):
         self._consent_wait = None
         out["answer"] = answer
         box.set_sensitive(False)
+        if box.get_parent() is self.zeta.slot:
+            self.zeta.slot.remove(box)     # ZETA mode keeps only the open question
         ev.set()
+
+    def _question_parent(self):
+        """Where a question that needs a click goes: the chat, or under the
+        answer in ZETA mode (a dialog could open behind a full-screen window)."""
+        return self.zeta.slot if self.mode == "zeta" else self.log
+
+    def _move_question(self):
+        """Switching view with a question still open takes it along."""
+        target = self._question_parent()
+        boxes = [self._confirm_box, self._replace_button, self._welcome_box]
+        if self._consent_wait is not None:
+            boxes.append(self._consent_wait[2])
+        for box in boxes:
+            parent = box.get_parent() if box is not None else None
+            if parent is not None and parent is not target:
+                parent.remove(box)
+                target.append(box)
 
     def _chunk(self, chunk, request):
         """A chunk of the reply arriving: the bubble fills up while the model
@@ -502,7 +1042,10 @@ class Window(Gtk.ApplicationWindow):
             if not self.stop_button.get_visible():
                 self._voice_controls(True)   # pause and stop while it is read
             self._voice.feed(chunk)
+            if self._voice.spoken:
+                self._avatar_extend(self._streamed)   # the scope moves with the first words heard
         self._pending.set_markup(_md(self._streamed))
+        self._answer(self._streamed)
         self._scroll_end()
         return False
 
@@ -528,11 +1071,15 @@ class Window(Gtk.ApplicationWindow):
                 self._pending.add_css_class("info")
             self._pending = None
             GLib.idle_add(self._scroll_end)
+            self._answer(answer)
         else:
             self._say_zeta(answer)
         with speaking((turn or {}).get("language")):
             self._extras(turn or {}, question)
+        self._avatar_react(answer)
         self.set_state("replying", revert_after=1400)
+        self.refresh_side()
+        self._offer_replace()
         self._busy = False
         # the raw reply: speech.normalize() needs the Markdown to skip code
         # blocks and read links, lists and tables properly
@@ -573,7 +1120,7 @@ class Window(Gtk.ApplicationWindow):
     def _start_voice(self, question):
         """Prepare the voice for the reply to this question (in the language
         of the question): its model loads while the answer is computed."""
-        self._last_spoken = ("", None)        # «read again» belongs to the old answer
+        self._last_spoken = ("", None, None)  # «read again» belongs to the old answer
         self.stop_voice()
         if not self._voice_on():
             return
@@ -596,18 +1143,24 @@ class Window(Gtk.ApplicationWindow):
             # replies are read only on request (Settings › AI › Voice): the
             # answer stays ready behind the «Read aloud» button
             if not canceled and answer and self.voice_button is not None and not self._voice_on():
-                self._last_spoken = (answer, None)
+                self._last_spoken = (answer, None, self._mood)
                 self._voice_controls(False)
             return
         if canceled:
             stream.cancel()
             return
         if not self._streamed:
-            # a reply that arrived whole (a command's report, an error)
+            # a reply that arrived whole (a command's report, an error),
+            # in the voice of what she just did
+            stream.mood = self._mood
             stream.feed(answer)
         stream.finish()
-        self._last_spoken = (answer, stream.lang)
+        self._last_spoken = (answer, stream.lang, stream.mood)
         if stream.spoken:
+            if self._streamed:
+                self._avatar_extend(answer)          # it was already reading
+            else:
+                self._avatar_say(answer)
             self.set_state("replying")
             self._voice_controls(True)
 
@@ -616,7 +1169,17 @@ class Window(Gtk.ApplicationWindow):
         if stream is not None:
             stream.cancel()
         speech.stop()
+        self._avatar_quiet()
         self._voice_controls(False)
+
+    def stop_speaking(self):
+        """The stop button of ZETA mode: in a conversation she stops and
+        listens again (the conversation key); otherwise the voice stops."""
+        if self._talking():
+            if self._talk.state == "speaking":
+                self._talk.interrupt()
+            return
+        self.stop_voice()
 
     def _voice_controls(self, speaking):
         """Pause and Stop while ZETA speaks; «Read again» once it is done."""
@@ -628,28 +1191,41 @@ class Window(Gtk.ApplicationWindow):
         self.again_button.set_icon_name("view-refresh-symbolic" if auto else "audio-speakers-symbolic")
         self.again_button.set_tooltip_text(tr("Read the reply again") if auto else tr("Read the reply aloud"))
         self.voice_bar.set_visible(speaking or bool(self._last_spoken[0]))
+        self.zeta.stop_voice.set_visible(speaking)
 
     def on_pause(self, _b):
+        # her face pauses with her voice, and goes on from the same word
+        v = getattr(self.presence, "voice", None)
         if speech.paused():
             speech.resume()
+            if v is not None and v.text and getattr(self, "_paused_at", None) is not None:
+                v.t0 += time.monotonic() - self._paused_at
+                v.on = True
+            self._paused_at = None
             self.pause_icon.set_from_icon_name("media-playback-pause-symbolic")
             self.pause_button.set_tooltip_text(tr("Pause the voice"))
         elif speech.pause():
+            if v is not None and v.on:
+                v.on = False
+                self._paused_at = time.monotonic()
             self.pause_icon.set_from_icon_name("media-playback-start-symbolic")
             self.pause_button.set_tooltip_text(tr("Resume the voice"))
 
     def on_read_again(self, _b):
-        text, lang = self._last_spoken
+        text, lang, mood = self._last_spoken
         if not text:
             return
         request = self._request
-        if speech.say(text, on_done=lambda: GLib.idle_add(self._spoken, request), lang=lang):
+        if speech.say(text, on_done=lambda: GLib.idle_add(self._spoken, request), lang=lang,
+                      mood=mood):
+            self._avatar_say(text)
             self.set_state("replying")
             self._voice_controls(True)
 
     def _spoken(self, request=None):
         if speech.speaking():
             return False                   # another reading already started
+        self._avatar_quiet()
         if self.state == "replying":
             self.set_state("idle")
         self._voice_controls(False)
@@ -676,22 +1252,53 @@ class Window(Gtk.ApplicationWindow):
 
         def close():
             dlg, shown["dlg"] = shown["dlg"], None
-            if dlg is not None:
+            if isinstance(dlg, Gtk.Window):
                 dlg.destroy()
+            elif dlg is not None:                # the question shown inside ZETA mode
+                if dlg.get_parent() is not None:
+                    dlg.get_parent().remove(dlg)
+                if self._confirm_box is dlg:
+                    self._confirm_box = None
             return False
+
+        def inline():
+            """ZETA mode is full screen: the question goes under the answer."""
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["zeta-ask"])
+            box.append(Gtk.Label(label=tr("ZETA wants to perform a system action:"),
+                                 xalign=0, wrap=True))
+            box.append(Gtk.Label(label=getattr(res, "preview", "") or "", xalign=0, wrap=True,
+                                 selectable=True, css_classes=["bubble", "info"]))
+            impact = getattr(res, "impact", "") or ""
+            if impact:
+                box.append(Gtk.Label(label=impact, xalign=0, wrap=True, css_classes=["hint"]))
+            btns = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            cancel = Gtk.Button(label=tr("Cancel"), css_classes=["zeta-outline"])
+            ok = Gtk.Button(label=tr("Allow"), css_classes=["suggested-action"])
+            cancel.connect("clicked", lambda *_: (consent.answer(False), close()))
+            ok.connect("clicked", lambda *_: (consent.answer(True), close()))
+            btns.append(cancel)
+            btns.append(ok)
+            box.append(btns)
+            shown["dlg"] = self._confirm_box = box
+            self._question_parent().append(box)
+            cancel.grab_focus()
 
         def show():
             if consent.expired:
+                return False
+            if self.mode == "zeta":
+                inline()
                 return False
             dlg = Gtk.Window(transient_for=self, modal=True, title=tr("Confirm action"),
                              default_width=420)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                           margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
-            box.append(Gtk.Label(label=tr("ZETA RAYS wants to perform a system action:"),
+            box.append(Gtk.Label(label=tr("ZETA wants to perform a system action:"),
                                  xalign=0, wrap=True))
-            box.append(Gtk.Label(label=res.preview, xalign=0, selectable=True,
+            box.append(Gtk.Label(label=getattr(res, "preview", "") or "", xalign=0, selectable=True,
                                  css_classes=["bubble", "info"]))
-            box.append(Gtk.Label(label=res.impact, xalign=0, wrap=True, css_classes=["hint"]))
+            box.append(Gtk.Label(label=getattr(res, "impact", "") or "", xalign=0, wrap=True,
+                                 css_classes=["hint"]))
             btns = Gtk.Box(spacing=8, halign=Gtk.Align.END)
             cancel = Gtk.Button(label=tr("Cancel"))
             ok = Gtk.Button(label=tr("Allow"), css_classes=["suggested-action"])
@@ -779,35 +1386,172 @@ class Window(Gtk.ApplicationWindow):
                 pass
         threading.Thread(target=job, daemon=True).start()
 
-    def on_mic(self):
+    # ---------- voice conversation (5.0) ----------
+    def _talking(self):
+        return self._talk is not None and self._talk.active()
+
+    def toggle_talk(self):
+        """The conversation button and the conversation key (zeta-core
+        --talk): start a voice conversation. During one it is the key of
+        intelligence/conversation.py: while ZETA speaks she stops and
+        listens, otherwise the conversation ends."""
+        from intelligence import conversation
+        if self._talking():
+            self._talk.press()
+            return False
+        if conversation.press_running():
+            return False                  # the conversation of a terminal got the key
         if self._busy:
+            self.cancel(quiet=True)
+        self.stop_voice()
+        self.welcome.stop_listening()     # the conversation has the microphone now
+        add = GLib.idle_add
+        conv = conversation.Conversation(
+            self.assistant,
+            on_state=lambda state: add(self._talk_state, conv, state),
+            on_heard=lambda text: add(self._talk_heard, conv, text),
+            on_reply=lambda chunk: add(self._talk_reply, conv, chunk),
+            on_answer=lambda answer, turn: add(self._talk_answer, conv, answer, turn),
+            on_end=lambda reason: add(self._talk_end, conv, reason),
+            confirm=self._confirm,
+            consent=lambda services: self._consent(services, self._request))
+        self._talk = conv
+        self._talk_label = None
+        self._conv_state = "idle"
+        self.talk.add_css_class("mic-on")
+        self.zeta.set_talking(True)
+        conv.start()
+        return False
+
+    def _talk_state(self, conv, state):
+        if conv is not self._talk:
+            return False
+        if self.assistant is None and conv.assistant is not None:
+            self.assistant = conv.assistant       # one conversation history for the window
+        self._bind_assistant(conv.assistant)
+        if state in ("listening", "thinking") and self._talk_label is not None:
+            # she was stopped in the middle of a reply
+            self._talk_label.set_markup(_md(self._talk_text + "\n\n" + tr("(Stopped.)")))
+            self._talk_label = None
+        self._conv_state = state
+        self.zeta.stop_voice.set_visible(state == "speaking")
+        if state == "speaking":
+            self._avatar_say(self._talk_text)
+        else:
+            self._avatar_quiet()
+        self.set_state(screen.presence_state(state))
+        return False
+
+    def _talk_heard(self, conv, text):
+        if conv is self._talk:
+            # a new question: the action it runs is the one the avatar shows
+            self._turn_started = time.time()
+            self._say_user(text)
+        return False
+
+    def _talk_reply(self, conv, chunk):
+        if conv is not self._talk:
+            return False
+        if self._talk_label is None:
+            self._talk_label = self._pending_bubble(" ")
+            self._talk_label.remove_css_class("pending")
+            self._talk_text = ""
+            self._talk_chunks = 0
+        self._talk_text += chunk
+        self._talk_chunks += 1
+        self._talk_label.set_markup(_md(self._talk_text))
+        self._answer(self._talk_text)
+        if self._conv_state == "speaking":
+            self._avatar_extend(self._talk_text)     # the scope reads to the end of the reply
+        self._scroll_end()
+        return False
+
+    def _talk_answer(self, conv, answer, turn):
+        if conv is not self._talk:
+            return False
+        label, self._talk_label = self._talk_label, None
+        if label is None:
+            self._say_zeta(answer)
+        elif self._talk_chunks <= 1 and _is_report(answer):
+            label.set_text(answer)                # a command's report: plain, monospace
+            label.add_css_class("info")
+        else:
+            label.set_markup(_md(answer))
+        if label is not None:
+            self._answer(answer)
+        with speaking(turn.get("language")):
+            self._extras(turn, "")
+        if turn:                       # not one of her own phrases («I didn't catch that»)
+            self._avatar_react(answer)
+        GLib.idle_add(self._scroll_end)
+        self.refresh_side()
+        self._offer_replace()
+        return False
+
+    def _talk_end(self, conv, reason):
+        if conv is not self._talk:
+            return False
+        self._talk = None
+        self._talk_label = None
+        self._conv_state = "idle"
+        self.talk.remove_css_class("mic-on")
+        self.zeta.set_talking(False)
+        self.zeta.stop_voice.set_visible(False)
+        self.set_state("idle")
+        if conv.message:
+            self._say_zeta(conv.message)          # what is missing, or what went wrong
+        return False
+
+    def _closing(self, *_):
+        self.welcome.closing()
+        if self._talking():
+            self._talk.stop()
+        # the voice runs in its own process group: it would go on reading
+        # after the window is gone
+        self.stop_voice()
+        for name in ("_rest_id", "_site_timer", "_pending_timer"):
+            if getattr(self, name, 0):
+                GLib.source_remove(getattr(self, name))
+                setattr(self, name, 0)
+        if self._tick_id:
+            GLib.source_remove(self._tick_id)
+            self._tick_id = 0
+        return False
+
+    def on_mic(self):
+        if self._busy or self._talking():
             return
         self.stop_voice()                 # the microphone must not hear ZETA
+        self.welcome.stop_listening()
         from intelligence import voice
         if not voice.available():
             self._say_zeta(voice.why_unavailable())
             return
         self._busy = True
+        self._recording = True
         self.mic.add_css_class("mic-on")
         self.set_state("listening")
         self._pending = self._pending_bubble(tr("Go ahead, I'm listening…"))
         self._elapsed = 0
-        threading.Thread(target=self._listen, daemon=True).start()
+        token = self._request
+        threading.Thread(target=self._listen, args=(token,), daemon=True).start()
 
-    def _listen(self):
+    def _listen(self, token=None):
         from intelligence import voice
         error = None
         text = ""
         confidence = 0.0
         try:
-            rec = voice.Recognizer()
-            text = rec.listen(on_state=lambda st: GLib.idle_add(self._voice_state, st))
+            from intelligence import wake
+            with wake.MicrophoneHold():      # "Hey ZETA" pauses while this records
+                rec = voice.Recognizer()
+                text = rec.listen(on_state=lambda st: GLib.idle_add(self._voice_state, st))
             confidence = getattr(rec, "last_confidence", 0.0)
         except voice.MicrophoneError as e:
             error = str(e)
         except Exception as e:  # noqa: BLE001
             error = tr("Microphone error: {error}").format(error=e)
-        GLib.idle_add(self._heard, text, confidence, error)
+        GLib.idle_add(self._heard, text, confidence, error, token)
 
     def _voice_state(self, state):
         """Visual feedback while speaking."""
@@ -815,11 +1559,17 @@ class Window(Gtk.ApplicationWindow):
                  "processing": tr("Understanding…")}
         if self._pending is not None and state in texts:
             self._pending.set_text(texts[state])
-        self.set_state("listening" if state != "processing" else "processing")
+        if state == "processing":
+            self._recording = False       # the recording is over: it is being transcribed
+        self.set_state(screen.recognizer_state(state))
         return False
 
-    def _heard(self, text, confidence, error):
+    def _heard(self, text, confidence, error, token=None):
         self.mic.remove_css_class("mic-on")
+        self._recording = False
+        if token is not None and token != self._request:
+            return False                  # stopped, or a typed question came first: never sent
+
         self.set_state("idle")
         self._busy = False
         self._remove_pending()
@@ -843,7 +1593,7 @@ class Window(Gtk.ApplicationWindow):
         if self._pending is not None:
             parent = self._pending.get_parent()
             if parent is not None:
-                # also removes the "ZETA RAYS" label above the bubble
+                # also removes the "ZETA" label above the bubble
                 prev = self._pending.get_prev_sibling()
                 parent.remove(self._pending)
                 if prev is not None and prev.has_css_class("who"):
@@ -852,9 +1602,21 @@ class Window(Gtk.ApplicationWindow):
 
     # ---------- keys / color ----------
     def on_key(self, _c, keyval, _kc, _mod):
+        if keyval == Gdk.KEY_F11:
+            self.mode_key(True)            # out of full screen in ZETA mode: the whole screen again
+            return True
         if keyval == Gdk.KEY_Escape:
+            if self._talking():            # a conversation: she stops and listens, or it ends
+                self._talk.press()
+                return True
+            if self.welcome.active():      # the first start's introduction: skip it all
+                self.welcome.skip()
+                return True
             if speech.speaking():          # first Escape: silence; the second closes
                 self.stop_voice()
+                return True
+            if self.mode == "zeta":        # in ZETA mode Escape goes back, it never closes
+                self.leave_zeta_mode()
                 return True
             self.close()
             return True
@@ -862,11 +1624,12 @@ class Window(Gtk.ApplicationWindow):
 
     def _change_color(self, rgb):
         self.color = rgb
-        if hasattr(self, "area"):
-            self.area.queue_draw()
+        if hasattr(self, "zeta"):
+            self._wake()
+            self.zeta.set_answer(self.zeta._answer_text, accent.color_hex())
         # The send button and the field border also use @accent, which lives
         # in the CSS: reloading it makes them follow the new color without
-        # reopening ZETA, as the orb already does. zeta-accent has just
+        # reopening ZETA, as the pyramid already does. zeta-accent has just
         # rewritten colors.css.
         try:
             theme.apply(CSS)
@@ -874,13 +1637,40 @@ class Window(Gtk.ApplicationWindow):
             pass
 
 
+def _bring_forward():
+    """GTK's present() can't raise a window that is already open without an
+    activation token, which a request from the search, the file manager or a
+    key often lacks: Hyprland only marks it urgent and ZETA answered hidden
+    behind the editor (seen 9 Dec). Ask Hyprland directly: ZETA's window gets
+    the focus and goes on top; a minimized one comes back."""
+    def run():
+        try:
+            from system import windows
+            mine = [c for c in windows.clients() if c.get("pid") == os.getpid()]
+            mine.sort(key=lambda c: c.get("title") != "ZETA")
+            if not mine:
+                return
+            c = mine[0]
+            if (c.get("workspace") or {}).get("name") == "special:zetamin":     # minimized
+                windows.restore(c["address"])
+            else:
+                windows.focus(c["address"])
+        except Exception:  # noqa: BLE001 - only a convenience: the request is answered anyway
+            pass
+    threading.Thread(target=run, daemon=True).start()
+
+
 class App(Gtk.Application):
-    """zeta-core [--summarize FILE | --ask TEXT]: the file manager's «Ask
-    ZETA to Summarize» opens ZETA (or reuses the open window) with the
-    request already sent; the answer streams in as usual."""
+    """zeta-core [--summarize FILE | --ask TEXT | --talk | --mode | --welcome]: the file
+    manager's «Ask ZETA to Summarize» opens ZETA (or reuses the open window)
+    with the request already sent; the answer streams in as usual. --talk is
+    the conversation key: it starts a voice conversation, or acts on the one
+    in progress (Window.toggle_talk). --mode opens ZETA mode, the full-screen
+    view, or goes back from it (Window.mode_key). --welcome: ZETA introduces
+    herself again, as at the first start (core/welcome_ui.py)."""
 
     def __init__(self):
-        super().__init__(application_id="org.zetarays.Core",
+        super().__init__(application_id=APP_ID,
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def do_activate(self):
@@ -889,7 +1679,11 @@ class App(Gtk.Application):
 
     def do_command_line(self, command_line):
         args = list(command_line.get_arguments()[1:])
+        was_open = self.props.active_window is not None
+        in_front = was_open and self.props.active_window.is_active()
         self.activate()
+        if was_open:
+            _bring_forward()
         text = ""
         if len(args) >= 2 and args[0] == "--summarize":
             path = os.path.join(command_line.get_cwd() or os.path.expanduser("~"),
@@ -901,6 +1695,12 @@ class App(Gtk.Application):
         if text and win is not None:
             # after the window is shown: the request appears in the chat
             GLib.idle_add(lambda: (win.submit(text), False)[1])
+        elif args[:1] == ["--talk"] and win is not None:
+            GLib.idle_add(win.toggle_talk)
+        elif args[:1] == ["--mode"] and win is not None:
+            GLib.idle_add(lambda: win.mode_key(in_front))
+        elif args[:1] == ["--welcome"] and win is not None:
+            GLib.idle_add(win.welcome.start)
         return 0
 
 

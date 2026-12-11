@@ -1,0 +1,157 @@
+{
+ "_comment": "Language data of intelligence/texts.py and agent/cap_texts.py: what the user may say to have the selected text corrected, rewritten, summarized, translated, read aloud or pasted back, and to have a draft written; the spoken punctuation of dictation. Rules are matched with fullmatch on the normalized sentence (lowercase, no accents, straight apostrophes, no final punctuation, polite words removed). In a rule {OBJ} is the 'object' of the same language, {STYLE} any of its 'styles', {LANG} any of its 'languages'. Named groups: obj (the text it is about), style, lang. A rule may be an object {\"re\": ..., \"kind\": ...} to fix the kind. 'explicit' marks an object that names the selection or the clipboard (then a «summarize it» after a web page is not taken); 'clipboard' marks the clipboard. 'punctuation': [spoken words, sign], longest first; 'literal_after': words after which a punctuation word is an ordinary word («the period»).",
+ "languages_order": ["it", "en"],
+ "it": {
+  "polite": "^(?:(?:per favore|per piacere|perfavore|me lo|me la|ce lo|puoi|potresti|riesci a|mi puoi|me lo puoi|me la puoi|ce lo puoi|vorrei che|zeta|ehi zeta|ok zeta|dai|ora|adesso|allora)\\s+)+",
+  "trailing": "\\s+(?:per favore|per piacere|grazie|per me|subito)$",
+  "object": "il testo selezionato|la parte selezionata|il testo che ho selezionato|quello che ho selezionato|cio che ho selezionato|quello che ho evidenziato|il testo evidenziato|la selezione|il testo copiato|quello che ho copiato|cio che ho copiato|il testo negli appunti|quello che c'e negli appunti|quello negli appunti|il contenuto degli appunti|gli appunti|questo testo|questa frase|queste frasi|questo paragrafo|questa parte|questa mail|questa email|questa e-mail|questo messaggio|questa lettera|il testo|testo selezionato|testo che ho selezionato|testo evidenziato|testo copiato|testo negli appunti|testo|questo|questa|quello|cio",
+  "explicit": "selezion|evidenzia|copiat|appunti",
+  "clipboard": "copiat|appunti",
+  "styles": {
+   "formal": "formale|professionale|seri[oa]|elegante|formalmente",
+   "casual": "informale|amichevole|colloquiale|rilassat[oa]|confidenziale|alla mano",
+   "shorter": "breve|cort[oa]|concis[oa]|sintetic[oa]|stringat[oa]|in breve",
+   "polite": "gentile|cortese|educat[oa]|garbat[oa]|caloros[oa]|delicat[oa]|gentilmente|carin[oa]",
+   "simpler": "semplice|chiar[oa]|facile|scorrevole|comprensibile|semplicemente"
+  },
+  "languages": {
+   "inglese": "en", "italiano": "it", "francese": "fr", "tedesco": "de", "spagnolo": "es",
+   "portoghese": "pt", "olandese": "nl", "polacco": "pl", "russo": "ru", "ucraino": "uk",
+   "cinese": "zh", "giapponese": "ja", "arabo": "ar", "greco": "el", "rumeno": "ro",
+   "romeno": "ro", "turco": "tr", "svedese": "sv"
+  },
+  "rules": {
+   "replace": [
+    "(?:sostituisci|sostituire|rimpiazza|rimpiazzare)(?:ci|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?(?: (?:con il nuovo testo|con quello nuovo|con questo|al posto del testo|al posto della selezione))?",
+    "(?:sostituiscilo|sostituiscila|sostituirlo|sostituirla)(?: (?:al testo|alla selezione|al testo selezionato))?",
+    "(?:incolla|incollare|metti|mettere)(?:ci|me|ce)?(?:lo|la)? (?:al posto|sopra|nel testo|nella selezione)(?: (?:del testo|della selezione|di quello selezionato|del testo selezionato|di quello che ho selezionato))?",
+    "(?:incollalo|incollala|mettilo|mettila|incollarlo|metterlo) (?:al posto|sopra|nel testo|nella selezione)(?: (?:del testo|della selezione|di quello selezionato|del testo selezionato|di quello che ho selezionato))?"
+   ],
+   "read": [
+    "(?:leggi|leggere)(?:mi|me|ce)?(?:lo|la)?(?: (?P<obj>{OBJ}))?(?: (?:ad alta voce|a voce alta|a voce|per me))?",
+    "(?:leggermi|leggerlo|leggerla|leggermelo|leggermela)(?: (?P<obj>{OBJ}))?(?: (?:ad alta voce|a voce alta|a voce|per me))?"
+   ],
+   "translate": [
+    "(?:traduci|tradurre|traducimi|mettilo|mettila|scrivilo|scrivila|riscrivilo|riscrivila)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))? (?:in |verso l'|all')(?P<lang>{LANG})",
+    "(?:tradurlo|tradurla|tradurmelo|tradurmela)(?: (?P<obj>{OBJ}))? (?:in |verso l'|all')(?P<lang>{LANG})",
+    "(?:traduci|tradurre|traducimi)(?:mi|me|ce)?(?:lo|la)? (?:in |verso l'|all')(?P<lang>{LANG}) (?P<obj>{OBJ})"
+   ],
+   "summarize": [
+    "(?:riassumi|riassumere|sintetizza|sintetizzare|riepiloga)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?",
+    "(?:riassumerlo|riassumerla|riassumermelo|riassumermela)(?: (?P<obj>{OBJ}))?",
+    "(?:fammi|fai|fare|scrivi|scrivimi|dammi|mi fai|mi dai) (?:un |il )?(?:riassunto|sunto|riepilogo|sintesi|breve riassunto)(?: (?:di|del|della|dello|delle|dei|degli) ?(?P<obj>{OBJ}))?"
+   ],
+   "correct": [
+    "correggi(?:mi)?|correggere",
+    "(?:correggi|correggere|sistema|sistemare|rivedi|controlla|controllare)(?:mi|me|ce)?(?:lo|la|li|le)",
+    "(?:correggerlo|correggerla|sistemarlo|sistemarla|correggermelo|correggermela|controllarlo|controllarla)",
+    "(?:correggi|correggere|sistema|sistemare|rivedi|controlla|controllare)(?:mi)? (?:(?:gli errori|gli errori di ortografia|l'ortografia|la grammatica|la punteggiatura|i refusi)(?: (?:di|in|del|della|dello|nel|nella|nello|dentro))? )?(?P<obj>{OBJ})",
+    "(?:correggi|correggere|sistema|sistemare|controlla|controllare)(?:mi)? (?:gli errori|gli errori di ortografia|l'ortografia|la grammatica|la punteggiatura|i refusi)"
+   ],
+   "rewrite": [
+    "(?:riscrivi|riscrivere|riformula|riformulare|migliora|migliorare)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?",
+    "(?:riscriverlo|riscriverla|riformularlo|riformularla|migliorarlo|migliorarla)(?: (?P<obj>{OBJ}))?",
+    "(?:riscrivi|riscrivere|riformula|riformulare|rendi|rendere|fai|fallo|falla|scrivi|scrivilo|scrivila|riscriverlo|riscriverla|renderlo|renderla|farlo|farla)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?(?: (?:in modo|in tono|con un tono|con tono|in maniera|in forma|in stile|con parole))? (?:un po' |un po |molto |ancora )?(?:piu )?(?P<style>{STYLE})",
+    {"re": "(?:accorcia|accorciare|abbrevia|abbreviare|accorciarlo|accorciarla)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?", "kind": "shorter"},
+    {"re": "(?:semplifica|semplificare|semplificarlo|semplificarla)(?:mi|me|ce)?(?:lo|la|li|le)?(?: (?P<obj>{OBJ}))?", "kind": "simpler"}
+   ]
+  },
+  "replace_suffix": " (?:e|poi|e poi|e dopo) (?:sostituisci|sostituiscilo|sostituiscila|rimpiazza|rimpiazzalo|incolla|incollalo|incollala|mettilo|mettila)(?: (?:al posto|sopra)(?: (?:del testo|della selezione|di quello selezionato|del testo selezionato))?| (?:il testo|la selezione|quello selezionato|il testo selezionato))?$",
+  "draft": "^(?:scrivi|scrivimi|scrivere|scrivermi|prepara|preparami|preparare|prepararmi|componi|abbozza|abbozzami|redigi|buttami giu|fammi) (?:una |un |uno |la |il |l')?(?:breve |veloce |piccola |piccolo |bella |bel |rapida |rapido |cortese |gentile |formale )?(?:bozza (?:di |della |del |dell')?)?(?P<what>mail|e-mail|email|lettera|messaggio|messaggino|sms|biglietto|post|invito|annuncio|lettera di presentazione)\\b(?P<rest>.*)$",
+  "reply": "^(?:rispondi|rispondere|scrivi una risposta|scrivimi una risposta|preparami una risposta|prepara una risposta|fammi una risposta)(?: a)? (?:questa |questo |quest'|alla |al )?(?:mail|e-mail|email|messaggio|lettera)(?P<rest>.*)$",
+  "preamble": "^(?:ecco|certo|ok|va bene|certamente|sicuro)\\b[^\\n]{0,90}:\\s*$",
+  "punctuation": [
+   ["punto e virgola", ";"],
+   ["punto interrogativo", "?"],
+   ["punto di domanda", "?"],
+   ["punto esclamativo", "!"],
+   ["punti di sospensione", "…"],
+   ["puntini di sospensione", "…"],
+   ["punto e a capo", ".\n"],
+   ["nuovo paragrafo", "\n\n"],
+   ["a capo", "\n"],
+   ["due punti", ":"],
+   ["apri parentesi", "("],
+   ["chiudi parentesi", ")"],
+   ["apri virgolette", "«"],
+   ["chiudi virgolette", "»"],
+   ["virgola", ","],
+   ["punto", "."]
+  ],
+  "literal_after": ["il", "un", "uno", "al", "del", "nel", "dal", "sul", "col", "quel", "questo", "ogni", "quale", "nessun", "primo", "bel", "buon", "lo", "una", "la", "alla", "della", "nella", "sulla", "dalla", "quella", "questa", "ultimo", "solo", "unico"]
+ },
+ "en": {
+  "polite": "^(?:(?:please|can you|could you|would you|will you|would you please|could you please|can you please|hey zeta|ok zeta|zeta|now|just|i want you to|i'd like you to)\\s+)+",
+  "trailing": "\\s+(?:please|for me|thanks|thank you|now)$",
+  "object": "the selected text|the text i selected|what i selected|what i've selected|the selection|my selection|the highlighted text|what i highlighted|the text i copied|what i copied|what i've copied|the copied text|the text in the clipboard|what's in the clipboard|whats in the clipboard|what is in the clipboard|the clipboard|this text|this sentence|these sentences|this paragraph|this part|this email|this e-mail|this message|this letter|the text|this|that|it",
+  "explicit": "select|highlight|copied|clipboard",
+  "clipboard": "copied|clipboard",
+  "styles": {
+   "formal": "formal|formally|professional|professionally|serious",
+   "casual": "casual|casually|informal|informally|friendly|friendlier|relaxed",
+   "shorter": "shorter|short|concise|concisely|brief|briefer|briefly|succinct",
+   "polite": "polite|politely|kind|kinder|kindly|nicer|gentler|gently|warmer|warmly",
+   "simpler": "simpler|simple|simply|clearer|clear|clearly|easier"
+  },
+  "languages": {
+   "english": "en", "italian": "it", "french": "fr", "german": "de", "spanish": "es",
+   "portuguese": "pt", "dutch": "nl", "polish": "pl", "russian": "ru", "ukrainian": "uk",
+   "chinese": "zh", "japanese": "ja", "arabic": "ar", "greek": "el", "romanian": "ro",
+   "turkish": "tr", "swedish": "sv"
+  },
+  "rules": {
+   "replace": [
+    "(?:replace|swap)(?: (?P<obj>{OBJ}))?(?: with (?:it|this|that|the new one|the new text|the result))?",
+    "(?:paste|put) (?:it|that|this|the result|the new text) (?:in place|instead|in its place|there|over (?:it|the selection|the text|the selected text))(?: of (?:the selection|the text|the selected text|it))?"
+   ],
+   "read": [
+    "(?:read|read out|read aloud)(?: me| to me)?(?: (?P<obj>{OBJ}))?(?: (?:aloud|out loud|to me|for me))?"
+   ],
+   "translate": [
+    "translate(?: (?P<obj>{OBJ}))? (?:in|into|to) (?P<lang>{LANG})",
+    "translate (?:in|into|to) (?P<lang>{LANG}) (?P<obj>{OBJ})",
+    "(?:put|write|rewrite) (?P<obj>{OBJ}) in (?P<lang>{LANG})"
+   ],
+   "summarize": [
+    "(?:summari[sz]e|sum up|tl;?dr|recap)(?: (?P<obj>{OBJ}))?",
+    "sum (?P<obj>it|this|that) up",
+    "(?:give me|make|write|do) (?:a |me a )?(?:short |quick |brief )?(?:summary|recap|tl;?dr)(?: of (?P<obj>{OBJ}))?"
+   ],
+   "correct": [
+    "proofread(?: (?P<obj>{OBJ}))?",
+    "(?:correct|spellcheck|spell check|spell-check) (?P<obj>{OBJ})",
+    "(?:fix|check|correct)(?: the)? (?:spelling|grammar|mistakes|errors|typos|punctuation|spelling mistakes|grammar mistakes)(?: (?:in|of|for) (?P<obj>{OBJ}))?"
+   ],
+   "rewrite": [
+    "(?:rewrite|rephrase|reword|improve|polish)(?: (?P<obj>{OBJ}))?",
+    "(?:rewrite|rephrase|reword|make|write)(?: (?P<obj>{OBJ}))?(?: (?:sound|look|read))?(?: (?:in an?|in a more|to be|so it's|so it is|so that it's))? (?:a bit |a little |much |even )?(?:more )?(?P<style>{STYLE})(?: (?:way|tone|manner|style|words))?",
+    {"re": "(?:shorten|condense|trim|tighten)(?: (?P<obj>{OBJ}))?(?: up)?", "kind": "shorter"},
+    {"re": "simplify(?: (?P<obj>{OBJ}))?", "kind": "simpler"}
+   ]
+  },
+  "replace_suffix": " (?:and|then|and then) (?:replace|swap|paste)(?: it| that| the selection| the text| the selected text)?(?: in place| instead| over it)?$",
+  "draft": "^(?:write|draft|compose|prepare)(?: me)?(?: an?| the)? ?(?:short |quick |brief |formal |polite |friendly |nice )?(?:draft (?:of |for )?(?:an? )?)?(?P<what>e-?mail|mail|message|letter|text message|sms|post|invitation|announcement|cover letter|card)\\b(?P<rest>.*)$",
+  "reply": "^(?:reply|answer|respond|write a reply|draft a reply)(?: to)? (?:this |that |the selected |the )(?:e-?mail|mail|message|letter)(?P<rest>.*)$",
+  "preamble": "^(?:here(?:'s| is| are)|sure|certainly|of course|ok|okay)\\b[^\\n]{0,90}:\\s*$",
+  "punctuation": [
+   ["question mark", "?"],
+   ["exclamation mark", "!"],
+   ["exclamation point", "!"],
+   ["full stop", "."],
+   ["new paragraph", "\n\n"],
+   ["new line", "\n"],
+   ["next line", "\n"],
+   ["open parenthesis", "("],
+   ["close parenthesis", ")"],
+   ["open quote", "“"],
+   ["close quote", "”"],
+   ["semicolon", ";"],
+   ["colon", ":"],
+   ["comma", ","],
+   ["period", "."],
+   ["ellipsis", "…"],
+   ["newline", "\n"]
+  ],
+  "literal_after": ["the", "a", "an", "this", "that", "every", "each", "which", "what", "no", "any", "some", "another", "trial", "grace"]
+ }
+}

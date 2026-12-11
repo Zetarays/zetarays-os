@@ -3,7 +3,9 @@
 
   Power mode     Power Saver / Balanced / Performance (power-profiles-daemon;
                  only the modes this computer offers)
-  Battery        charge, time left, health, cycles (only with a battery)
+  Battery        charge, time left, health, cycles (only with a battery);
+                 «Keep the battery at 80%» where the laptop supports it
+                 (ui/battery_limit_row.py)
   Screen & sleep turn off the screen, lock, suspend after some idle minutes
                  (zeta-appearance keys screen-off, auto-lock, auto-suspend:
                  it writes ~/.config/hypr/hypridle.conf and restarts hypridle)
@@ -23,6 +25,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import ntr, tr  # noqa: E402
 from system import power, run  # noqa: E402
+from ui.battery_limit_row import BatteryLimitRow  # noqa: E402
 from ui.settings_pages import bg, toast  # noqa: E402
 
 IDLE_CHOICES = (0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120)
@@ -118,6 +121,9 @@ class PowerPage(Adw.PreferencesPage):
             row.add_suffix(value)
             self.bat_values[row] = value
             self.bat_group.add(row)
+        # 5.0: «Keep the battery at 80%», only where the laptop supports it
+        self.limit_row = BatteryLimitRow()
+        self.bat_group.add(self.limit_row.row)
         self.add(self.bat_group)
 
         # --- screen and sleep ---
@@ -153,12 +159,17 @@ class PowerPage(Adw.PreferencesPage):
         self.button_group.add(self.button_row)
         self.add(self.button_group)
 
+        # --- game mode (ui/game_mode_group.py, 5.0) ---
+        from ui import game_mode_group
+        self.add(game_mode_group.group())
+
         self.connect("map", lambda *_: self._shown())
         self.connect("unmap", lambda *_: self._hidden())
 
     # ------------------------------------------------------------ reading
     def _shown(self):
         self.refresh()
+        self.limit_row.refresh()
         if self._timer is None:
             # battery and power mode can change while the page is open
             self._timer = GLib.timeout_add_seconds(30, self._tick)

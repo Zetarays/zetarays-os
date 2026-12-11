@@ -1,0 +1,63 @@
+{
+ "_comment": "The news feeds offered in Settings › AI › Today's Facts (intelligence/sources/news.py). 'language': the feeds turned on at first are the 'default' ones of the user's language (Italian: it; every other language: en). 'address_checked' and 'terms_checked' say what was verified and when; false = NOT verified: before a release, open the address and read the publisher's terms for feeds, then update the entry or remove it. A feed is read the way a feed reader does it, on the user's computer, for the user alone: titles, time, link, the one-line summary; nothing is republished. Not in the list: Il Post (https://www.ilpost.it/feed/ answered 403 to ZETA's User-Agent on 2026-12-07: the site does not want automatic readers).",
+ "feeds": [
+  {
+   "name": "ANSA",
+   "url": "https://www.ansa.it/sito/ansait_rss.xml",
+   "language": "it",
+   "default": true,
+   "address_checked": "2026-12-07: answers, RSS 2.0, 'Primo piano ANSA'",
+   "terms_checked": "2026-12-07 (project lead): the ANSA RSS terms allow personal feed-reader use only; the feed itself says 'FOR PERSONAL USE ONLY'"
+  },
+  {
+   "name": "RaiNews",
+   "url": "https://www.rainews.it/rss/tutti",
+   "language": "it",
+   "default": false,
+   "address_checked": false,
+   "terms_checked": false
+  },
+  {
+   "name": "Sky TG24",
+   "url": "https://tg24.sky.it/rss/tg24.xml",
+   "language": "it",
+   "default": false,
+   "address_checked": false,
+   "terms_checked": false
+  },
+  {
+   "name": "BBC News",
+   "url": "https://feeds.bbci.co.uk/news/rss.xml",
+   "language": "en",
+   "default": false,
+   "address_checked": "2026-12-07: answers, RSS 2.0, 'BBC News'",
+   "terms_checked": "2026-12-08: BBC terms of use v1.8 (19 Sep 2022), section 15: people may add the feed unchanged to a website or social account crediting BBC News with a link, but may not 'pluck metadata' from the feeds; section 8: anything taken to do 'computer analysis' or for AI needs permission. Not clearly allowed for an assistant that reads it to a model: offered, off by default, the user turns it on.",
+   "terms_address": "https://www.bbc.co.uk/usingthebbc/terms-of-use/#15metadataandrssfeeds"
+  },
+  {
+   "name": "The Guardian",
+   "url": "https://www.theguardian.com/world/rss",
+   "language": "en",
+   "default": false,
+   "address_checked": false,
+   "terms_checked": false
+  },
+  {
+   "name": "NPR News",
+   "url": "https://feeds.npr.org/1001/rss.xml",
+   "language": "en",
+   "default": true,
+   "address_checked": "2026-12-08: answers 200 to ZETA's User-Agent, RSS 2.0, 'NPR Topics: News', the feed says 'For Personal Use Only'",
+   "terms_checked": "2026-12-08: NPR Terms of Use (updated 10 Sep 2025), 'Content Feeds' and 'Use of Content': headlines, summaries and links may be displayed in your personal application, personal noncommercial use (desktop gadgets and applications included), with 'NPR' as attribution and a link back, headlines not changed or translated, no AI training. ZETA lists them as published, with the feed name and the link.",
+   "terms_address": "https://www.npr.org/about-npr/179876898/terms-of-use"
+  },
+  {
+   "name": "Al Jazeera",
+   "url": "https://www.aljazeera.com/xml/rss/all.xml",
+   "language": "en",
+   "default": false,
+   "address_checked": false,
+   "terms_checked": false
+  }
+ ]
+}

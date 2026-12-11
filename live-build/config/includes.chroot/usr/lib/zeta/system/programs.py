@@ -24,6 +24,7 @@ import shutil
 import subprocess
 
 from system import applications as reg
+from system import tool
 
 from i18n import tr  # noqa: E402
 
@@ -205,7 +206,7 @@ def libraries(query):
     q = query.casefold().strip()
     if len(q) < 3 or not re.fullmatch(r"[a-z0-9+._-]+", q):
         return []
-    rc, out = _run(["ldconfig", "-p"])
+    rc, out = _run([tool("ldconfig"), "-p"])     # /usr/sbin/ldconfig
     res, seen = [], set()
     for line in out.splitlines()[1:] if rc == 0 else []:
         m = re.match(r"\s*(\S+)\s.*=>\s*(\S+)", line)

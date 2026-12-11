@@ -1,0 +1,24 @@
+{
+ "version": "5.0",
+ "_comment": "5.0: a Waybar style.css the user changed is kept by update-5.0-0-defaults; it still gets the rules of the privacy module (microphone, camera, screen in use), which zeta-dock adds to the bar. A hyprland.lua shortcut of the user that called zeta-emoji (removed in 5.0, it only ran zeta-panel emoji) calls zeta-panel emoji.",
+ "steps": [
+  {
+   "kind": "append",
+   "unless": "#privacy",
+   "text": "\n/* Microphone, camera or screen in use (the privacy module): a colored pill,\n   orange for the microphone, green for the camera and the shared screen */\n#privacy {\n  padding: 0 6px;\n  margin: 15px 6px 15px 0;\n  border-radius: 10px;\n  background: rgba(255, 159, 10, 0.16);\n}\n#privacy-item {\n  padding: 0 2px;\n}\n#privacy-item.audio-in {\n  color: #FF9F0A;\n}\n#privacy-item.screenshare {\n  color: #30D158;\n}\n",
+   "where": [
+    "~/.config/waybar/style.css"
+   ]
+  },
+  {
+   "kind": "commands",
+   "map": {
+    "zeta-emoji": "zeta-panel emoji"
+   },
+   "where": [
+    "~/.config/hypr/*.lua",
+    "~/.config/hypr/*.conf"
+   ]
+  }
+ ]
+}

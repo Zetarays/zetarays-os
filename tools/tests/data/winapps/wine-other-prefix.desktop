@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=Paint
+Exec=env WINEPREFIX="/home/u/.wine" wine C:\\\\ProgramData\\\\Microsoft\\\\Windows\\\\Start\\ Menu\\\\Programs\\\\Paint.lnk
+Type=Application

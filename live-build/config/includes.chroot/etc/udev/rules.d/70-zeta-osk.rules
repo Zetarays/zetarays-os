@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS — the on-screen keyboard follows keyboards and touch screens that
+# are plugged in or out (usr/lib/zeta/system/osk.py). The device gets a
+# systemd unit and pulls zeta-osk-hotplug@eventN.service into the user's
+# service manager: it runs "zeta-osk hotplug" when the device arrives and
+# again when it goes away (no polling). After 60-input-id.rules, which sets
+# ID_INPUT_*; before 99-systemd.rules, which reads SYSTEMD_USER_WANTS.
+# The tag is set on "add" and "change" alike, as systemd requires.
+ACTION=="remove", GOTO="zeta_osk_end"
+SUBSYSTEM!="input", GOTO="zeta_osk_end"
+KERNEL!="event*", GOTO="zeta_osk_end"
+ENV{ID_INPUT_KEYBOARD}=="1", GOTO="zeta_osk_wants"
+ENV{ID_INPUT_TOUCHSCREEN}=="1", GOTO="zeta_osk_wants"
+GOTO="zeta_osk_end"
+LABEL="zeta_osk_wants"
+TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="zeta-osk-hotplug@%k.service"
+LABEL="zeta_osk_end"

@@ -173,6 +173,26 @@ def _minimized_closed(addr):
         pass
 
 
+def _safely(fn, *args):
+    try:
+        fn(*args)
+    except Exception:  # noqa: BLE001 - screen time never stops the bar
+        pass
+
+
+def _screen_time():
+    """Screen time (Settings › Screen Time): one line per change of the
+    focused app, written by this same listener (system/screentime.py; no
+    extra process, nothing in guest mode or when turned off)."""
+    try:
+        from system import screentime
+        rec = screentime.Recorder(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""))
+        rec.start()
+        return rec
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def notify_bar():
     """Listen to Hyprland and notify the bar on every change.
 
@@ -193,6 +213,7 @@ def notify_bar():
         return 1
     rest = b""
     running = Running()
+    recorder = _screen_time()
     if running.update():
         subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
                        capture_output=True, check=False)
@@ -205,6 +226,8 @@ def notify_bar():
             while b"\n" in rest:
                 line, rest = rest.split(b"\n", 1)
                 text = line.decode("utf-8", "replace")
+                if recorder and text.startswith("activewindow>>"):
+                    _safely(recorder.event, text)
                 if text.startswith(INTERESTING_EVENTS):
                     _notify_bar()
                 if text.startswith(("openwindow>>", "closewindow>>")):
@@ -237,6 +260,8 @@ def notify_bar():
         pass
     finally:
         sock.close()
+    if recorder:
+        _safely(recorder.end)
     return 0                # Hyprland exited: the listener exits too
 
 

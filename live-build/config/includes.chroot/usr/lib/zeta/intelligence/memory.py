@@ -3,21 +3,40 @@
 
 Everything is stored on this computer, in the local store (store.py: one
 SQLite file readable by the user only). Controls: Settings › AI › Memory
-(on/off, how long the conversation is kept, the list of long-term memories
-with delete, export, clear) and `zeta --forget`.
+(on/off, how long the conversation is kept) and its page "What I know about
+you" (every long-term memory, edit, delete, export, forget everything, the
+switch "Remember by herself"), and `zeta --forget`.
 
 Three kinds of memory, kept apart on purpose:
   - the conversation: the latest turns go back to the model with each
     question (a bounded window, see history_budget); older turns stay in the
     store for the retention period, then are deleted;
-  - long-term memories: only what the user asked ZETA to remember; each
+  - long-term memories: what the user asked ZETA to remember and, since 5.0,
+    the durable facts the user stated about themselves ("my daughter is
+    called Giulia", "I'm allergic to nuts"), found after the turn by local
+    rules (extract below: no model, a fraction of a millisecond). Each
     question gets the two or three that match it, never the whole list;
   - reference knowledge: verified facts and web sources, with provenance.
+
+What is never saved by itself: passwords, codes, numbers that look like a
+card, an IBAN or a document, contact details (phone numbers, e-mail and
+street addresses), health details other than an allergy, anything in a
+request to translate, write or read something (the words are not about the
+person), questions and hypotheses, and anything while memory is paused
+(paused(): ZETA's guest mode, guest.py). While paused, the conversation
+history is neither read nor saved and long-term memories are not recalled.
+
+The user's first name (what they said, "call me Fra", else the first word
+of the account's full name) goes into the system prompt (registry.py).
 """
 from __future__ import annotations
 
 import json
 import os
+import re
+import threading
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from i18n_data import load
@@ -27,6 +46,12 @@ from .providers.base import Message
 
 PREFS_FILE = Path(os.path.expanduser("~/.config/zeta/memory.json"))
 MAX_TURNS = 20     # how many user/assistant pairs to keep in context
+
+# Automatic memory: a longer message is most likely a pasted text, not the
+# person speaking about themselves
+LEARN_MAX_CHARS = 300
+MAX_NAME_CHARS = 30
+PAUSE_FLAG = "memory-paused"      # in $XDG_RUNTIME_DIR/zeta (also pauses; guest mode: guest.py)
 
 # History sent with each question: the most recent turns that fit in an
 # approximate token budget (and never more than the turn limit). A small local
@@ -88,6 +113,8 @@ class Memory:
         prefs = self._prefs()
         self.enabled = bool(prefs.get("enabled", True))
         self.long_term = bool(prefs.get("long_term", True))
+        # 5.0: durable personal facts are saved without being asked
+        self.auto = bool(prefs.get("auto", True))
         days = prefs.get("retention_days", store.RETENTION_DAYS)
         self.retention_days = days if days in store.RETENTION_CHOICES else store.RETENTION_DAYS
         self._pruned = False
@@ -104,11 +131,7 @@ class Memory:
     def _save_pref(self, key: str, value) -> None:
         data = self._prefs()
         data[key] = value
-        PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = PREFS_FILE.with_suffix(".tmp")
-        with open(tmp, "w") as f:
-            json.dump(data, f)
-        tmp.replace(PREFS_FILE)
+        self._write_prefs(data)
 
     def set_enabled(self, value: bool) -> None:
         self.enabled = value
@@ -118,6 +141,31 @@ class Memory:
         self.long_term = value
         self._save_pref("long_term", value)
 
+    def set_auto(self, value: bool) -> None:
+        """Settings › AI › What I know about you › "Remember by herself"."""
+        self.auto = value
+        self._save_pref("auto", value)
+
+    def set_name(self, name: str) -> str:
+        """The name the user wants to be called ("" = the account's). Returns
+        the name saved ("" when it is not a name)."""
+        name = valid_name(name) if name else ""
+        data = self._prefs()
+        if name:
+            data["name"], data["name_set"] = name, time.time()
+        else:
+            data.pop("name", None)
+            data.pop("name_set", None)
+        self._write_prefs(data)
+        return name
+
+    def _write_prefs(self, data: dict) -> None:
+        PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PREFS_FILE.with_suffix(".tmp")
+        with open(tmp, "w") as f:
+            json.dump(data, f)
+        tmp.replace(PREFS_FILE)
+
     def set_retention(self, days: int) -> None:
         if days not in store.RETENTION_CHOICES:
             raise ValueError(days)
@@ -126,7 +174,7 @@ class Memory:
         store.prune(days)
 
     def load_history(self) -> list[Message]:
-        if not self.enabled:
+        if not self.enabled or paused():          # guest mode: not the owner's conversation
             return []
         try:
             if not self._pruned:
@@ -149,7 +197,7 @@ class Memory:
         return re.sub(load("memory")["secret"], r"\1\2***", text)
 
     def save_turn(self, user_text: str, assistant_text: str, operation: bool = False) -> None:
-        if not self.enabled:
+        if not self.enabled or paused():          # guest mode: nothing is kept
             return
         try:
             store.save_turn(self._without_secrets(user_text), assistant_text, operation)
@@ -157,20 +205,58 @@ class Memory:
             pass
 
     # --- long-term memories ------------------------------------------------
-    def remember(self, text: str) -> tuple[str, str]:
+    def remember(self, text: str, slot: str = "") -> tuple[str, str]:
         """Store what the user asked to remember: (outcome, stored text)."""
-        fact, outcome = store.add_fact(self._without_secrets(text))
+        fact, outcome = store.add_fact(self._without_secrets(text), slot=slot)
         return outcome, fact.text if fact else ""
+
+    def learn(self, text: str, lang: str = "") -> list:
+        """After a turn: the durable personal facts the user stated in `text`,
+        saved without being asked (the switches of Settings are read again
+        here, so a change there counts at once). Returns the facts saved or
+        changed (store.Fact; the name as a Fact with slot "name"); empty when
+        nothing new was learned. Never raises."""
+        prefs = self._prefs()
+        if not (prefs.get("enabled", True) and prefs.get("long_term", True)
+                and prefs.get("auto", True)) or paused():
+            return []
+        try:
+            found = extract(text)
+        except Exception:  # noqa: BLE001 - learning is a bonus: the turn goes on
+            return []
+        saved = []
+        for item in found:
+            try:
+                if item.kind == "name":
+                    if prefs.get("name") != item.value and self.set_name(item.value):
+                        saved.append(store.Fact(0, item.text, time.time(), 0.0, "name", True))
+                    continue
+                fact, outcome = store.add_fact(item.text, slot=item.slot, auto=True)
+            except Exception:  # noqa: BLE001 - the store is a file: it can fail
+                continue
+            if fact is not None and outcome in ("added", "updated"):
+                saved.append(fact)
+                if item.town:
+                    TOWN(item.value, lang)
+        return saved
 
     def forget(self, text: str) -> list[str]:
         return store.forget_matching(text)
 
     def recall(self, question: str, limit: int = 3) -> list[str]:
         """The long-term memories that match a question (empty when off)."""
-        if not (self.enabled and self.long_term):
+        if not (self.enabled and self.long_term) or paused():
             return []
         try:
-            return [f.text for f in store.search_facts(question, limit)]
+            found = [f.text for f in store.search_facts(question, limit)]
+            if len(found) < limit:
+                # "what can I eat tonight?" shares no word with "I'm allergic
+                # to nuts": a fact with a slot also comes when the question
+                # talks about its subject (character.json, slot_words)
+                for f in store.slot_facts():
+                    if f.text not in found and slot_matches(f.slot, question):
+                        found.append(f.text)
+            return found[:limit]
         except Exception:  # noqa: BLE001
             return []
 
@@ -179,6 +265,264 @@ class Memory:
 
     def clear(self, what: str = "conversation") -> None:
         store.clear(what)
+        if what in ("facts", "everything"):
+            self.set_name("")              # the name said to ZETA is a memory too
 
     def export(self, dest: str) -> bool:
         return store.export(dest)
+
+
+# --------------------------------------------------------------- the name
+def paused() -> bool:
+    """True while ZETA's guest mode is on (guest.py), or the flag file
+    PAUSE_FLAG exists: nothing is remembered or recalled, automatic memory
+    saves nothing and the owner's name is not used."""
+    from . import guest
+    if guest.active():
+        return True
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    return bool(runtime) and os.path.exists(os.path.join(runtime, "zeta", PAUSE_FLAG))
+
+
+def valid_name(text: str) -> str:
+    """The name in "call me Fra" ("Fra"), or "" when the words are not a
+    name ("call me tomorrow", "chiamami un taxi")."""
+    words = " ".join((text or "").replace("’", "'").split()).strip(" .,;:!?\"“”«»").split()
+    if not words or len(words) > 2:
+        return ""
+    reject = _data()["not_names"]
+    if " ".join(words).casefold() in reject or any(w.casefold() in reject for w in words):
+        return ""
+    if not all(re.fullmatch(r"[^\W\d_][\w'-]*", w) for w in words):
+        return ""
+    name = " ".join(w[:1].upper() + w[1:] for w in words)
+    return name if len(name) <= MAX_NAME_CHARS else ""
+
+
+def account_name() -> str:
+    """The first word of the account's full name, unless it is a generic
+    one ("Debian Live user", "Administrator")."""
+    try:
+        import pwd
+        full = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+    except (ImportError, KeyError, OSError):
+        return ""
+    first = full.split()[0] if full.split() else ""
+    if not first or first.casefold() in _data()["account_not_names"]:
+        return ""
+    return valid_name(first)
+
+
+def user_name() -> str:
+    """How ZETA calls the user: the name they said, else the account's;
+    "" while memory is paused (a guest is not called by the owner's name)."""
+    if paused():
+        return ""
+    said = Memory._prefs().get("name")
+    if isinstance(said, str) and valid_name(said):
+        return valid_name(said)
+    return account_name()
+
+
+def said_name() -> tuple[str, float]:
+    """(the name the user asked to be called, when), or ("", 0)."""
+    prefs = Memory._prefs()
+    name = prefs.get("name")
+    if isinstance(name, str) and valid_name(name):
+        return valid_name(name), float(prefs.get("name_set") or 0)
+    return "", 0.0
+
+
+# --------------------------------------------------------------- automatic memory
+@dataclass
+class Learned:
+    kind: str           # name | relation | allergy | job | birthday | home | origin
+    slot: str           # "home", "rel:daughter", "allergy:nuts"...: one fact per slot
+    text: str           # what is stored: the clause, as the user said it
+    value: str          # the name, the town, the job...
+    town: bool = False  # a town that may become the weather's (sources/places.py)
+
+
+_compiled: dict = {}
+
+
+def _data() -> dict:
+    return load("character")
+
+
+def _rules() -> dict:
+    """The rules of i18n-data/character.json, compiled once."""
+    if _compiled:
+        return _compiled
+    d = _data()
+    word = r"[^\W\d_][\w'’-]*"
+    connectors = "|".join(re.escape(c) for c in sorted(set(d["connectors"]), key=len, reverse=True))
+    months = "|".join(sorted(d["months"], key=len, reverse=True))
+    first = "|".join(re.escape(w) for w in d["date_first"])
+    of = "|".join(re.escape(w) for w in d["date_of"])
+    date = (r"(?:\d{1,2}|%s)(?:°|º|st|nd|rd|th)?(?: (?:%s))? (?:%s)(?: \d{4})?"
+            r"|(?:%s) \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?" % (first, of, months, months))
+    rels = "|".join(re.escape(r) for r in sorted(d["relations"], key=len, reverse=True))
+    parts = {
+        "{NAME}": r"(?P<v>%s(?: %s)??)" % (word, word),
+        "{PLACE}": r"(?P<v>%s(?: %s){0,3}?)" % (word, word),
+        "{VALUE}": r"(?P<v>%s(?: %s){0,4}?)" % (word, word),
+        "{LIST}": r"(?P<v>%s(?:,? %s){0,7}?)" % (word, r"[\w'’-]+"),
+        "{DATE}": r"(?P<v>%s)" % date,
+        "{DATE_RAW}": date,
+        "{REL}": r"(?P<rel>%s)" % rels,
+        "{END}": r"(?=\s*$|\s*[,;:!.?]|\s+(?:%s)\b)" % connectors,
+        "{LIST_END}": d["list_end"],
+    }
+    rules = []
+    for rule in d["rules"]:
+        pattern = rule["re"]
+        for key, value in parts.items():
+            pattern = pattern.replace(key, value)
+        rules.append((rule["kind"], re.compile(pattern, re.I), bool(rule.get("town"))))
+    _compiled.update(
+        rules=rules, lead=re.compile(d["lead"], re.I), split=re.compile(d["split"], re.I),
+        skip=re.compile(d["skip"], re.I), hypothetical=re.compile(d["hypothetical"], re.I),
+        quotes=re.compile(d["quotes"], re.I), never=[re.compile(p, re.I) for p in d["never"]],
+        health=re.compile(d["health"], re.I), relations=d["relations"],
+        not_places={w.casefold() for w in d["not_places"]}, months={m.casefold() for m in d["months"]})
+    return _compiled
+
+
+_slot_rx: dict = {}
+
+
+def slot_matches(slot: str, question: str) -> bool:
+    """True when a question talks about the subject of a fact's slot
+    ("home", "allergy:nuts", "rel:daughter")."""
+    kind, _sep, rest = (slot or "").partition(":")
+    key = slot if kind == "rel" else kind
+    rx = _slot_rx.get(key)
+    if rx is None:
+        words = _data().get("slot_words", {})
+        pattern = words.get(kind)
+        if not pattern or kind == "comment":
+            return False
+        if kind == "rel":
+            who = rest.partition(":")[0]
+            names = [k for k, v in _data()["relations"].items() if v == who]
+            pattern += "|\\b(?:%s)\\b" % "|".join(re.escape(n) for n in names) if names else ""
+        rx = _slot_rx[key] = re.compile(pattern, re.I)
+    return bool(rx.search((question or "").replace("’", "'")))
+
+
+def sensitive(text: str) -> bool:
+    """True when the text holds what ZETA never keeps: a password or a code,
+    a number that looks like a card, an IBAN, a phone or a document, an
+    e-mail or street address, words about contact details."""
+    t = (text or "").replace("’", "'")
+    return any(rx.search(t) for rx in _rules()["never"])
+
+
+def _slot_key(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def _place_ok(value: str) -> bool:
+    r = _rules()
+    low = value.casefold()
+    words = low.split()
+    return bool(words) and low not in r["not_places"] and words[0] not in r["not_places"] \
+        and not any(w in r["months"] for w in words) and not any(c.isdigit() for c in value)
+
+
+def extract(text: str) -> list:
+    """The durable personal facts the user states about themselves in a
+    message: [Learned]. Pure function of the text (no store, no model)."""
+    t = " ".join((text or "").replace("’", "'").split())
+    r = _rules()
+    if not t or len(t) > LEARN_MAX_CHARS or r["quotes"].search(t) or r["skip"].match(t):
+        return []
+    if sensitive(t) or r["health"].search(t):
+        return []
+    found: dict = {}
+    for sentence in re.findall(r"[^.!?;\n]+[.!?;\n]*", t):
+        body = sentence.rstrip(" .!?;\n")
+        starts = [0] + [m.end() for m in r["split"].finditer(body)]
+        if sentence.rstrip().endswith("?"):
+            # the question is the last part ("I'm allergic to nuts, what can
+            # I eat?"); a sentence that is only a question tells nothing
+            starts = starts[:-1]
+        for start in starts:
+            clause = body[start:]
+            lead = r["lead"].match(clause)
+            if lead:
+                clause = clause[lead.end():]
+            if not clause or r["hypothetical"].match(clause):
+                continue
+            for kind, rx, town in r["rules"]:
+                m = rx.match(clause)
+                if not m:
+                    continue
+                item = _learned(kind, m, town)
+                if item is not None and item.slot not in found:
+                    found[item.slot] = item
+    return list(found.values())
+
+
+def _learned(kind: str, m, town: bool):
+    value = " ".join(m.group("v").split()).strip(" ,'")
+    said = m.group(0).strip(" ,")
+    said = said[:1].upper() + said[1:]
+    if kind == "name":
+        name = valid_name(value)
+        return Learned("name", "name", said, name) if name else None
+    if kind == "relation":
+        name = valid_name(value)
+        if not name:
+            return None
+        rel = _rules()["relations"].get(m.group("rel").casefold(), m.group("rel").casefold())
+        which = (m.groupdict().get("which") or "").strip().casefold()
+        slot = "rel:%s%s" % (rel, ":" + which if which else "")
+        return Learned("relation", slot, said, name)
+    if kind in ("home", "origin"):
+        if not _place_ok(value):
+            return None
+        return Learned(kind, kind, said, value, town)
+    if kind == "job":
+        if len(value.split()) > 5:
+            return None
+        return Learned("job", "job", said, value)
+    if kind == "allergy":
+        if len(value.split()) > 8:
+            return None
+        return Learned("allergy", "allergy:" + _slot_key(value), said, value)
+    if kind == "birthday":
+        return Learned("birthday", "birthday", said, value)
+    return None
+
+
+# --------------------------------------------------------------- the weather town
+def set_town(name: str, lang: str = "") -> None:
+    """"I live in Turin": Turin becomes the town of the weather when none is
+    set yet and looking online is allowed (only the name goes to the
+    place-name service, sources/places.py). In the background, once: the
+    turn never waits for it."""
+    try:
+        from .sources import online, places
+        if places.load() is not None or not online():
+            return
+    except Exception:  # noqa: BLE001
+        return
+
+    def job():
+        try:
+            from i18n import language
+            found = places.geocode(name, lang or language())
+        except Exception:  # noqa: BLE001 - offline, unknown: the weather asks later
+            return
+        best = found[0] if found else None
+        if best is not None and best.name.casefold() == name.casefold() and places.load() is None:
+            try:
+                places.save(best)
+            except OSError:
+                pass
+    threading.Thread(target=job, name="zeta-town", daemon=True).start()
+
+
+TOWN = set_town                    # the tests replace it

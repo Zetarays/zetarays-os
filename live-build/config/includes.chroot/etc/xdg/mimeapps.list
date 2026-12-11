@@ -183,3 +183,14 @@ application/x-deb=zeta-install-program.desktop
 application/x-debian-package=zeta-install-program.desktop
 application/vnd.flatpak.ref=zeta-install-program.desktop
 application/vnd.flatpak=zeta-install-program.desktop
+
+# --- Windows programs (5.0) ----------------------------------------------------
+# double-click on a .exe or .msi: what it needs here (Wine from the system's
+# sources, installed only when asked, with its size), then its own space
+application/x-ms-dos-executable=zeta-run-windows.desktop
+application/x-msdownload=zeta-run-windows.desktop
+application/x-dosexec=zeta-run-windows.desktop
+application/vnd.microsoft.portable-executable=zeta-run-windows.desktop
+application/x-ms-ne-executable=zeta-run-windows.desktop
+application/x-msi=zeta-run-windows.desktop
+application/x-ms-installer=zeta-run-windows.desktop

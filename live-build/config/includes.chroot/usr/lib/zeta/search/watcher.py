@@ -11,7 +11,8 @@ after the first change, then only those paths are indexed again
 hourly pass catches up later.
 
 The same exclusions as the full pass apply: hidden folders, caches, .git,
-node_modules, the user's exclusion list and .noindex folders are not even
+node_modules, the user's exclusion list, the protected paths of the
+computer (/etc/zeta/protected-paths) and .noindex folders are not even
 watched (inotifywait gets them as "@path" exclusions), and every event is
 checked again before indexing.
 """
@@ -60,6 +61,8 @@ def watch_plan(exclusions=None):
     recursive, top, skip = [], [], []
     count = 0
     for root, top_only in I.roots():
+        if I.excluded_by_user(root, exclusions):
+            continue                    # excluded or protected as a whole: not even watched
         if top_only:
             top.append(root)
             count += 1

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Run Windows Program
+Name[it]=Esegui programma Windows
+Comment=Run or install a Windows program (.exe, .msi) with Wine, each in its own space
+Comment[it]=Esegui o installa un programma Windows (.exe, .msi) con Wine, ognuno nel suo spazio
+Exec=/usr/libexec/zeta-wine open %f
+Icon=application-x-ms-dos-executable
+NoDisplay=true
+Terminal=false
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-dosexec;application/vnd.microsoft.portable-executable;application/x-ms-ne-executable;application/x-msi;application/x-ms-installer;

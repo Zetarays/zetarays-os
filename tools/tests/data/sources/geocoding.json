@@ -1,0 +1,45 @@
+{
+ "results": [
+  {
+   "id": 1,
+   "name": "Paris",
+   "latitude": 48.85341,
+   "longitude": 2.3488,
+   "elevation": 42.0,
+   "feature_code": "PPLC",
+   "country_code": "FR",
+   "timezone": "Europe/Paris",
+   "population": 2138551,
+   "country": "France",
+   "admin1": "Île-de-France"
+  },
+  {
+   "id": 2,
+   "name": "Paris",
+   "latitude": 33.66094,
+   "longitude": -95.55551,
+   "elevation": 183.0,
+   "feature_code": "PPLA2",
+   "country_code": "US",
+   "timezone": "America/Chicago",
+   "population": 24782,
+   "country": "United States",
+   "admin1": "Texas"
+  },
+  {
+   "id": 3,
+   "name": "Nowhere",
+   "latitude": 123.0,
+   "longitude": 2.0,
+   "country": "Bad latitude"
+  },
+  {
+   "id": 4,
+   "name": 7,
+   "latitude": 1.0,
+   "longitude": 2.0
+  },
+  "not an object"
+ ],
+ "generationtime_ms": 0.5
+}

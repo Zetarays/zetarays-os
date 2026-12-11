@@ -113,7 +113,10 @@ def _bring_forward(w):
         sys.path.insert(0, "/usr/lib/zeta")
         from system import windows
         return windows.restore(w["address"])
-    return S.dispatch('hl.dsp.focus({ window = "%s" })' % _sel(w))
+    ok = S.dispatch('hl.dsp.focus({ window = "%s" })' % _sel(w))
+    # focus alone leaves a floating window under the ones opened later
+    S.dispatch('hl.dsp.window.alter_zorder({ mode = "top", window = "%s" })' % _sel(w))
+    return ok
 
 
 @capabilities("open_application", "Opens an app (or brings it to the front if it is already open).",
@@ -476,6 +479,10 @@ PLACES = _W["places"]
 _XDG = {}
 
 
+_XDG_USUAL = {"DESKTOP": "Desktop", "DOCUMENTS": "Documents", "DOWNLOAD": "Downloads", "MUSIC": "Music",
+              "PICTURES": "Pictures", "VIDEOS": "Videos", "TEMPLATES": "Templates", "PUBLICSHARE": "Public"}
+
+
 def folder_of(place: str) -> str | None:
     """«desktop» -> /home/zeta/Desktop; a path -> the path itself."""
     if not place:
@@ -492,7 +499,13 @@ def folder_of(place: str) -> str | None:
             return S.HOME
         if k not in _XDG:
             rc, out, _ = S.run(["xdg-user-dir", k], timeout=3)
-            _XDG[k] = out if rc == 0 and out and os.path.isdir(out) else None
+            if rc == 0 and out and os.path.isdir(out) and os.path.realpath(out) != os.path.realpath(S.HOME):
+                _XDG[k] = out
+            else:
+                # xdg-user-dir answers the home folder when the folder was
+                # never set up (no user-dirs.dirs yet): the usual name, if it exists
+                usual = os.path.join(S.HOME, _XDG_USUAL.get(k, ""))
+                _XDG[k] = usual if k in _XDG_USUAL and os.path.isdir(usual) else None
         return _XDG[k]
     p = os.path.expanduser(place.strip())
     if os.path.isabs(p) and os.path.isdir(p):
@@ -657,7 +670,7 @@ def rename_item(args):
         return Outcome(False, tr("I couldn't rename it: {error}").format(error=e.strerror))
     ok = os.path.exists(dest) and not os.path.exists(src)
     return Outcome(ok, tr("I renamed {old} to {new}.").format(old=os.path.basename(src), new=new),
-                 {"path": dest})
+                 {"path": dest, "source": src})
 
 
 def _destination(args):
@@ -715,7 +728,7 @@ def move_item(args):
         return Outcome(False, tr("Move failed: {error}").format(error=e))
     ok = os.path.exists(dest) and not os.path.exists(src)
     return Outcome(ok, tr("I moved {name} to {path}.").format(name=os.path.basename(src), path=_short(base)),
-                 {"path": dest})
+                 {"path": dest, "source": src})
 
 
 # vague Italian and English words that never name one item
@@ -885,18 +898,23 @@ SETTINGS_APPS = _W["settings_apps"]
 
 def _page_name(page):
     """The display name of a Settings page."""
-    return {"appearance": tr("Appearance"), "dock": tr("Dock"), "lock-screen": tr("Display"),
+    return {"appearance": tr("Appearance"), "dock": tr("Dock"), "lock-screen": tr("Lock Screen"),
+            "displays": tr("Displays"), "language": tr("Language & Region"), "font": tr("Fonts"),
+            "desktop": tr("Desktop & Icons"), "windows": tr("Windows & Multitasking"),
+            "account": tr("Account"), "users": tr("Users"), "firewall": tr("Firewall & SSH"),
+            "startup": tr("Startup Applications"), "watch": "ZETA WATCH",
             "notifications": tr("Notifications"), "network": tr("Network"), "bluetooth": "Bluetooth",
             "audio": tr("Sound"), "printers": tr("Printers"), "ai": "AI", "info": tr("About"),
             "default-apps": tr("Default Apps"), "software-update": tr("Software Update"),
             "keyboard": tr("Keyboard & Mouse"), "datetime": tr("Date & Time"),
             "accessibility": tr("Accessibility"), "storage": tr("Storage"), "backup": tr("Backup"),
-            "power": tr("Power & Battery")}.get(page, page)
+            "power": tr("Power & Battery"), "phone": tr("Phone")}.get(page, page)
 
 
 @capabilities("open_settings", "Opens Settings, optionally on a page (appearance, dock, display, notifications, "
           "network, bluetooth, sound, printers, ai, about, default apps, keyboard and mouse, date and time, "
-          "accessibility, storage, backup, power).", {"page": "optional"})
+          "accessibility, storage, backup, power, displays, language, fonts, desktop, windows, users, "
+          "firewall, startup).", {"page": "optional"})
 def open_settings(args):
     p = S.norm(args.get("page") or "")
     p = re.sub(_W["page_prepositions"], "", p)                 # Italian prepositions
@@ -1469,23 +1487,8 @@ def system_status(args):
 @capabilities("list_processes", "The programs using the most CPU or memory.", {"by": "cpu or memory"},
           risk="read")
 def list_processes(args):
-    import psutil
     by_mem = S.norm(args.get("by") or "").startswith(("mem", "ram"))
-    procs = list(psutil.process_iter(["name", "memory_info", "cmdline"]))
-    for p in procs:
-        try:
-            p.cpu_percent(None)
-        except psutil.Error:
-            pass
-    time.sleep(0.6)
-    totals = {}
-    for p in procs:
-        try:
-            n = S.program_name(p.info["cmdline"] or [p.info["name"] or "?"]) or p.info["name"]
-            c, r = totals.get(n, (0.0, 0))
-            totals[n] = (c + p.cpu_percent(None), r + (p.info["memory_info"].rss if p.info["memory_info"] else 0))
-        except psutil.Error:
-            continue
+    totals = {n: (c, r) for n, c, r in top_programs()}
     # only real consumers: kernel processes sitting at zero tell us nothing
     totals = {n: v for n, v in totals.items() if (v[1] > 20e6 if by_mem else v[0] >= 0.5)}
     if not totals:
@@ -1494,6 +1497,28 @@ def list_processes(args):
     lines = ["%s %s" % (n, ("%.0f MB" % (r / 1e6)) if by_mem else ("%.0f%% CPU" % c)) for n, (c, r) in ord_]
     return Outcome(True, (tr("Using the most memory: {list}.") if by_mem else
                         tr("Using the most CPU: {list}.")).format(list=", ".join(lines)))
+
+
+def top_programs(seconds=0.6):
+    """[(program, CPU % of one core, memory bytes)], each program's processes
+    added together, the CPU measured over `seconds` (also intelligence/repair.py)."""
+    import psutil
+    procs = list(psutil.process_iter(["name", "memory_info", "cmdline"]))
+    for p in procs:
+        try:
+            p.cpu_percent(None)
+        except psutil.Error:
+            pass
+    time.sleep(seconds)
+    totals = {}
+    for p in procs:
+        try:
+            n = S.program_name(p.info["cmdline"] or [p.info["name"] or "?"]) or p.info["name"]
+            c, r = totals.get(n, (0.0, 0))
+            totals[n] = (c + p.cpu_percent(None), r + (p.info["memory_info"].rss if p.info["memory_info"] else 0))
+        except psutil.Error:
+            continue
+    return [(n, c, r) for n, (c, r) in totals.items()]
 
 
 # ================================================================ SOFTWARE
@@ -1599,12 +1624,43 @@ def remove_package(args):
 
 
 # ================================================================ MISCELLANEOUS
-@capabilities("current_time", "What time / what day it is.", {}, risk="read")
+def _time_zone(place):
+    """The IANA time zone of a city or country the user named ("tokyo",
+    "london", "new york"), or None. The names the zones spell differently
+    are in understanding.json (time_cities); the others are the zone names."""
+    from zoneinfo import available_timezones
+    key = S.norm(place).strip(" .?!").replace("_", " ")
+    key = re.sub(r"^(?:la |le |il |lo |l'|the )", "", key)
+    cities = load("understanding").get("time_cities", {})
+    if key in cities and not key.startswith("_"):
+        return cities[key]
+    for zone in sorted(available_timezones()):
+        if zone.startswith(("Etc/", "SystemV/", "posix/", "right/")):
+            continue
+        if S.norm(zone.rsplit("/", 1)[-1].replace("_", " ")) == key:
+            return zone
+    return None
+
+
+@capabilities("current_time", "What time / what day it is, here or in a city of the world.",
+              {"place": "a city or country, when the user asks the time there"}, risk="read")
 def current_time(args):
     days = (tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday"),
               tr("Sunday"))
     months = (tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"), tr("July"),
             tr("August"), tr("September"), tr("October"), tr("November"), tr("December"))
+    place = " ".join(str(args.get("place") or "").split())
+    if place:
+        zone = _time_zone(place)
+        if not zone:
+            return Outcome(False, tr("I don't know the time zone of {place}.").format(place=place))
+        import datetime
+        from zoneinfo import ZoneInfo
+        t = datetime.datetime.now(ZoneInfo(zone))
+        return Outcome(True, tr("{place}: it's {time}, {weekday} {day}.").format(
+            place=" ".join(w if w in _W["lowercase_name_words"] else w[:1].upper() + w[1:]
+                           for w in place.split()), time="%02d:%02d" % (t.hour, t.minute),
+            weekday=days[t.weekday()], day=t.day))
     t = time.localtime()
     return Outcome(True, tr("It's {time} on {weekday}, {month} {day}, {year}.").format(
         time="%02d:%02d" % (t.tm_hour, t.tm_min), weekday=days[t.tm_wday], day=t.tm_mday,
@@ -1828,3 +1884,32 @@ def night_light(args):
     if start:
         return Outcome(True, tr("Night light on: it warms the colors from {time}.").format(time=start))
     return Outcome(True, tr("Night light on: it warms the colors at sunset."))
+
+
+from . import cap_documents  # noqa: E402,F401 - searching inside files, asking the documents
+from . import cap_knowledge  # noqa: E402,F401 - weather, news, reading a web page, the user's town
+from . import cap_reminders  # noqa: E402,F401 - reminders, timers, alarms, notes, the day's agenda
+from . import cap_undo  # noqa: E402,F401 - undo the last action, what ZETA did today (5.0)
+from . import cap_memory  # noqa: E402,F401 - what ZETA knows about the user, "call me…" (5.0)
+from . import cap_settings  # noqa: E402,F401 - Settings by voice (5.0)
+from . import cap_system  # noqa: E402,F401 - screen off, system info, uptime, web search, ready answers (5.0)
+from . import cap_texts  # noqa: E402,F401 - correct, rewrite, translate, read aloud the selection; drafts (5.0)
+from . import cap_resume  # noqa: E402,F401 - pick up where you left off, scenes (5.0)
+from . import cap_privacy  # noqa: E402,F401 - guest mode, and its guard on memories, reminders, documents, journal (5.0)
+from . import cap_repair  # noqa: E402,F401 - explain and repair: why slow, no Wi-Fi, no sound, full disk, an error (5.0)
+from . import cap_phone  # noqa: E402,F401 - the phone link: send a file, ring, battery, notifications (5.0)
+from . import cap_winapps  # noqa: E402,F401 - Windows programs with Wine, one prefix each; Steam explained (5.0)
+from . import cap_vision  # noqa: E402,F401 - ZETA sees: the screen, a window, an image, an error (5.0)
+from . import cap_captions  # noqa: E402,F401 - live captions on and off, translated or not (5.0)
+from . import cap_mail  # noqa: E402,F401 - emails written by the local model, opened in the mail program (5.0)
+from . import cap_tidy  # noqa: E402,F401 - tidying a folder: a plan first, run after «yes», one Undo (5.0)
+from . import cap_safety  # noqa: E402,F401 - restore points, «go back to yesterday», battery charge limit (5.0)
+from . import cap_family  # noqa: E402,F401 - screen time, time left of a child account (read only) (5.0)
+from . import cap_devices  # noqa: E402,F401 - on-screen keyboard, hotspot, game mode (5.0)
+from . import cap_calendar  # noqa: E402,F401 - calendar events, Calendar/Contacts on demand, Photos (5.0)
+from . import cap_netguard  # noqa: E402,F401 - ZETA as network administrator: devices, ports, connections, attacks, block (5.0)
+from . import cap_terminal  # noqa: E402,F401 - the command line: ls, ping, nmap, sudo in view, updates
+from . import cap_inbox  # noqa: E402,F401 - the mail Thunderbird downloaded: what arrived, read one, reply
+from . import cap_ui  # noqa: E402,F401 - hands in the other apps: press a button, fill a field
+
+cap_privacy.install()  # the modules imported after cap_privacy are guarded too

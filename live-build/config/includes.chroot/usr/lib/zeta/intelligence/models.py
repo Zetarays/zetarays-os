@@ -114,6 +114,13 @@ SERVICE_LIMITS = {
     "64gb": (75, 85),    # 64 GB: 48 / 54 GB; qwen3.6:35b-a3b about 26.5
 }
 
+# The same limits for ZETA CORE's engine (zeta-ai-engine, zeta-colibri),
+# except on 8 GB: the engine also runs the optional vision model (4.0-4.3 GB
+# with its projector), which 45 % of an 8 GB computer (about 3.5 GiB) would
+# throttle into swap. It holds one model at a time, so 55 % / 65 % still
+# leave the desktop a third of the RAM. The generator repeats these values.
+ENGINE_LIMITS = dict(SERVICE_LIMITS, **{"8gb": (55, 65)})
+
 # KV cache (the model's memory of the conversation). q8_0 halves it with no
 # measurable loss on Qwen 3 and Granite (docs/AI.md: same speed, about 60 MB
 # less at 4096 tokens), but on Gemma 4 it hurts the answers (measured by a
@@ -148,6 +155,10 @@ LOADED_GB = {
     "granite4.2:3b": 2.47 * 1.074,
     "granite4:micro-h": 2.29 * 1.074,
     "granite4.1:8b": 5.64 * 1.074,
+    # 5.0 the optional model that sees, with its image part loaded and a
+    # screenshot being read (ZETA CORE, context 4096, measured 3.98 GB loaded,
+    # 4.16-4.34 GB peak; docs/AI.md "ZETA sees")
+    "qwen3.5:4b": 4.3,
     MODEL_32GB: 18.5,
     MODEL_64GB: 26.5,
 }

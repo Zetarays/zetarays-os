@@ -1,0 +1,16 @@
+[Unit]
+Description=ZETA RAYS: on-screen keyboard after %I was plugged in or out
+# Pulled in by /etc/udev/rules.d/70-zeta-osk.rules for every keyboard and
+# touch screen. In auto mode, on a touch screen, it shows the on-screen
+# keyboard when no real keyboard is left (started in its own unit,
+# zeta-osk-keyboard, so it outlives this one) and hides it when one comes;
+# otherwise it does nothing. Stopped when the device goes away, which runs
+# the check again.
+BindsTo=dev-input-%i.device
+After=dev-input-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/zeta-osk hotplug
+ExecStop=/usr/local/bin/zeta-osk hotplug --gone %i

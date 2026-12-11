@@ -1,0 +1,48 @@
+{
+ "about": "Data of tools/tests/test_semantic.py: the Italian texts and questions (the test itself stays English).",
+ "families": [
+  ["affitto", "locazione", "canone", "rental", "lease", "locatore", "conduttore"],
+  ["assicurazione", "polizza", "insurance", "premio", "sinistro"],
+  ["dentista", "odontoiatra", "carie", "otturazione", "dentist"],
+  ["torta", "dolce", "farina", "impasto", "cake", "forno"],
+  ["bolletta", "energia", "kwh", "fornitura", "electricity"]
+ ],
+ "sentence": "La conduttrice versa il canone mensile entro il giorno cinque di ogni mese. ",
+ "short": "Una sola frase con abbastanza lettere per essere un pezzo valido.",
+ "word": "parola ",
+ "int8": ["contratto di locazione", "affitto casa", "ricetta della torta"],
+ "docs": {
+  "Documents/contratto_via_po.txt": "Il locatore concede in locazione ad uso abitativo l'immobile di via Po. Il canone mensile è di 750 euro, il conduttore versa la cauzione. ",
+  "Documents/polizza_auto.txt": "Polizza responsabilità civile del veicolo, premio annuo 412 euro, in caso di sinistro chiamare la compagnia. ",
+  "Documents/promemoria_studio.md": "Appuntamento dall'odontoiatra giovedì per l'otturazione della carie del molare. Igiene professionale ogni sei mesi. ",
+  "Documents/dolce.txt": "Farina, uova e zucchero: impasto in teglia e forno a 180 gradi per quaranta minuti. ",
+  "Documents/script.py": "def locazione(): return 'canone polizza' # code is not prepared\n",
+  "Documents/corto.txt": "troppo poco",
+  "Documents/privato/segreto.txt": "Locazione segreta in una cartella esclusa dall'utente. ",
+  "Documents/nas/film.txt": "Locazione nella cartella protetta del server multimediale. "
+ },
+ "repeat": {"Documents/corto.txt": 1, "Documents/script.py": 5, "Documents/privato/segreto.txt": 5,
+            "Documents/nas/film.txt": 5},
+ "excluded_folder": "Documents/privato",
+ "protected_folder": "Documents/nas",
+ "excluded_marker": "segreta",
+ "protected_marker": "protetta",
+ "code_marker": "def locazione",
+ "expected_files": ["contratto_via_po.txt", "dolce.txt", "polizza_auto.txt", "promemoria_studio.md"],
+ "lease_file": "contratto_via_po.txt",
+ "lease_title": "contratto via po\n",
+ "sweet_file": "Documents/dolce.txt",
+ "sweet_new": "Torta di mele: impasto con farina, forno caldo, zucchero a velo sopra. ",
+ "sweet_marker": "mele",
+ "more_docs": {
+  "Documents/altro1.txt": "Bolletta della fornitura di energia, consumo in kWh del mese. ",
+  "Documents/altro2.txt": "Fornitura elettrica: importo da pagare entro la scadenza indicata. "
+ },
+ "lease_query": "affitto",
+ "lease_marker": "locazione",
+ "dentist_query": "dentista",
+ "dentist_file": "promemoria_studio.md",
+ "ask_meaning": "cosa dice il mio affitto nei miei documenti?",
+ "ask_words": "in quale documento parlo della farina?",
+ "flour": "farina"
+}

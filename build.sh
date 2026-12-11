@@ -30,6 +30,8 @@ python3 "$ROOT/tools/i18n.py" compile
 
 # --- Local AI models (tools/download-ai-model.sh): not stored in the repository ---
 "$ROOT/tools/download-ai-model.sh" || { echo "ERROR: AI model not available" >&2; exit 1; }
+# Search by meaning (5.0): its model goes into the image unless ZETA_SEMANTIC_MODEL=no (from models-dl, checked)
+"$ROOT/tools/download-embedding-model.sh" || { echo "ERROR: embedding model not available" >&2; exit 1; }
 
 # --- Ollama runtime: from the local cache, not from the network ---
 # The AI engine used to be downloaded from GitHub on every build. When the
@@ -65,6 +67,8 @@ cp -f "$OLLAMA_CACHE" "$OLLAMA_DEST"
 case "$ARCH" in arm64) VOICE_ARCH=aarch64 ;; *) VOICE_ARCH=x86_64 ;; esac
 PIPER_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/piper-cache"
 VOSK_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/vosk-cache"
+# Kitten TTS 2 Mini (5.0, four more Italian voices): pinned, checked, no second download
+"$ROOT/tools/download-kitten.sh" || { echo "ERROR: Kitten voices not available: run tools/download-kitten.sh" >&2; exit 1; }
 for f in "$ROOT/cache/piper/piper_linux_$VOICE_ARCH.tar.gz" "$ROOT/cache/vosk/$VOICE_ARCH" "$ROOT/cache/vosk/models" \
          "$ROOT/cache/piper/voices/it_IT-serena-high.onnx" \
          "$ROOT/cache/kokoro/kokoro-v1.0.int8.onnx" "$ROOT/cache/kokoro/voices-v1.0.bin"; do
@@ -72,11 +76,12 @@ for f in "$ROOT/cache/piper/piper_linux_$VOICE_ARCH.tar.gz" "$ROOT/cache/vosk/$V
 done
 ls "$ROOT"/cache/piper/voices/*.onnx >/dev/null 2>&1 || { echo "ERROR: the Piper voices are missing from cache/piper/voices" >&2; exit 1; }
 rm -rf "$PIPER_DEST" "$VOSK_DEST"
-mkdir -p "$PIPER_DEST/voices" "$PIPER_DEST/kokoro" "$VOSK_DEST"
+mkdir -p "$PIPER_DEST/voices" "$PIPER_DEST/kokoro" "$PIPER_DEST/kitten" "$VOSK_DEST"
 # -X: without the Mac's extended attributes (they would end up in the image)
 cp -X "$ROOT/cache/piper/piper_linux_$VOICE_ARCH.tar.gz" "$PIPER_DEST/"
 cp -X "$ROOT"/cache/piper/voices/*.onnx "$ROOT"/cache/piper/voices/*.onnx.json "$PIPER_DEST/voices/"
 cp -X "$ROOT"/cache/kokoro/kokoro-v1.0.int8.onnx "$ROOT"/cache/kokoro/voices-v1.0.bin "$PIPER_DEST/kokoro/"
+cp -X "$ROOT"/cache/kitten/kitten_tts_2_mini.onnx "$ROOT"/cache/kitten/vocab.json "$ROOT"/cache/kitten/voices_*.npz "$PIPER_DEST/kitten/"
 cp -RX "$ROOT/cache/vosk/$VOICE_ARCH" "$ROOT/cache/vosk/models" "$VOSK_DEST/"
 
 # --- Hyprland with the fix for the popup menu crash ---
@@ -348,7 +353,7 @@ if ! grep -q "ZETA RAYS: installer boot loader step uses the installation medium
 fi
 
 # --- Final check: ZETA's voice (natural synthesis and recognition) ---
-for line in "ZETA RAYS: natural voice (Piper) installed" "ZETA RAYS: natural voices (Kokoro) installed" \
+for line in "ZETA RAYS: natural voice (Piper) installed" "ZETA RAYS: natural voices (Kokoro" "if_sara (" \
             "ZETA RAYS: vosk (python) installed" \
             "ZETA RAYS: speech model model-it installed" "ZETA RAYS: speech model model-en installed"; do
   if ! grep -q "$line" "$OUT/build-$ARCH.log" 2>/dev/null; then

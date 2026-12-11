@@ -1,0 +1,554 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: parental controls of standard accounts (Settings › Users).
+
+    zeta-family status [USER]     anyone: JSON of the rules and today's time
+    zeta-family set USER          root (pkexec): the rules as JSON on stdin
+    zeta-family clear USER        root (pkexec): no more controls for USER
+    zeta-family pam               root, from pam_exec (account and session)
+    zeta-family tick USER         root, from the guard timer: warn or log out
+    zeta-family reapply           root, after every apt run: close the
+                                  blocked apps again (an update replaces files)
+    zeta-family notify MINUTES    as the child (its service manager): the warning
+    zeta-family hide              as the child: hide the blocked apps (JSON on stdin)
+
+Only standard accounts can be controlled: never an administrator (group
+sudo), never the person who asks. The logic is in /usr/lib/zeta/system/family.py.
+Every answer of set/clear/status is one JSON line; errors are codes that
+Settings translates: {"ok": false, "error": "admin"}.
+"""
+import datetime as dt
+import grp
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system import family as F  # noqa: E402
+
+C = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C", DEBIAN_FRONTEND="noninteractive")
+ADMIN_GROUP = "sudo"
+APPS_DIRS = ("/usr/share/applications", "/usr/local/share/applications",
+             "/var/lib/flatpak/exports/share/applications")
+
+
+def out(**kw):
+    print(json.dumps(kw, ensure_ascii=False))
+    return 0 if kw.get("ok", True) else 1
+
+
+def run(argv, timeout=60, **kw):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=C, **kw)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def now():
+    return dt.datetime.now()
+
+
+def is_root():
+    return os.geteuid() == 0
+
+
+# ------------------------------------------------------------ accounts
+def human(name):
+    try:
+        p = pwd.getpwnam(name)
+    except KeyError:
+        return None
+    if not 1000 <= p.pw_uid < 60000 or p.pw_shell.endswith(("nologin", "false")):
+        return None
+    return p
+
+
+def is_admin(name):
+    try:
+        return name in grp.getgrnam(ADMIN_GROUP).gr_mem or \
+            pwd.getpwnam(name).pw_gid == grp.getgrnam(ADMIN_GROUP).gr_gid
+    except KeyError:
+        return False
+
+
+def controlled(name):
+    """In the group of the controlled accounts and not an administrator."""
+    try:
+        return name in grp.getgrnam(F.GROUP).gr_mem and not is_admin(name)
+    except KeyError:
+        return False
+
+
+def sessions_of(name, exclude=""):
+    """logind sessions of the user that are not closing, without `exclude`."""
+    r = run(["loginctl", "show-user", name, "-p", "Sessions", "--value"], timeout=10)
+    if r is None or r.returncode != 0:
+        return []
+    out = []
+    for sid in r.stdout.split():
+        if sid == str(exclude):
+            continue
+        s = run(["loginctl", "show-session", sid, "-p", "State", "--value"], timeout=10)
+        if s is not None and s.returncode == 0 and s.stdout.strip() != "closing":
+            out.append(sid)
+    return out
+
+
+# ------------------------------------------------------------ state files
+def state_path(name):
+    return os.path.join(F.STATE_DIR, name + ".json")
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_file(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    tmp = path + ".new"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def load_state(name):
+    return F.roll(read_json(state_path(name), {}), now())
+
+
+def save_state(name, st):
+    write_file(state_path(name), json.dumps(st, sort_keys=True) + "\n")
+
+
+# ------------------------------------------------------------ status
+def describe(name, rules):
+    p = human(name)
+    st = F.status(name, rules, read_json(state_path(name), {}), now())
+    st["full_name"] = (p.pw_gecos.split(",")[0] if p else "") or name
+    st["first_name"] = F.first_name(st["full_name"], name)
+    st["rules"] = rules
+    return st
+
+
+def cmd_status(name=None):
+    conf = F.load()
+    users = conf["users"]
+    if name:
+        users = {name: users[name]} if name in users else {}
+    resolv = ""
+    try:
+        with open("/etc/resolv.conf") as f:
+            resolv = f.read()
+    except OSError:
+        pass
+    return out(ok=True, users=[describe(n, r) for n, r in sorted(users.items())],
+               resolver=F.resolver_note(resolv), providers={k: v["name"] for k, v in F.DNS.items()})
+
+
+# ------------------------------------------------------------ apps
+def find_entry(app_id):
+    for d in APPS_DIRS:
+        path = os.path.join(d, app_id + ".desktop")
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def entry_name(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            fields = F._desktop_fields(f.read())
+        return fields.get("Name", "")
+    except OSError:
+        return ""
+
+
+def targets_for(app_ids):
+    import shutil
+    found, refused = [], []
+    for app_id in app_ids:
+        path = find_entry(app_id)
+        t = []
+        if path:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                t = F.entry_targets(f.read(), shutil.which)
+        if t:
+            found.extend(t)
+        else:
+            refused.append(app_id)
+    return sorted(set(found)), refused
+
+
+def set_acl(paths, user, on):
+    done = []
+    for p in paths:
+        argv = ["setfacl", "-m", "u:%s:---" % user, p] if on else ["setfacl", "-x", "u:%s" % user, p]
+        r = run(argv, timeout=20)
+        if r is not None and r.returncode == 0:
+            done.append(p)
+    return done
+
+
+def apply_apps(conf):
+    """Close the program files of every child's blocked apps, open again
+    what is no longer blocked. Returns {user: [app ids that cannot be blocked]}."""
+    applied = read_json(os.path.join(F.STATE_DIR, "acl.json"), {})
+    refused, new = {}, {}
+    for user in set(applied) | set(conf["users"]):
+        rules = conf["users"].get(user)
+        want, bad = targets_for(rules["apps"]) if rules and human(user) else ([], [])
+        if bad:
+            refused[user] = bad
+        before = set(applied.get(user, []))
+        set_acl(sorted(before - set(want)), user, False)
+        ok = set_acl(want, user, True) if want else []
+        if ok:
+            new[user] = sorted(ok)
+    write_file(os.path.join(F.STATE_DIR, "acl.json"), json.dumps(new, sort_keys=True) + "\n")
+    if any(conf["users"][u]["apps"] for u in conf["users"]):
+        write_file(F.APT_HOOK, F.APT_HOOK_TEXT)
+    elif os.path.exists(F.APT_HOOK):
+        os.remove(F.APT_HOOK)
+    return refused
+
+
+def hide_for(user, app_ids):
+    """Hide the blocked apps in the child's menus, as the child (root never
+    writes inside another person's home folder)."""
+    entries = []
+    for app_id in app_ids:
+        path = find_entry(app_id)
+        entries.append({"id": app_id, "name": entry_name(path) if path else app_id})
+    p = human(user)
+    if p is None:
+        return
+    # setpriv, not runuser or su: those open a PAM session, which would count
+    # as a login of the child (and be refused outside its hours)
+    run(["setpriv", "--reuid=%d" % p.pw_uid, "--regid=%d" % p.pw_gid, "--init-groups", "--",
+         "env", "-i", "HOME=" + p.pw_dir, "PATH=/usr/bin:/bin", F.HELPER, "hide"],
+        timeout=30, input=json.dumps(entries))
+
+
+def cmd_hide():
+    """As the child: our hidden copies for the listed apps; ours that are
+    no longer listed are removed."""
+    if is_root():
+        return 2
+    try:
+        entries = json.loads(sys.stdin.read() or "[]")
+    except ValueError:
+        return 2
+    base = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+                        "applications")
+    os.makedirs(base, exist_ok=True)
+    wanted = {e["id"] for e in entries if F.valid_app_id(e.get("id", ""))}
+    for name in os.listdir(base):
+        path = os.path.join(base, name)
+        if name.endswith(".desktop") and name[:-8] not in wanted and not os.path.islink(path):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    ours = F.is_our_entry(f.read())
+            except OSError:
+                ours = False
+            if ours:
+                os.remove(path)
+    for e in entries:
+        if not F.valid_app_id(e.get("id", "")):
+            continue
+        path = os.path.join(base, e["id"] + ".desktop")
+        if os.path.lexists(path):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    if not F.is_our_entry(f.read()):
+                        os.rename(path, path + ".zeta-family-saved")
+            except OSError:
+                continue
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(F.hidden_entry(e.get("name") or e["id"]))
+        except OSError:
+            pass
+    return 0
+
+
+# ------------------------------------------------------------ web filter
+def apply_dns(conf):
+    entries = []
+    for user, rules in sorted(conf["users"].items()):
+        p = human(user)
+        if p and rules.get("dns"):
+            entries.append((p.pw_uid, user, rules["dns"]))
+    text = F.nft_rules(entries)
+    if not entries and not os.path.exists(F.NFT_FILE):
+        return True
+    write_file(F.NFT_FILE, text)
+    r = run(["nft", "-f", F.NFT_FILE], timeout=30)
+    return r is not None and r.returncode == 0
+
+
+# ------------------------------------------------------------ the guard
+# The guard timers are named by user id: zeta-family-uid-1001-<stamp>.timer.
+# Named by user name (before 5.0 fixes), "zeta-family-anna-*" also matched
+# "zeta-family-anna-maria-…", so one child's schedule stopped the other's.
+# Those older names are still recognized (exactly), so the timers of a
+# helper from before the upgrade are stopped too until the restart.
+UNIT_GLOB = "zeta-family-*.timer"
+
+
+def unit_prefix(uid):
+    return "zeta-family-uid-%d" % uid
+
+
+def own_timers(units, user, uid):
+    """The guard timers of this child among `units` (names): the ones named
+    by its uid, and the older ones named exactly by its user name."""
+    pats = [re.compile(r"zeta-family-%s-\d+\.timer" % re.escape(user))]
+    if uid is not None:
+        pats.append(re.compile(r"%s-\d+\.timer" % re.escape(unit_prefix(uid))))
+    return [u for u in units if any(p.fullmatch(u) for p in pats)]
+
+
+def listed_timers():
+    r = run(["systemctl", "list-units", "--all", "--plain", "--no-legend", "--type=timer", UNIT_GLOB],
+            timeout=20)
+    if r is None or r.returncode != 0:
+        return []
+    return [line.split()[0] for line in r.stdout.splitlines() if line.split()]
+
+
+def uid_of(user):
+    try:
+        return pwd.getpwnam(user).pw_uid
+    except KeyError:
+        return None
+
+
+def schedule(user, when):
+    uid = uid_of(user)
+    mine = own_timers(listed_timers(), user, uid)
+    if mine:
+        run(["systemctl", "stop", "--"] + mine, timeout=20)
+    if when is None or uid is None:
+        return
+    stamp = int(when.timestamp())
+    run(["systemd-run", "--quiet", "--collect", "--unit=%s-%d" % (unit_prefix(uid), stamp),
+         "--on-calendar=%s" % when.strftime("%Y-%m-%d %H:%M:%S"),
+         "--timer-property=AccuracySec=1s", F.HELPER, "tick", user], timeout=20)
+
+
+def notify(user, minutes):
+    run(["systemd-run", "--machine=%s@.host" % user, "--user", "--quiet", "--collect",
+         F.HELPER, "notify", str(minutes)], timeout=20)
+
+
+def guard(user, grace=False, opening=False):
+    """Warn, log out or schedule the next look, for one child. `opening`: called
+    from the session start, when logind may not list the new session yet."""
+    conf = F.load()
+    rules = conf["users"].get(user)
+    n = now()
+    alive = opening or bool(sessions_of(user))
+    st = F.touch(load_state(user), n, logged_in=alive)
+    if not rules or not controlled(user) or not alive:
+        save_state(user, st)
+        schedule(user, None)
+        return
+    end = F.deadline(rules, st, n)
+    if end is None:
+        save_state(user, st)
+        schedule(user, None)
+        return
+    if grace and end < n + dt.timedelta(seconds=F.GRACE):
+        end = n + dt.timedelta(seconds=F.GRACE)
+        st["grace_until"] = end.timestamp()
+    elif st.get("grace_until") and st["grace_until"] > n.timestamp():
+        end = max(end, dt.datetime.fromtimestamp(st["grace_until"]))
+    key = str(int(end.timestamp()))
+    warned = st.get("warned", {}).get(key, [])
+    action, nxt = F.step(n, end, warned)
+    if action == "logout":
+        st = F.on_close(st, n, others_alive=False)
+        st["grace_until"] = None
+        save_state(user, st)
+        schedule(user, None)
+        run(["loginctl", "terminate-user", user], timeout=30)
+        return
+    if action in ("warn5", "warn1"):
+        notify(user, 5 if action == "warn5" else 1)
+        st.setdefault("warned", {})[key] = warned + [action[-1]]
+    save_state(user, st)
+    schedule(user, nxt)
+
+
+def cmd_pam():
+    user = os.environ.get("PAM_USER", "")
+    kind = os.environ.get("PAM_TYPE", "")
+    service = os.environ.get("PAM_SERVICE", "")
+    if not is_root() or not user or not controlled(user) or service == "systemd-user":
+        return 0
+    rules = F.load()["users"].get(user)
+    if not rules:
+        return 0
+    n = now()
+    this = os.environ.get("XDG_SESSION_ID", "")
+    if kind == "account":
+        ok, why, nxt = F.login_check(rules, load_state(user), n)
+        if ok:
+            return 0
+        from i18n import tr
+        if why == "limit":
+            print(tr("The computer time for today is over."))
+        elif nxt is not None and nxt.date() == n.date():
+            print(tr("The computer can be used from {time}.").format(time=nxt.strftime("%H:%M")))
+        else:
+            print(tr("The computer cannot be used at this time."))
+        return 1
+    if kind == "open_session":
+        save_state(user, F.on_open(load_state(user), n, others_alive=bool(sessions_of(user, this))))
+        guard(user, opening=True)
+    elif kind == "close_session":
+        alive = bool(sessions_of(user, this))
+        save_state(user, F.on_close(load_state(user), n, others_alive=alive))
+        if not alive:
+            schedule(user, None)
+    return 0
+
+
+def cmd_notify(minutes):
+    from i18n import ntr, tr
+    m = int(minutes)
+    title = tr("Computer time")
+    body = ntr("The computer turns off for you in {n} minute: save your work.",
+               "The computer turns off for you in {n} minutes: save your work.", m).format(n=m)
+    run(["notify-send", "-a", "ZETA", "-u", "critical", "-i", "zeta-clock", title, body], timeout=10)
+    return 0
+
+
+# ------------------------------------------------------------ set / clear
+def caller():
+    try:
+        return pwd.getpwuid(int(os.environ.get("PKEXEC_UID", "-1"))).pw_name
+    except (KeyError, ValueError):
+        return ""
+
+
+def ensure_pam():
+    """The group of the controlled accounts and the PAM profile, once."""
+    try:
+        grp.getgrnam(F.GROUP)
+    except KeyError:
+        r = run(["groupadd", "--system", F.GROUP], timeout=20)
+        if r is None or r.returncode != 0:
+            return False
+    r = run(["pam-auth-update", "--enable", "zeta-family"], timeout=120,
+            ) if os.path.exists(F.PAM_PROFILE) else None
+    if r is None or r.returncode != 0:
+        return False
+    try:
+        with open("/etc/pam.d/common-account") as f:
+            return "zeta-family" in f.read()
+    except OSError:
+        return False
+
+
+def cmd_set(user):
+    if not is_root():
+        return out(ok=False, error="root")
+    p = human(user)
+    if p is None:
+        return out(ok=False, error="user")
+    if is_admin(user):
+        return out(ok=False, error="admin")
+    if user == caller():
+        return out(ok=False, error="self")
+    try:
+        rules = F.clean_rules(json.loads(sys.stdin.read() or "{}"))
+    except ValueError as e:
+        return out(ok=False, error="rules", field=str(e))
+    conf = F.load()
+    if F.is_empty(rules):
+        return cmd_clear(user)
+    conf["users"][user] = rules
+    write_file(F.CONF, F.dump(conf))
+    warnings = []
+    if rules["hours"] or rules["limit_minutes"]:
+        if not ensure_pam():
+            warnings.append("pam")
+        r = run(["gpasswd", "-a", user, F.GROUP], timeout=20)
+        if r is None or r.returncode != 0:
+            warnings.append("group")
+    else:
+        run(["gpasswd", "-d", user, F.GROUP], timeout=20)
+        schedule(user, None)
+    refused = apply_apps(conf).get(user, [])
+    hide_for(user, [a for a in rules["apps"] if a not in refused])
+    if not apply_dns(conf):
+        warnings.append("dns")
+    if sessions_of(user):
+        guard(user, grace=True)
+    return out(ok=True, refused=refused, warnings=warnings)
+
+
+def cmd_clear(user):
+    if not is_root():
+        return out(ok=False, error="root")
+    conf = F.load()
+    conf["users"].pop(user, None)
+    write_file(F.CONF, F.dump(conf))
+    if human(user):
+        run(["gpasswd", "-d", user, F.GROUP], timeout=20)
+        hide_for(user, [])
+    apply_apps(conf)
+    apply_dns(conf)
+    schedule(user, None)
+    return out(ok=True, refused=[], warnings=[])
+
+
+def cmd_reapply():
+    if not is_root():
+        return 2
+    conf = F.load()
+    if conf["users"] or os.path.exists(os.path.join(F.STATE_DIR, "acl.json")):
+        apply_apps(conf)
+    return 0
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    arg = argv[2] if len(argv) > 2 else ""
+    if cmd == "status":
+        return cmd_status(arg or None)
+    if cmd == "pam":
+        try:
+            return cmd_pam()
+        except Exception as e:  # noqa: BLE001 - a bug must never lock anybody out
+            print("zeta-family: %s" % e, file=sys.stderr)
+            return 0
+    if cmd == "tick" and arg and is_root():
+        guard(arg)
+        return 0
+    if cmd == "notify" and arg.isdigit():
+        return cmd_notify(arg)
+    if cmd == "hide":
+        return cmd_hide()
+    if cmd == "reapply":
+        return cmd_reapply()
+    if cmd in ("set", "clear") and arg:
+        if not F.valid_app_id(arg) or "." in arg:
+            return out(ok=False, error="user")
+        return cmd_set(arg) if cmd == "set" else cmd_clear(arg)
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

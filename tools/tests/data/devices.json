@@ -1,0 +1,84 @@
+{
+ "_comment": "Language data for tools/tests/test_devices.py (i18n-data-file): sentences that must run each device capability, sentences that must not, and the words that must never appear in the code.",
+ "phrases": {
+  "osk_show": [
+   "mostra la tastiera sullo schermo",
+   "apri la tastiera virtuale",
+   "puoi mostrarmi la tastiera a schermo?",
+   "tastiera virtuale",
+   "show the on-screen keyboard",
+   "open the virtual keyboard",
+   "bring up the onscreen keyboard"
+  ],
+  "osk_hide": [
+   "nascondi la tastiera virtuale",
+   "chiudi la tastiera sullo schermo",
+   "hide the on-screen keyboard",
+   "close the virtual keyboard"
+  ],
+  "hotspot_on": [
+   "attiva l'hotspot",
+   "accendi l’hotspot",
+   "puoi attivare l'hotspot per favore",
+   "condividi la mia connessione",
+   "condividi la connessione con il telefono",
+   "condividi internet col cellulare",
+   "crea un hotspot wifi",
+   "ZETA, attiva l'hotspot!",
+   "turn on the hotspot",
+   "share my internet connection",
+   "share my connection with my phone",
+   "start a wifi hotspot",
+   "hotspot on"
+  ],
+  "hotspot_off": [
+   "spegni l'hotspot",
+   "disattiva l'hotspot",
+   "smetti di condividere la connessione",
+   "turn off the hotspot",
+   "stop sharing my connection",
+   "hotspot off"
+  ],
+  "hotspot_info": [
+   "qual è la password dell'hotspot?",
+   "dimmi la password dell'hotspot",
+   "l'hotspot è attivo?",
+   "what's the hotspot password",
+   "hotspot password",
+   "is the hotspot on"
+  ],
+  "game_mode_on": [
+   "modalità gioco",
+   "attiva la modalità gioco",
+   "metti la modalità gaming",
+   "puoi attivare la modalità gioco",
+   "game mode",
+   "turn on game mode",
+   "enable gaming mode"
+  ],
+  "game_mode_off": [
+   "disattiva la modalità gioco",
+   "esci dalla modalità gioco",
+   "turn off game mode",
+   "exit game mode",
+   "game mode off"
+  ],
+  "game_mode_status": [
+   "la modalità gioco è attiva?",
+   "è attiva la modalità gioco?",
+   "is game mode on?"
+  ]
+ },
+ "not_device": [
+  "apri firefox",
+  "attiva il wifi",
+  "che tastiera ho?",
+  "gioca a scacchi",
+  "condividi questo file",
+  "open the keyboard settings",
+  "what is a hotspot?",
+  "imposta la tastiera italiana",
+  "turn on bluetooth"
+ ],
+ "italian_words": "\\b(?:tastiera|modalita|modalità|gioco|attiva|spegni|condividi|password dell)\\b"
+}

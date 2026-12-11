@@ -19,23 +19,38 @@ an FTS5 index over `files` (external content, rowid = files.id) kept in step
 by triggers. Updating or removing a file goes through its rowid: no table
 scan, so the first build of a large home stays linear. Schema 1 (3.x: the
 text stored in `docs` itself, plus `meta`) is converted in place on first
-use; a database that cannot be read is rebuilt from scratch.
+use; a database that cannot be read is rebuilt from scratch. The side table
+`pages` (5.0, same schema number: older code simply ignores it) keeps, for
+each PDF, where its pages begin in the stored text, so a result can say
+"page 3" without reading the PDF again.
+
+First build (no index yet, or `zeta-index --full`): the files are read in
+the order a person would expect to find them, Documents, Desktop and
+Downloads first, then the other folders, images (OCR, slow) last; changes
+are committed every couple of seconds so a search already finds what has
+been read, and the progress goes to ~/.cache/zeta/index-state.json
+(search/progress.py) for the search panel. status() tells other programs
+whether the index exists and whether it is still being built.
 
 Privacy: ~/.cache/zeta is made 0700 and index.db 0600 (it holds the text of
 the user's documents). Only the user's own folders are walked; caches,
 temporary folders, hidden folders, .git, node_modules, other users' homes
-and system folders are never indexed. The user can exclude more folders in
+and system folders are never indexed, and neither is anything listed in
+/etc/zeta/protected-paths (the data folders of a NAS or media server: not
+walked, not watched). The user can exclude more folders in
 ~/.config/zeta/search-exclude (one path per line, ~ allowed, # comments) or
 by putting an empty file named .noindex inside a folder.
 
 The index is incremental (a file is re-read only if it changed). Runs come
-from the hourly user timer (zeta-index.service) and, on AC power, from the
-watcher (search/watcher.py) that re-reads only the paths that changed. OCR
-is capped per run so it does not use too much CPU. If a tool is missing,
-that file type is skipped, without ever blocking indexing.
+from the first login of a user (zeta-index-first.service, only while there
+is no index), from the hourly user timer (zeta-index.service) and, on AC
+power, from the watcher (search/watcher.py) that re-reads only the paths
+that changed. OCR is capped per run so it does not use too much CPU. If a
+tool is missing, that file type is skipped, without ever blocking indexing.
 """
 from __future__ import annotations
 
+import bisect
 import contextlib
 import os
 import re
@@ -49,12 +64,15 @@ from pathlib import Path
 
 from i18n_data import load
 
+from . import progress
 from . import query as Q
 
 HOME = Path(os.path.expanduser("~"))
 CACHE = HOME / ".cache" / "zeta"
 DB = CACHE / "index.db"
 LOCK = CACHE / "index.lock"
+STATE = CACHE / "index-state.json"          # progress of the first build (progress.py)
+PROTECTED_LIST = "/etc/zeta/protected-paths"
 EXCLUDE_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "zeta" / "search-exclude"
 NOINDEX = ".noindex"
 SCHEMA = 2
@@ -65,11 +83,11 @@ _XDG_KEYS = ("XDG_DOCUMENTS_DIR", "XDG_DESKTOP_DIR", "XDG_DOWNLOAD_DIR",
              "XDG_PICTURES_DIR", "XDG_TEMPLATES_DIR", "XDG_PUBLICSHARE_DIR")
 
 
-def _xdg_user_dirs() -> list:
-    """The user folders declared in user-dirs.dirs (xdg-user-dirs format:
-    XDG_DOCUMENTS_DIR="$HOME/<localized name>")."""
+def _xdg_dirs_by_key() -> dict:
+    """{XDG key: folder} of the user folders declared in user-dirs.dirs
+    (xdg-user-dirs format: XDG_DOCUMENTS_DIR="$HOME/<localized name>")."""
     config = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
-    out = []
+    out = {}
     try:
         with open(config / "user-dirs.dirs", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -80,10 +98,15 @@ def _xdg_user_dirs() -> list:
                 if value.startswith("$HOME"):
                     value = str(HOME) + value[len("$HOME"):]
                 if value.startswith("/"):
-                    out.append(Path(value))
+                    out[key] = Path(value)
     except OSError:
         pass
     return out
+
+
+def _xdg_user_dirs() -> list:
+    """The user folders declared in user-dirs.dirs, in the order of the file."""
+    return list(_xdg_dirs_by_key().values())
 
 
 # folders to index (content): user data only: the XDG ones, then the default
@@ -95,6 +118,17 @@ ROOTS += [HOME / d for d in ("Documents", "Desktop", "Downloads", "Pictures",
                              *load("indexer")["user_folders"])]
 # also index the top-level files in the home directory
 ROOTS.append(HOME)
+
+# read first, in this order: Documents, Desktop, Downloads (the folder of
+# user-dirs.dirs, the English name and the localized one of each)
+_FIRST = (("XDG_DOCUMENTS_DIR", "Documents"), ("XDG_DESKTOP_DIR", "Desktop"),
+          ("XDG_DOWNLOAD_DIR", "Downloads"))
+_FIRST_LOCAL = list(load("indexer").get("first_folders", ()))
+FIRST_ROOTS = []
+for _i, (_key, _name) in enumerate(_FIRST):
+    _group = [_xdg_dirs_by_key().get(_key), HOME / _name,
+              HOME / _FIRST_LOCAL[_i] if _i < len(_FIRST_LOCAL) else None]
+    FIRST_ROOTS.append([d for d in _group if d is not None and d != HOME])
 
 EXCLUDE_NAMES = {".git", "node_modules", "__pycache__", ".cache", ".local",
                  ".config", "snap", ".venv", "venv", ".npm", ".mozilla",
@@ -121,20 +155,44 @@ OCR_BUDGET = 40                           # max images to OCR per run (on batter
 OCR_BUDGET_AC = 200                       # on AC power
 COMMIT_EVERY = 200                        # changed files per transaction
 COMMIT_SECONDS = 20.0
+COMMIT_CHARS = 4 * 1000 * 1000            # text per transaction (it stays in SQLite's memory)
+FIRST_COMMIT_EVERY = 50                   # first build: what was read is searchable at once
+FIRST_COMMIT_SECONDS = 2.0
+PAGE_BACKFILL = 200                       # PDFs of an older index given their pages, per run
 
 _CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 # ------------------------------------------------------------------ scope
+def protected_paths(listing: str | None = None) -> list:
+    """The real paths listed in /etc/zeta/protected-paths (one absolute
+    path per line, # comments): data folders that nothing of ZETA RAYS may
+    walk, watch or write. Empty when the list does not exist."""
+    out = []
+    try:
+        with open(listing or PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if line.startswith("/"):
+                    out.append(os.path.realpath(line))
+    except OSError:
+        pass
+    return out
+
+
 def load_exclusions(text: str | None = None, home: str | None = None, real: bool = True) -> list:
     """Absolute folders listed in the user's exclusion file (or in text),
-    as real paths (the indexed folders are real paths too)."""
+    as real paths (the indexed folders are real paths too). Read from the
+    file, the list also holds the protected paths of the computer: they
+    are excluded exactly like the user's own."""
     home = home or str(HOME)
+    protected = []
     if text is None:
+        protected = protected_paths()
         try:
             text = EXCLUDE_FILE.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return []
+            text = ""
     out = []
     for line in text.splitlines():
         line = line.strip()
@@ -145,7 +203,7 @@ def load_exclusions(text: str | None = None, home: str | None = None, real: bool
         elif not line.startswith("/"):
             line = os.path.join(home, line)
         out.append(os.path.realpath(line) if real else os.path.normpath(line))
-    return out
+    return out + [p for p in protected if p not in out]
 
 
 def excluded_by_user(path: str, exclusions) -> bool:
@@ -190,6 +248,16 @@ def roots() -> list:
         seen.add(real)
         out.append((real, real == home_real))
     return out
+
+
+def ordered_roots() -> list:
+    """roots() in the order they are read: Documents, Desktop, Downloads,
+    then the others as they come (the top of the home last)."""
+    rank = {}
+    for i, group in enumerate(FIRST_ROOTS):
+        for folder in group:
+            rank.setdefault(os.path.realpath(folder), i)
+    return sorted(roots(), key=lambda r: rank.get(r[0], len(FIRST_ROOTS)))
 
 
 def _walk(top: str, top_only: bool, exclusions, depth0: int = 0):
@@ -343,6 +411,17 @@ _TRIGGERS = (
 )
 
 
+# 5.0, not a new schema: where the pages of a PDF begin in files.content
+# (character offsets of the form feeds, comma separated; '' = none known).
+# Created on the next indexing run of an existing index; a reader that does
+# not find it just has no page numbers.
+_PAGES_TABLE = (
+    "CREATE TABLE IF NOT EXISTS pages (id INTEGER PRIMARY KEY, breaks TEXT NOT NULL DEFAULT '')",
+    "CREATE TRIGGER IF NOT EXISTS files_pd AFTER DELETE ON files BEGIN "
+    "DELETE FROM pages WHERE id = old.id; END",
+)
+
+
 def _run(db: sqlite3.Connection, statements):
     # one by one, not executescript(): that would commit the open transaction
     for sql in statements:
@@ -442,6 +521,21 @@ def run_lock(wait: bool = True):
         f.close()
 
 
+def _writer_db() -> sqlite3.Connection:
+    """The index opened for an indexing run: current schema, the pages
+    table, and enough page cache that a batch of documents does not spill
+    to the file before its commit (a spill locks out every search)."""
+    db = _connect()
+    try:
+        db.execute("PRAGMA cache_size = -16000")
+        _run(db, _PAGES_TABLE)
+        db.commit()
+    except sqlite3.Error:
+        db.close()
+        raise
+    return db
+
+
 # ------------------------------------------------------------------ text
 def _have(cmd: str) -> bool:
     return shutil.which(cmd) is not None
@@ -470,6 +564,24 @@ def office_text(path: str) -> str:
         return reading.file_text(path).text
     except reading.ReadError as e:
         raise OSError(str(e)) from None
+
+
+def page_breaks(text: str) -> list:
+    """Where the pages of a PDF begin in its text (pdftotext ends every
+    page with a form feed): the offsets of the form feeds inside the part
+    that is stored. _clean() turns each of them into one space, so the
+    offsets stay valid in files.content."""
+    out, at = [], (text or "").find("\f")
+    while 0 <= at < MAX_CONTENT_CHARS:
+        out.append(at)
+        at = text.find("\f", at + 1)
+    return out
+
+
+def page_of(offset: int, breaks) -> int:
+    """The page (from 1) of the character at offset, given the offsets
+    where the pages end."""
+    return bisect.bisect_right(list(breaks), offset) + 1
 
 
 class OcrBudgetSpent(Exception):
@@ -510,40 +622,64 @@ class _Writer:
     build of thousands of files must not hold one huge transaction that
     blocks every search)."""
 
-    def __init__(self, db):
+    def __init__(self, db, quick: bool = False):
         self.db = db
         self.pending = 0
+        self.chars = 0
         self.last = time.monotonic()
+        # quick (a first build): small batches, so a search during the
+        # build already finds the files read a moment ago
+        self.every = FIRST_COMMIT_EVERY if quick else COMMIT_EVERY
+        self.seconds = FIRST_COMMIT_SECONDS if quick else COMMIT_SECONDS
 
-    def upsert(self, fid, path, st, content):
+    def upsert(self, fid, path, st, content, pages=None):
+        """pages: the page offsets of a PDF (page_breaks), None for the
+        other files."""
         name = os.path.basename(path)
-        row = (name, Q.kind_of(path), Q.extension(path), st.st_mtime, st.st_size, _clean(content))
+        text = _clean(content)
+        row = (name, Q.kind_of(path), Q.extension(path), st.st_mtime, st.st_size, text)
         if fid is None:
-            self.db.execute("INSERT INTO files (name, kind, ext, mtime, size, content, path) "
-                            "VALUES (?,?,?,?,?,?,?)", row + (path,))
+            fid = self.db.execute("INSERT INTO files (name, kind, ext, mtime, size, content, path) "
+                                  "VALUES (?,?,?,?,?,?,?)", row + (path,)).lastrowid
         else:
             self.db.execute("UPDATE files SET name=?, kind=?, ext=?, mtime=?, size=?, content=? "
                             "WHERE id=?", row + (fid,))
-        self._tick()
+        if pages is not None:
+            self.set_pages(fid, pages, tick=False)
+        self._tick(len(text))
+
+    def set_pages(self, fid, pages, tick: bool = True):
+        self.db.execute("INSERT OR REPLACE INTO pages (id, breaks) VALUES (?, ?)",
+                        (fid, ",".join(str(int(p)) for p in pages)))
+        if tick:
+            self._tick()
 
     def remove(self, fid):
         self.db.execute("DELETE FROM files WHERE id = ?", (fid,))
         self._tick()
 
-    def _tick(self):
+    def _tick(self, chars: int = 0):
         self.pending += 1
-        if self.pending >= COMMIT_EVERY or time.monotonic() - self.last > COMMIT_SECONDS:
+        self.chars += chars
+        if (self.pending >= self.every or self.chars >= COMMIT_CHARS
+                or time.monotonic() - self.last > self.seconds):
             self.commit()
 
     def commit(self):
         self.db.commit()
         self.pending = 0
+        self.chars = 0
         self.last = time.monotonic()
+
+
+def _unchanged(known_row, st) -> bool:
+    """known_row: (id, mtime, size) of the file in the index, or None."""
+    return bool(known_row) and abs(known_row[1] - st.st_mtime) < 1 and known_row[2] == st.st_size
 
 
 def _index_one(writer, known_row, path, st, ocr_left) -> str:
     """'added', 'updated', 'same' or 'later' (OCR budget spent)."""
-    if known_row and abs(known_row[1] - st.st_mtime) < 1 and known_row[2] == st.st_size:
+    if _unchanged(known_row, st):
         return "same"
     ext = os.path.splitext(path)[1].lower()
     try:
@@ -551,7 +687,8 @@ def _index_one(writer, known_row, path, st, ocr_left) -> str:
     except OcrBudgetSpent:
         return "later"
     try:
-        writer.upsert(known_row[0] if known_row else None, path, st, content)
+        writer.upsert(known_row[0] if known_row else None, path, st, content,
+                      page_breaks(content) if ext in PDF_EXT else None)
     except (sqlite3.IntegrityError, UnicodeError, ValueError) as e:
         # one odd file must not stop indexing of all the others
         print("index: skipping %r: %s" % (path, e), file=sys.stderr)
@@ -563,39 +700,121 @@ def _ocr_budget() -> int:
     return OCR_BUDGET_AC if on_ac_power() else OCR_BUDGET
 
 
+def work_order(files) -> list:
+    """The order in which changed files are read. files: (path, root rank,
+    size) as the walk found them, the rank being the place of the file's
+    folder in ordered_roots(). Documents come first, folder by folder
+    (Documents, Desktop, Downloads, the others), images last: they need
+    OCR, the slow part, and a person looks for words in documents first.
+    Inside a folder the order of the walk is kept."""
+    def is_image(path):
+        return os.path.splitext(path)[1].lower() in IMG_EXT
+    return sorted(files, key=lambda f: (is_image(f[0]), f[1]))
+
+
+def planned_total(files, ocr_budget: int, ocr: bool) -> int:
+    """How many of the files in work_order() this run will really read:
+    all of them, less the images that wait for a later run because the OCR
+    allowance of this one is spent."""
+    if not ocr:
+        return len(files)
+    images = sum(1 for path, _rank, size in files
+                 if os.path.splitext(path)[1].lower() in IMG_EXT and size <= MAX_IMG_BYTES)
+    return len(files) - max(0, images - max(0, ocr_budget))
+
+
+def _backfill_pages(db, writer, known, present, ocr_left) -> int:
+    """PDFs indexed before 5.0 have no page offsets: a few per run are
+    read again (on AC power only) so their results can show the page. The
+    text in the index is replaced only by text that was really read."""
+    if not _have("pdftotext") or not on_ac_power():
+        return 0
+    rows = db.execute("SELECT f.id, f.path FROM files f WHERE f.ext = 'pdf' AND NOT EXISTS "
+                      "(SELECT 1 FROM pages p WHERE p.id = f.id) LIMIT ?", (PAGE_BACKFILL,)).fetchall()
+    done = 0
+    for fid, path in rows:
+        if path not in present:
+            continue
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        text = _extract_text(Path(path), ".pdf", st.st_size, ocr_left)
+        if text.strip() and _unchanged(known.get(path), st):
+            writer.upsert(fid, path, st, text, page_breaks(text))
+        else:
+            writer.set_pages(fid, [])             # nothing to read: do not try again
+        done += 1
+    return done
+
+
 def reindex(full: bool = False) -> dict:
     """One pass over every indexed folder: new and changed files are read,
-    vanished ones removed."""
+    vanished ones removed. The first pass of a user (no index yet, a full
+    rebuild, or a first build that was interrupted) also reports its
+    progress in the state file and commits in small batches."""
     if full:
         _drop_database()
-    db = _connect()
-    writer = _Writer(db)
+    first = not DB.exists() or progress.unfinished(progress.read(str(STATE)))
+    db = _writer_db()
+    writer = _Writer(db, quick=first)
     known = {r[1]: (r[0], r[2], r[3]) for r in db.execute("SELECT id, path, mtime, size FROM files")}
     exclusions = load_exclusions()
     ocr_left = [_ocr_budget()]
     stats = {"added": 0, "updated": 0, "removed": 0}
     present = set()
-    for root, top_only in roots():
+    changed = []
+    for rank, (root, top_only) in enumerate(ordered_roots()):
         for path, st in _walk(root, top_only, exclusions):
             present.add(path)
-            result = _index_one(writer, known.get(path), path, st, ocr_left)
-            if result in stats:
-                stats[result] += 1
+            if not _unchanged(known.get(path), st):
+                changed.append((path, rank, st.st_size))
+    changed = work_order(changed)
+    tracker = None
+    if first:
+        tracker = progress.Tracker(planned_total(changed, ocr_left[0], _have("tesseract")),
+                                   str(STATE))
+    for path, _rank, _size in changed:
+        try:
+            st = os.stat(path)                    # the walk may be minutes old by now
+        except OSError:
+            present.discard(path)
+            continue
+        result = _index_one(writer, known.get(path), path, st, ocr_left)
+        if result in stats:
+            stats[result] += 1
+        if tracker is not None and result != "later":
+            tracker.advance()
     # remove files that disappeared (or are now excluded): by rowid
     for path, row in known.items():
         if path not in present:
             writer.remove(row[0])
             stats["removed"] += 1
+    if not first:
+        _backfill_pages(db, writer, known, present, ocr_left)
     writer.commit()
     db.close()
+    if tracker is not None:
+        tracker.finish()
     return stats
+
+
+def status() -> dict:
+    """What other programs may ask about the index without opening it:
+    {"exists": there is an index, "building": its first build is running
+    right now, "done"/"total": files read so far and files to read (0 when
+    no first build ever ran)}."""
+    state = progress.read(str(STATE))
+    done, total = progress.counts(state) or (0, 0)
+    return {"exists": DB.exists(), "building": progress.building(state),
+            "done": done, "total": total}
 
 
 def reindex_paths(paths) -> dict:
     """Only the given paths (from the watcher): files are read again if
     they changed, folders (new or moved in) are walked, paths that no
     longer exist are removed with everything that was under them."""
-    db = _connect()
+    db = _writer_db()
     writer = _Writer(db)
     exclusions = load_exclusions()
     ocr_left = [_ocr_budget()]
@@ -685,12 +904,33 @@ def _filter_sql(q: Q.Query, prefix: str = "f."):
     return where, args
 
 
+def _snippet_page(db, fid, raw_snippet):
+    """The page of a PDF where the snippet is, from the stored offsets;
+    None when they are not known. The snippet is a verbatim piece of the
+    stored text: it is located there (in SQLite, the text does not come
+    out) and the first highlighted word decides the page."""
+    row = db.execute("SELECT breaks FROM pages WHERE id = ?", (fid,)).fetchone()
+    if not row or not row[0]:
+        return None
+    piece = next((p for p in (raw_snippet or "").split("…") if Q.MARK_OPEN in p), "")
+    plain = Q.strip_marks(piece)
+    if not plain.strip():
+        return None
+    at = db.execute("SELECT instr(content, ?) FROM files WHERE id = ?", (plain, fid)).fetchone()
+    if not at or not at[0]:
+        return None
+    offset = at[0] - 1 + piece.index(Q.MARK_OPEN)
+    return page_of(offset, [int(b) for b in row[0].split(",")])
+
+
 def search(query, limit: int = 8) -> list[dict]:
     """Search the indexed content. query: the typed text (filter tokens
     allowed) or a query.Query. Returns [{path, name, kind, snippet,
-    marked, mtime, size}]: snippet is plain text, marked has the matches
-    between query.MARK_OPEN and query.MARK_CLOSE. With filters and no
-    words: the most recently changed matching files."""
+    marked, mtime, size, page}]: snippet is plain text, marked has the
+    matches between query.MARK_OPEN and query.MARK_CLOSE, page is the page
+    of a PDF where the snippet is (None when unknown and for the other
+    files). With filters and no words: the most recently changed matching
+    files."""
     q = query if isinstance(query, Q.Query) else Q.parse_query(query or "")
     if not DB.exists() or not (q.words() or q.has_filters()):
         return []
@@ -708,7 +948,7 @@ def search(query, limit: int = 8) -> list[dict]:
             # not converted yet (the first run after an update does it)
             if terms and not q.has_filters():
                 cur = db.execute(
-                    "SELECT path, name, kind, snippet(docs, 3, char(2), char(3), '…', 8), 0, 0 "
+                    "SELECT path, name, kind, snippet(docs, 3, char(2), char(3), '…', 8), 0, 0, 0 "
                     "FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT ?", (terms, limit))
             else:
                 cur = []
@@ -718,21 +958,28 @@ def search(query, limit: int = 8) -> list[dict]:
                 cur = []
             elif terms:
                 sql = ("SELECT f.path, f.name, f.kind, "
-                       "snippet(docs, 1, char(2), char(3), '…', 10), f.mtime, f.size "
+                       "snippet(docs, 1, char(2), char(3), '…', 10), f.mtime, f.size, f.id "
                        "FROM docs JOIN files f ON f.id = docs.rowid WHERE docs MATCH ?")
                 sql += "".join(" AND " + w for w in where) + " ORDER BY rank LIMIT ?"
                 cur = db.execute(sql, [terms] + args + [limit])
             else:
-                sql = "SELECT f.path, f.name, f.kind, '', f.mtime, f.size FROM files f"
+                sql = "SELECT f.path, f.name, f.kind, '', f.mtime, f.size, f.id FROM files f"
                 if where:
                     sql += " WHERE " + " AND ".join(where)
                 sql += " ORDER BY f.mtime DESC LIMIT ?"
                 cur = db.execute(sql, args + [limit])
-        for path, name, kind, snip, mtime, size in cur:
+        found = list(cur)
+        for path, name, kind, snip, mtime, size, fid in found:
             marked = (snip or "").strip().replace("\n", " ")
+            page = None
+            if fid and snip and path.lower().endswith(".pdf"):
+                try:
+                    page = _snippet_page(db, fid, snip)
+                except (sqlite3.Error, ValueError):
+                    page = None                   # an index without the pages table yet
             rows.append({"path": path, "name": name, "kind": kind,
                          "snippet": Q.strip_marks(marked), "marked": marked,
-                         "mtime": mtime, "size": size})
+                         "mtime": mtime, "size": size, "page": page})
     except sqlite3.Error:
         pass
     db.close()

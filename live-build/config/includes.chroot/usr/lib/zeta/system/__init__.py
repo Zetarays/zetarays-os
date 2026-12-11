@@ -10,6 +10,27 @@ import signal
 import subprocess
 
 
+SBIN = ("/usr/sbin", "/sbin")
+
+
+def tool(name):
+    """The path of a system command, also when it lives in /usr/sbin.
+    Debian leaves that folder out of ordinary users' PATH; the desktop
+    session gets it from /etc/profile.d/zeta-path.sh, but a program started
+    without that profile (a user service, ssh, a timer) did not find iw,
+    rfkill, cupsenable or ldconfig (the hotspot answered "no access point"
+    from such a shell, 9 Dec 2026). The bare name when it is nowhere."""
+    import shutil
+    found = shutil.which(name)
+    if found:
+        return found
+    for folder in SBIN:
+        path = os.path.join(folder, name)
+        if os.access(path, os.X_OK):
+            return path
+    return name
+
+
 def run(cmd, timeout=6, check=False):
     """Run a command; return its stdout ("" on error, None with check).
 

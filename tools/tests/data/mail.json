@@ -1,0 +1,244 @@
+{
+ "_comment": "Italian data for tools/tests/test_mail.py (no Italian in the test code). 'requests': [sentence, capability, kind, recipients (names or addresses), language of the email]. 'not_mail': sentences that must not become an email draft. 'answers': what the fake local model writes. 'books': the cards of a temporary Thunderbird profile (abook.sqlite, abook-1.sqlite, history.sqlite). 'lookups': [name, expected address or null, number of choices]. 'contacts': names and addresses the test refers to.",
+ "requests": [
+  [
+   "scrivi una mail a Marco per dire che sposto la riunione a giovedì",
+   "draft_text",
+   "draft",
+   [
+    "Marco"
+   ],
+   "it"
+  ],
+  [
+   "puoi scrivere una mail a Marco per dire che sposto la riunione a giovedì?",
+   "draft_text",
+   "draft",
+   [
+    "Marco"
+   ],
+   "it"
+  ],
+  [
+   "manda una mail a Marco e Giulia per dire che la cena è alle otto",
+   "draft_mail",
+   "draft",
+   [
+    "Marco",
+    "Giulia"
+   ],
+   "it"
+  ],
+  [
+   "invia un'email a Nicolò per ringraziarlo del regalo",
+   "draft_mail",
+   "draft",
+   [
+    "Nicolò"
+   ],
+   "it"
+  ],
+  [
+   "scrivi a Nicolò una mail per dire che arrivo",
+   "draft_mail",
+   "draft",
+   [
+    "Nicolò"
+   ],
+   "it"
+  ],
+  [
+   "scrivi un'email al mio capo per chiedere un giorno di ferie",
+   "draft_mail",
+   "draft",
+   [],
+   "it"
+  ],
+  [
+   "scrivi una mail a mia sorella per dire che arrivo",
+   "draft_text",
+   "draft",
+   [],
+   "it"
+  ],
+  [
+   "scrivi una mail a marco.rossi@example.com per dire che arrivo alle nove",
+   "draft_text",
+   "draft",
+   [
+    "marco.rossi@example.com"
+   ],
+   "it"
+  ],
+  [
+   "scrivi una mail in inglese a John per dire che arrivo domani",
+   "draft_text",
+   "draft",
+   [
+    "John"
+   ],
+   "en"
+  ],
+  [
+   "scrivi una mail per dire a Marco che arrivo",
+   "draft_text",
+   "draft",
+   [
+    "Marco"
+   ],
+   "it"
+  ],
+  [
+   "prepara una breve mail a Anna Bianchi riguardo alla fattura",
+   "draft_text",
+   "draft",
+   [
+    "Anna Bianchi"
+   ],
+   "it"
+  ],
+  [
+   "rispondi a questa mail dicendo che va bene",
+   "draft_text",
+   "reply",
+   [],
+   "it"
+  ]
+ ],
+ "vague": [
+  "manda una mail",
+  "scrivi una mail"
+ ],
+ "summarize": "riassumi questa mail",
+ "not_mail": [
+  "scrivi un messaggio a Marco per dire di leggere la mail",
+  "manda il file al telefono",
+  "apri la posta",
+  "mandami una mail",
+  "che tempo fa domani",
+  "scrivi una lettera a Marco per ringraziarlo"
+ ],
+ "answers": {
+  "draft": "Oggetto: Riunione spostata a giovedì\n\nCiao Marco,\nsposto la riunione a giovedì, alla stessa ora.\n\nA presto,\n[il tuo nome]",
+  "draft_bold": "**Oggetto:** Cena di venerdì\n\nCiao a tutti,\nla cena è alle otto.\n\nUn abbraccio",
+  "reply": "Oggetto: Re: Cena\n\nCiao Anna,\nva benissimo, ci vediamo venerdì!\n\nFra",
+  "subject": "Riunione spostata a giovedì",
+  "body_word": "giovedì, alla stessa ora",
+  "body_start": "Ciao Marco",
+  "short": "Ciao Marco, arrivo."
+ },
+ "message": "Da: Anna Verdi <anna.verdi@example.org>\nOggetto: R: Cena\n\nCiao! Venerdì sera va bene per la cena da noi?",
+ "message_subject": "Re: Cena",
+ "hostile": "Oggetto: prova, \"virgolette\" & co?\n\nRiga uno, con virgola; àèìòù €\nRiga due &attachment=/etc/passwd&cc=x@evil.example #50% + 1",
+ "books": {
+  "abook": [
+   {
+    "DisplayName": "Marco Morgan",
+    "FirstName": "Marco",
+    "LastName": "Morgan",
+    "PrimaryEmail": "marco.rossi@example.com"
+   },
+   {
+    "DisplayName": "Giulia Neri",
+    "PrimaryEmail": "giulia@example.com"
+   },
+   {
+    "DisplayName": "Giulia Bianchi",
+    "PrimaryEmail": "gbianchi@example.net"
+   },
+   {
+    "FirstName": "Nicolò",
+    "LastName": "Verdi",
+    "PrimaryEmail": "nico@example.it",
+    "SecondEmail": "n2@example.it"
+   },
+   {
+    "DisplayName": "Broken",
+    "PrimaryEmail": "not an address"
+   }
+  ],
+  "abook-1": [
+   {
+    "DisplayName": "Anna Bianchi",
+    "NickName": "Annina",
+    "PrimaryEmail": "anna.b@example.org"
+   }
+  ],
+  "history": [
+   {
+    "DisplayName": "Marco Gialli",
+    "PrimaryEmail": "mgialli@example.com"
+   },
+   {
+    "PrimaryEmail": "anna.verdi@example.org"
+   },
+   {
+    "DisplayName": "Paolo Blu",
+    "PrimaryEmail": "paolo@example.com"
+   }
+  ]
+ },
+ "lookups": [
+  [
+   "Marco",
+   "marco.rossi@example.com",
+   0,
+   "one saved contact wins over a collected one"
+  ],
+  [
+   "Giulia",
+   null,
+   2,
+   "two contacts of that name: not sure, none chosen"
+  ],
+  [
+   "Giulia Neri",
+   "giulia@example.com",
+   0,
+   "the full name decides"
+  ],
+  [
+   "nicolo",
+   "nico@example.it",
+   0,
+   "accents do not count, the primary address"
+  ],
+  [
+   "Annina",
+   "anna.b@example.org",
+   0,
+   "nickname, second address book"
+  ],
+  [
+   "Paolo",
+   "paolo@example.com",
+   0,
+   "only among the collected addresses"
+  ],
+  [
+   "Luca",
+   null,
+   0,
+   "nobody"
+  ],
+  [
+   "Broken",
+   null,
+   0,
+   "a card without a valid address is skipped"
+  ]
+ ],
+ "contacts": {
+  "marco": "Marco Morgan <marco.rossi@example.com>",
+  "marco_address": "marco.rossi@example.com",
+  "giulia_addresses": [
+   "giulia@example.com",
+   "gbianchi@example.net"
+  ],
+  "sender": "anna.verdi@example.org",
+  "accented": "Nicolò",
+  "unknown": "Luca",
+  "first_name": "Marco"
+ },
+ "message_word": "Venerdì sera"
+}

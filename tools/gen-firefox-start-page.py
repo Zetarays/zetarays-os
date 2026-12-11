@@ -147,6 +147,12 @@ def main(site, out):
     shutil.copytree(os.path.join(site, "fonts"), os.path.join(out, "fonts"))
     shutil.copytree(os.path.join(site, "wallpapers", "thumbnails"),
                     os.path.join(out, "wallpapers", "thumbnails"))
+    # the screenshots the home page shows (both sizes of its srcset)
+    shots = sorted(set(re.findall(r'screenshots/([\w.-]+\.webp)', page)))
+    if shots:
+        os.makedirs(os.path.join(out, "screenshots"))
+        for name in shots:
+            shutil.copy2(os.path.join(site, "screenshots", name), os.path.join(out, "screenshots"))
     print("Firefox start page: %s" % out)
 
 

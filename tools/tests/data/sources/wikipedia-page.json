@@ -1,0 +1,13 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 1,
+    "ns": 0,
+    "title": "Ada Example",
+    "extract": "Ada Example (Torino, 3 marzo 1901 – Roma, 9 maggio 1990) è stata una scienziata immaginaria, inventata per questa prova del sistema.\nBiografia\nNacque a Torino in una famiglia di insegnanti e studiò fisica all'università della sua città, dove si laureò nel 1924 con una tesi sulla luce.\nNel 1931 si trasferì a Parigi per lavorare in un laboratorio di ottica, e vi rimase fino allo scoppio della guerra, quando tornò in Italia.\nRiconoscimenti\nNel 1962 ricevette il premio Lumen per i suoi studi sui cristalli, primo riconoscimento internazionale della sua lunga carriera scientifica.\nMorì a Roma nel 1990, lasciando la sua biblioteca all'università di Torino, che le ha dedicato un'aula.\nNote\nQuesta riga delle note non deve mai arrivare al modello, perché è dopo la fine dell'articolo vero e proprio.\n"
+   }
+  ]
+ }
+}

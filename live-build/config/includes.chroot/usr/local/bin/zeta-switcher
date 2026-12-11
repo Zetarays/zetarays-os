@@ -559,7 +559,7 @@ class App(Gtk.Application):
         if f["minimized"]:
             windows.restore(f["address"])     # from the hidden workspace back to its place
         else:
-            _dispatch('hl.dsp.focus({ window = "address:%s" })' % f["address"])
+            windows.focus(f["address"])       # focus and raise above the others
         return False
 
     def c_close(self):

@@ -329,7 +329,8 @@ def cmd_check():
             if k not in found:
                 continue
             for s in e["str"]:
-                if s and _placeholders(s) != _placeholders(k) and not (e["plural"] and "{n}" not in s):
+                ok = [_placeholders(k)] + ([_placeholders(e["plural"])] if e["plural"] else [])
+                if s and _placeholders(s) not in ok and not (e["plural"] and "{n}" not in s):
                     problems.append("%s: placeholders differ: %r -> %r" % (lang, k, s))
             if e["plural"] != found[k]["plural"]:
                 problems.append("%s: plural form differs: %r" % (lang, k))

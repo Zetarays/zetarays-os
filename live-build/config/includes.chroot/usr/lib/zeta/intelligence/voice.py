@@ -14,6 +14,12 @@ Points that were given special care:
     always waiting the same number of seconds;
   • the recording process is closed in every case.
 
+A voice conversation (conversation.py) listens with Listener instead of
+Recognizer: the end of the person's turn is decided by the recognizer itself
+(Vosk's endpointer and its partial results) rather than by a fixed 1.1 s of
+low volume, and the same recording can watch for the person talking over
+ZETA when PipeWire's echo canceller is available (EchoCancel).
+
 Setup:
   1. install Vosk           (pip install vosk, or the ZETA RAYS package)
   2. download a model       into ~/.local/share/zeta/vosk/  or  /usr/share/vosk/
@@ -21,7 +27,9 @@ Setup:
 from __future__ import annotations
 
 import array
+import glob
 import json
+import re
 import os
 import select
 import shutil
@@ -54,6 +62,12 @@ SPEECH_THRESHOLD = 450            # average level above which there is speech
 INITIAL_WAIT = 6.0        # seconds of patience before someone speaks
 MAX_DURATION = 15.0        # hard limit: never record forever
 END_SILENCE = 1.1          # silence after speech = sentence finished
+# In a voice conversation (Listener)
+TALK_SILENCE = 0.6         # silence that ends a turn when the sentence looks complete
+TALK_STABLE = 0.3          # ... and no new word arrived in this time
+TALK_STALE = 1.5           # no new word for this long ends the turn even in a noisy room
+TALK_MAXIMUM = 30.0        # a turn is never longer than this
+NO_SOUND = 4.0             # the microphone sends nothing for this long: say so
 
 _model = None
 _model_language = None       # language of the loaded model (for the second pass)
@@ -121,13 +135,20 @@ def _has_vosk() -> bool:
         return False
 
 
-def _recorder() -> list | None:
-    """Command that writes raw mono 16 kHz 16-bit audio to stdout."""
+# PipeWire properties of ZETA's microphone stream: what the bar and
+# Settings › Privacy show while ZETA listens (ui/privacy_page.py)
+STREAM_PROPERTIES = '{ "application.name": "ZETA", "application.icon-name": "zeta-ai" }'
+
+
+def _recorder(source: str | None = None) -> list | None:
+    """Command that writes raw mono 16 kHz 16-bit audio to stdout. `source`:
+    the name of a PipeWire source to record from (the echo canceller's)."""
     if shutil.which("pw-record"):
         # --raw: without it, a WAV header would be written, which the
-        # recognizer would interpret as noise.
+        # recognizer would interpret as noise. -P: the bar's microphone sign
+        # (Waybar's privacy module) names ZETA, not "pw-record" (5.0)
         return ["pw-record", "--raw", "--rate=%d" % RATE, "--channels=1",
-                "--format=s16", "-"]
+                "--format=s16", "-P", STREAM_PROPERTIES] + (["--target", source] if source else []) + ["-"]
     if shutil.which("parec"):
         return ["parec", "--format=s16le", "--rate=%d" % RATE, "--channels=1", "--raw"]
     if shutil.which("arecord"):
@@ -285,6 +306,21 @@ def _valid_command(actions) -> bool:
     return True
 
 
+_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d)")
+
+
+def kaldi_json(raw: str) -> dict:
+    """A Vosk result as a dict. Kaldi prints its numbers (word confidence,
+    start, end) with the C library's locale: in a GTK program (the ZETA
+    window) LC_NUMERIC is the person's, so Italian gives "conf" : 1,000000,
+    which is not JSON. Every spoken question was thrown away in the window,
+    never in the terminal (9 Dec 2026). Words never contain digits."""
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return json.loads(_DECIMAL_COMMA.sub(".", raw))
+
+
 def _reread_command(audio: bytes, rate: int, first: str) -> tuple:
     """(text, confidence) if the same audio, re-read with only the command
     words, yields a command ZETA understands; otherwise ("", 0)."""
@@ -298,7 +334,7 @@ def _reread_command(audio: bytes, rate: int, first: str) -> tuple:
         k = vosk.KaldiRecognizer(_model, rate, json.dumps(_vocabulary(), ensure_ascii=False))
         k.SetWords(True)
         k.AcceptWaveform(bytes(audio))
-        r = json.loads(k.FinalResult())
+        r = kaldi_json(k.FinalResult())
     except Exception:  # noqa: BLE001
         return "", 0.0
     text = (r.get("text") or "").strip()
@@ -326,7 +362,7 @@ def transcribe(audio: bytes, rate: int = RATE) -> tuple:
     k.SetWords(True)
     k.AcceptWaveform(bytes(audio))
     try:
-        r = json.loads(k.FinalResult())
+        r = kaldi_json(k.FinalResult())
     except ValueError:
         return "", 0.0
     return _choose(r, audio, rate)
@@ -421,10 +457,422 @@ class Recognizer:
         if on_state:
             on_state("processing")
         try:
-            result = json.loads(kaldi.FinalResult())
+            result = kaldi_json(kaldi.FinalResult())
         except ValueError:
             return ""
         text, self.last_confidence = _choose(result, audio, RATE)
         return text
 
     last_confidence = 0.0
+
+
+# ------------------------------------------------ listening in a conversation
+class Endpointer:
+    """Decides when the person has finished their turn. No audio in here:
+    it is fed what the recognizer and the volume say about each chunk.
+
+    The turn is over when words were heard and
+      - Vosk's own endpointer fires (the model heard its silence after a
+        sentence it believes complete: 0.5 to 1 s, set by the model), or
+      - TALK_SILENCE of low volume passed and no new word arrived, or
+      - no new word arrived for TALK_STALE (a room too noisy for the volume
+        to ever drop).
+    When the last word is one a sentence does not end with ("and", "but",
+    "of": `open_words`, language data), the person is thinking: the old
+    END_SILENCE applies instead, and Vosk's endpointer is not enough.
+    """
+
+    def __init__(self, open_words=(), quick: float = TALK_SILENCE, slow: float = END_SILENCE,
+                 stable: float = TALK_STABLE, stale: float = TALK_STALE):
+        self.open_words = frozenset(open_words)
+        self.quick, self.slow, self.stable, self.stale = quick, slow, stable, stale
+        self.clock = 0.0              # seconds of audio heard
+        self.partial = ""             # the words so far
+        self._last_loud = 0.0
+        self._last_change = 0.0
+
+    def feed(self, seconds: float, loud: bool, partial: str, endpoint: bool = False) -> bool:
+        """One chunk of audio: its length, whether it was above the speech
+        level, the recognizer's partial result after it, and whether Vosk
+        reported an endpoint. True when the turn is over."""
+        self.clock += seconds
+        if loud:
+            self._last_loud = self.clock
+        partial = " ".join((partial or "").split())
+        if partial != self.partial:
+            self.partial = partial
+            self._last_change = self.clock
+        if not partial:
+            return False
+        quiet = self.clock - self._last_loud
+        still = self.clock - self._last_change
+        if partial.split()[-1] in self.open_words:
+            return (quiet >= self.slow and still >= self.stable) or still >= max(self.slow, self.stale)
+        if endpoint:
+            return True
+        return (quiet >= self.quick and still >= self.stable) or still >= self.stale
+
+
+def barge_in(partial: str, interrupt_words=()) -> bool:
+    """The person is talking over ZETA: two words heard, or one of the words
+    that mean "stop". One other word alone is not enough: what is left of
+    ZETA's own voice after echo cancellation can produce it."""
+    words = (partial or "").split()
+    return len(words) >= 2 or (len(words) == 1 and words[0] in interrupt_words)
+
+
+class Listener:
+    """The microphone of a voice conversation: listen() returns what the
+    person said in one turn ("" when nobody spoke)."""
+
+    def __init__(self, source: str | None = None):
+        self.source = source          # a PipeWire source name, None = the default one
+        self.last_confidence = 0.0
+        self.barged = False           # the last turn began by talking over ZETA
+        self._stop = threading.Event()
+
+    def stop(self) -> None:
+        """From another thread: give up listening now (listen() returns "")."""
+        self._stop.set()
+
+    def listen(self, wait: float = INITIAL_WAIT, on_state=None, speaking=None,
+               on_barge=None, maximum: float = TALK_MAXIMUM) -> str:
+        """Record one turn and return its text.
+
+        `wait`: seconds of patience before the first word. on_state receives
+        "waiting" | "hearing" | "understanding". `speaking`, when given, is a
+        function that is true while ZETA is still speaking: the recording
+        then only watches for the person talking over her (`on_barge` is
+        called once when they do), and the wait starts when she has finished.
+        """
+        if not preload():
+            raise MicrophoneError(why_unavailable())
+        import vosk
+
+        self._stop.clear()
+        self.last_confidence = 0.0
+        self.barged = False
+        data_ = load("conversation")
+        lang = _model_language or chosen_language()
+        open_words = data_.get("open_endings", {}).get(lang, [])
+        interrupt = frozenset(data_.get("interrupt", {}).get(lang, []))
+        try:
+            proc = subprocess.Popen(_recorder(self.source), stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL)
+        except OSError as e:
+            raise MicrophoneError(tr("Can't open the microphone: {error}").format(error=e)) from e
+
+        kaldi = vosk.KaldiRecognizer(_model, RATE)
+        kaldi.SetWords(True)
+        ending = Endpointer(open_words)
+        audio = bytearray()
+        held = speaking is not None       # she is speaking: only a barge-in counts
+        clock = 0.0                       # seconds of audio received
+        wait_from = 0.0
+        first_word = None
+        last_sound = time.monotonic()
+        told = [None]
+
+        def tell(state):
+            if on_state and told[0] != state:
+                told[0] = state
+                on_state(state)
+
+        if not held:
+            tell("waiting")
+        try:
+            while True:
+                if self._stop.is_set():
+                    return ""
+                ready, _, _ = select.select([proc.stdout], [], [], 0.25)
+                if not ready:
+                    if time.monotonic() - last_sound > NO_SOUND:
+                        raise MicrophoneError(tr("The microphone isn't sending any sound."))
+                    continue
+                data = proc.stdout.read(CHUNK)
+                if not data:
+                    break                          # the recording ended by itself
+                last_sound = time.monotonic()
+                seconds = len(data) / (2.0 * RATE)
+                clock += seconds
+                endpoint = kaldi.AcceptWaveform(data)
+                try:
+                    partial = kaldi_json(kaldi.PartialResult()).get("partial", "")
+                except ValueError:
+                    partial = ""
+                if held:
+                    if barge_in(partial, interrupt):
+                        held = False
+                        self.barged = True
+                        if on_barge:
+                            on_barge()
+                    elif not speaking():
+                        # she finished and nobody spoke: start clean, what was
+                        # picked up of her voice is not the person's turn
+                        held = False
+                        kaldi.Reset()
+                        del audio[:]
+                        ending = Endpointer(open_words)
+                        wait_from = clock
+                        tell("waiting")
+                        continue
+                    else:
+                        audio.extend(data)
+                        del audio[:-RATE * 2 * 10]         # keep the last 10 s only
+                        continue
+                audio.extend(data)
+                over = ending.feed(seconds, _level(data) >= SPEECH_THRESHOLD, partial, endpoint)
+                if ending.partial and first_word is None:
+                    first_word = clock
+                    tell("hearing")
+                if over:
+                    break
+                if first_word is None and clock - wait_from > wait:
+                    return ""                      # nobody spoke
+                if first_word is not None and clock - first_word > maximum:
+                    break
+        finally:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except (OSError, subprocess.SubprocessError):
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+        if first_word is None:
+            return ""
+        tell("understanding")
+        try:
+            result = kaldi_json(kaldi.FinalResult())
+        except ValueError:
+            return ""
+        text, self.last_confidence = _choose(result, bytes(audio), RATE)
+        return text
+
+
+# ------------------------------------------------------------ echo canceller
+def links_ready(listing: str, capture: str = "zeta-talk-capture",
+                playback: str = "zeta-talk-playback") -> bool:
+    """From the output of `pw-link -l`: the echo canceller listens to a
+    microphone (not to the monitor of the speakers, which the session manager
+    falls back to when there is no microphone) and plays on an output."""
+    port, microphone, speakers = "", False, False
+    for line in listing.splitlines():
+        if not line.strip():
+            continue
+        if not line[0].isspace():
+            port = line.strip()
+            continue
+        peer = line.strip().lstrip("|<->").strip()
+        if port.startswith(capture + ":") and ":monitor_" not in peer:
+            microphone = True
+        elif port.startswith(playback + ":"):
+            speakers = True
+    return microphone and speakers
+
+
+# The canceller works in blocks of 10 ms (480 samples at 48 kHz). A device
+# held to longer periods keeps the whole graph at that size, and then the
+# cleaned microphone comes out garbled: in a VirtualBox machine (period 1024)
+# Vosk heard one wrong word for a three-word question, with a 48 kHz device at the
+# graph's own size it heard every word (9 Dec 2026).
+CANCELLER_PERIOD_LIMIT = 512
+
+
+def linked_devices(listing: str, capture: str = "zeta-talk-capture",
+                   playback: str = "zeta-talk-playback") -> set:
+    """From the output of `pw-link -l`: the names of the nodes the echo
+    canceller's capture and playback are connected to."""
+    port, names = "", set()
+    for line in listing.splitlines():
+        if not line.strip():
+            continue
+        if not line[0].isspace():
+            port = line.strip()
+            continue
+        if port.startswith((capture + ":", playback + ":")):
+            peer = line.strip().lstrip("|<->").strip()
+            names.add(peer.rsplit(":", 1)[0])
+    return names
+
+
+def coarse_devices(dump: list, names: set, limit: int = CANCELLER_PERIOD_LIMIT) -> list:
+    """From `pw-dump`: the devices among `names` held to periods longer than
+    `limit` samples (api.alsa.period-size), where the canceller garbles."""
+    coarse = []
+    for obj in dump if isinstance(dump, list) else []:
+        props = ((obj or {}).get("info") or {}).get("props") or {}
+        if props.get("node.name") in names:
+            try:
+                if int(props.get("api.alsa.period-size") or 0) > limit:
+                    coarse.append(props["node.name"])
+            except (TypeError, ValueError):
+                pass
+    return coarse
+
+
+class EchoCancel:
+    """PipeWire's echo canceller, for the length of one conversation.
+
+    With it the microphone no longer hears ZETA's own voice from the
+    speakers, so the person can talk over her. It is a separate `pipewire`
+    process that only runs the echo-cancel module: it adds a source (the
+    cleaned microphone) and a sink (where ZETA's voice must be played), and
+    both disappear with the process. Nothing is loaded into the user's
+    PipeWire service, and the two carry no priority, so they do not become
+    the person's default devices. Nothing can stay behind: stop() ends the process,
+    and so does the end of the program that started it, however it ends (a
+    small shell holds a pipe from this program and ends the canceller when
+    the pipe closes).
+    """
+
+    SOURCE = "zeta-talk-source"
+    SINK = "zeta-talk-sink"
+    # $@ is the canceller; it is ended when standard input closes
+    _GUARD = ('exec 3<&0; "$@" & pid=$!; { read -r _ <&3; kill "$pid" 2>/dev/null; } & '
+              'wait "$pid"')
+    _MODULES = ("/usr/lib/*/pipewire-0.3/libpipewire-module-echo-cancel.so",
+                "/usr/lib/*/spa-0.2/aec/libspa-aec-webrtc.so")
+    _CONFIG = """\
+# Written by ZETA RAYS for a voice conversation (intelligence/voice.py).
+context.properties = {
+    log.level = 0
+}
+context.spa-libs = {
+    audio.convert.* = audioconvert/libspa-audioconvert
+    support.*       = support/libspa-support
+}
+context.modules = [
+    { name = libpipewire-module-rt
+        args = { nice.level = -11 }
+        flags = [ ifexists nofail ]
+    }
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-echo-cancel
+        args = {
+            library.name = aec/libspa-aec-webrtc
+            monitor.mode = false
+            capture.props = {
+                node.name = "zeta-talk-capture"
+                node.passive = true
+            }
+            source.props = {
+                node.name = "%(source)s"
+                node.description = "ZETA (microphone without echo)"
+            }
+            sink.props = {
+                node.name = "%(sink)s"
+                node.description = "ZETA (voice)"
+            }
+            playback.props = {
+                node.name = "zeta-talk-playback"
+                node.passive = true
+            }
+        }
+    }
+]
+"""
+
+    def __init__(self):
+        self._proc: subprocess.Popen | None = None
+        self._path = ""
+
+    @classmethod
+    def supported(cls) -> bool:
+        """The programs and the modules are installed."""
+        return (shutil.which("pipewire") is not None and shutil.which("pw-cli") is not None
+                and shutil.which("pw-link") is not None
+                and all(glob.glob(pattern) for pattern in cls._MODULES))
+
+    def running(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
+
+    def start(self, timeout: float = 2.0) -> bool:
+        """Start the canceller. True when its source and sink are there,
+        connected to the microphone and the speakers, and those devices work
+        in periods it can handle (False: the conversation takes turns)."""
+        if self.running():
+            return True
+        if not self.supported():
+            return False
+        runtime = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(),
+                               "zeta")
+        try:
+            os.makedirs(runtime, mode=0o700, exist_ok=True)
+            self._path = os.path.join(runtime, "talk-echo-cancel.conf")
+            with open(self._path, "w", encoding="utf-8") as f:
+                f.write(self._CONFIG % {"source": self.SOURCE, "sink": self.SINK})
+            self._proc = subprocess.Popen(
+                ["sh", "-c", self._GUARD, "zeta-talk-echo", "pipewire", "-c", self._path],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            self.stop()
+            return False
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if not self.running():
+                break
+            if self._nodes_present() and self._linked():
+                if self._coarse():
+                    break                 # it would garble the person's words
+                return True
+            time.sleep(0.15)
+        self.stop()
+        return False
+
+    def _nodes_present(self) -> bool:
+        try:
+            out = subprocess.run(["pw-cli", "ls", "Node"], capture_output=True, text=True,
+                                 timeout=3).stdout
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return self.SOURCE in out and self.SINK in out
+
+    def _linked(self) -> bool:
+        """The session manager connected the canceller to a real microphone
+        and to the speakers. Without these links nothing played on its sink
+        would ever be heard, so the conversation must do without it."""
+        try:
+            out = subprocess.run(["pw-link", "-l"], capture_output=True, text=True,
+                                 timeout=3).stdout
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return links_ready(out)
+
+    def _coarse(self) -> bool:
+        """The microphone or the speakers it is connected to run in periods
+        too long for the canceller (see CANCELLER_PERIOD_LIMIT)."""
+        try:
+            listing = subprocess.run(["pw-link", "-l"], capture_output=True, text=True,
+                                     timeout=3).stdout
+            names = linked_devices(listing)
+            if not names:
+                return False
+            dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True,
+                                             timeout=5).stdout or "[]")
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return False
+        return bool(coarse_devices(dump, names))
+
+    def stop(self) -> None:
+        proc, self._proc = self._proc, None
+        if proc is not None:
+            try:
+                proc.stdin.close()            # the shell ends the canceller, then itself
+                proc.wait(timeout=3)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                try:
+                    proc.kill()
+                    proc.wait(timeout=2)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        if self._path:
+            try:
+                os.unlink(self._path)
+            except OSError:
+                pass
+            self._path = ""

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the in-place upgrade files: a system installed from the previous
-# release (FROM, 4.0 by default; ZETA_UPGRADE_FROM sets another one) becomes
+# release (FROM, 4.5 by default; ZETA_UPGRADE_FROM sets another one) becomes
 # the current release (VERSION) without being reinstalled.
 #
 #   tools/make-upgrade.sh                 both architectures
@@ -15,13 +15,14 @@
 #     no AI models, nothing of the live session or the installer)
 #   - the list of packages new since FROM, the services the hooks enable
 #   - the Ollama runtime from cache/ (without the GPU libraries)
+#   - the Kitten voices from cache/kitten (5.0; offered, the voice in use stays)
 #   - the build hooks that the upgrade repeats (tools/upgrade/hooks-reviewed.json)
 #   - zeta-rays-release (package source of the ZETA RAYS updates), when the
 #     repository key exists (tools/apt/gen-repo-key.py)
 # How to use the result: docs/UPDATES.md.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FROM="${ZETA_UPGRADE_FROM:-4.0}"
+FROM="${ZETA_UPGRADE_FROM:-4.5}"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || true)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "VERSION missing or invalid: '$VERSION'" >&2; exit 1; }
 VERSION="${ZETA_UPGRADE_VERSION:-$VERSION}"
@@ -38,6 +39,10 @@ done
 [ "$VERSION" != "$FROM" ] || { echo "VERSION is $FROM: set the new release number first" >&2; exit 1; }
 OLD="$ROOT/.cache/src-$FROM-release-config"
 [ -d "$OLD/includes.chroot" ] || { echo "the released $FROM configuration is missing: $OLD" >&2; exit 1; }
+# the first 5.0 build, delivered but never published: its files are the system's own
+ALSO=()
+DELIVERED="$ROOT/.cache/v50plus/src-5.0-delivered/live-build/config"
+[ -d "$DELIVERED/includes.chroot" ] && ALSO=(--also-old-config "$DELIVERED")
 
 # The same generated files the ISO gets (build.sh): translations, assets,
 # start page, boot theme. Every string must be translated, as for the ISO.
@@ -80,10 +85,13 @@ for ARCH in "${ARCHES[@]}"; do
   LS_DEB="$ROOT/cache/localsend/LocalSend-$LS_VER-linux-$LS_NAME.deb"
   if [ -s "$LS_DEB" ]; then LS=(--localsend "$LS_DEB")
   else echo "WARNING: LocalSend $LS_VER not cached for $ARCH (build.sh downloads it): the upgrade keeps the installed one" >&2; fi
+  KIT=()
+  if [ -s "$ROOT/cache/kitten/kitten_tts_2_mini.onnx" ]; then KIT=(--kitten "$ROOT/cache/kitten")
+  else echo "WARNING: cache/kitten missing (tools/download-kitten.sh): the upgrade ships without the Kitten voices" >&2; fi
   BARS=()
   [ -s "$ROOT/out/hyprbars-$ARCH.so" ] && BARS=(--hyprbars-so "$ROOT/out/hyprbars-$ARCH.so")
   python3 "$ROOT/tools/upgrade/make_bundle.py" --arch "$ARCH" --to "$VERSION" --from "$FROM" \
-      --old-config "$OLD" --ollama "$OLLAMA" ${BARS[@]+"${BARS[@]}"} ${COLI[@]+"${COLI[@]}"} ${LS[@]+"${LS[@]}"} \
+      --old-config "$OLD" ${ALSO[@]+"${ALSO[@]}"} --ollama "$OLLAMA" ${BARS[@]+"${BARS[@]}"} ${COLI[@]+"${COLI[@]}"} ${LS[@]+"${LS[@]}"} ${KIT[@]+"${KIT[@]}"} \
       --out "$ROOT/out/zetarays-$VERSION-upgrade-$ARCH.run" ${REL[@]+"${REL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"}
   EXTRA=()   # hooks accepted once
 done

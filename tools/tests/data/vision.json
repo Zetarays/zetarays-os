@@ -1,0 +1,170 @@
+{
+ "_comment": "Phrases of tools/tests/test_vision.py (Italian and English). routes: request -> what ZETA looks at (null: not a request to see, or one reading.py answers with the text).",
+ "routes": [
+  [
+   "cosa c'è sullo schermo?",
+   "screen"
+  ],
+  [
+   "Che cosa c'è sullo schermo",
+   "screen"
+  ],
+  [
+   "what's on my screen?",
+   "screen"
+  ],
+  [
+   "che cosa sto guardando?",
+   "screen"
+  ],
+  [
+   "cosa vedi?",
+   "screen"
+  ],
+  [
+   "dimmi cosa vedi",
+   "screen"
+  ],
+  [
+   "what do you see?",
+   "screen"
+  ],
+  [
+   "guarda lo schermo e dimmi se va bene",
+   "screen"
+  ],
+  [
+   "spiegami questa finestra",
+   "window"
+  ],
+  [
+   "descrivimi questa finestra",
+   "window"
+  ],
+  [
+   "a cosa serve questa finestra?",
+   "window"
+  ],
+  [
+   "explain this window",
+   "window"
+  ],
+  [
+   "what is this app?",
+   "window"
+  ],
+  [
+   "cosa c'è in questa pagina?",
+   "window"
+  ],
+  [
+   "descrivi questa immagine",
+   "image"
+  ],
+  [
+   "Descrivimi questa foto",
+   "image"
+  ],
+  [
+   "che cos'è questa immagine?",
+   "image"
+  ],
+  [
+   "cosa c'è in questa foto?",
+   "image"
+  ],
+  [
+   "leggi questa immagine",
+   "image"
+  ],
+  [
+   "describe this picture",
+   "image"
+  ],
+  [
+   "what's in this image?",
+   "image"
+  ],
+  [
+   "cosa dice questo errore?",
+   "error"
+  ],
+  [
+   "spiegami l'errore sullo schermo",
+   "error"
+  ],
+  [
+   "what does this error mean?",
+   "error"
+  ],
+  [
+   "leggi quello che c'è sullo schermo",
+   null
+  ],
+  [
+   "riassumi questa pagina",
+   null
+  ],
+  [
+   "traduci quello che sto guardando",
+   null
+  ],
+  [
+   "summarize what I'm looking at",
+   null
+  ],
+  [
+   "translate this page",
+   null
+  ],
+  [
+   "fai uno screenshot",
+   null
+  ],
+  [
+   "take a screenshot",
+   null
+  ],
+  [
+   "chiudi la finestra",
+   null
+  ],
+  [
+   "schermo intero",
+   null
+  ],
+  [
+   "che tempo fa domani?",
+   null
+  ],
+  [
+   "dimmi cosa vedi nel mio futuro",
+   null
+  ],
+  [
+   "open the window settings",
+   null
+  ],
+  [
+   "",
+   null
+  ]
+ ],
+ "phrases": {
+  "image_path": "descrivi l'immagine “{path}”",
+  "image_tilde": "descrivi ~/Pictures/cat.png",
+  "image_pdf": "descrivi /home/u/report.pdf",
+  "image_copied": "descrivi l'immagine che ho copiato",
+  "image_this": "descrivi questa immagine",
+  "image_file": "descrivi l'immagine {path}",
+  "error_screen": "spiegami l'errore sullo schermo",
+  "error": "cosa dice questo errore?",
+  "window": "spiegami questa finestra",
+  "screen": "cosa c'è sullo schermo?",
+  "time": "che ore sono?",
+  "summarize_page": "riassumi questa pagina",
+  "see": "cosa vedi?",
+  "glance": "dai un'occhiata alla finestra",
+  "close_window": "chiudi la finestra"
+ }
+}

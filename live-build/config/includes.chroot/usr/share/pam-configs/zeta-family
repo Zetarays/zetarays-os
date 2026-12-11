@@ -1,0 +1,12 @@
+Name: ZETA RAYS parental controls (allowed hours and daily time of child accounts)
+Default: no
+Priority: 0
+Account-Type: Additional
+Account:
+	[success=1 default=ignore]	pam_succeed_if.so quiet user notingroup zeta-family
+	required	pam_exec.so quiet stdout /usr/libexec/zeta-family pam
+Session-Type: Additional
+Session-Interactive-Only: yes
+Session:
+	[success=1 default=ignore]	pam_succeed_if.so quiet user notingroup zeta-family
+	optional	pam_exec.so quiet /usr/libexec/zeta-family pam

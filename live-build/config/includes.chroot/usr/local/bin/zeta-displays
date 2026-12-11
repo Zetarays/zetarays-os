@@ -6,12 +6,10 @@
   zeta-displays identify     shows each display's number and name on that
                             display for three seconds (as in Settings)
   zeta-displays list         display status (including those turned off)
-  zeta-displays recover      moves all windows onto the displays that are on
 
 The logic lives in /usr/lib/zeta/system/displays.py.
 """
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, "/usr/lib/zeta")
@@ -97,12 +95,6 @@ def main(argv):
         return identify()
     if cmd == "list":
         return listing()
-    if cmd == "recover":
-        try:
-            return subprocess.call(["hyprctl", "eval", "zeta_recover()"], stdout=subprocess.DEVNULL,
-                                   timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            return 1
     if cmd == "":
         os.execvp("zeta-settings", ["zeta-settings", "displays"])
     print(__doc__.strip())

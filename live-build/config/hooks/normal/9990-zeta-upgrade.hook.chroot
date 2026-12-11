@@ -15,10 +15,10 @@ for attempt in 1 2 3; do
   dpkg --configure -a || true
   [ "$attempt" = 3 ] && { echo "ZETA RAYS: package upgrade failed" >&2; exit 1; }
 done
-# Hyprland: must stay the patched build (+zeta2, pinned by hook 0350)
+# Hyprland: must stay the patched build (+zetaN, pinned by hook 0350)
 V=$(dpkg-query -W -f='${Version}' hyprland)
 case "$V" in
-  *+zeta2) ;;
+  *+zeta[0-9]*) ;;
   *) echo "ZETA RAYS: ERROR, the upgrade installed Hyprland $V without the patches" >&2; exit 1 ;;
 esac
 echo "ZETA RAYS: Hyprland after the upgrade: $V"

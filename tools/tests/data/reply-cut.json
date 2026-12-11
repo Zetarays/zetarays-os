@@ -1,0 +1,33 @@
+{
+ "_comment": "Replies cut at the longest length allowed, and the text expected after end_at_sentence (tools/tests/test_reply_cut.py).",
+ "cases": [
+  {
+   "text": "Il disco è usato al 57%. ZETA può aiutarti.\n\nAnna, se vuoi approfondire il disco o qual",
+   "want": "Il disco è usato al 57%. ZETA può aiutarti."
+  },
+  {
+   "text": "Frase intera.",
+   "want": "Frase intera."
+  },
+  {
+   "text": "- uno\n- due\n- tr",
+   "want": "- uno\n- due"
+  },
+  {
+   "text": "Una lunga frase senza punto che finisce a met",
+   "want": "Una lunga frase senza punto che finisce a met…"
+  },
+  {
+   "text": "Ok. Poi una frase molto molto molto lunga che viene tagliata a metà senza",
+   "want": "Ok. Poi una frase molto molto molto lunga che viene tagliata a metà senza…"
+  },
+  {
+   "text": "Sono le 14:05 di martedì e poi",
+   "want": "Sono le 14:05 di martedì e poi…"
+  },
+  {
+   "text": "",
+   "want": ""
+  }
+ ]
+}

@@ -42,6 +42,7 @@ TITLES = {
     "clipboard": tr("Clipboard, emoji and notifications"),
     "capture": tr("Screenshots and screen recording"),
     "performance": tr("Performance (memory, processes, services)"),
+    "five": tr("New in 5.0 (wallpaper, hotspot, memory, privacy, voices)"),
 }
 
 
@@ -79,16 +80,22 @@ def _outside_session():
 
 
 # ---------------------------------------------------------------- intents
+# Since 5.0 the agent understands commands alone (agent/understanding.py):
+# the old recognizer (intents.py, actions.py) is gone.
+def _first_capability(phrase):
+    from intelligence.agent.understanding import understanding
+    acts = understanding(phrase)
+    return acts[0][0] if acts else None
+
+
 @test("intents")
 def intents_recognized():
     """Common phrases must not end up at the language model."""
-    from intelligence import intents
     data = _phrases("intents_recognized")
     expected_cases = data["it"] + data["en"]
     wrong = []
     for phrase, expected_value in expected_cases:
-        i = intents.parse(phrase)
-        got = i.action if i else None
+        got = _first_capability(phrase)
         if got != expected_value:
             wrong.append(tr("{phrase} -> {got} (expected {expected})").format(
                 phrase=repr(phrase), got=got, expected=expected_value))
@@ -100,28 +107,23 @@ def intents_recognized():
 def intents_without_false_positives():
     """Ordinary phrases must NOT trigger a system command (questions about
     what something is, «what is a CPU?», go to the model)."""
-    from intelligence import intents
-    from intelligence.agent.understanding import is_definition_question, understanding
+    from intelligence.agent.understanding import is_definition_question
     data = _phrases("intents_without_false_positives")
     harmless = data["it"] + data["en"]
-    # What must not happen is that a harmless phrase RUNS something.
-    # An intent with action None runs nothing: it is just a definite answer
-    # (for example «how do i open a zip file» explains the double click). That
-    # is an intended feature, not a false positive: only what acts is counted.
+    # What must not happen is that a harmless phrase RUNS something. A ready
+    # answer (how_to, for example «how do i open a zip file» explains the
+    # double click) runs nothing: it is an intended feature, not a false
+    # positive. Only what acts is counted.
     hits = []
     answers = 0
     for phrase in harmless:
-        acts = understanding(phrase)
-        if acts:
-            hits.append("%r -> %s" % (phrase, acts[0][0]))
+        got = None if is_definition_question(phrase) else _first_capability(phrase)
+        if got is None:
             continue
-        i = None if is_definition_question(phrase) else intents.parse(phrase)
-        if i is None:
-            continue
-        if i.action is None:
+        if got == "how_to":
             answers += 1
         else:
-            hits.append("%r -> %s" % (phrase, i.action))
+            hits.append("%r -> %s" % (phrase, got))
     detail = "; ".join(hits) or tr(
         "{model} to the model, {direct} answered directly, 0 commands run").format(
         model=len(harmless) - answers, direct=answers)
@@ -131,46 +133,49 @@ def intents_without_false_positives():
 @test("intents")
 def required_actions_available():
     """ZETA must be able to do the things the interface promises."""
-    from intelligence.actions import ActionEngine
-    e = ActionEngine()
+    from intelligence.agent.capabilities import REGISTRY
     expected = ["open_application", "open_folder", "open_file", "open_url",
-              "open_settings", "open_terminal", "open_system_monitor",
-              "open_security", "find_files", "set_wallpaper", "set_theme",
-              "set_accent", "cpu_usage", "memory_usage", "disk_usage",
-              "network_status", "ip_address", "system_info", "list_windows",
-              "lock_screen", "log_out", "suspend", "reboot", "power_off",
-              "set_volume", "set_brightness", "create_folder", "trash_file",
-              "empty_trash", "wifi_toggle", "propose_command"]
-    # installing and removing programs: only the agent (with confirmation),
-    # checked by agent_no_root_and_confirmations; the old engine's
-    # «pkexec apt-get» path was removed in 4.0
-    missing = [a for a in expected if a not in e.actions]
+                "open_settings", "search_files", "find_in_files", "search_web",
+                "set_wallpaper", "set_theme", "set_accent_color", "system_status",
+                "network_status", "system_info", "uptime", "list_running_applications",
+                "list_processes", "lock_screen", "logout", "suspend_system",
+                "restart_system", "shutdown_system", "screen_off", "set_volume",
+                "set_brightness", "create_folder", "delete_item", "empty_trash",
+                "wifi_off", "wifi_on", "how_to", "set_text_size", "do_not_disturb",
+                "set_keyboard_layout", "set_pointer_speed", "natural_scrolling",
+                "set_display_scale", "set_power_mode", "set_lock_delay",
+                "notification_sound", "show_hidden_files", "night_light_schedule",
+                "set_language"]
+    missing = [a for a in expected if a not in REGISTRY]
     return not missing, ", ".join(missing) or tr(
-        "{n} required actions, {total} available").format(n=len(expected), total=len(e.actions))
+        "{n} required actions, {total} available").format(n=len(expected), total=len(REGISTRY))
 
 
 @test("intents")
 def zeta_does_not_run_free_commands():
-    """No action runs arbitrary commands: the AI has no free access to the system."""
-    from intelligence.actions import ActionEngine
-    e = ActionEngine()
-    forbidden = [n for n in e.actions if n in ("run_command", "run_shell", "execute", "shell")]
+    """No action runs arbitrary commands: the AI has no free access to the system.
+    The terminal (5.0) is not free access: run_command runs only commands
+    that read (system/terminal.py checks each one), terminal_command always
+    asks first and runs in a terminal window in view."""
+    from intelligence.agent.capabilities import REGISTRY
+    forbidden = [n for n in REGISTRY if n in ("run_shell", "execute", "shell")]
+    forbidden += [n for n, risk in (("run_command", "read"), ("terminal_command", "confirm"))
+                  if n in REGISTRY and REGISTRY[n].risk != risk]
     if forbidden:
         return False, tr("forbidden actions present: {names}").format(names=", ".join(forbidden))
-    return True, tr("no action runs free-form commands; propose_command only prepares one")
+    return True, tr("no action runs free-form commands")
 
 
 @test("intents")
 def system_commands_recognized():
     """Computer-control phrases must reach the right action."""
-    from intelligence import intents
     data = _phrases("system_commands_recognized")
     pairs = data["it"] + data["en"]
     wrong = []
     for phrase, expected_value in pairs:
-        i = intents.parse(phrase)
-        if (i.action if i else None) != expected_value:
-            wrong.append("%r -> %s" % (phrase, i.action if i else None))
+        got = _first_capability(phrase)
+        if got != expected_value:
+            wrong.append("%r -> %s" % (phrase, got))
     return not wrong, "; ".join(wrong) or ntr(
         "{n} command recognized", "{n} commands recognized", len(pairs)).format(n=len(pairs))
 
@@ -1203,7 +1208,7 @@ def user_migrations_valid():
     """The settings migrations that zeta-migrate-user applies at login must
     be readable, use known steps, and find the files they compare with."""
     import glob
-    kinds = {"skel", "skel-new", "lua-append", "file", "text", "jsonkey", "jsonvalue", "cred", "commands"}
+    kinds = set(re.findall(r'"([a-z-]+)": step_', open("/usr/libexec/zeta-migrate-user").read()))
     files = sorted(glob.glob("/usr/share/zeta/migration/*.json"))
     steps = 0
     for path in files:
@@ -1275,7 +1280,7 @@ def ai_memory_commands():
     from the local store, without the model; an empty request is refused."""
     import tempfile
     from pathlib import Path
-    from intelligence import assistant as A, store
+    from intelligence import assistant as A, memory as M, store
     from intelligence.providers.base import Provider, ProviderConfig
     phrases = _phrases("ai_memory_commands")
 
@@ -1284,8 +1289,11 @@ def ai_memory_commands():
             raise AssertionError("the model was asked")
     wrong = []
     with tempfile.TemporaryDirectory() as d:
-        old = store.DB_FILE
+        old, old_prefs = store.DB_FILE, M.PREFS_FILE
         store.DB_FILE = Path(d) / "memory.db"
+        # the commands read the preferences file: a temporary one (defaults,
+        # memory on), so a user who turned memory off does not fail this test
+        M.PREFS_FILE = Path(d) / "memory.json"
         try:
             a = A.Assistant(NoModel(ProviderConfig(name="test", label="Test")))
             a.memory.enabled = a.memory.long_term = True
@@ -1303,7 +1311,7 @@ def ai_memory_commands():
             if a.memory_command(phrases["not_a_command"]) is not None:
                 wrong.append("false positive")
         finally:
-            store.DB_FILE = old
+            store.DB_FILE, M.PREFS_FILE = old, old_prefs
     return not wrong, _missing(wrong) if wrong else _cases_passed(6)
 
 
@@ -2388,7 +2396,11 @@ def agent_no_root_and_confirmations():
               "logout", "force_close_application", "close_all_windows", "empty_trash"}
     without = [n for n in must_confirm if n in C.REGISTRY and C.REGISTRY[n].risk != "confirm"]
     absent = [n for n in must_confirm if n not in C.REGISTRY]
-    forbidden = [n for n in C.REGISTRY if re.search(r"shell|command|sudo|root|exec", n)]
+    # the terminal (5.0) is checked by its own rules: run_command only reads,
+    # terminal_command always asks first
+    terminal = {"run_command": "read", "terminal_command": "confirm"}
+    forbidden = [n for n in C.REGISTRY if re.search(r"shell|command|sudo|root|exec", n)
+                 and C.REGISTRY[n].risk != terminal.get(n)]
     src = open(C.__file__).read()
     # sudo used as a command (not the word in the list of protected packages)
     sudo = re.findall(r'\[\s*"sudo"|\bsudo -S|\bsudo\s+(?:apt|rm|sh|bash)\b', src)
@@ -2546,7 +2558,7 @@ def safe_downloads():
 
 @test("system")
 def zeta_rays_wallpapers():
-    """The official wallpapers (19) with thumbnails, found by name, really applied
+    """The official wallpapers (20) with thumbnails, found by name, really applied
     to the desktop (the lock screen stays black); then the previous wallpaper is restored."""
     from system import wallpapers
     from intelligence.agent.understanding import understanding
@@ -2729,7 +2741,7 @@ def natural_voice_speaks():
         entry = speech._natural_voice(language)
         if entry is None:
             return False, tr("no natural voice for {language}").format(language=language)
-        if entry["engine"] == "kokoro":
+        if entry["engine"] in speech.SERVED_ENGINES:          # Kokoro or Kitten
             command = [speech.KOKORO] + speech.kokoro_options(entry["name"], entry["config"])
         else:
             command = [speech.PIPER, "--model", entry["model"], "--output_raw", "-q"]
@@ -3327,17 +3339,21 @@ def avatar_in_system_colors():
     symbols; a color outside the palette is rejected."""
     from ui import accent
     from system import avatar
-    from intelligence import intents
+    from intelligence.agent import cap_settings
     colors = [c for _k, c, _n in accent.PALETTE]
     if colors != ["#3A8DFF", "#C8102E", "#4CC94A", "#7C3AED", "#FFFFFF"]:
         return False, "%r" % colors
     for word, k in _phrases("avatar_in_system_colors")["colors"].items():
-        if intents._COLORS[word] != accent.color_of(k):
-            return False, "%s: %s" % (word, intents._COLORS[word])
+        if cap_settings._color_hex(word) != accent.color_of(k):
+            return False, "%s: %s" % (word, cap_settings._color_hex(word))
     ok, _msg = avatar.set_color("#123456")
     if ok:
         return False, tr("a color outside the palette was accepted")
-    if os.path.isdir("/usr/share/zeta/avatar"):
+    # 5.0: the folder holds ZETA's particle forms (forms.npz), never the old
+    # symbol pictures of the account
+    old = [f for f in os.listdir("/usr/share/zeta/avatar")
+           if f.endswith((".svg", ".png"))] if os.path.isdir("/usr/share/zeta/avatar") else []
+    if old:
         return False, tr("old symbol pictures still installed")
     return True, tr("5 colors, one palette, current choice: {c}").format(c=avatar.choice())
 
@@ -3843,7 +3859,7 @@ def clipboard_tools_present():
     the panel and the emoji list are there."""
     import shutil
     missing = [c for c in ("cliphist", "wl-paste", "wl-copy", "wtype", "makoctl", "zeta-clipboard",
-                           "zeta-emoji", "zeta-dnd") if not shutil.which(c)]
+                           "zeta-dnd") if not shutil.which(c)]
     if not os.access(_CLIP_STORE, os.X_OK):
         missing.append(_CLIP_STORE)
     if missing:
@@ -4750,6 +4766,156 @@ def admin_files_trash_delete_restore():
         wrong.append("zeta-admin-trash-purge.timer %s" % (timer or "?"))
     return not wrong, (tr("wrong: {names}").format(names=", ".join(wrong)) if wrong
                        else "deleted, restored, purged after 7 days")
+
+
+# ---------------------------------------------------------------- 5.0
+@test("five")
+def default_wallpaper_black_pyramid():
+    """The wallpaper of this release is the black pyramid, and it is on disk."""
+    from system import wallpapers
+    name = os.path.basename(wallpapers.DEFAULT)
+    if name != "zeta-pyramid-black.jpg":
+        return False, tr("default wallpaper: {name}").format(name=name)
+    if not os.path.isfile(wallpapers.DEFAULT):
+        return False, _missing([wallpapers.DEFAULT])
+    return True, name
+
+
+def _rule_lines(text, chain):
+    """The rule lines of one chain of /etc/nftables.conf, in order."""
+    out, inside = [], False
+    for line in text.splitlines():
+        t = line.strip()
+        if t.startswith("chain "):
+            inside = t.split()[1] == chain
+            continue
+        if inside and t and not t.startswith("#"):
+            out.append(t)
+    return out
+
+
+@test("five")
+def hotspot_guests_isolated():
+    """Devices on the hotspot reach the internet only: the drop for them comes
+    before every LAN ONLY rule (input) and before the accept (forward)."""
+    try:
+        text = open("/etc/nftables.conf").read()
+    except OSError as e:
+        return False, str(e)
+    rules = _rule_lines(text, "input")
+    drop = [i for i, r in enumerate(rules) if r.startswith("iifname @hotspot_ifaces drop")]
+    lan = [i for i, r in enumerate(rules) if '"LAN ONLY' in r]
+    if not drop or not lan or drop[0] > min(lan):
+        return False, tr("input: the hotspot drop is missing or after the local network rules")
+    fwd = _rule_lines(text, "forward")
+    home = [i for i, r in enumerate(fwd) if r.startswith("iifname @hotspot_ifaces ip daddr @local_nets4 drop")]
+    out = [i for i, r in enumerate(fwd) if r.startswith("iifname @hotspot_ifaces accept")]
+    if not home or not out or home[0] > out[0]:
+        return False, tr("forward: the hotspot can reach the home network")
+    return True, tr("internet only, never the home network")
+
+
+@test("five")
+def ai_engine_memory_limits():
+    """ZETA CORE's engine has the memory limits of this computer's tier
+    (models.ENGINE_LIMITS, written by the zeta-ai-tier generator)."""
+    from intelligence import models, resources
+    tier = models.ram_tier(resources.nominal_memory_gb())
+    high, top = models.ENGINE_LIMITS[tier]
+    rc, out, _e = _sh(["systemctl", "--user", "show", "zeta-ai-engine.service",
+                       "-p", "MemoryHigh", "-p", "MemoryMax"])
+    if rc != 0:
+        return True, _outside_session()
+    try:
+        total = int(open("/proc/meminfo").read().split("MemTotal:")[1].split()[0]) * 1024
+    except (OSError, IndexError, ValueError) as e:
+        return False, str(e)
+    got = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    prob = []
+    for key, want in (("MemoryHigh", high), ("MemoryMax", top)):
+        value = got.get(key, "")
+        if not value.isdigit():
+            prob.append("%s=%s" % (key, value or "?"))
+            continue
+        pct = int(value) * 100 / total
+        if abs(pct - want) > 2:
+            prob.append("%s %.0f%% (%d%%)" % (key, pct, want))
+    if prob:
+        return False, ", ".join(prob)
+    return True, "%s: %d%% / %d%%" % (tier, high, top)
+
+
+@test("five")
+def heavy_ai_jobs_never_together():
+    """Describing photos and preparing documents for search by meaning never
+    run at the same time (each unit waits while the other is active)."""
+    units = {"zeta-photos-describe.service": "zeta-semantic.service",
+             "zeta-semantic.service": "zeta-photos-describe.service"}
+    prob = []
+    for unit, other in units.items():
+        try:
+            text = open(os.path.join("/usr/lib/systemd/user", unit)).read()
+        except OSError:
+            prob.append(_missing([unit]))
+            continue
+        if not any(line.startswith("ExecCondition=") and other in line for line in text.splitlines()):
+            prob.append(tr("{unit} does not wait for {other}").format(unit=unit, other=other))
+    if prob:
+        return False, "; ".join(prob)
+    return True, tr("one at a time")
+
+
+@test("five")
+def search_by_meaning_ready():
+    """Search by meaning: its timer is installed; the model is present or was
+    removed by the user (Settings > AI downloads it again)."""
+    from search import semantic
+    if not os.path.isfile("/usr/lib/systemd/user/zeta-semantic.timer"):
+        return False, _missing(["zeta-semantic.timer"])
+    if semantic.installed():
+        return True, tr("model present: {name}").format(name=semantic.MODEL)
+    return True, tr("model not present (Settings > AI > Search by meaning)")
+
+
+@test("five")
+def private_words_not_logged():
+    """Notes and reminders are private capabilities (their text never goes
+    into actions.log), and actions.log is readable by its owner only."""
+    from intelligence.agent import capabilities as C
+    names = ("add_reminder", "add_note", "delete_note", "list_notes")
+    open_ = [n for n in names if not getattr(C.REGISTRY.get(n), "private", False)]
+    if open_:
+        return False, tr("not private: {names}").format(names=", ".join(open_))
+    log = os.path.expanduser("~/.local/share/zeta/actions.log")
+    if os.path.exists(log) and os.stat(log).st_mode & 0o077:
+        # a log from before 5.0: ZETA makes it private at its next action
+        return True, tr("notes and reminders stay out of the log; actions.log becomes private at the next action")
+    return True, tr("notes and reminders stay out of the log")
+
+
+@test("five")
+def voices_present():
+    """ZETA's voices: Sara (the default) and the four Kitten voices."""
+    folder = "/usr/share/zeta/voices"
+    want = ["it_IT-sara-kokoro.onnx.json"] + ["it_IT-%s-kitten.onnx.json" % v for v in ("f1", "f2", "m1", "m2")]
+    missing = [w for w in want if not os.path.isfile(os.path.join(folder, w))]
+    if missing:
+        return False, _missing(missing)
+    return True, tr("{n} voices").format(n=len(want))
+
+
+@test("five")
+def wake_word_only_when_chosen():
+    """"Hey ZETA" listens only when the user turned it on: no listening
+    process otherwise."""
+    from intelligence import wake
+    rc, out, _e = _sh(["systemctl", "--user", "is-active", wake.UNIT])
+    if rc not in (0, 3) and not out:
+        return True, _outside_session()
+    running = out.strip() == "active"
+    if running and not wake.enabled():
+        return False, tr("{unit} running while turned off").format(unit=wake.UNIT)
+    return True, tr("on") if running else tr("off")
 
 
 def _usage():

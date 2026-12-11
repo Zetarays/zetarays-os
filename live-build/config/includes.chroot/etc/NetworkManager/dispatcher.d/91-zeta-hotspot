@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS — the firewall follows the hotspot (Settings › Wi-Fi & Network ›
+# Share my connection, usr/lib/zeta/system/hotspot.py).
+#
+# NetworkManager calls this script (as root) when a connection goes up or
+# down. While a Wi-Fi connection in access point mode that shares this
+# computer's internet ("ipv4.method shared") is up, its interface is in the
+# set "hotspot_ifaces" of /etc/nftables.conf: the devices on the hotspot can
+# ask for an address (DHCP) and for names (DNS) and go out to the internet.
+# Nothing else of this computer is opened to them, and they never reach the
+# local network (NAS, router, printers): the hotspot rules come before the
+# LAN ONLY ones, and the forward chain drops the local networks for them.
+# When it goes down, the interface leaves the set. A set element, not a new rule: the rules stay
+# the same and ZETA WATCH does not see a changed firewall.
+IFACE="$1"
+ACTION="$2"
+SET="inet zeta hotspot_ifaces"
+
+case "$IFACE" in ""|*[!A-Za-z0-9_.-]*) exit 0 ;; esac
+command -v nft >/dev/null 2>&1 || exit 0
+
+case "$ACTION" in
+    up)
+        [ -n "${CONNECTION_UUID:-}" ] || exit 0
+        values=$(LC_ALL=C nmcli -g 802-11-wireless.mode,ipv4.method connection show uuid "$CONNECTION_UUID" 2>/dev/null)
+        mode=$(printf '%s\n' "$values" | sed -n 1p)
+        method=$(printf '%s\n' "$values" | sed -n 2p)
+        [ "$mode" = ap ] && [ "$method" = shared ] || exit 0
+        nft add element $SET "{ \"$IFACE\" }" 2>/dev/null \
+            || logger -t zeta-hotspot "firewall set missing: devices on the hotspot of $IFACE get no address"
+        ;;
+    down|pre-down)
+        nft delete element $SET "{ \"$IFACE\" }" 2>/dev/null
+        ;;
+esac
+exit 0

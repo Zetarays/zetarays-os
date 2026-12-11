@@ -1,0 +1,118 @@
+{
+  "_comment": "Test data of tools/tests/test_voice_mood.py: the sentences are language data (the test itself is English only). 'words': [a reply, the mood its words carry or null] for voice_mood.of_text; from 'Il tempo verbale' on (audit of 10 Dec) words that only look like a mood; 'numbered_list', 'numbered_after_colon': list items that carry no mood; the 'stream_' keys: replies fed to the speech module ('stream_happy' then 'stream_sad' in one reply); 'kokoro_pieces': three sentences given to zeta-kokoro, the second one with the sad mood line before it.",
+  "words": [
+    [
+      "Mi dispiace, non ho trovato il file.",
+      "sad"
+    ],
+    [
+      "Purtroppo il Wi-Fi non risponde.",
+      "sad"
+    ],
+    [
+      "Ho cercato ovunque. Purtroppo non c'è.",
+      "sad"
+    ],
+    [
+      "Non sono riuscita ad aprirlo.",
+      "sad"
+    ],
+    [
+      "Sorry, I couldn't find it.",
+      "sad"
+    ],
+    [
+      "Unfortunately the printer is offline.",
+      "sad"
+    ],
+    [
+      "Perfetto! Ho aperto Firefox.",
+      "happy"
+    ],
+    [
+      "Fatto! La cartella è sul desktop.",
+      "happy"
+    ],
+    [
+      "Buon compleanno, Marco!",
+      "happy"
+    ],
+    [
+      "Congratulazioni per il nuovo lavoro!",
+      "happy"
+    ],
+    [
+      "Great, it's done.",
+      "happy"
+    ],
+    [
+      "Purtroppo non è andata, ma ottimo lavoro.",
+      "sad"
+    ],
+    [
+      "Ho aperto Firefox.",
+      null
+    ],
+    [
+      "La Gran Bretagna è un'isola.",
+      null
+    ],
+    [
+      "Great Britain is an island.",
+      null
+    ],
+    [
+      "Il film «Perfetto» è del 2019? Non lo so.",
+      null
+    ],
+    [
+      "",
+      null
+    ],
+    [
+      "Il tempo verbale: perfetto, imperfetto.",
+      null
+    ],
+    [
+      "1. Perfetto per la colazione",
+      null
+    ],
+    [
+      "- Perfetto per la colazione",
+      null
+    ],
+    [
+      "Bravo è il nome del tuo cane.",
+      null
+    ],
+    [
+      "Tutto a posto? Sì.",
+      null
+    ],
+    [
+      "I couldn't agree more!",
+      null
+    ],
+    [
+      "Ecco la traduzione: sorry significa mi dispiace.",
+      null
+    ],
+    [
+      "«Perfetto!», disse lui.",
+      "happy"
+    ]
+  ],
+  "numbered_list": "1. Perfetto, la colazione con pane",
+  "numbered_after_colon": "Ecco:\n2. Ottimo, per il pranzo",
+  "stream_sad_then_help": "Mi dispiace, non c'è. Ecco cosa puoi fare.",
+  "stream_happy": "Perfetto! Fatto. ",
+  "stream_sad": "Purtroppo però il secondo passo non è andato.",
+  "stream_sad_words": "Mi dispiace, ma l'ho fatto lo stesso.",
+  "stream_neutral": "Ho aperto Firefox.",
+  "stream_short_sad": "Mi dispiace, non c'è.",
+  "kokoro_pieces": [
+    "Ciao.",
+    "Non c'è.",
+    "Ecco."
+  ]
+}

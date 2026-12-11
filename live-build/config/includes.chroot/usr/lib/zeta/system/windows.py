@@ -91,6 +91,55 @@ ASPECT_RATIO = 1.6                             # thumbnail width / height
 TITLE_BAR_HEIGHT = 32                          # hyprbars (bar_height in hyprland.lua)
 
 
+def work_area(monitor_id):
+    """(x, y, w, h) of the usable part of a monitor, in the coordinates of
+    windows: the screen without the bar and the other reserved edges."""
+    for m in _hyprctl(["monitors"], as_json=True) or []:
+        if m.get("id") != monitor_id:
+            continue
+        scale = m.get("scale") or 1
+        w, h = m.get("width", 0) / scale, m.get("height", 0) / scale
+        if int(m.get("transform", 0)) % 2:
+            w, h = h, w
+        left, top, right, bottom = (list(m.get("reserved") or []) + [0, 0, 0, 0])[:4]
+        return int(m.get("x", 0) + left), int(m.get("y", 0) + top), int(w - left - right), int(h - top - bottom)
+    return None
+
+
+def own_window(pid=None, window_class=None):
+    """This program's window as Hyprland sees it (None if not mapped yet)."""
+    pid = pid or os.getpid()
+    for c in clients():
+        if c.get("pid") == pid and c.get("mapped") and (window_class is None or c.get("class") == window_class):
+            return c
+    return None
+
+
+def place(addr, x, y, w, h):
+    """Exact size and place of a floating window (x, y: below its title bar)."""
+    ok = dispatch('hl.dsp.window.resize({ x = %d, y = %d, window = "%s" })' % (w, h, _sel(addr)))
+    return dispatch('hl.dsp.window.move({ x = %d, y = %d, window = "%s" })' % (x, y, _sel(addr))) and ok
+
+
+def fullscreen(addr, on):
+    """Full screen on or off for one window, asked to Hyprland (never through
+    the toolkit, whose request Hyprland would apply again later)."""
+    return dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "%s", window = "%s" })'
+                    % ("set" if on else "unset", _sel(addr)))
+
+
+def fill_work_area(win, gap=8):
+    """A floating window as large as the usable area of its screen, title bar
+    included, with a small margin. Still a normal window: windows opened later
+    come in front of it, the bar stays in view. False if Hyprland can't."""
+    area = work_area(win.get("monitor"))
+    if not area or area[2] < 200 or area[3] < 200:
+        return False
+    x, y, w, h = area
+    return place(win["address"], x + gap, y + TITLE_BAR_HEIGHT + gap,
+                 w - 2 * gap, h - TITLE_BAR_HEIGHT - 2 * gap)
+
+
 def rectangle(win):
     """(x, y, w, h) of the window as it appears, title bar included
     (Hyprland draws it above the window's coordinates; in full screen there
@@ -359,12 +408,17 @@ def restore(addr):
         state.pop(addr, None)
         _save(state)
         dispatch('hl.dsp.focus({ workspace = "%s" })' % ws)
-        dispatch('hl.dsp.focus({ window = "%s" })' % _sel(addr))
+        focus(addr)
     return ok
 
 
 def focus(addr):
-    return dispatch('hl.dsp.focus({ window = "%s" })' % _sel(addr))
+    """Focus and raise: Hyprland's focus alone leaves a floating window under
+    the ones opened after it (a restored window stayed hidden behind Files,
+    seen 9 Dec)."""
+    ok = dispatch('hl.dsp.focus({ window = "%s" })' % _sel(addr))
+    dispatch('hl.dsp.window.alter_zorder({ mode = "top", window = "%s" })' % _sel(addr))
+    return ok
 
 
 def recover_all():
@@ -378,11 +432,6 @@ def close(addr=None):
     if addr is None:
         return dispatch("hl.dsp.window.close()")
     return dispatch('hl.dsp.window.close({ window = "%s" })' % _sel(addr))
-
-
-def toggle_maximize(addr=None):
-    tgt = ", window = \"%s\"" % _sel(addr) if addr else ""
-    return dispatch('hl.dsp.window.fullscreen({ mode = "maximized"%s })' % tgt)
 
 
 def open_windows():

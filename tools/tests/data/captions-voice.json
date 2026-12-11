@@ -1,0 +1,36 @@
+{
+ "_comment": "Sentences for agent/cap_captions.py (tools/tests/test_captions.py): [sentence, capability, arguments]; 'none' must not reach the captions.",
+ "phrases": [
+  ["attiva i sottotitoli", "captions_on", {}],
+  ["Attiva i sottotitoli, per favore", "captions_on", {}],
+  ["accendi i sottotitoli dal vivo", "captions_on", {}],
+  ["sottotitoli tradotti in italiano", "captions_on", {"translate": "it"}],
+  ["attiva i sottotitoli tradotti in italiano", "captions_on", {"translate": "it"}],
+  ["accendi i sottotitoli tradotti", "captions_on", {"translate": "auto"}],
+  ["mostrami i sottotitoli con la traduzione in inglese", "captions_on", {"translate": "en"}],
+  ["traduci i sottotitoli in italiano", "captions_on", {"translate": "it"}],
+  ["traduci i sottotitoli", "captions_on", {"translate": "auto"}],
+  ["metti i sottotitoli in inglese", "captions_on", {"language": "en"}],
+  ["sottotitoli senza traduzione", "captions_on", {"translate": "off"}],
+  ["spegni i sottotitoli", "captions_off", {}],
+  ["Spegni i sottotitoli.", "captions_off", {}],
+  ["togli le didascalie", "captions_off", {}],
+  ["turn on the captions", "captions_on", {}],
+  ["enable live captions", "captions_on", {}],
+  ["turn the subtitles on", "captions_on", {}],
+  ["captions translated into italian", "captions_on", {"translate": "it"}],
+  ["translate the subtitles to french", "captions_on", {"translate": "fr"}],
+  ["show me subtitles in english", "captions_on", {"language": "en"}],
+  ["turn off live captions", "captions_off", {}],
+  ["turn the captions off", "captions_off", {}],
+  ["hide the captions", "captions_off", {}]
+ ],
+ "none": [
+  "sottotitoli",
+  "cosa sono i sottotitoli",
+  "traduci questo testo in inglese",
+  "apri firefox",
+  "what are captions",
+  "attiva il bluetooth"
+ ]
+}

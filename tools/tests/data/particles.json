@@ -1,0 +1,11 @@
+{
+  "_comment": "Test data of tools/tests/test_particles.py: the Italian sentences ZETA reads aloud are language data (the test itself is English only). 'accented_vowel': a vowel with an accent for the oscilloscope; 'greeting': a short reply read aloud; 'reply_start', 'reply_longer', 'reply_other': a reply read while it is written ('reply_longer' starts with 'reply_start', 'reply_other' does not); 'blocked': the reply after an action; 'summary', 'summary_longer': a reply and a longer one that starts like it.",
+  "accented_vowel": "è",
+  "greeting": "Ciao, sono ZETA.",
+  "blocked": "Ho bloccato l'indirizzo per sessanta minuti.",
+  "reply_start": "Ciao, sono",
+  "reply_longer": "Ciao, sono ZETA e oggi ti aiuto con la posta.",
+  "reply_other": "Un'altra risposta.",
+  "summary": "Certo! Ecco un riassunto del documento che mi hai dato.",
+  "summary_longer": "Certo! Ecco un riassunto del documento che mi hai dato, piu lungo"
+}

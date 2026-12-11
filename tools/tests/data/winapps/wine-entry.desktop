@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Notepad++
+Exec=env WINEPREFIX="@PREFIX@" wine C:\\\\ProgramData\\\\Microsoft\\\\Windows\\\\Start\\ Menu\\\\Programs\\\\Notepad++.lnk
+Type=Application
+StartupNotify=true
+Path=@PREFIX@/dosdevices/c:/Program Files/Notepad++
+Icon=FDC3_notepad++.0
+StartupWMClass=notepad++.exe

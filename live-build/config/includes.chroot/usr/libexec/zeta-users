@@ -94,15 +94,39 @@ def own_home(p):
 
 
 def sessions():
-    r = subprocess.run(["loginctl", "list-sessions", "-o", "json"], capture_output=True, text=True, env=C)
+    """The people's sessions (class "user"), with where and their state.
+    `list-sessions` takes --json=short (with -o json it printed the table, so
+    "Logged in now" stayed empty, seen 9 Dec) and has no state or remote
+    flag: those come from one `show-session` call."""
+    r = subprocess.run(["loginctl", "list-sessions", "--json=short"], capture_output=True, text=True, env=C)
     try:
         data = json.loads(r.stdout or "[]")
     except ValueError:
         return []
-    return [{"id": s.get("session"), "user": s.get("user"), "seat": s.get("seat") or "",
-             "tty": s.get("tty") or "", "remote": bool(s.get("remote") or (s.get("tty") or "").startswith("pts")),
-             "state": s.get("state") or "", "class": s.get("class") or ""} for s in data
-            if s.get("class", "user") == "user"]
+    users = [s for s in data if isinstance(s, dict) and s.get("class", "user") == "user" and s.get("session")]
+    details = {}
+    if users:
+        d = subprocess.run(["loginctl", "show-session", "-p", "Id", "-p", "Remote", "-p", "State"]
+                           + [str(s["session"]) for s in users], capture_output=True, text=True, env=C)
+        current = {}
+        for line in (d.stdout or "").splitlines() + [""]:
+            if not line.strip():
+                if current.get("Id"):
+                    details[current["Id"]] = current
+                current = {}
+                continue
+            key, _, value = line.partition("=")
+            current[key] = value
+    out_ = []
+    for s in users:
+        info = details.get(str(s["session"]), {})
+        if info.get("State") == "closing":
+            continue                      # already ending: no longer "logged in now"
+        tty = s.get("tty") or ""
+        out_.append({"id": s.get("session"), "user": s.get("user"), "seat": s.get("seat") or "",
+                     "tty": tty, "remote": info.get("Remote") == "yes" or tty.startswith("pts"),
+                     "state": info.get("State") or "", "class": "user"})
+    return out_
 
 
 def protected_inside(home):

@@ -1,0 +1,2 @@
+Home Net\:5G:7c1e7d1c-0b5e-4a8b-9b0e-1f2e3d4c5b6a:802-11-wireless:wlp2s0
+lo:2a7f1c3e-1111-2222-3333-444455556666:loopback:lo

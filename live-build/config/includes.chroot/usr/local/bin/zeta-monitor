@@ -539,8 +539,7 @@ class Monitor(Adw.ApplicationWindow):
             vpn = [v for v in network.vpns() if v["active"]] + [{"name": t["name"]} for t in C.vpn_tunnels()]
             px = network.proxy()
             socks = C.sockets_all()
-            listen = [s for s in (socks or []) if s["state"] in ("LISTEN", "UNCONN")
-                      and s["lhost"] not in ("127.0.0.1", "::1", "127.0.0.53", "127.0.0.54")]
+            listen = C.exposed_services(socks)
             auth = parse_auth(C.helper("auth")) if time.time() - getattr(self, "_auth_t", 0) > 20 else None
             return {"cpu": cpu, "mem": mem, "disk": max((pp["percent"] for pp in st["parts"]), default=0),
                     "st": st, "gpu": self.col.gpu(), "sys": self.col.system(),

@@ -18,6 +18,7 @@ import socket
 import subprocess
 
 from i18n import tr
+from system import tool
 
 LPADMIN = "/usr/sbin/lpadmin"
 LPINFO = "/usr/sbin/lpinfo"
@@ -375,8 +376,8 @@ def test_page(name):
 
 def resume(name):
     """Bring back a printer that was stopped by an error."""
-    rc1, _o, e1 = _cmd(["cupsenable", name], 10)
-    rc2, _o, e2 = _cmd(["cupsaccept", name], 10)
+    rc1, _o, e1 = _cmd([tool("cupsenable"), name], 10)       # both in /usr/sbin
+    rc2, _o, e2 = _cmd([tool("cupsaccept"), name], 10)
     return rc1 == 0 and rc2 == 0, e1 or e2
 
 

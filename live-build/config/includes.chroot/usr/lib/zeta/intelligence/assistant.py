@@ -15,30 +15,14 @@ from typing import Callable
 from i18n import language, speaking, tr
 from i18n_data import load
 
-from . import context, intents, store, websearch
+from . import context, store, websearch
 from .providers.ollama import InsufficientMemoryError
-from .actions import ActionEngine, ActionResult
 from .memory import HISTORY_TURNS, MAX_TURNS, Memory, approx_tokens, history_budget, trim_history
 from .providers.base import CancelToken, Canceled, ProviderError, Message, Provider, Reply
 from .registry import REPLY_LANGUAGE, Registry, always_language, current_system_prompt, load_settings
 from .agent import agent as _agent
+from .agent.agent import ConfirmationRequest
 from .agent.understanding import is_definition_question, understanding as _understand
-
-# Actions from the old recognizer that are still useful and safe (the new
-# agent handles the rest, with verification): web and file search, accent
-# color, screen off, information. "Knowledge" answers (action None, e.g.
-# «how do I open the terminal») remain valid.
-_LEGACY_OK = {"open_url", "search_content", "set_accent", "screen_off", "system_info", "uptime",
-               "current_date", "open_system_monitor", "open_security", "volume_status",
-               "battery_status", "disk_usage", "ip_address", "cpu_usage", "memory_usage"}
-
-# actions whose text output IS the answer (information), not just a "done"
-_INFO_ACTIONS = {"cpu_usage", "memory_usage", "disk_usage", "ip_address",
-                 "uptime", "system_info", "network_status", "list_applications",
-                 "security_status", "process_list", "list_windows",
-                 "current_time", "current_date", "battery_status",
-                 "volume_status", "find_files", "set_volume"}
-
 
 NOT_CONFIGURED = tr(
     "ZETA has no local model to answer with yet.\n"
@@ -49,16 +33,10 @@ NOT_CONFIGURED = tr(
 # the question up on the web (the reference is renewed with every release)
 REFERENCE_FRESH_DAYS = 180
 
-# «remember that…», «forget…», «what do you know about me?» (language data)
-_MEMORY_COMMANDS = {kind: [re.compile(p, re.I) for p in patterns]
-                    for kind, patterns in load("memory")["commands"].items()}
-
-
 class Assistant:
     def __init__(self, provider: Provider | None = None):
         self.registry = Registry()
         self.provider = provider or self.registry.resolve_default()
-        self.old = ActionEngine()
         self.memory = Memory()
         self.history: list[Message] = self._clean(self.memory.load_history())
         # one request at a time (see respond)
@@ -69,6 +47,9 @@ class Assistant:
         self._token: CancelToken | None = None
         self._notes = []
         self.last_turn = self._fresh_turn()
+        # the previous turn ended with a reply of the model (not a command):
+        # «translate it», «make it shorter» are then about that reply
+        self._last_was_reply = False
 
     @classmethod
     def _clean(cls, history: list[Message]) -> list[Message]:
@@ -85,36 +66,16 @@ class Assistant:
         return out
 
     def local_command(self, text: str,
-                      confirm: Callable[[ActionResult], bool] | None = None) -> str | None:
-        """Run a command recognized locally, without an AI model.
-
-        First the new agent (real action + verification); then, for the few
-        things that only exist there, the old recognizer. None = not a command.
-        """
+                      confirm: Callable[[ConfirmationRequest], bool] | None = None,
+                      on_text: Callable[[str], None] | None = None) -> str | None:
+        """Run a command recognized locally, without an AI model: the agent
+        understands it, runs it and verifies it. None = not a command. A
+        plan (several steps) shows its ticks through on_text and stops
+        between two steps when the request is canceled."""
         actions = _understand(text)
         if actions:
-            return _agent.run_all(actions, confirm, origin="local")
-        if is_definition_question(text):
-            return None                       # «what is a CPU?» is for the model
-        intent = intents.parse(text)
-        if intent is None or (intent.action is not None and intent.action not in _LEGACY_OK):
-            return None
-        if intent.action is None:
-            # a question with a definite answer (where something is, how to do
-            # something): just answer it, without running anything
-            return intent.reply
-        res = self.old.run(intent.action, intent.args)
-        if res.needs_confirmation:
-            approved = confirm(res) if confirm else False
-            if not approved:
-                return tr("Operation canceled.")
-            res = self.old.run(intent.action, intent.args, authorized=True)
-        if not res.ok:
-            return tr("It didn't work: {error}").format(error=res.output)
-        out = (res.output or "").strip()
-        if out and intent.action in _INFO_ACTIONS:
-            return out
-        return intent.reply
+            return _agent.run_all(actions, confirm, origin="local", on_text=on_text, stop=self._canceled)
+        return None
 
     # --- one request at a time -------------------------------------------
     def cancel(self) -> None:
@@ -138,7 +99,7 @@ class Assistant:
         return token is not None and token.canceled
 
     def respond(self, text: str,
-                confirm: Callable[[ActionResult], bool] | None = None,
+                confirm: Callable[[ConfirmationRequest], bool] | None = None,
                 allow_ai: bool = True,
                 on_text: Callable[[str], None] | None = None,
                 consent: Callable[[list], str | None] | None = None) -> str:
@@ -198,21 +159,68 @@ class Assistant:
         return {"sources": [], "reference": [], "canceled": False, "error": "", "web": "",
                 "language": None, "model": ""}
 
+    def _reply_follow_up(self, text: str) -> bool:
+        """«translate it», «make it shorter» right after a reply of the model,
+        without naming the selection or the clipboard and with no text
+        selected anywhere: about that reply (the model has it in the
+        conversation). Text the user has selected always comes first."""
+        if not getattr(self, "_last_was_reply", False):
+            return False
+        try:
+            from . import texts
+            req = texts.parse(text)
+            if not (req and req.action == "rewrite" and not req.explicit):
+                return False
+            return not (texts.paste(True) or "").strip()
+        except Exception:  # noqa: BLE001 - never in the way of the request
+            return False
+
     def _respond(self, text, confirm, allow_ai, on_text, consent) -> str:
         empty = self._says_nothing(text)
         if empty is not None:
             return empty
+        follow_up = self._reply_follow_up(text)
+        self._last_was_reply = False
         self.provider.cancel_token = self._token
-        remembered = self.memory_command(text)
+        from . import guest                  # guest mode (5.0): another conversation, nothing
+        closed = guest.screen(self, text)    # of the owner's is read or written
+        if closed is not None:
+            return closed
+        remembered = self.memory_command(text, confirm)
         if remembered is not None:
             return remembered
+        # 5.0 «read me this page: <address>», «tell me more about the second
+        # one» after the headlines (sources/): before read_and_ask, which
+        # would take «this page» for the screen
+        from . import sources as _facts
+        known = _facts.answer(self, text, on_text, confirm, consent, allow_ai)
+        if known is not None:
+            return known
         # «what's on my screen?», «summarize the file …»: the text is read
         # here, the local model answers (reading.py)
         if allow_ai:
+            # 5.0 «what's on the screen?», «describe this image», «what does this
+            # error say?»: the local model that sees, or the text read (vision.py)
+            from . import vision
+            seen = vision.respond(self, text, on_text, confirm, consent)
+            if seen is not None:
+                return seen
             read = self.read_and_ask(text, on_text=on_text, confirm=confirm, consent=consent)
             if read is not None:
                 return read
-        local = self.local_command(text, confirm)
+            # «in which document do I talk about the mortgage?»: answered from
+            # the user's own indexed files, with the file and the page
+            from . import documents
+            found = documents.respond(self, text, on_text)
+            if found is not None:
+                return found
+            # 5.0 «why is the computer slow?», «why doesn't the Wi-Fi work?»:
+            # read-only checks, the local model explains them (repair.py)
+            from . import repair
+            fixed = repair.respond(self, text, on_text)
+            if fixed is not None:
+                return fixed
+        local = None if follow_up else self.local_command(text, confirm, on_text)
         if local is not None:
             self.memory.save_turn(text, local, operation=True)
             return local
@@ -222,60 +230,29 @@ class Assistant:
         # the model picks an action from the catalog (only if the sentence
         # talks about one), otherwise we just chat; «what is a CPU?» is a
         # question about the thing, never an action on it
-        actions = None if is_definition_question(text) else _agent.choose_with_model(text, self.provider)
+        actions = None
+        if not (follow_up or is_definition_question(text)):
+            # several steps, some of them only the model understands (agent.plan_with_model)
+            actions = _agent.plan_with_model(text, self.provider, stop=self._canceled) or \
+                _agent.choose_with_model(text, self.provider)
         if self._canceled():
             self.last_turn["canceled"] = True
             return tr("Request canceled.")
         if actions:
-            answer = _agent.run_all(actions, confirm, origin="model")
+            answer = _agent.run_all(actions, confirm, origin="model", on_text=on_text, stop=self._canceled)
             self.memory.save_turn(text, answer, operation=True)
             return answer
         return self.ask(text, on_text=on_text, confirm=confirm, consent=consent)
 
-    def memory_command(self, text: str) -> str | None:
-        """«remember that…», «forget…», «what do you know about me?»: answered
-        from the local store, without the model. None = not one of them."""
-        t = " ".join((text or "").split()).rstrip(" .!")
-        for kind in ("list", "forget", "remember"):
-            for pattern in _MEMORY_COMMANDS.get(kind, []):
-                m = pattern.match(t)
-                if m:
-                    return self._run_memory_command(kind, (m.groupdict().get("text") or "").strip())
-        return None
-
-    def _run_memory_command(self, kind: str, what: str) -> str:
-        if not self.memory.enabled or not self.memory.long_term:
-            return tr("Long-term memory is off. You can turn it on in Settings › AI › Memory.")
-        try:
-            if kind == "list":
-                facts = self.memory.facts()
-                if not facts:
-                    return tr("You haven't asked me to remember anything yet. Say, for example: "
-                              "“remember that I prefer short answers”.")
-                return tr("This is what you asked me to remember:") + "\n" + "\n".join(
-                    "• " + f.text for f in facts[:30])
-            if kind == "forget":
-                gone = self.memory.forget(what)
-                if not gone:
-                    return tr("I found nothing like that among the things you asked me to remember.")
-                return tr("Forgotten:") + "\n" + "\n".join("• " + g for g in gone)
-            if not store.terms(what):            # «remember that» with nothing after it
-                return tr("Tell me what to remember, for example: “remember that I live in Bologna”.")
-            outcome, stored = self.memory.remember(what)
-        except Exception as e:  # noqa: BLE001 - the store is a file: it can fail
-            return tr("I couldn't use the memory: {error}").format(error=e)
-        if outcome == "added":
-            return tr("I'll remember it: {text}").format(text=stored)
-        if outcome == "updated":
-            return tr("Updated: {text}").format(text=stored)
-        if outcome == "duplicate":
-            return tr("I already remember it: {text}").format(text=stored)
-        if outcome == "full":
-            return tr("The memory is full. Remove something in Settings › AI › Memory.")
-        return tr("Tell me what to remember, for example: “remember that I live in Bologna”.")
+    def memory_command(self, text: str, confirm=None) -> str | None:
+        """«remember that…», «forget…», «what do you know about me?», «call me
+        Fra»: answered from the local store, without the model
+        (agent/cap_memory.py). None = not one of them."""
+        from .agent import cap_memory
+        return cap_memory.run(text, confirm)
 
     def read_and_ask(self, text: str, on_text: Callable[[str], None] | None = None,
-                     confirm: Callable[[ActionResult], bool] | None = None,
+                     confirm: Callable[[ConfirmationRequest], bool] | None = None,
                      consent: Callable[[list], str | None] | None = None) -> str | None:
         """«What's on my screen?», «translate what I'm looking at»,
         «summarize the file “…”»: read the text (screen: the window in front,
@@ -333,10 +310,21 @@ class Assistant:
     def provider_label(self) -> str:
         return tr("{name} (local)").format(name=self.provider.config.label)
 
+    # on_network(site | None): called with the name of the site when ZETA
+    # starts looking something up online and with None when it has finished,
+    # from the thread of the request; the screen lights a small indicator
+    @property
+    def on_network(self):
+        return websearch.network_listener()
+
+    @on_network.setter
+    def on_network(self, callback) -> None:
+        websearch.set_network_listener(callback)
+
     def ask(self, text: str, on_text: Callable[[str], None] | None = None,
-            confirm: Callable[[ActionResult], bool] | None = None,
+            confirm: Callable[[ConfirmationRequest], bool] | None = None,
             consent: Callable[[list], str | None] | None = None,
-            document=None) -> str:
+            document=None, passages=None, facts: str = "") -> str:
         """A conversation turn with the local model.
 
         `on_text` receives the pieces of the reply as they arrive (streaming);
@@ -344,6 +332,10 @@ class Assistant:
         the end. `document`: a reading.Document the request is about (the
         screen, a file): its text goes with this question only, cut to what
         the model reads quickly; the memory keeps the question, not the text.
+        `passages`: passages of the user's own files (documents.py) given as
+        Sources with this question; no web lookup runs for it.
+        `facts`: the state of this computer read just now (repair.py), the
+        same way.
         """
         prov = self.provider
         if self._token is None:                  # called directly, not through respond()
@@ -355,7 +347,7 @@ class Assistant:
             if not fallback:
                 return self._not_ready(prov)
         settings = load_settings()
-        if document is not None:
+        if document is not None or passages or facts:
             web, sources, reference = "", [], []     # the answer is in the text read
         else:
             web, sources, reference = self._web_context(text, settings, consent)
@@ -370,7 +362,15 @@ class Assistant:
         note = context.turn_note(web=web, sources=sources, reference=reference,
                                  memories=self.memory.recall(text),
                                  reply_language=websearch.clear_language(text),
-                                 always_language=always_language(settings))
+                                 always_language=always_language(settings),
+                                 spoken=getattr(self, "spoken", False))
+        if passages:
+            # passages of the user's own files (documents.py), as Sources
+            from . import documents
+            note = documents.note_with_sources(note, passages)
+        if facts:
+            from . import repair
+            note = repair.note_with_facts(note, facts)
 
         start = len(self.history)
         asked = text
@@ -406,6 +406,8 @@ class Assistant:
             self.last_turn["error"] = reply.error
             return reply.text
         final = context.strip_note_echo(reply.text).strip()
+        if getattr(reply, "cut", False):
+            final = context.end_at_sentence(final)
         if not final:
             del self.history[start:]
             self.last_turn["error"] = "empty"
@@ -413,10 +415,14 @@ class Assistant:
         if on_text and not streaming and not self._is_raw_tool_call(final):
             on_text(final)
         answer = self._close_turn(text, final, start)
+        # 5.0 durable facts the user just stated about themselves (memory.learn)
+        if document is None and not passages and not facts and answer and self.memory.learn(
+                text, websearch.clear_language(text) or language()):
+            self._notes.append(tr("(I'll remember it)"))
         if web == "sources":
             self.last_turn["sources"] = sources
             try:
-                store.remember_sources(sources)
+                store.remember_sources(websearch.worth_keeping(sources))
             except Exception:  # noqa: BLE001 - keeping sources is a bonus, not a duty
                 pass
         elif web == "reference":
@@ -475,6 +481,12 @@ class Assistant:
         state of the lookup ("sources", "reference", "off", "failed"), the web
         sources found and the local reference entries. Only the question goes
         to the search service; the local reference never leaves the computer."""
+        # 5.0 today's facts (sources/): the page just read, the forecast just
+        # told, the headlines, the Wikipedia article a question is about
+        from . import sources as _facts
+        known = _facts.context(self, text, settings)
+        if known is not None:
+            return known
         if not websearch.is_time_sensitive(text):
             # a question about Linux or this system: the command's manual page
             # (offline) and, when online lookups are on, the ArchWiki
@@ -577,6 +589,7 @@ class Assistant:
                       "way, or with a command: “open the terminal”, "
                       "“how much RAM am I using”.")
         self.history.append(Message("assistant", final))
+        self._last_was_reply = True
         self._close_history()
         self.memory.save_turn(text, final)
         return final

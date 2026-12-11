@@ -1,0 +1,47 @@
+{
+ "_comment": "Language data of intelligence/resume.py and agent/cap_resume.py: what the user may say, in Italian and in English, to reopen what was open last time, to hear what was open, and to create, activate, delete and list scenes. Every pattern is matched as a whole on the normalized sentence (lowercase, no accents, straight apostrophes, polite words and final punctuation removed). In the scene patterns the group 'name' is the scene's name and 'items' its list of apps and settings. 'separators' split that list. 'item_lead' is stripped from the start of each item ('apri firefox' -> 'firefox'). 'step_words' are settings phrased the way a list says them, tried before the general understanding. 'private_titles' marks the window titles of private or incognito browser windows (never saved). 'ready_scenes' are the three scenes every user starts with: 'name' is the name shown in each language, 'names' every name it answers to, 'apps' are app names or roles (browser, mail, editor...), 'said' is how a step is shown in each language.",
+ "resume": "(?:(?:ri)?prendi(?:amo)? da dove (?:ero|eri|eravamo|avevo lasciato|ho lasciato|abbiamo lasciato|mi ero fermato|mi ero fermata|ci eravamo fermati)|ricomincia(?:mo)? da dove (?:ero|eravamo|avevo lasciato|ho lasciato)|continua(?:mo)? da dove (?:ero|eravamo|avevo lasciato|ho lasciato)|riapri (?:tutto )?(?:quello|cio') che (?:avevo|era|c'era) aperto(?: (?:ieri|l'ultima volta|prima))?|riapri (?:tutto|le (?:mie )?(?:app|applicazioni|finestre)(?: (?:di ieri|dell'ultima volta|che avevo aperto|che avevo))?)(?: (?:di ieri|dell'ultima volta|come prima))?|ripristina (?:la (?:mia )?sessione|le (?:mie )?(?:app|applicazioni|finestre))(?: (?:precedente|di ieri|dell'ultima volta))?|(?:resume|continue|pick up) (?:from )?where i (?:left off|was|stopped)|(?:resume|continue|pick up) where we (?:left off|were|stopped)|reopen (?:everything|what i (?:had|left) open(?: (?:yesterday|last time))?|my (?:apps|windows)(?: from (?:yesterday|last time))?)|restore (?:my |the )?(?:last |previous )?(?:session|apps|windows))",
+ "what_doing": "(?:(?:che )?(?:cosa|che) (?:stavo facendo|facevo|avevo aperto|avevo di aperto|c'era aperto|era aperto)|a (?:cosa|che) stavo lavorando|su (?:cosa|che) stavo lavorando|what was i (?:doing|working on)|what (?:did i have|had i|was) open|what did i leave open|what was i up to)(?: (?:ieri|l'ultima volta|prima|yesterday|last time|before))?",
+ "yesterday": "\\b(?:ieri|yesterday)$",
+ "scene_create": "(?:(?:crea(?:mi)?|fai|fammi|prepara(?:mi)?|salva|definisci|aggiungi|imposta) (?:una |la )?(?:nuova )?scena (?:chiamata |di nome |dal nome )?|(?:create|make|save|set up|add|define) (?:a |the |my )?(?:new )?scene (?:called |named )?)(?P<name>.+?) (?:con|with) (?P<items>.+)",
+ "scene_create_after": "(?:create|make|save|set up|add|define) (?:a |the |my )?(?:new )?(?P<name>.+?) scene (?:with|containing) (?P<items>.+)",
+ "scene_activate": "(?:attiva(?:mi)?|avvia|apri|lancia|carica|metti|imposta|esegui|usa|passa a(?:lla)?|vai (?:a|alla)|activate|start|run|load|apply|use|switch to|go to|turn on|open) (?:la |the |my )?(?:scena|scene) (?P<name>.+)",
+ "scene_activate_after": "(?:activate|start|run|load|apply|use|switch to|go to|turn on|open) (?:the |my )?(?P<name>.+?) scene",
+ "scene_delete": "(?:elimina|cancella|rimuovi|togli|butta(?: via)?|delete|remove|erase) (?:la |the |my )?(?:scena|scene) (?P<name>.+)",
+ "scene_delete_after": "(?:delete|remove|erase) (?:the |my )?(?P<name>.+?) scene",
+ "scene_list": "(?:(?:quali|che) scene (?:ho|ci sono|esistono|hai|conosci|abbiamo)|(?:elenca|elencami|mostrami|dimmi|fammi vedere|leggimi) (?:le )?(?:mie )?scene|(?:le )?mie scene|(?:list|show|tell)(?: me)? (?:my |the )?scenes|what scenes (?:do i have|are there|do you know)|my scenes)",
+ "name_strip": "^(?:la |una |the |a |my |mia )|[«»\"'“”]",
+ "separators": "\\s*(?:,|;|\\be poi\\b|\\bpoi\\b|\\bed\\b|\\be\\b|\\band then\\b|\\bthen\\b|\\band\\b|\\bplus\\b|&|\\+)\\s*",
+ "item_lead": "^(?:(?:apri|aprire|avvia|lancia|metti|attiva|accendi|open|start|launch|turn on|put|set) )?(?:(?:il|lo|la|l'|i|gli|le|un|una|the|a|an) ?)?",
+ "step_words": [
+  {"pattern": "(?:silenzioso|silenzio|audio (?:muto|spento|disattivato)|senza audio|muto|silent|mute(?:d)?|sound off|no sound)", "capability": "set_volume", "arguments": {"mute": true}},
+  {"pattern": "(?:wi-?fi (?:spento|disattivato|off)|senza wi-?fi|no wi-?fi|wi-?fi off)", "capability": "wifi_off", "arguments": {}},
+  {"pattern": "(?:wi-?fi (?:acceso|attivo|on))", "capability": "wifi_on", "arguments": {}},
+  {"pattern": "(?:bluetooth (?:spento|disattivato|off)|senza bluetooth|no bluetooth)", "capability": "bluetooth_off", "arguments": {}},
+  {"pattern": "(?:bluetooth (?:acceso|attivo|on))", "capability": "bluetooth_on", "arguments": {}},
+  {"pattern": "(?:luce notturna(?: accesa| attiva)?|night light(?: on)?)", "capability": "night_light", "arguments": {"on": true}},
+  {"pattern": "(?:tema scuro|scuro|modalita scura|dark(?: theme| mode)?)", "capability": "set_theme", "arguments": {"theme": "dark"}},
+  {"pattern": "(?:tema chiaro|chiaro|modalita chiara|light(?: theme| mode))", "capability": "set_theme", "arguments": {"theme": "light"}}
+ ],
+ "private_titles": "(?i)(?:private browsing|navigazione anonima|navigazione privata|\\bincognito\\b|\\binprivate\\b|private window|finestra anonima|finestra privata)",
+ "ready_scenes": [
+  {"id": "work", "name": {"en": "work", "it": "lavoro"}, "names": ["lavoro", "work"],
+   "apps": ["browser", "mail"],
+   "steps": [
+    {"capability": "do_not_disturb", "arguments": {"on": true}, "said": {"en": "Do Not Disturb", "it": "non disturbare"}}
+   ]},
+  {"id": "movie", "name": {"en": "movie", "it": "film"}, "names": ["film", "movie", "cinema"],
+   "apps": [],
+   "steps": [
+    {"capability": "do_not_disturb", "arguments": {"on": true}, "said": {"en": "Do Not Disturb", "it": "non disturbare"}},
+    {"capability": "set_theme", "arguments": {"theme": "dark"}, "said": {"en": "dark theme", "it": "tema scuro"}},
+    {"capability": "set_volume", "arguments": {"level": 70}, "said": {"en": "volume at 70%", "it": "volume al 70%"}}
+   ]},
+  {"id": "study", "name": {"en": "study", "it": "studio"}, "names": ["studio", "study"],
+   "apps": ["editor", "browser"],
+   "steps": [
+    {"capability": "do_not_disturb", "arguments": {"on": true}, "said": {"en": "Do Not Disturb", "it": "non disturbare"}},
+    {"capability": "set_volume", "arguments": {"mute": true}, "said": {"en": "sound off", "it": "audio muto"}}
+   ]}
+ ]
+}

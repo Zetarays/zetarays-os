@@ -17,9 +17,9 @@
       "how": "speech recognition models are not upgraded"
     },
     "0210-zeta-voice.hook.chroot": {
-      "sha256": "9faa959070b53ad251c0499e5977d4b25aa3016faef4381658b933afe9a078d4",
+      "sha256": "56bb80db83c5d3eda4a1dd16611eb045d0b75ffe343354ba00b2d54f74cdfdd6",
       "upgrade": "skip",
-      "how": "voices are not upgraded 3.5: only the build-time test of every Kokoro voice changed; the new voices are .onnx.json descriptors shipped as ZETA RAYS files (the Kokoro voice file of 3.0 already holds them)."
+      "how": "voices are not upgraded 3.5: only the build-time test of every Kokoro voice changed; the new voices are .onnx.json descriptors shipped as ZETA RAYS files (the Kokoro voice file of 3.0 already holds them). 5.0: the hook also copies Kitten TTS 2 Mini (model, vocabulary, voice packs) into /usr/share/zeta/voices/kitten and checks each Kitten voice: the bundle carries those four files as ordinary ZETA RAYS files (make_bundle --kitten cache/kitten, checksums of tools/download-kitten.sh), so they are backed up, rolled back and verified like the others; the voice in use is not changed (Settings > AI > Voice lists the new voices)."
     },
     "0300-zeta-ollama.hook.chroot": {
       "sha256": "c2bbd269f51313a2960d3d044528615227483c5311b0c7d3444b1ef897b0f365",
@@ -32,7 +32,7 @@
       "how": "4.5: installs the optional Colibri engine in /usr/lib/zeta-colibri from the archive the bundle carries next to hooks/ (make_bundle --colibri); idempotent, not fatal; replayed only when the bundle has the archive"
     },
     "0350-zeta-hyprland-patched.hook.chroot": {
-      "sha256": "c3d7d2ef6bcf80240d71a6d41b570e8cfae4219f9e3263b08d2c3e9281fa4a1a",
+      "sha256": "d03bed0b0aaa6a3fa649d702fae8981268620007c0d535473e5bd9847aa081e4",
       "upgrade": "conditional",
       "how": "replayed only when the patched Hyprland version differs from the installed one"
     },
@@ -52,9 +52,9 @@
       "how": "idempotent"
     },
     "0600-zeta-legal.hook.chroot": {
-      "sha256": "683c63ad4e8b87eaeaaf221f92a45eaf30ea56544409a1220fd872aa74fb02f0",
+      "sha256": "6c8fbb766ab8b0d0fdb3c435d109810f105faab39d11711a82a540e7c161fd1e",
       "upgrade": "replay",
-      "how": "legal documents regenerated with the new version and packages (4.5: also the Colibri notices, when hook 0310 installed it)"
+      "how": "legal documents regenerated with the new version and packages (4.5: also the Colibri notices, when hook 0310 installed it) 5.0: also the Kitten license and notice, when /usr/share/zeta/voices/kitten has the model (replayed after the files step, so the bundled Kitten files are already there)."
     },
     "0650-zeta-security-scans.hook.chroot": {
       "sha256": "cde7095109c1a586c9cc09b40a54294c4fd477ebef06f704340b083c59f98962",
@@ -72,7 +72,7 @@
       "how": "boot medium only"
     },
     "9990-zeta-upgrade.hook.chroot": {
-      "sha256": "065c142e3dbfbdbab81575adf8d57bd4e2fb460234a415baf4367d89b5ad5119",
+      "sha256": "2dbb0743aca50a2c9bcb6ffad5195df6a0a478cb258e407e37931677ed7ad1d4",
       "upgrade": "partial",
       "how": "apt-get update and dist-upgrade with the same options; Hyprland must stay the +zeta build"
     },

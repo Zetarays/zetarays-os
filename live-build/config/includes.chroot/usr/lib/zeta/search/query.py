@@ -107,9 +107,6 @@ class Query:
     def wants_folders(self) -> bool:
         return "folder" in self.kinds
 
-    def wants_files(self) -> bool:
-        return not self.kinds and not self.exts or bool(self.all_exts())
-
     def merged(self, other: "Query") -> "Query":
         """This query (typed) with the choices of `other` (the filter chips)
         added: types are joined, the narrower date and size win."""
@@ -243,6 +240,33 @@ def parse_query(text: str, now: float | None = None, language=None) -> Query:
     return Query(text=" ".join(words), kinds=frozenset(q["kinds"]), exts=frozenset(q["exts"]),
                  after=q["after"], before=q["before"],
                  min_size=q["min_size"], max_size=q["max_size"])
+
+
+def _size_token(n: int) -> str:
+    for unit in ("T", "G", "M", "K"):
+        step = _UNITS[unit.lower()]
+        if n >= step and n % step == 0:
+            return "%d%s" % (n // step, unit)
+    return str(n)
+
+
+def filter_tokens(q: Query) -> str:
+    """The filters of q written as the tokens parse_query() reads
+    ("type:pdf after:2026-12-06 size:>=10M"), "" when it has none. Dates
+    are days: a filter set by this module's own date parsing comes back
+    the same."""
+    out = ["kind:" + k for k in sorted(q.kinds)] + ["type:" + e for e in sorted(q.exts)]
+    for name, stamp in (("after", q.after), ("before", q.before)):
+        if stamp is not None:
+            out.append("%s:%s" % (name, _dt.date.fromtimestamp(stamp).isoformat()))
+    if q.min_size is not None and q.min_size == q.max_size:
+        out.append("size:=" + _size_token(q.min_size))
+    else:
+        if q.min_size is not None:
+            out.append("size:>=" + _size_token(q.min_size))
+        if q.max_size is not None:
+            out.append("size:<=" + _size_token(q.max_size))
+    return " ".join(out)
 
 
 def extension(path: str) -> str:

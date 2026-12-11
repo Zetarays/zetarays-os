@@ -11,6 +11,8 @@ root password (twice) and runs /usr/libexec/zeta-root-login enable through
 pkexec, with the password on its standard input (never on the command
 line); turning it off runs disable. The state comes from the helper's
 status, which needs no password.
+
+Fingerprint (5.0): ui/fingerprint_group.py, shown only with a reader.
 """
 import json
 import os
@@ -26,6 +28,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from i18n import language, tr  # noqa: E402
 from system import avatar  # noqa: E402
 from ui import accent  # noqa: E402
+from ui.fingerprint_group import FingerprintGroup  # noqa: E402
 
 CSS = """
 .av-color { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; }
@@ -116,6 +119,9 @@ class AccountPage(Adw.PreferencesPage):
         colors.add(Adw.PreferencesRow(activatable=False, child=row))
         self.add(colors)
         self._mark_choice()
+
+        # 5.0: fingerprint, only when a reader exists (ui/fingerprint_group.py)
+        self.add(FingerprintGroup())
 
         # Administrator account (root): off by default
         admin = Adw.PreferencesGroup(title=tr("Administrator account (root)"))

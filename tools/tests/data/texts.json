@@ -1,0 +1,535 @@
+{
+ "_comment": "Italian sentences of tools/tests/test_texts.py. 'parse': [sentence, action, kind, language, replace, source]; 'none': sentences that are not about the user's text; 'typist': [recognized pieces, expected typed text]; 'draft': a draft request; 'reply_to': a message to answer. 'samples': Italian texts the fake selection and the fake model use.",
+ "parse": [
+  [
+   "correggi questo",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "correggilo",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "correggi",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "Correggi il testo selezionato, per favore.",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "puoi correggere questo testo?",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "me lo puoi correggere?",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "correggi gli errori di questo testo",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "sistema la grammatica",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "controlla l'ortografia del testo selezionato",
+   "rewrite",
+   "correct",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo",
+   "rewrite",
+   "improve",
+   "",
+   false,
+   ""
+  ],
+  [
+   "migliora questo testo",
+   "rewrite",
+   "improve",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo più formale",
+   "rewrite",
+   "formal",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo piu' formale",
+   "rewrite",
+   "formal",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivi questo in modo più professionale",
+   "rewrite",
+   "formal",
+   "",
+   false,
+   ""
+  ],
+  [
+   "rendilo più formale",
+   "rewrite",
+   "formal",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo più breve",
+   "rewrite",
+   "shorter",
+   "",
+   false,
+   ""
+  ],
+  [
+   "fallo più corto",
+   "rewrite",
+   "shorter",
+   "",
+   false,
+   ""
+  ],
+  [
+   "accorcialo",
+   "rewrite",
+   "shorter",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo più gentile",
+   "rewrite",
+   "polite",
+   "",
+   false,
+   ""
+  ],
+  [
+   "rendi questa mail più cortese",
+   "rewrite",
+   "polite",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riscrivilo in tono più amichevole",
+   "rewrite",
+   "casual",
+   "",
+   false,
+   ""
+  ],
+  [
+   "rendilo più semplice",
+   "rewrite",
+   "simpler",
+   "",
+   false,
+   ""
+  ],
+  [
+   "semplifica questo testo",
+   "rewrite",
+   "simpler",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riassumi questo",
+   "rewrite",
+   "summarize",
+   "",
+   false,
+   ""
+  ],
+  [
+   "riassumilo",
+   "rewrite",
+   "summarize",
+   "",
+   false,
+   ""
+  ],
+  [
+   "fammi un riassunto di questo",
+   "rewrite",
+   "summarize",
+   "",
+   false,
+   ""
+  ],
+  [
+   "fammi un riassunto di quello che ho copiato",
+   "rewrite",
+   "summarize",
+   "",
+   false,
+   "clipboard"
+  ],
+  [
+   "riassumi il testo negli appunti",
+   "rewrite",
+   "summarize",
+   "",
+   false,
+   "clipboard"
+  ],
+  [
+   "traducilo in inglese",
+   "rewrite",
+   "translate",
+   "en",
+   false,
+   ""
+  ],
+  [
+   "traduci questo in francese",
+   "rewrite",
+   "translate",
+   "fr",
+   false,
+   ""
+  ],
+  [
+   "traduci in tedesco il testo selezionato",
+   "rewrite",
+   "translate",
+   "de",
+   false,
+   ""
+  ],
+  [
+   "me lo puoi tradurre in spagnolo?",
+   "rewrite",
+   "translate",
+   "es",
+   false,
+   ""
+  ],
+  [
+   "mettilo in inglese",
+   "rewrite",
+   "translate",
+   "en",
+   false,
+   ""
+  ],
+  [
+   "traduci in inglese",
+   "rewrite",
+   "translate",
+   "en",
+   false,
+   ""
+  ],
+  [
+   "traduci verso l'inglese questo testo",
+   "rewrite",
+   "translate",
+   "en",
+   false,
+   ""
+  ],
+  [
+   "correggi questo e sostituisci",
+   "rewrite",
+   "correct",
+   "",
+   true,
+   ""
+  ],
+  [
+   "traducilo in inglese e sostituiscilo",
+   "rewrite",
+   "translate",
+   "en",
+   true,
+   ""
+  ],
+  [
+   "riscrivilo più breve e incollalo al posto del testo",
+   "rewrite",
+   "shorter",
+   "",
+   true,
+   ""
+  ],
+  [
+   "sostituisci",
+   "replace",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "sostituiscilo",
+   "replace",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "sostituisci il testo selezionato",
+   "replace",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "incollalo al posto del testo selezionato",
+   "replace",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "leggimi questo",
+   "read",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "leggilo ad alta voce",
+   "read",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "leggimelo",
+   "read",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "leggi il testo selezionato",
+   "read",
+   "",
+   "",
+   false,
+   ""
+  ],
+  [
+   "leggi gli appunti ad alta voce",
+   "read",
+   "",
+   "",
+   false,
+   "clipboard"
+  ],
+  [
+   "scrivi una mail a Marco per spostare la riunione a giovedì",
+   "draft",
+   "draft",
+   "",
+   false,
+   ""
+  ],
+  [
+   "preparami un messaggio per mia sorella: arrivo tardi stasera",
+   "draft",
+   "draft",
+   "",
+   false,
+   ""
+  ],
+  [
+   "scrivimi una lettera di presentazione per un lavoro da grafico",
+   "draft",
+   "draft",
+   "",
+   false,
+   ""
+  ],
+  [
+   "puoi scrivermi un breve invito per la festa di sabato?",
+   "draft",
+   "draft",
+   "",
+   false,
+   ""
+  ],
+  [
+   "rispondi a questa mail dicendo che va bene",
+   "draft",
+   "reply",
+   "",
+   false,
+   ""
+  ]
+ ],
+ "none": [
+  "che ore sono",
+  "apri firefox",
+  "leggimi le notizie",
+  "leggimi il meteo",
+  "riassumi la seconda guerra mondiale",
+  "traduci ciao in inglese",
+  "come si dice grazie in inglese?",
+  "controlla gli aggiornamenti",
+  "sistema il wifi",
+  "scrivi un file di testo",
+  "crea un documento sulla scrivania",
+  "metti la musica",
+  "rendi il testo più grande",
+  "rendi lo schermo più chiaro",
+  "ricordami di chiamare Marco alle 5",
+  "prendi nota che il codice del cancello è 4521",
+  "cosa c'è sullo schermo?",
+  "riassumi questa pagina",
+  "traduci quello che vedo",
+  "sostituisci la batteria del portatile",
+  "leggi la mail di Marco",
+  "scrivi",
+  "correggimi se sbaglio, ma Roma è la capitale?",
+  "cos'è un riassunto?",
+  "dimmi una barzelletta"
+ ],
+ "page_followup": "riassumilo",
+ "typist": [
+  [
+   [
+    "ciao marco virgola come stai punto interrogativo"
+   ],
+   "Ciao marco, come stai?"
+  ],
+  [
+   [
+    "ci vediamo domani punto",
+    "porta il libro punto esclamativo"
+   ],
+   "Ci vediamo domani. Porta il libro!"
+  ],
+  [
+   [
+    "prima riga a capo seconda riga"
+   ],
+   "Prima riga\nSeconda riga"
+  ],
+  [
+   [
+    "primo paragrafo nuovo paragrafo secondo"
+   ],
+   "Primo paragrafo\n\nSecondo"
+  ],
+  [
+   [
+    "la lista due punti pane punto e virgola latte"
+   ],
+   "La lista: pane; latte"
+  ],
+  [
+   [
+    "il punto è semplice punto"
+   ],
+   "Il punto è semplice."
+  ],
+  [
+   [
+    "apri parentesi nota chiudi parentesi fine"
+   ],
+   "(Nota) fine"
+  ],
+  [
+   [
+    "lui disse apri virgolette ciao chiudi virgolette punto"
+   ],
+   "Lui disse «ciao»."
+  ],
+  [
+   [
+    "fine punto e a capo",
+    "nuova frase"
+   ],
+   "Fine.\nNuova frase"
+  ],
+  [
+   [
+    "virgola"
+   ],
+   ","
+  ]
+ ],
+ "draft": "scrivi una mail a Marco per spostare la riunione a giovedì",
+ "draft_vague": "scrivi una mail",
+ "reply_to": "rispondi a questa mail dicendo che va bene",
+ "samples": {
+  "hello": "Ciao a tutti.",
+  "preamble": "Ecco il testo corretto:\nCiao Marco.",
+  "preamble_text": "Ciao Marco.",
+  "raw": "ciao marco come stai",
+  "corrected": "Ciao Marco, come stai?",
+  "corrected_start": "Ciao Marco",
+  "formal": "Gentile Marco, come sta?",
+  "formal_start": "Gentile",
+  "sentence": "Una frase del testo lungo.",
+  "read_sentence": "Una frase da leggere.",
+  "copied": "Testo copiato da tradurre.",
+  "draft_answer": "Oggetto: Riunione\n\nCiao Marco, possiamo spostare la riunione a giovedì?",
+  "draft_word": "giovedì",
+  "message": "Ciao, va bene giovedì alle 10?",
+  "message_part": "va bene giovedì",
+  "reply_answer": "Ciao, va benissimo.",
+  "to_read": "Questo è il testo da leggere."
+ }
+}

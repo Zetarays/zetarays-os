@@ -1,0 +1,359 @@
+{
+ "_comment": "Phrases of tools/tests/test_repair.py (Italian and English): what each one must become.",
+ "questions": [
+  [
+   "perché il computer è lento?",
+   "slow"
+  ],
+  [
+   "il computer è lentissimo",
+   "slow"
+  ],
+  [
+   "come mai il pc va a rilento",
+   "slow"
+  ],
+  [
+   "il portatile si blocca di continuo",
+   "slow"
+  ],
+  [
+   "tutto è così lento oggi",
+   "slow"
+  ],
+  [
+   "why is my computer so slow?",
+   "slow"
+  ],
+  [
+   "the laptop keeps freezing",
+   "slow"
+  ],
+  [
+   "perché non va il wifi?",
+   "wifi"
+  ],
+  [
+   "il wi-fi non funziona",
+   "wifi"
+  ],
+  [
+   "non riesco a connettermi al wifi",
+   "wifi"
+  ],
+  [
+   "why doesn't the wifi work?",
+   "wifi"
+  ],
+  [
+   "the wifi is not working",
+   "wifi"
+  ],
+  [
+   "non ho internet",
+   "network"
+  ],
+  [
+   "perché internet è così lento?",
+   "network"
+  ],
+  [
+   "la rete non va",
+   "network"
+  ],
+  [
+   "i have no internet",
+   "network"
+  ],
+  [
+   "the internet doesn't work",
+   "network"
+  ],
+  [
+   "perché non va l'audio?",
+   "audio"
+  ],
+  [
+   "non sento niente",
+   "audio"
+  ],
+  [
+   "le casse non funzionano",
+   "audio"
+  ],
+  [
+   "il microfono non va",
+   "audio"
+  ],
+  [
+   "there's no sound",
+   "audio"
+  ],
+  [
+   "why won't the sound play",
+   "audio"
+  ],
+  [
+   "perché non va il bluetooth?",
+   "bluetooth"
+  ],
+  [
+   "le cuffie bluetooth non si connettono",
+   "bluetooth"
+  ],
+  [
+   "why isn't my bluetooth working",
+   "bluetooth"
+  ],
+  [
+   "il disco è pieno?",
+   "disk"
+  ],
+  [
+   "lo spazio su disco è quasi finito",
+   "disk"
+  ],
+  [
+   "ho finito lo spazio",
+   "disk"
+  ],
+  [
+   "libera spazio",
+   "disk"
+  ],
+  [
+   "cosa occupa tutto lo spazio?",
+   "disk"
+  ],
+  [
+   "is the disk full?",
+   "disk"
+  ],
+  [
+   "I'm running out of disk space",
+   "disk"
+  ],
+  [
+   "free up some space",
+   "disk"
+  ],
+  [
+   "spiega questo errore",
+   "error"
+  ],
+  [
+   "spiegami quest'errore",
+   "error"
+  ],
+  [
+   "cosa significa questo errore?",
+   "error"
+  ],
+  [
+   "che vuol dire l'ultima notifica?",
+   "error"
+  ],
+  [
+   "explain this error",
+   "error"
+  ],
+  [
+   "what does this error mean?",
+   "error"
+  ],
+  [
+   "explain the last notification",
+   "error"
+  ],
+  [
+   "cosa non va nel computer?",
+   "health"
+  ],
+  [
+   "controlla il computer",
+   "health"
+  ],
+  [
+   "what's wrong with my computer?",
+   "health"
+  ],
+  [
+   "check my computer",
+   "health"
+  ]
+ ],
+ "not_questions": [
+  "accendi il wifi",
+  "spegni il bluetooth",
+  "alza il volume",
+  "apri firefox",
+  "quanto spazio libero ho?",
+  "cos'è un errore 404?",
+  "turn on the wifi",
+  "what is a cpu?",
+  "Mario non si sente bene",
+  "sono senza soldi",
+  "blocca il computer",
+  "riavvia il computer",
+  "open the network settings",
+  "uccidi il programma che usa tutta la cpu"
+ ],
+ "fixes": [
+  [
+   "riavvia l'audio",
+   "restart_audio"
+  ],
+  [
+   "riavvia pipewire",
+   "restart_audio"
+  ],
+  [
+   "restart the sound system",
+   "restart_audio"
+  ],
+  [
+   "riavvia la rete",
+   "restart_network"
+  ],
+  [
+   "riconnettiti alla rete",
+   "restart_network"
+  ],
+  [
+   "restart the network",
+   "restart_network"
+  ],
+  [
+   "reconnect to the wifi",
+   "restart_network"
+  ],
+  [
+   "svuota la cache",
+   "clear_caches"
+  ],
+  [
+   "cancella le miniature",
+   "clear_caches"
+  ],
+  [
+   "clear the caches",
+   "clear_caches"
+  ],
+  [
+   "pulisci la cache dei pacchetti",
+   "clean_package_cache"
+  ],
+  [
+   "apt clean",
+   "clean_package_cache"
+  ],
+  [
+   "clean the package cache",
+   "clean_package_cache"
+  ],
+  [
+   "pulisci i log di sistema",
+   "vacuum_journal"
+  ],
+  [
+   "shrink the system logs",
+   "vacuum_journal"
+  ]
+ ],
+ "picks": [
+  [
+   "fai la prima",
+   1
+  ],
+  [
+   "ok, applica la seconda soluzione",
+   2
+  ],
+  [
+   "prova la terza",
+   3
+  ],
+  [
+   "fai il numero 2",
+   2
+  ],
+  [
+   "do the first one",
+   1
+  ],
+  [
+   "try the second one",
+   2
+  ],
+  [
+   "apply fix 3",
+   3
+  ]
+ ],
+ "do_it": [
+  "fallo",
+  "sì, procedi",
+  "do it",
+  "go ahead"
+ ],
+ "error_in_request": [
+  "spiegami questo errore: impossibile risolvere l'host smtp.example.org",
+  "impossibile risolvere l'host smtp.example.org"
+ ],
+ "error_kinds": [
+  [
+   "Errore: spazio esaurito sul dispositivo",
+   "disk"
+  ],
+  [
+   "write failed: No space left on device",
+   "disk"
+  ],
+  [
+   "curl: (6) Could not resolve host: example.org",
+   "network"
+  ],
+  [
+   "Impossibile connettersi al server",
+   "network"
+  ],
+  [
+   "Cannot allocate memory",
+   "memory"
+  ],
+  [
+   "segmentation fault",
+   ""
+  ]
+ ],
+ "topic_words": [
+  [
+   "rete",
+   "network"
+  ],
+  [
+   "connessione",
+   "network"
+  ],
+  [
+   "suono",
+   "audio"
+  ],
+  [
+   "disco",
+   "disk"
+  ],
+  [
+   "lento",
+   "slow"
+  ],
+  [
+   "errore",
+   "error"
+  ]
+ ],
+ "respond": {
+  "audio": "perché non va l'audio?",
+  "error": "spiega questo errore"
+ }
+}

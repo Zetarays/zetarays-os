@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-osk — the on-screen keyboard (wvkbd; usr/lib/zeta/system/osk.py explains it).
+
+  zeta-osk login          at login (zeta-session-services): start it when the
+                          mode and the devices want it
+  zeta-osk toggle         the bar button: show or hide it
+  zeta-osk show | hide    the same, one way
+  zeta-osk set auto|on|off  Settings › Accessibility: save the choice and apply it
+  zeta-osk hotplug [--gone eventN]  a keyboard or touch screen came or went
+                          (zeta-osk-hotplug@.service, started by udev): in
+                          auto mode it shows (starting it if needed) or hides it
+  zeta-osk bar            for Waybar: the icon path, or a word that is not a
+                          file when the button must not show
+  zeta-osk status         JSON for diagnostics
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system import osk  # noqa: E402
+
+
+def bar_icon():
+    for p in (os.path.expanduser("~/.config/zeta/bar/keyboard.svg"),
+              "/usr/share/zeta/status/keyboard.svg"):
+        if os.path.isfile(p):
+            return p
+    return "/usr/share/zeta/status/keyboard.svg"
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    if cmd == "login":
+        osk.apply()
+        return 0
+    if cmd == "toggle":
+        print(osk.toggle())
+        return 0
+    if cmd == "show":
+        return 0 if osk.start(hidden=False) else 1
+    if cmd == "hide":
+        osk.hide()
+        return 0
+    if cmd == "set" and len(argv) > 2 and argv[2] in osk.MODES:
+        osk.save_config(argv[2])
+        osk.apply(argv[2])
+        return 0
+    if cmd == "hotplug":
+        gone = ()
+        if "--gone" in argv[2:]:
+            i = argv.index("--gone")
+            gone = tuple(argv[i + 1:i + 2])
+        found = osk.detect(gone=gone)
+        what = osk.hotplug_plan(osk.load_config()["mode"], found, bool(osk.own_pids()))
+        if what == "show" and osk.installed():
+            osk.start(hidden=False)          # shows the running one, or starts it
+        elif what == "hide":
+            osk.hide()
+        osk.refresh_bar()
+        return 0
+    if cmd == "bar":
+        # a word that is not a file clears Waybar's image (see zeta-dnd bar)
+        print(bar_icon() if osk.bar_visible(osk.load_config()["mode"], osk.detect()) else "off")
+        return 0
+    if cmd == "status":
+        found = osk.detect()
+        mode = osk.load_config()["mode"]
+        print(json.dumps({"mode": mode, "installed": osk.installed(), "running": bool(osk.own_pids()),
+                          "visible": osk.read_visible(), "plan": osk.plan(mode, found), **found}))
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

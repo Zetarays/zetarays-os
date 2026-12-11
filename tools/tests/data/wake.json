@@ -1,0 +1,42 @@
+{
+ "confirmed": {
+  "it": [
+   "ehi zeta",
+   "e zeta",
+   "lei zeta",
+   "le zeta",
+   "ehi zeta che ore sono",
+   "allora ehi zeta apri il browser"
+  ],
+  "en": [
+   "hey zeta",
+   "hey zeta what time is it"
+  ]
+ },
+ "refused": {
+  "it": [
+   "ehi greta hai finito",
+   "ehi zio come va",
+   "la funzione zeta di riemann",
+   "e poi zeta alla fine",
+   "zeta apri il browser",
+   "abbiamo usato zeta come incognita",
+   "ehi beta come stai",
+   "",
+   "zeta",
+   "ehi"
+  ],
+  "en": [
+   "hey zita",
+   "the zeta function",
+   "zeta",
+   "hey peter"
+  ]
+ },
+ "phrase": {
+  "it": "ehi zeta",
+  "en": "hey zeta"
+ },
+ "near_miss": "ehi greta hai finito",
+ "heard_as": "e zeta"
+}

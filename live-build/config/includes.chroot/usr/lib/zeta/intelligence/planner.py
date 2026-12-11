@@ -46,7 +46,6 @@ HW_CACHE = os.path.expanduser("~/.cache/zeta/hardware.json")
 BOOT_ID = "/proc/sys/kernel/random/boot_id"
 CPUINFO = "/proc/cpuinfo"
 SYS_PCI = "/sys/bus/pci/devices"
-SYS_BLOCK = "/sys/block"
 
 # The processor's share of the RAM's measured read bandwidth that a decode
 # reaches (Colibri's CPU_EFF, fitted on desktops; a mini PC with one memory

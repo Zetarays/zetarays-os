@@ -1,0 +1,10 @@
+[Unit]
+Description=ZETA RAYS - battery charge limit (Settings > Power & Battery)
+Documentation=file:/usr/lib/zeta/system/battery_limit.py
+# started by /etc/udev/rules.d/90-zeta-battery-limit.rules when a battery
+# appears (at boot); nothing to do until the limit was chosen once
+ConditionPathExists=/etc/zeta/battery.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-battery-limit apply

@@ -124,7 +124,8 @@ def engine_status() -> dict | None:
         return None
     gen = data.get("default_generation_settings") or {}
     return {"model_path": data.get("model_path", ""),
-            "n_ctx": int(gen.get("n_ctx") or data.get("n_ctx") or 0)}
+            "n_ctx": int(gen.get("n_ctx") or data.get("n_ctx") or 0),
+            "vision": bool((data.get("modalities") or {}).get("vision"))}
 
 
 def running() -> bool:
@@ -196,6 +197,9 @@ class CoreProvider(OllamaProvider):
 
     engine = engines.CORE
     _lock = threading.Lock()
+    # 5.0 True for a question about a picture (intelligence/vision.py): the
+    # engine then loads the model's image part too
+    vision = False
 
     def __init__(self, config):
         super().__init__(config)
@@ -226,7 +230,8 @@ class CoreProvider(OllamaProvider):
             threads = os.cpu_count() or threads
         return {"model": name, "gguf": gguf, "ctx": int(ctx), "kv": kv, "threads": int(threads),
                 "socket": socket_path(), "park": PARK_DIR,
-                "idle": _seconds(self.KEEP_ALIVE)}
+                "idle": _seconds(self.KEEP_ALIVE),
+                "mmproj": _projector(name) if self.vision else ""}
 
     def _touch(self, idle: int | None = None) -> None:
         try:
@@ -263,7 +268,8 @@ class CoreProvider(OllamaProvider):
             want = self._want()
             st = self._status()
             if st and os.path.realpath(st["model_path"]) == os.path.realpath(want["gguf"]) \
-                    and (not st["n_ctx"] or st["n_ctx"] == want["ctx"]):
+                    and (not st["n_ctx"] or st["n_ctx"] == want["ctx"]) \
+                    and (not want.get("mmproj") or st.get("vision")):
                 self._touch(want["idle"])
                 return False
             # one model in memory at a time: whatever Ollama holds goes first
@@ -408,7 +414,8 @@ class CoreProvider(OllamaProvider):
     def _payload(self, messages: list[Message], stream: bool, max_tokens: int | None = None,
                  temperature: float | None = None) -> dict:
         name = self._model()
-        p = {"model": name, "messages": self._messages(messages), "stream": stream, "cache_prompt": True,
+        p = {"model": name, "messages": with_images(self._messages(messages)), "stream": stream,
+             "cache_prompt": True,
              "temperature": self.config.temperature if temperature is None else temperature,
              "max_tokens": max_tokens or self.config.max_tokens or self.MAX_TOKEN}
         params = engines.model_params(name)
@@ -459,6 +466,12 @@ class CoreProvider(OllamaProvider):
         # engine loads it: that memory counts as available
         if OllamaProvider._already_loaded(self):
             return
+        # 5.0 the engine's own model, when it is another one, leaves before
+        # this one loads (one runner per user): its memory counts as free too
+        # (the chat model and the vision model take turns on 8 GB)
+        if not self._already_loaded() and running():
+            if resources.memory_for_model(max(0.1, self._model_gb() - engine_rss_gb())):
+                return
         super()._check_memory()
 
     def _start(self) -> None:
@@ -628,6 +641,34 @@ class CoreProvider(OllamaProvider):
                             "replies).").format(model=self._model())
         return True, tr("ZETA CORE ready, model {model}. The first reply loads it into "
                         "memory.").format(model=self._model())
+
+
+def _projector(name: str) -> str:
+    """The image part the engine loads (vision.engine_projector: a faster
+    copy when Ollama's file holds BF16 weights)."""
+    from .. import vision
+    return vision.engine_projector(name)
+
+
+def with_images(messages: list[dict]) -> list[dict]:
+    """Ollama's message form ({"images": [base64]}) as the engine reads it:
+    the text and the pictures as parts of the content (5.0, vision.py)."""
+    out = []
+    for m in messages:
+        images = m.get("images") if isinstance(m, dict) else None
+        if not images:
+            out.append(m)
+            continue
+        parts = [{"type": "image_url", "image_url": {"url": "data:%s;base64,%s" % (_mime(i), i)}}
+                 for i in images]
+        parts.append({"type": "text", "text": m.get("content", "")})
+        out.append({"role": m.get("role", "user"), "content": parts})
+    return out
+
+
+def _mime(b64: str) -> str:
+    """The type of a base64 picture, from its first bytes."""
+    return "image/png" if b64.startswith("iVBOR") else "image/jpeg"
 
 
 def _seconds(keep: str) -> int:

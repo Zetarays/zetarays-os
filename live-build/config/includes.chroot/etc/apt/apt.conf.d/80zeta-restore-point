@@ -1,0 +1,5 @@
+// ZETA RAYS: a restore point of the system (Timeshift) before packages are
+// installed, updated or removed, at most one every 6 hours, only with 10% of
+// the disk free and 30% of battery when unplugged (Settings > Backup).
+// It never stops apt: whatever happens, the change goes on.
+DPkg::Pre-Invoke { "if [ -x /usr/libexec/zeta-restore-point ]; then /usr/libexec/zeta-restore-point apt </dev/null || true; fi"; };

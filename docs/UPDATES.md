@@ -4,7 +4,7 @@ Two ways, for two moments:
 
 | | A. Upgrade file | B. Software Update (APT repository) |
 |---|---|---|
-| For | the previous release moving to the current one (3.5 to 4.0; 3.0 to 3.5 and 2.5 to 3.0 before) | ZETA RAYS 3.0 and later, for every update after it |
+| For | the previous release moving to the current one (4.5 to 5.0; 3.5 to 4.0 and earlier before) | ZETA RAYS 3.0 and later, for every update after it |
 | What the user does | runs one file, once | nothing special: Settings › Software Update |
 | Built by | `tools/make-upgrade.sh` | `tools/make-zeta-debs.py` + `tools/make-apt-repo.py` |
 | Published at | next to the images (`download.zetarays.org/releases/VERSION/`) | `https://zetarays.org/apt/` |
@@ -14,7 +14,36 @@ before; both paths are about the ZETA RAYS components themselves.
 
 ---
 
-## A. The upgrade file (3.5 to 4.0; 3.0 to 3.5 and 2.5 to 3.0 before)
+## A. The upgrade file (4.5 to 5.0; 3.5 to 4.0, 3.0 to 3.5 and 2.5 to 3.0 before)
+
+**5.0.** `tools/make-upgrade.sh` builds from the released 4.5 configuration
+(`.cache/src-4.5-release-config`, a copy of the untouched 4.5 tree). Everything
+below holds; what 5.0 adds:
+
+- **Kitten voices** (`--kitten cache/kitten`): the model, vocabulary and voice
+  packs travel as ordinary ZETA RAYS files (checked against
+  `tools/download-kitten.sh`), so they are backed up and rolled back like the
+  others. The voice in use does not change: Settings › AI › Voice lists them.
+  The vision model is only named in the summary (Settings › AI offers it).
+- **The person's own settings** (`ALWAYS_KEEP`): ufw user rules,
+  `/etc/nftables.d`, `/etc/ssh`, `/etc/zeta/protected-paths` and
+  `/etc/zeta/upgrade-keep` are treated as if `upgrade-keep` listed them: never
+  replaced or removed, a new version only goes next to them (`.dpkg-dist`).
+  They, the ufw base rules and the `/etc` entries of `PROTECTED_SYSTEM` are
+  compared before and after (`settings_record` / `settings_compare`).
+- **Firewall file**: an `/etc/nftables.conf` changed on the computer stays; the
+  upgrade says that the phone link and the hotspot need the sets of the new
+  version (`.dpkg-dist`).
+- **Restore points** (`restore_points_step`): on after the upgrade only when
+  someone had the 4.5 «snapshot before each update» switch on.
+- **User settings** (`update-5.0-0-defaults.json`, `gen_migration.py 5.0
+  --from 4.5`; `update-5.0-waybar.json`): the new step `append` adds the
+  `#privacy` rules to a Waybar `style.css` the user changed; a shortcut that
+  called `zeta-emoji` (removed) calls `zeta-panel emoji`.
+- Tests: `tools/tests/test_upgrade_bundle.py` (the bundle against the tree:
+  files, hooks, units, texts, removals, migrations) and
+  `tools/tests/test_upgrade_run.py` (the whole .run in test roots: upgrade,
+  second run, rollback, dry run, failure, user migration).
 
 **4.0.** `tools/make-upgrade.sh` builds from the released 3.5 configuration
 (`.cache/src-3.5-release-config`, read-only; `ZETA_UPGRADE_FROM` builds from

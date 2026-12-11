@@ -80,7 +80,11 @@ These files are not in the repository because they are too large or generated:
 | AI models qwen3:4b-instruct (2.5 GB) and granite4.2:3b (2.2 GB) | official Ollama registry (`tools/download-ai-model.sh`) | SHA-256 from the manifests kept in the repository |
 | Ollama runtime, version pinned in `tools/data/ollama.json` (`cache/ollama-linux-<arch>.tar.zst`) | GitHub, official Ollama releases | SHA-256 pinned in `tools/data/ollama.json` (from the release's `sha256sum.txt`); the build stops on a mismatch |
 | Natural voice: Piper 2023.11.14-2, voices Paola (it) and Lessac (en) | GitHub and Hugging Face (`tools/download-voice.sh`) | SHA-256 pinned in the script |
-| Speech recognition: Vosk models (it, en) and Python packages | alphacephei.com and PyPI (`tools/download-voice.sh`) | SHA-256 pinned for the models; the build installs without network |
+| Kokoro v1.0 (int8 model and voices, Sara) | kokoro-onnx release `model-files-v1.0` (`tools/download-voice.sh`) | SHA-256 pinned in the script |
+| Kitten TTS 2 Mini (model, vocabulary, it/en voices) | Hugging Face, revision `8e89ae2a` (`tools/download-kitten.sh`) | SHA-256 pinned in the script |
+| granite-embedding:278m (search by meaning; `ZETA_SEMANTIC_MODEL=no` leaves it out) | Ollama registry (`tools/download-embedding-model.sh`) | manifest and SHA-256 pinned in `tools/data/granite-embedding-278m.manifest.json` |
+| Colibri 2.3.0 (optional ZETA CORE engine) | GitHub, release commit pinned in `tools/build-colibri.sh` | SHA-256 of the source tarball recorded at first download |
+| Speech recognition: Vosk models (it, en) and Python packages | alphacephei.com and PyPI (`tools/download-voice.sh`) | SHA-256 pinned for the models; exact versions and PyPI SHA-256 for the packages (`tools/data/vosk-requirements.txt`, pip `--require-hashes`); the build installs without network |
 | LocalSend (ZETA Share) | official LocalSend releases | SHA-256 pinned in `build.sh` |
 | libhyprutils-dev 0.13.1 | snapshot.debian.org | SHA-1 pinned in `build.sh` |
 | Hyprland 0.55.2 with fix #15416 | `tools/build-hyprland-zeta.sh` (compiled once) | `+zeta1` version checked during the build |

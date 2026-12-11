@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: one line of screen time (Settings › Screen Time).
+#
+#   zeta-screentime-mark idle SECONDS | active | lock | unlock | sleep | wake
+#
+# Called by hypridle (no input for five minutes, input again, suspend and
+# wake) and by the hyprlock wrapper (locked, unlocked). It appends the line
+# to today's file and exits: nothing keeps running. The focused app is
+# written by zeta-workspaces (system/screentime.py), which also makes the
+# folder; without the folder nothing is written. Nothing in guest mode or
+# when screen time is turned off.
+case "$1" in
+    idle|active|lock|unlock|sleep|wake) ;;
+    *) exit 2 ;;
+esac
+[ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/guest" ] && exit 0
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/zeta/screentime-off" ] && exit 0
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/zeta/screentime"
+[ -d "$dir" ] || exit 0
+value=$(printf '%s' "$2" | tr -cd '0-9')
+umask 077
+printf '%s %s %s\n' "$(date +%s)" "$1" "$value" | sed 's/ *$//' >> "$dir/$(date +%F).log"
+exit 0

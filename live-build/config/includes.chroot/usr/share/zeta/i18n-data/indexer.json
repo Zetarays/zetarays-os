@@ -6,5 +6,10 @@
   "Immagini",
   "Modelli",
   "Pubblici"
+ ],
+ "first_folders": [
+  "Documenti",
+  "Scrivania",
+  "Download"
  ]
 }

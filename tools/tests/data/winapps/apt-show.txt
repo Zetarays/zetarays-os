@@ -1,0 +1,45 @@
+Package: libz-mingw-w64
+Version: 1.3.1+dfsg-1
+Installed-Size: 220
+Architecture: all
+Size: 75104
+Description: compression library - Windows runtime
+
+Package: libwine
+Source: wine
+Version: 10.0~repack-6
+Installed-Size: 742841
+Architecture: amd64
+Depends: libc6 (>= 2.38)
+Size: 111365018
+Description: Windows API implementation - library
+ Wine is a free MS-Windows API implementation.
+ .
+ This package provides the Wine library.
+
+Package: fonts-wine
+Source: wine
+Version: 10.0~repack-6
+Installed-Size: 2180
+Architecture: all
+Size: 197200
+
+Package: wine64
+Source: wine
+Version: 10.0~repack-6
+Installed-Size: 739
+Architecture: amd64
+Size: 272792
+
+Package: wine
+Version: 10.0~repack-6
+Installed-Size: 134
+Architecture: all
+Size: 71270
+
+Package: libgnutls30t64
+Source: gnutls28
+Version: 3.8.9-3
+Installed-Size: 3200
+Architecture: amd64
+Size: 1450000

@@ -25,6 +25,7 @@ NAMES = {
     "zeta-monitor.desktop": tr("Monitor"),
     "zeta-install-system.desktop": tr("Install ZETA RAYS"),
     "zeta-share.desktop": "ZETA Share",
+    "zeta-photos.desktop": tr("Photos"),
     "thunderbird.desktop": "Thunderbird",
     "localsend_app.desktop": "ZETA Share",
 }

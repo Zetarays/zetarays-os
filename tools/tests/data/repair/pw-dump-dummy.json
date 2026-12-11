@@ -1,0 +1,5 @@
+[
+  {"id": 33, "type": "PipeWire:Interface:Metadata", "metadata": []},
+  {"id": 30, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
+     "node.name": "auto_null", "node.description": "Dummy Output"}}}
+]

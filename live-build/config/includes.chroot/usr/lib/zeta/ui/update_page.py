@@ -22,7 +22,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 from i18n import ntr, tr  # noqa: E402
 from system import power  # noqa: E402
 from system import software_update as su  # noqa: E402
-from system import snapshots  # noqa: E402
+from system import restore_points, snapshots  # noqa: E402
 
 
 def _toast(widget, text):
@@ -490,9 +490,13 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
             return
         self._snapshot_taken = False
         self.download_total = sum(u.download_size for u in chosen) + sum(d for d, _s in extra)
-        self._set_state(tr("Updating…"), tr("You can keep working. Do not turn off the computer "
-                                            "while updates are installed."),
-                        "emblem-synchronizing-symbolic")
+        note = tr("You can keep working. Do not turn off the computer while updates are installed.")
+        # 5.0: the APT hook makes a restore point first, when one is due
+        if restore_points.hook_installed() and restore_points.due()[0]:
+            note = tr("First a restore point of the system is made, which can take a few minutes, "
+                      "then the updates are installed. You can keep working; do not turn off the "
+                      "computer.")
+        self._set_state(tr("Updating…"), note, "emblem-synchronizing-symbolic")
         self.phase = "download"
         self._busy(True)
         self.session.install([u.id for u in chosen], self._on_progress,

@@ -8,8 +8,10 @@ pkexec, with a fixed set of arguments. Reading the list needs no password:
 Timeshift keeps each snapshot in /timeshift/snapshots/<date>/ with an
 info.json readable by everyone.
 
-Used by Settings > Backup and by Software Update ("Snapshot before each
-system update").
+Used by Settings > Backup and by Software Update. Since 5.0 the automatic
+snapshot before updates ("restore point") is taken by the APT hook for any
+apt run (system/restore_points.py); Software Update takes its own only on a
+system without the hook.
 """
 import datetime
 import json
@@ -24,7 +26,7 @@ SNAPSHOT_DIR = "/timeshift/snapshots"
 PREF = os.path.expanduser("~/.config/zeta/snapshot-before-update")
 LIVE_MEDIUM = "/run/live/medium"
 # the description written by the helper: it tells the automatic snapshots
-# (kept to the last three) from the ones the user asked for
+# (kept to the last five) from the ones the user asked for
 AUTO_COMMENT = "ZETA RAYS: before update"
 MANUAL_COMMENT = "ZETA RAYS: created in Settings"
 
@@ -46,16 +48,31 @@ def before_update_enabled():
         return False
 
 
-def set_before_update(on):
-    os.makedirs(os.path.dirname(PREF), exist_ok=True)
-    with open(PREF, "w", encoding="utf-8") as f:
-        f.write("1\n" if on else "0\n")
-
-
 def before_update_wanted():
     """Software Update takes a snapshot first only when it can work: an
-    installed system, Timeshift present and the option turned on."""
+    installed system, Timeshift present and the option turned on, and no
+    APT hook doing it already (5.0: the hook makes the restore point for
+    every apt run, the updater's included)."""
+    from system import restore_points
+    if restore_points.hook_installed():
+        return False
     return before_update_enabled() and installed() and not is_live()
+
+
+def set_automatic(on):
+    """The switch "Automatic restore points" (Settings > Backup), system
+    wide, through pkexec. Returns (ok, message); message None when the
+    password window was closed."""
+    if not os.access(HELPER, os.X_OK):
+        return False, tr("Timeshift is not installed.")
+    try:
+        r = subprocess.run(["pkexec", HELPER, "--lang=%s" % language(), "auto",
+                            "on" if on else "off"], capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    if r.returncode in (126, 127) and not r.stdout.strip():
+        return False, None
+    return r.returncode == 0, None if r.returncode == 0 else tr("Not changed.")
 
 
 def listing():

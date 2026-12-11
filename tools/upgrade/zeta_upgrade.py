@@ -203,6 +203,19 @@ def human(n):
 PROTECTED_ROOTS = ("/home", "/root", "/srv", "/mnt", "/media", "/run/media")
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 KEEP_LIST = "/etc/zeta/upgrade-keep"
+# Settings that belong to the person who runs the computer, whatever the
+# bundle carries: the firewall rules they added (ufw, /etc/nftables.d), the
+# SSH server (its port stays 22 or whatever they chose) and the two lists of
+# this computer. Treated as if /etc/zeta/upgrade-keep named them: never
+# replaced or removed, a new version only goes next to them (.dpkg-dist,
+# which neither sshd_config.d/*.conf nor nftables.d/*.nft picks up).
+ALWAYS_KEEP = ("/etc/ufw/user.rules", "/etc/ufw/user6.rules", "/etc/nftables.d", "/etc/ssh",
+               PROTECTED_LIST, KEEP_LIST)
+# Files compared before and after the upgrade: the ones above plus how the
+# data disks are mounted and shared and the media servers' settings
+# (PROTECTED_SYSTEM). Any difference is reported loudly.
+WATCHED_SETTINGS = ALWAYS_KEEP + ("/etc/ufw/before.rules", "/etc/ufw/after.rules", "/etc/default/ufw",
+                                  "/etc/ufw/ufw.conf")
 NETWORK_FS = ("nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "sshfs", "9p",
               "glusterfs", "ceph", "davfs", "fuse.rclone", "virtiofs", "fuse.gvfsd-fuse")
 FINGERPRINT = 64 * 1024        # bytes read from the start and the end of each file
@@ -325,12 +338,43 @@ def keep_paths():
     (/etc/zeta/upgrade-keep, one path or folder per line, # for comments):
     the new version is only saved next to them (.dpkg-dist). Only /etc:
     the system's own programs must match the release."""
-    paths = []
+    paths = list(ALWAYS_KEEP)
     for line in _read(R(KEEP_LIST)).splitlines():
         line = line.split("#", 1)[0].strip()
         if line.startswith("/etc/"):
             paths.append(os.path.normpath(line))
     return paths
+
+
+def settings_record():
+    """{path: sha256} of the person's own settings (WATCHED_SETTINGS and the
+    /etc entries of PROTECTED_SYSTEM): files, and the files inside those
+    folders. Only names and checksums, read before and after the upgrade."""
+    out = {}
+    for top in WATCHED_SETTINGS + tuple(p for p in PROTECTED_SYSTEM if p.startswith("/etc/")):
+        real = R(top)
+        if os.path.isdir(real) and not os.path.islink(real):
+            for base, dirs, files in os.walk(real):
+                dirs.sort()
+                for fn in sorted(files):
+                    full = os.path.join(base, fn)
+                    out["/" + os.path.relpath(full, R("/"))] = file_sha(full)
+        elif os.path.lexists(real):
+            out[top] = file_sha(real)
+    return out
+
+
+def settings_compare(before):
+    """The person's settings files that differ from the record (changed,
+    gone or new); each one is reported."""
+    now = settings_record()
+    diff = sorted(p for p in set(before) | set(now) if before.get(p) != now.get(p))
+    if diff:
+        for p in diff:
+            say("   !!! " + _("Changed during the upgrade, check it: {path}").format(path=p))
+    else:
+        say("   " + _("Firewall, SSH, disks and media server settings: unchanged ({n} files)").format(n=len(before)))
+    return diff
 
 
 def is_kept(path, kept):
@@ -725,6 +769,11 @@ def show_plan(actions, removals, missing, already, ollama, hypr, upgradable):
         say("   " + _("Kept as they are, as /etc/zeta/upgrade-keep asks (the new version is saved next to them, .dpkg-dist):"))
         for p in held:
             say("     " + p)
+    if actions.get(FIREWALL_FILE) in ("conflict", "held") and m.get("firewall_note"):
+        # the firewall file stays the person's; the features that need the
+        # new rules must know they are not there (5.0: phone link, hotspot)
+        say("   " + _("Your firewall file {path} stays as it is. The phone link and the hotspot need the rules of the new version ({path}.dpkg-dist): until you add them, leave those two off.").format(
+            path=FIREWALL_FILE))
     for p, a in actions.items():
         if a == "kept-deleted":
             say("   " + _("Not restored (deleted on this computer): {path}").format(path=p))
@@ -752,6 +801,9 @@ def show_plan(actions, removals, missing, already, ollama, hypr, upgradable):
         say("   " + _("Services: {list}").format(list=", ".join(
             "%s %s" % (k, u) for k in sorted(units) for u in units[k])))
     say("   " + _("Version: {old} -> {new}").format(old=os_release().get("VERSION_ID", "?"), new=m["to"]))
+
+
+FIREWALL_FILE = "/etc/nftables.conf"
 
 
 def count_upgradable():
@@ -1112,6 +1164,22 @@ def install_entry(path, e, data, dest_path=None):
     os.replace(tmp, dest)
 
 
+# Folders only ZETA RAYS puts files in: a folder there left empty by a removed
+# file goes too (5.0: /usr/share/zeta/docs). rollback.sh recreates the
+# folders it needs (mkdir -p) when it puts the files back.
+ZETA_TREES = ("/usr/share/zeta/", "/usr/lib/zeta/")
+
+
+def prune_empty_dirs(path):
+    d = os.path.dirname(path)
+    while any(d.startswith(t) for t in ZETA_TREES):
+        try:
+            os.rmdir(R(d))              # only an empty folder
+        except OSError:
+            return
+        d = os.path.dirname(d)
+
+
 def files_step(bk, actions, removals, fail_at):
     done = 0
     conflicts, skipped = [], []
@@ -1143,6 +1211,7 @@ def files_step(bk, actions, removals, fail_at):
     for path, a in removals.items():
         if a == "remove" and os.path.lexists(R(path)):
             os.unlink(R(path))
+            prune_empty_dirs(path)
     say("   " + _("{n} files installed").format(n=done))
     return conflicts, skipped
 
@@ -1271,7 +1340,7 @@ def caches(changed, quiet=False):
     run(["python3", "-m", "compileall", "-q", "-j0", "/usr/lib/zeta"], quiet=True)
 
 
-def post_steps(changed, ollama_was_active, ollama_new):
+def post_steps(bk, changed, ollama_was_active, ollama_new):
     warnings = []
 
     def step(cmd, what):
@@ -1293,9 +1362,12 @@ def post_steps(changed, ollama_was_active, ollama_new):
         if not C.test:
             enable_locales()
         step(["locale-gen"], "locale-gen")
+    before = hook_outputs_save(bk) if C.m.get("replay") else set()
     for hook in C.m.get("replay", []):
         say("   " + _("Running: {step}").format(step=hook))
         step(["sh", os.path.join(C.bundle, "hooks", hook)], hook)
+    if C.m.get("replay"):
+        hook_outputs_created(bk, before)
     boot_theme = any(p.startswith(("/usr/share/plymouth/themes/zeta/", "/etc/initramfs-tools/"))
                      or p == "/usr/share/zeta/brand/zeta-logo.svg.in" for p in changed)
     if boot_theme:
@@ -1316,6 +1388,42 @@ def post_steps(changed, ollama_was_active, ollama_new):
         say("   " + _("Package source for ZETA RAYS updates"))
         step(["dpkg", "-i", os.path.join(C.bundle, deb)], deb)
     return warnings
+
+
+# What the replayed hooks write outside the bundle's files (hook 0600: the
+# legal documents, generated for the packages and voices of the computer)
+HOOK_OUTPUTS = ("/usr/share/zeta/legal",)
+
+
+def _files_under(top):
+    out = set()
+    for base, _dirs, files in os.walk(R(top)):
+        for fn in files:
+            out.add("/" + os.path.relpath(os.path.join(base, fn), R("/")))
+    return out
+
+
+def hook_outputs_save(bk):
+    """Copies of the files the replayed hooks rewrite, so rollback.sh puts
+    back the documents of the earlier release too. Returns what was there."""
+    before = set()
+    for top in HOOK_OUTPUTS:
+        before |= _files_under(top)
+    for path in sorted(before):
+        bk.save(path)
+    bk.flush()
+    return before
+
+
+def hook_outputs_created(bk, before):
+    """Files the hooks added (rollback.sh removes them)."""
+    new = set()
+    for top in HOOK_OUTPUTS:
+        new |= _files_under(top)
+    for path in sorted(new - before):
+        if path not in bk.created and path not in bk.replaced:
+            bk.created.append(path)
+    bk.flush()
 
 
 def security_steps(changed, step):
@@ -1388,6 +1496,60 @@ def home_mode_step(bk):
             bk.save(path)
             bk.flush()
             _write_text(R(path), new)
+
+
+RESTORE_POINTS_CONF = "/etc/zeta/restore-points.conf"
+OLD_SNAPSHOT_SWITCH = ".config/zeta/snapshot-before-update"
+
+
+def passwd_homes(text):
+    """The home folders of the people with an account (uid 1000-59999) in
+    the text of /etc/passwd. Pure."""
+    homes = []
+    for line in (text or "").splitlines():
+        f = line.split(":")
+        if len(f) >= 7 and f[2].isdigit() and 1000 <= int(f[2]) < 60000 and f[5].startswith("/"):
+            homes.append(f[5])
+    return homes
+
+
+def restore_points_on(old_switches):
+    """5.0: automatic restore points stay on after the upgrade only when
+    someone had 4.5's «Snapshot before each system update» on (its file
+    holds "1"); otherwise off. Pure."""
+    return any((v or "").strip() == "1" for v in old_switches)
+
+
+def restore_points_conf(on):
+    return ("# ZETA RAYS: automatic restore points before system updates\n"
+            "# (Settings > Backup; written by the upgrade from 4.5)\n"
+            "enabled=%d\norigin=upgrade\n" % (1 if on else 0))
+
+
+def restore_points_step(bk):
+    """5.0: the APT hook makes restore points by itself, on by default on a
+    new installation. An upgraded computer keeps what its user chose in 4.5:
+    on only when the old switch was on. Written once (a re-run keeps it);
+    only one small file per home is read, never inside a protected path."""
+    path = RESTORE_POINTS_CONF
+    if os.path.lexists(R(path)):
+        return
+    protected = protected_paths()
+    values = []
+    for home in passwd_homes(_read(R("/etc/passwd"))):
+        f = os.path.join(home, OLD_SNAPSHOT_SWITCH)
+        if any(f == p or f.startswith(p.rstrip("/") + "/") for p in protected):
+            continue
+        values.append(_read(R(f)))
+    on = restore_points_on(values)
+    bk.save(path)
+    bk.flush()
+    os.makedirs(os.path.dirname(R(path)), exist_ok=True)
+    with open(R(path), "w", encoding="utf-8") as f:
+        f.write(restore_points_conf(on))
+    os.chmod(R(path), 0o644)
+    say("   " + (_("Automatic restore points: on, as you had chosen (Settings > Backup)") if on else
+                 _("Automatic restore points: off, as before; you can turn them on in Settings > Backup")))
 
 
 def enable_locales():
@@ -1528,6 +1690,7 @@ def main(argv):
     save_records(bk, records)
     say("   " + _("Copies of the files that will change: {dir}").format(dir=bk.dir))
 
+    settings_before = settings_record()
     head(4, _("Packages"))
     save_state(stage="packages")
     try:
@@ -1552,6 +1715,7 @@ def main(argv):
             ollama_was_active = ollama_step(bk, ollama)
         write_version()
         units_step(bk)
+        restore_points_step(bk)
     except (Failure, OSError, tarfile.TarError, KeyError, KeyboardInterrupt) as e:
         say("   ! " + (str(e) or _("Interrupted.")))
         rollback(bk)
@@ -1563,17 +1727,19 @@ def main(argv):
 
     head(6, _("Finishing"))
     changed = {p for p, a in actions.items() if a in ("new", "replace")} | set(removals)
-    warnings = post_steps(changed, ollama_was_active, bool(ollama))
+    warnings = post_steps(bk, changed, ollama_was_active, bool(ollama))
     ssh_internet_step(bk)
     home_mode_step(bk)
     damaged = protect_after(records, _("after the upgrade"))
+    settings_changed = settings_compare(settings_before)
     for unit, state in media_services().items():
         before = media_before.get(unit, "?")
         say("   " + _("Media server {unit}: {before} before, {now} now").format(unit=unit, before=before, now=state))
         if before == "active" and state != "active":
             say("   !!! " + _("{unit} was running before the upgrade and is not now: sudo systemctl start {unit}").format(unit=unit))
     save_state(status="done", stage="done", finished=time.strftime("%Y-%m-%d %H:%M:%S"),
-               protected_data="changed" if damaged else "intact")
+               protected_data="changed" if damaged else "intact",
+               settings="changed" if settings_changed else "unchanged")
 
     say()
     say(_("ZETA RAYS {version} is installed.").format(version=m["to"]))
@@ -1590,6 +1756,9 @@ def main(argv):
     if m.get("models"):
         say("   " + _("AI: your current model keeps working. Settings > AI recommends the model of this release ({models}) and downloads it with one click.").format(
             models=", ".join(m["models"])))
+    if m.get("optional_models"):
+        say("   " + _("Optional: ZETA can also look at the screen and at pictures with {models}; Settings > AI offers it, nothing is downloaded by itself.").format(
+            models=", ".join(m["optional_models"])))
     say("   " + _("Your settings are brought up to date at your next login."))
     say(_("Restart the computer to finish."))
     if args.gui and not C.test:

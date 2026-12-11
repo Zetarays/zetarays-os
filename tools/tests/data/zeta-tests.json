@@ -7,27 +7,27 @@
   ],
   [
    "che giorno e oggi",
-   "current_date"
+   "current_time"
   ],
   [
    "quanta batteria ho",
-   "battery_status"
+   "system_status"
   ],
   [
    "volume",
-   "volume_status"
+   "set_volume"
   ],
   [
    "quante finestre ho aperte",
-   "list_windows"
+   "list_running_applications"
   ],
   [
    "quali finestre sono aperte",
-   "list_windows"
+   "list_running_applications"
   ],
   [
    "mostrami le finestre",
-   "list_windows"
+   "list_running_applications"
   ],
   [
    "riduci la finestra",
@@ -39,7 +39,7 @@
   ],
   [
    "chiudi questa finestra",
-   "close_active_window"
+   "close_window"
   ],
   [
    "apri le impostazioni",
@@ -55,7 +55,7 @@
   ],
   [
    "qual e il mio ip",
-   "ip_address"
+   "network_status"
   ],
   [
    "apri www.google.it",
@@ -75,11 +75,11 @@
   ],
   [
    "quanta ram sto usando",
-   "memory_usage"
+   "system_status"
   ],
   [
    "uso della cpu",
-   "cpu_usage"
+   "system_status"
   ],
   [
    "da quanto e acceso",
@@ -96,11 +96,11 @@
  "system_commands_recognized": [
   [
    "spegni il computer",
-   "power_off"
+   "shutdown_system"
   ],
   [
    "riavvia",
-   "reboot"
+   "restart_system"
   ],
   [
    "blocca lo schermo",
@@ -108,7 +108,7 @@
   ],
   [
    "spegni il wifi",
-   "wifi_toggle"
+   "wifi_off"
   ],
   [
    "metti il volume a 40",

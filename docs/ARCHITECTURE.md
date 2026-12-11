@@ -20,16 +20,21 @@ ZETA RAYS/
 │   └── config/includes.chroot/
 │       ├── usr/lib/zeta/           ZETA RAYS subsystems
 │       │   ├── intelligence/       ZETA RAYS Intelligence (AI)
-│       │   │   ├── agent/         understanding, actions, verification
-│       │   │   └── providers/      Ollama (the local model, 127.0.0.1 only)
+│       │   │   ├── agent/         understanding, actions (cap_*.py), verification, journal
+│       │   │   ├── sources/       today's facts: weather, news, web pages
+│       │   │   └── providers/      ZETA CORE, Ollama, Colibri (local only)
 │       │   ├── system/             apps registry, network, audio, printers...
 │       │   ├── ui/                 shared GTK4 pages and menus
 │       │   ├── security/           ZETA RAYS Security (audit)
-│       │   ├── monitor/ search/ core/
+│       │   ├── core/               the ZETA window, ZETA mode, first start, captions bar
+│       │   ├── search/             search panel logic and the content index
+│       │   ├── monitor/            System Monitor
 │       │   └── i18n.py             translations (gettext, domain "zetarays")
 │       ├── usr/local/bin/          commands: zeta, zeta-core, zeta-security,
 │       │                           zeta-settings, zeta-app, zeta-launcher...
-│       ├── usr/share/zeta/         brand, shell, languages, documentation
+│       ├── usr/libexec/            helpers started by keys, timers and pkexec
+│       ├── usr/lib/systemd/user/   user units (index, photos, wake word...)
+│       ├── usr/share/zeta/         brand, shell, languages, i18n-data, legal texts
 │       └── etc/skel/.config/       default user configuration
 ├── po/                translations (it.po: English source text -> Italian)
 ├── tools/             asset generators, build and test scripts
@@ -47,20 +52,149 @@ ZETA RAYS/
 | Launcher | ZETA RAYS app (GTK4) | full-screen app search and launch |
 | Login | SDDM (ZETA RAYS theme) | login screen |
 | Boot | Plymouth (ZETA RAYS theme) | animated logo at startup |
-| Settings | ZETA RAYS app (GTK4/Adwaita) | appearance, network, printers, keyboard and mouse, date and time, accessibility, storage, backup, AI, language, system (pages built on first view; `zeta-settings --help` lists them) |
+| Settings | ZETA RAYS app (GTK4/Adwaita) | account, users, appearance, desktop, windows, Dock, notifications, lock screen, fonts, Wi-Fi and network (with the hotspot), firewall and SSH, Bluetooth, phone, printers, displays, sound, keyboard and mouse, power and battery, date and time, language and region, storage, backup (restore points), default apps, photos and calendar, startup applications, software update, about, AI, privacy, screen time, accessibility, ZETA WATCH (pages built on first view; `zeta-settings --help` lists them) |
 | Assistant | ZETA RAYS Intelligence | system assistant (text and voice) |
-| ZETA | GTK4 + Cairo | AI interface with the particle sphere |
+| ZETA | GTK4 + Cairo | AI interface with her particle face; ZETA mode is the same window full screen (`Super + Shift + J`, F11) |
 | Title bars | hyprbars (compiled at build time) | close, minimize, maximize on every window |
 | Minimized windows | `zeta-windows` | list of open and minimized windows |
 | Snap layouts | `zeta-snap` + `window_snap.lua` | halves, thirds, quarters, centered, maximize, restore |
 | Quick Look | `zeta-quicklook` | instant preview of a file (Space in Files and on the Desktop) |
 | Desktop | `zeta-desktop` | files, folders and icons on the wallpaper |
-| Search | `zeta-search` | apps, actions, file names and content (OCR included) |
+| Search | `zeta-search` | apps, actions, file names, the words inside files (OCR included), answers, questions in plain words: see Search below |
 | Appearance | `zeta-appearance` + `zeta-accent` | light/dark theme, text, icons, pointer, scale |
 | Apps | `zeta-app` | single app registry: menu, Dock, Desktop, icons, install, uninstall, "where is" |
 | Screenshots | `zeta-screenshot` | area, window, screen, screen recording (wf-recorder), annotations (swappy), text (OCR) |
 | Clipboard and emoji | `zeta-clipboard` | clipboard history (cliphist, passwords never saved) and emoji picker |
 | Notifications | mako + `zeta-dnd` | Do Not Disturb (critical notifications still appear) and recent notifications |
+| Photos | `zeta-photos` | photos by month, viewer, optional search by what is in them |
+| Live captions | `zeta-captions` + `core/captions_ui.py` | captions of what the computer plays (`Super + C`) |
+| On-screen keyboard | `zeta-osk` (wvkbd) | starts by itself on touch screens without a keyboard |
+
+## Search
+
+`Super + S` opens `zeta-search`, a resident panel (`zeta-panel search`). One
+field finds apps, settings and actions, files by name (`find` on the home and
+external disks, `plocate` elsewhere) and files by the words inside them. The
+logic is in `usr/lib/zeta/search/` and is tested without GTK
+(`tools/tests/test_search_*.py`).
+
+- **Content index** (`indexer.py`, `zeta-index`): SQLite FTS5 in
+  `~/.cache/zeta/index.db` (private), with the text of documents, PDFs, office
+  files and images (OCR). Only the user's folders are read; hidden folders,
+  caches, `.noindex` folders, `~/.config/zeta/search-exclude` and the paths in
+  `/etc/zeta/protected-paths` are never walked or watched.
+- **When it runs**: at the first login of a user, while there is no index
+  (`zeta-index-first.service`, enabled for every user in
+  `/etc/systemd/user/default.target.wants`); every hour
+  (`zeta-index.timer` in the user's `~/.config/systemd/user`); as files change
+  on AC power (`zeta-index-watch.service`). Always at idle CPU and disk
+  priority, OCR capped per run.
+- **First build**: Documents, Desktop and Downloads first, then the other
+  folders, images last. Changes are committed every two seconds, so a search
+  already finds what has been read. The progress is in
+  `~/.cache/zeta/index-state.json` (`progress.py`, written at most once a
+  second); the panel shows it as one line ("Reading your files: 1,240 of about
+  3,900") and `indexer.status()` gives it to ZETA. `zeta-index --status` prints
+  it.
+- **Results inside files**: file name, the sentence with the found words in
+  bold, the folder, and the page for PDFs. The page comes from the side table
+  `pages` (where each page begins in the stored text), filled when a PDF is
+  indexed; the PDF is not read again at search time. The schema number is still
+  2: an older index gets the table on its next run, 200 PDFs per run on AC power.
+- **By meaning** (`semantic.py`, optional model `granite-embedding:278m` from
+  Settings › AI): int8 vectors of document pieces in `~/.cache/zeta/semantic.db`
+  (private), made by `zeta-semantic` only on AC power with the screen locked;
+  the panel and "in my documents" questions fuse word and vector results (see
+  docs/AI.md, "Search by meaning").
+- **Filters** (`query.py`): `type:pdf kind:image after:2026-01 size:>10M` and the
+  chips. **Questions in plain words** (`natural.py`): "pdfs from yesterday",
+  "large documents", "videos from last week" become the same filters; the panel
+  shows what it understood, files named exactly as typed still come first, and
+  a phrase that is not understood stays plain text.
+- **Answers** (`answers.py`): arithmetic (its own parser, never `eval`), unit
+  conversions (length, weight, temperature, data sizes, speed; no currency:
+  that needs the network) and dates ("days until christmas", "what day is 3
+  march") are the first row; Enter copies the result.
+- **Ask ZETA**: a text of two or more words always ends with a row that sends
+  it to ZETA (`zeta-core --ask TEXT`).
+- Words of other languages are data: `i18n-data/search-filters.json` (filters
+  and plain-word questions) and `search-answers.json` (operators, units, dates).
+
+## ZETA 5.0 modules
+
+ZETA's actions are a closed catalog (`intelligence/agent/capabilities.py`).
+Each area of 5.0 adds its own module `agent/cap_<area>.py`, imported with one
+line at the end of `capabilities.py`; the words that pick an action are
+language data in `usr/share/zeta/i18n-data/` (`agent.json`, `understanding.json`
+and one file per area). The logic of each area is pure Python without GTK and
+is tested in `tools/tests/test_<area>.py`.
+
+| Actions | Logic | What it does |
+|---|---|---|
+| `cap_knowledge.py` | `sources/` (`weather.py`, `places.py`, `news.py`, `webpage.py`, `net.py`), `websearch.py` | weather, news, Wikipedia pages, reading a web page |
+| `cap_reminders.py` | `reminders.py`, `timeparse.py`, `agenda.py` | reminders, timers, alarms, notes, the day's agenda |
+| `cap_calendar.py` | `agenda.py`, `system/photos.py` | events, contacts, photos |
+| `cap_documents.py` | `documents.py`, `search/indexer.py` | answers from the user's own files |
+| `cap_memory.py` | `memory.py`, `store.py` | what ZETA knows about the user |
+| `cap_settings.py`, `cap_system.py` | the back-ends of the Settings pages | settings by voice, system information, web search |
+| `cap_texts.py`, `cap_mail.py` | `texts.py`, `maildraft.py` | correct, rewrite, translate, read aloud; email drafts (never sent by ZETA) |
+| `cap_undo.py` | `agent/journal.py` | what ZETA did today, and Undo |
+| `cap_privacy.py` | `guest.py` | guest mode and its guard on the owner's data |
+| `cap_resume.py` | `resume.py` | pick up where you left off, scenes |
+| `cap_repair.py` | `repair.py` | explain and repair |
+| `cap_phone.py` | `phone.py` | the phone link (KDE Connect, installed when asked) |
+| `cap_winapps.py` | `winapps.py` | Windows programs (Wine, installed when asked) |
+| `cap_vision.py` | `vision.py` | looking at the screen or a picture (optional model) |
+| `cap_captions.py` | `captions.py` | live captions, translated captions |
+| `cap_tidy.py` | `tidy.py` | tidying a folder (plan, confirm, undo) |
+| `cap_safety.py` | `system/restore_points.py`, `system/battery_limit.py` | restore points, battery charge limit |
+| `cap_family.py` | `system/family.py`, `system/screentime.py` | screen time and parental controls (read only) |
+| `cap_devices.py` | `system/osk.py`, `system/hotspot.py`, `system/game_mode.py` | on-screen keyboard, hotspot, game mode |
+
+Voice: `conversation.py` (`Super + J`, `zeta --talk`), `wake.py` ("Hey ZETA",
+off by default), `kitten.py` and `kokoro.py` (the natural voices). The ZETA
+window: `core/presence.py` (the pyramid), `core/screen.py`,
+`core/zeta_mode.py`, `core/opened.py`; first start and good morning:
+`core/firstrun.py`, `core/welcome_ui.py`, `core/greeting.py`.
+
+Helpers in `/usr/libexec` (each one does one thing and exits, unless said):
+
+| Helper | Started by | What it does |
+|---|---|---|
+| `zeta-remind` | the transient user timer of each reminder | rings a reminder, timer or alarm |
+| `zeta-calendar-feed` | by hand | writes the reminders as a calendar feed |
+| `zeta-dictate`, `zeta-read-aloud` | `Super + D`, `Super + R` | dictation, reading the selection aloud |
+| `zeta-captions` | `Super + C`, Settings | the live captions bar (runs while captions are on) |
+| `zeta-greeting` | `zeta-session`, the lock screen wrapper | first start and good morning |
+| `zeta-wake` | `zeta-wake.service`, only when turned on | listens for "Hey ZETA" |
+| `zeta-resume` | `system/power.py`, hypridle before sleep, a 10-minute transient timer | notes the open apps |
+| `zeta-repair-notice` | `zeta-health` | tells the user once that a service stopped |
+| `zeta-restore-point` | the APT hook `80zeta-restore-point`, Settings | restore points (root) |
+| `zeta-battery-limit` | Settings, pkexec, `zeta-battery-limit.service` | battery charge limit |
+| `zeta-fingerprint` | Settings, pkexec | fingerprint for sudo and password windows |
+| `zeta-family` | Settings, pkexec, transient root timers | parental controls |
+| `zeta-screentime-mark` | hypridle, the lock screen wrapper | one line of screen time |
+| `zeta-phone-firewall` | Settings › Phone, pkexec | opens or closes the phone link ports (LAN only) |
+| `zeta-wine` | a double click on a `.exe` or `.msi` | Windows programs |
+| `zeta-semantic` | `zeta-semantic.timer`, only when the optional model is there | search by meaning |
+
+New units: `zeta-index-first.service` (first content index at the first
+login), `zeta-photos-describe.timer`/`.service` (photos described only while
+locked and on AC power, with the optional vision model),
+`zeta-semantic.timer`/`.service`, `zeta-wake.service` (never enabled by
+default), `zeta-osk-hotplug@.service` (started by udev), and the system unit
+`zeta-battery-limit.service`. The commands `zeta-photos`, `zeta-osk` and
+`zeta-game-mode` are in `/usr/local/bin`.
+
+Settings pages of 5.0 (`usr/lib/zeta/ui/`): `privacy_page.py` (microphone,
+camera and screen use, guest mode, what leaves this computer),
+`phone_page.py`, `screentime_page.py` with `family_dialog.py`,
+`photos_page.py`, `memory_page.py` (Settings › AI › What I know about you),
+`today_facts.py` (Settings › AI › Today's facts), `vision_settings.py`,
+`voice_settings.py`, and the groups `restore_points_group.py` (Backup),
+`battery_limit_row.py` and `game_mode_group.py` (Power & Battery),
+`fingerprint_group.py` (Account), `osk_group.py` (Accessibility),
+`hotspot_group.py` (Wi-Fi & Network).
 
 ## Languages
 
@@ -98,7 +232,12 @@ the ZETA RAYS apps stay in English.
 | `Super + B` | Browser |
 | `Super + I` | Settings |
 | `Super + T` | Light / dark theme |
+| `Super + J` | Talk with ZETA: a voice conversation starts; again while she speaks: she stops and listens; again otherwise: the conversation ends |
+| `Super + Shift + J` | ZETA mode: ZETA full screen, with what she opened and what she did (Undo); again or Esc: back to the window |
 | `Super + Shift + T` | Text from an area of the screen (OCR), copied to the clipboard |
+| `Super + D` | Dictation: what you say is typed into the window in front; again, or 2 s of silence: it ends |
+| `Super + R` | Read the selected text aloud; again or Esc: she stops |
+| `Super + C` | Live captions of what the computer plays, in a bar at the bottom of the screen; again: off |
 | `Super + Shift + S` | Screenshot of an area, saved to Pictures/Screenshots and copied to the clipboard |
 | `Print` | Screenshot toolbar: area, window, full screen, screen recording, timer, options |
 | `Shift + Print` / `Alt + Print` | Screenshot of the full screen / of the active window |

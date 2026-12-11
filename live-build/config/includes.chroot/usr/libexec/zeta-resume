@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-resume: notes the open apps and documents for «pick up where you left
+off» (5.0; the logic is in /usr/lib/zeta/intelligence/resume.py).
+
+    zeta-resume save [REASON]   note what is open now; REASON is logout,
+                                suspend, shutdown, restart or timer (the
+                                default). Called by system/power.py before
+                                the session ends or sleeps, by hypridle's
+                                before_sleep_cmd (closed lid, idle suspend:
+                                zeta-appearance writes it), and every 10
+                                minutes by the transient timer zeta-session
+                                creates (nothing runs in between). A save that
+                                finds nothing changed writes nothing.
+    zeta-resume show            what was open last time, as ZETA tells it
+    zeta-resume scenes          the scenes and what each one does
+"""
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import resume  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(resume.cli(sys.argv[1:]))

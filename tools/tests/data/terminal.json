@@ -1,0 +1,212 @@
+{
+  "_comment": "Test data of tools/tests/test_terminal.py: what the person says is language data (the test itself is English only). 'requests': [what is said, [the capability understood, the command it runs or null] or null when it is not a command].",
+  "requests": [
+    [
+      "aggiorna il sistema",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "Update the system.",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "installa gli aggiornamenti",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "ci sono aggiornamenti?",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "are there any updates?",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "fai update e upgrade",
+      [
+        "update_system",
+        null
+      ]
+    ],
+    [
+      "sudo apt update",
+      [
+        "terminal_command",
+        "sudo apt update"
+      ]
+    ],
+    [
+      "sudo apt update && sudo apt upgrade",
+      [
+        "terminal_command",
+        "sudo apt update && sudo apt upgrade"
+      ]
+    ],
+    [
+      "esegui ls -la",
+      [
+        "run_command",
+        "ls -la"
+      ]
+    ],
+    [
+      "run df -h",
+      [
+        "run_command",
+        "df -h"
+      ]
+    ],
+    [
+      "ls ~/Documents",
+      [
+        "run_command",
+        "ls ~/Documents"
+      ]
+    ],
+    [
+      "cd Documenti",
+      [
+        "run_command",
+        "cd Documenti"
+      ]
+    ],
+    [
+      "ping google.com",
+      [
+        "run_command",
+        "ping -c 4 google.com"
+      ]
+    ],
+    [
+      "fai un ping a google.com",
+      [
+        "run_command",
+        "ping -c 4 google.com"
+      ]
+    ],
+    [
+      "pinga 1.1.1.1",
+      [
+        "run_command",
+        "ping -c 4 1.1.1.1"
+      ]
+    ],
+    [
+      "google.com è raggiungibile?",
+      [
+        "run_command",
+        "ping -c 4 google.com"
+      ]
+    ],
+    [
+      "is 8.8.8.8 reachable?",
+      [
+        "run_command",
+        "ping -c 4 8.8.8.8"
+      ]
+    ],
+    [
+      "`uname -a`",
+      [
+        "run_command",
+        "uname -a"
+      ]
+    ],
+    [
+      "$ whoami",
+      [
+        "run_command",
+        "whoami"
+      ]
+    ],
+    [
+      "run top in the terminal",
+      [
+        "terminal_command",
+        "top"
+      ]
+    ],
+    [
+      "nel terminale esegui htop",
+      [
+        "terminal_command",
+        "htop"
+      ]
+    ],
+    [
+      "esegui nel terminale: ls -la",
+      [
+        "run_command",
+        "ls -la"
+      ]
+    ],
+    [
+      "rm -rf ~/x",
+      [
+        "terminal_command",
+        "rm -rf ~/x"
+      ]
+    ],
+    [
+      "free -h",
+      [
+        "run_command",
+        "free -h"
+      ]
+    ],
+    [
+      "lancia firefox",
+      [
+        "open_application",
+        null
+      ]
+    ],
+    [
+      "esegui firefox",
+      [
+        "open_application",
+        null
+      ]
+    ],
+    [
+      "ip address",
+      [
+        "network_status",
+        null
+      ]
+    ],
+    [
+      "free",
+      null
+    ],
+    [
+      "dimmi che ore sono",
+      [
+        "current_time",
+        null
+      ]
+    ],
+    [
+      "ricordami di fare ping a Marco domani alle 10",
+      [
+        "add_reminder",
+        null
+      ]
+    ]
+  ]
+}

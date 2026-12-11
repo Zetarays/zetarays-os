@@ -470,5 +470,29 @@
  {
   "en": "{unit} was running before the upgrade and is not now: sudo systemctl start {unit}",
   "it": "{unit} era attivo prima dell'aggiornamento e ora no: sudo systemctl start {unit}"
+ },
+ {
+  "en": "Automatic restore points: on, as you had chosen (Settings > Backup)",
+  "it": "Punti di ripristino automatici: attivi, come avevi scelto (Impostazioni > Backup)"
+ },
+ {
+  "en": "Automatic restore points: off, as before; you can turn them on in Settings > Backup",
+  "it": "Punti di ripristino automatici: spenti, come prima; puoi attivarli in Impostazioni > Backup"
+ },
+ {
+  "en": "Changed during the upgrade, check it: {path}",
+  "it": "Cambiato durante l'aggiornamento, controllalo: {path}"
+ },
+ {
+  "en": "Firewall, SSH, disks and media server settings: unchanged ({n} files)",
+  "it": "Impostazioni di firewall, SSH, dischi e media server: invariate ({n} file)"
+ },
+ {
+  "en": "Your firewall file {path} stays as it is. The phone link and the hotspot need the rules of the new version ({path}.dpkg-dist): until you add them, leave those two off.",
+  "it": "Il tuo file del firewall {path} resta com'è. Il collegamento al telefono e l'hotspot hanno bisogno delle regole della nuova versione ({path}.dpkg-dist): finché non le aggiungi, lascia spente queste due funzioni."
+ },
+ {
+  "en": "Optional: ZETA can also look at the screen and at pictures with {models}; Settings > AI offers it, nothing is downloaded by itself.",
+  "it": "Facoltativo: ZETA può anche guardare lo schermo e le immagini con {models}; lo trovi in Impostazioni > AI, niente viene scaricato da solo."
  }
 ]

@@ -25,12 +25,16 @@ SYNE = os.path.join(HERE, "free-font", "Syne.woff2")
 SYNE_OFL = os.path.join(HERE, "free-font", "OFL-Syne.txt")
 
 
-def main(site, out):
-    page = open(os.path.join(site, "index.html"), encoding="utf-8").read()
+# Pages that embed Clash Display: index.html must, the others may (the
+# screenshots page has no display font).
+PAGES = ("index.html", "release-notes.html")
 
+
+def free_font(page, name):
+    """The page with Syne embedded in place of Clash Display."""
     blocks = re.findall(r'@font-face\{font-family:"Clash Display";[^}]*\}', page)
     if not blocks:
-        sys.exit("no Clash Display @font-face found: has the site changed?")
+        sys.exit("no Clash Display @font-face found in %s: has the site changed?" % name)
     syne = base64.b64encode(open(SYNE, "rb").read()).decode()
     new = ('@font-face{font-family:"Syne"; font-weight:400 800; font-style:normal;\n'
              '    font-display:swap; src:url(data:font/woff2;base64,%s) format("woff2")}' % syne)
@@ -47,16 +51,37 @@ def main(site, out):
                         "  /* Syne: one step bolder, close to the font of the online site */\n"
                         "  h1,h2,h3{font-weight:700}\n</style>", 1)
     if "Clash Display" in page:
-        sys.exit("Clash Display is still mentioned in the page")
+        sys.exit("Clash Display is still mentioned in %s" % name)
+    return page
+
+
+def main(site, out):
+    pages = {}
+    for name in PAGES:
+        path = os.path.join(site, name)
+        if name != "index.html" and not os.path.exists(path):
+            continue
+        pages[name] = free_font(open(path, encoding="utf-8").read(), name)
 
     if os.path.isdir(out):
         shutil.rmtree(out)
-    shutil.copytree(site, out, ignore=shutil.ignore_patterns(
-        "index.html", "index-original.html", ".DS_Store", "ClashDisplay-*", "LICENSE-ClashDisplay.txt"))
+    skip = shutil.ignore_patterns(
+        "index-original.html", ".DS_Store", "ClashDisplay-*", "LICENSE-ClashDisplay.txt")
+
+    def ignore(folder, names):
+        # the pages above are written below, only at the top: an index.html
+        # in a subfolder (screenshots/) is copied as it is
+        skipped = set(skip(folder, names))
+        if os.path.samefile(folder, site):
+            skipped.update(n for n in names if n in pages)
+        return skipped
+
+    shutil.copytree(site, out, ignore=ignore)
     os.makedirs(os.path.join(out, "fonts"), exist_ok=True)
     shutil.copy2(SYNE_OFL, os.path.join(out, "fonts", "OFL-Syne.txt"))
-    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(page)
+    for name, page in pages.items():
+        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+            f.write(page)
     for root, _dirs, files in os.walk(out):
         for n in files:
             if "clash" in n.lower():

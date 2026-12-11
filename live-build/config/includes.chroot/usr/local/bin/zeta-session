@@ -175,6 +175,12 @@ zeta-night-light apply >/dev/null 2>&1 &
 /usr/libexec/zeta-session-services >/dev/null 2>&1 &
 # Settings › Startup Applications (~/.config/autostart only)
 /usr/libexec/zeta-autostart >/dev/null 2>&1 &
+# "Pick up where you left off": the open apps are noted every 10 minutes while
+# this session lasts (a transient timer, made again at each login; nothing of
+# ZETA runs in between, and without a desktop the save ends at once)
+( systemctl --user stop zeta-resume-save.timer
+  systemd-run --user --quiet --collect --unit=zeta-resume-save --on-active=10min \
+      --on-unit-active=10min /usr/libexec/zeta-resume save timer ) >/dev/null 2>&1 &
 # ZETA WATCH alerts (administrators only: for others it ends at once)
 [ -d /run/live/medium ] || /usr/libexec/zeta-watch-notify >/dev/null 2>&1 &
 
@@ -211,3 +217,6 @@ elif [ -e /etc/zeta/first-boot-language ] && [ ! -e "$HOME/.config/zeta/language
     mkdir -p "$HOME/.config/zeta" && : > "$HOME/.config/zeta/language-choice"
     ( sleep 4; zeta-settings language ) &
 fi
+# ZETA's first start (once per user, zeta-core --welcome) or her good morning
+# (once a day): core/greeting.py decides and exits. Not on the live system.
+[ -d /run/live/medium ] || /usr/libexec/zeta-greeting session >/dev/null 2>&1 &

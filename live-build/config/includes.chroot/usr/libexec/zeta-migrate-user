@@ -31,6 +31,9 @@ patch only what a user changed), each applied once per user:
   skel-new   files and links of /etc/skel that are new in this release
              (not in the "known" list of earlier releases) are copied when
              the user does not have them (new user services, new settings)
+  append     add "text" at the end of the files listed in "where" that do
+             not contain "unless" yet (new rules for a file the user
+             changed, so the skel step kept it: e.g. CSS for a new module)
   lua-append for a hyprland.lua the user changed: the new top-level
              shortcut lines of this release (hl.bind(...) lines in /etc/skel
              that are not in "base", the file of the earlier release) are
@@ -412,7 +415,21 @@ def step_lua_append(s):
     write(path, mine.rstrip("\n") + "\n" + "\n".join(block))
 
 
-STEPS = {"skel": step_skel, "skel-new": step_skel_new, "lua-append": step_lua_append, "file": step_file, "text": step_text, "jsonkey": step_json, "jsonvalue": step_json,
+def step_append(s):
+    for p in targets(s["where"]):
+        if os.path.islink(p):
+            continue
+        try:
+            t = open(p, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if s["unless"] in t:
+            continue
+        log.append("append %s: %s" % (p, s["unless"]))
+        write(p, t.rstrip("\n") + "\n" + s["text"])
+
+
+STEPS = {"skel": step_skel, "skel-new": step_skel_new, "lua-append": step_lua_append, "append": step_append, "file": step_file, "text": step_text, "jsonkey": step_json, "jsonvalue": step_json,
          "cred": step_cred, "commands": step_commands}
 
 

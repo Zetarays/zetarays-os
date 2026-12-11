@@ -1,0 +1,31 @@
+{
+ "_comment": "Language data of intelligence/tidy.py and agent/cap_tidy.py (5.0, «metti in ordine i Download»). Patterns are matched on the normalized text understanding.py gives: lowercase, no accents, single spaces, polite words removed, ’ written as '. 'tidy' and 'duplicates' capture the folder in (?P<place>...), 'photos' may capture the folder the photos come from; 'articles' are stripped from the front of a place, again and again ('i download' -> 'download'); 'folder_words' name a folder ('la cartella prove' -> 'prove'); 'this' are the words for the folder open in the file manager; 'yes' and 'no' answer a plan just shown (read only while one is fresh). 'folders' are the names of the subfolders a tidy makes, per language (an existing subfolder with the name of any language is used again). 'copy_mark' recognizes a copy's name ('fattura (1).pdf', 'foto - copia.jpg'): the copy goes to the Trash, the original stays.",
+ "tidy": "^(?:(?:ri)?metti(?:mi)? (?:un po' )?in ordine|riordina(?:re|mi)?|fai (?:un po' (?:di )?)?ordine (?:in|nei|negli|nelle|nella|nel|sulla|sul)|sistema(?:re|mi)?|organizza(?:re|mi)?|tidy(?: up)?|organi[sz]e|sort(?: out)?|declutter|put (?:some )?order in)\\s+(?P<place>.+)$",
+ "duplicates": "^(?:(?:trova(?:mi)?|cerca(?:mi)?|mostra(?:mi)?|ci sono|elimina|togli|rimuovi|butta(?: via)?|sposta nel cestino|find|look for|search for|show(?: me)?|are there(?: any)?|remove|delete|get rid of|trash)\\s+(?:(?:i|gli|dei|degli|delle|le|the|any|my)\\s+)?(?:file\\s+|files\\s+)?(?:doppioni|duplicati|copie doppie|duplicates|duplicate files|doubles)(?:\\s+(?:in|nei|negli|nelle|nella|nel|sulla|sul|dentro|from|on)\\s+(?P<place>.+))?|(?:doppioni|duplicati|duplicates|duplicate files)\\s+(?:in|nei|negli|nelle|nella|nel|sulla|sul|on)\\s+(?P<place2>.+))$",
+ "photos": "^(?:sposta(?:mi)?|metti(?:mi)?|porta(?:mi)?|trasferisci|move|put|transfer)\\s+(?:(?:tutte\\s+)?(?:le\\s+)?|(?:all\\s+)?(?:the\\s+|my\\s+)?)(?:(?:vecchie|old|older)\\s+)?(?:foto(?:grafie)?|photos|pictures)(?:\\s+(?:piu\\s+)?(?:vecchie|old|older))?(?:\\s+(?:da|dai|dagli|dalle|dalla|dal|from)\\s+(?P<place>.+?))?\\s+(?:in|nelle|nella|tra le|to|into)\\s+(?:(?:la\\s+cartella\\s+|the\\s+|my\\s+))?(?:immagini|foto|pictures|photos)(?:\\s+folder)?$",
+ "old_words": "\\b(?:vecchie|old|older)\\b",
+ "articles": "^(?:la|il|lo|le|i|gli|l'|nella|nel|nei|negli|nelle|sulla|sul|dalla|dal|dai|dagli|dalle|della|del|dei|degli|delle|mia|mio|miei|mie|tutta|tutto|tutti|tutte|the|my|all|in|on|from)\\s+",
+ "folder_words": "^(?:cartella|folder)\\s+(?P<name>.+)$|^(?P<name2>.+?)\\s+folder$",
+ "this": "^(?:questa cartella|questa|qui|qua|la cartella aperta|cartella aperta|la cartella corrente|cartella corrente|this folder|this one|here|the open folder|the current folder|current folder)$",
+ "yes": "^(?:(?:(?:si|ok|okay|va bene|d'accordo|certo|perfetto|esatto|yes|yeah|yep|sure|alright|all right|fine)[ ,!.]*)+(?:(?:vai|procedi|fallo|fai pure|fai|esegui|go|go ahead|do it|proceed)(?: pure)?)?|(?:vai|procedi|fallo|fai pure|esegui|go ahead|do it|proceed)(?: pure)?)$",
+ "no": "^(?:no(?: grazie)?|no,? lascia (?:stare|perdere)|lascia (?:stare|perdere)|non (?:farlo|ancora|adesso|ora)|meglio di no|annulla|lascia tutto (?:cosi|come sta)|no thanks|no thank you|don't|do not|cancel|never ?mind|forget it|leave it|not now)$",
+ "copy_mark": "(?:\\s*\\(\\d+\\)|\\s*-\\s*(?:copia|copy)(?:\\s*\\(\\d+\\))?|\\s+(?:copia|copy)(?:\\s+\\d+)?|_(?:copia|copy)|\\s*\\[\\d+\\])$",
+ "folders": {
+  "documents": {"en": "Documents", "it": "Documenti"},
+  "images": {"en": "Pictures", "it": "Immagini"},
+  "videos": {"en": "Videos", "it": "Video"},
+  "music": {"en": "Music", "it": "Musica"},
+  "archives": {"en": "Archives", "it": "Archivi"},
+  "installers": {"en": "Installers", "it": "Installazioni"}
+ },
+ "extensions": {
+  "documents": ["pdf", "doc", "docx", "docm", "odt", "ott", "rtf", "txt", "md", "xls", "xlsx", "xlsm", "ods", "ots", "csv", "ppt", "pptx", "odp", "otp", "odg", "epub", "mobi", "djvu", "tex", "pages", "numbers", "key", "htm", "html", "mht", "xps", "oxps"],
+  "images": ["jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff", "svg", "heic", "heif", "avif", "ico", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "psd", "xcf", "kra"],
+  "videos": ["mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "3gp", "ogv"],
+  "music": ["mp3", "flac", "ogg", "oga", "opus", "m4a", "wav", "aac", "wma", "aiff", "aif", "mid", "midi"],
+  "archives": ["zip", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "7z", "rar", "iso", "img"],
+  "installers": ["deb", "rpm", "appimage", "flatpakref", "flatpak", "flatpakrepo", "run", "exe", "msi", "apk"]
+ },
+ "photo_extensions": ["jpg", "jpeg", "heic", "heif", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf"],
+ "partial_extensions": ["part", "partial", "crdownload", "download", "opdownload", "aria2", "!ut", "!qb", "tmp", "temp", "filepart"]
+}

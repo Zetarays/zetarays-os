@@ -1,0 +1,22 @@
+[Unit]
+Description=ZETA RAYS search by meaning: prepare documents with the optional model
+# never on battery
+ConditionACPower=true
+# written only when the model is installed, the job is not paused and some
+# documents of the content index changed (zeta-index, Settings, the job)
+ConditionPathExists=%h/.cache/zeta/semantic.todo
+
+[Service]
+Type=oneshot
+# only while the screen is locked: the user is away
+ExecCondition=/usr/bin/pgrep -x -u %U hyprlock
+# never together with the other model job while the user is away: the vision
+# model (about 4.2 GB) and the embedding model (0.8 GB) would not fit 8 GB
+# next to the apps left open
+ExecCondition=/bin/sh -c '! systemctl --user -q is-active zeta-photos-describe.service'
+ExecStart=/usr/libexec/zeta-semantic
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+MemoryMax=512M
+TimeoutStartSec=6h

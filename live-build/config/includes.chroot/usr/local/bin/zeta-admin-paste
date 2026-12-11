@@ -43,7 +43,6 @@ TRASH_DAYS = 7
 # the items this user deleted as administrator (ids of the administrator
 # trash, which only root can read): shown by "restore"
 USER_LIST = os.path.expanduser("~/.local/state/zeta/admin-trash.json")
-SETUP_STAMP = os.path.expanduser("~/.local/state/zeta/admin-actions-thunar")
 NEW_ACTIONS = ("zeta-admin-delete", "zeta-admin-mkdir", "zeta-admin-chmod", "zeta-admin-restore")
 
 USAGE = tr("""ZETA RAYS — “Paste Here as Administrator” and “Open as Administrator”.

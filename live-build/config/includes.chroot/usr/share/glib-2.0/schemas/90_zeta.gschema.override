@@ -9,6 +9,10 @@ gtk-theme='Adwaita'
 cursor-theme='Adwaita'
 enable-animations=true
 icon-theme='zeta'
+# the accessibility bus is on (org.a11y.Status IsEnabled follows this key): Firefox and
+# Thunderbird show their buttons and fields to ZETA only when it is on at their start
+# (system/ui.py: «press Save», «type ... in the Subject field», reading a window's text)
+toolkit-accessibility=true
 
 [org.gnome.desktop.wm.preferences]
 # window buttons: maximize + close (Hyprland does not implement minimizing:

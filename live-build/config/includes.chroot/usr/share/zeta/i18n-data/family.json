@@ -1,0 +1,36 @@
+{
+  "_comment": "Screen time and parental controls (agent/cap_family.py): the sentences ZETA recognizes, in Italian and English. Lowercase, no accents (understanding.py normalizes the text first).",
+  "computer_words": "(?:il |al |sul |davanti al |the |on the |at the )?(?:computer|pc|portatile|schermo|laptop|screen)",
+  "screen_time": [
+    "(?:ma |e )?quanto (?:tempo )?(?:ho|abbiamo) (?:usato|utilizzato|passato|trascorso)(?: (?:il|al|sul|davanti al) (?:computer|pc|portatile|schermo))(?P<rest>.*)",
+    "(?:ma |e )?quanto (?:tempo )?(?:sono stato|sono stata|sono rimasto|sono rimasta) (?:al|sul|davanti al) (?:computer|pc|portatile|schermo)(?P<rest>.*)",
+    "(?:ma |e )?quanto (?:tempo )?(?:ho passato|ho trascorso) (?:al|sul|davanti al) (?:computer|pc|portatile|schermo)(?P<rest>.*)",
+    "(?:dimmi |mostrami |fammi vedere |qual e |com e )?(?:il )?(?:mio )?tempo (?:di utilizzo|davanti allo schermo|di schermo|al computer|sul computer)(?P<rest>.*)",
+    "(?:show me |tell me |what(?:'s| is) )?(?:my )?screen ?time(?P<rest>.*)",
+    "how (?:long|much time) (?:have i|did i|i have) (?:used?|spen[dt] on|been on|been using|spen[dt] using) (?:the |my )?(?:computer|pc|laptop|screen)(?P<rest>.*)",
+    "how much (?:have i|did i) use(?:d)? (?:the |my )?(?:computer|pc|laptop)(?P<rest>.*)"
+  ],
+  "app_time": [
+    "(?:ma |e )?quanto (?:tempo )?ho (?:usato|utilizzato|passato su|trascorso su) (?P<app>.+?)(?P<rest> oggi| ieri| questa settimana| in settimana| negli ultimi (?:7|sette) giorni)?",
+    "how (?:long|much time) (?:have i|did i) (?:used?|spen[dt] on|been on|been using|spen[dt] using) (?P<app>.+?)(?P<rest> today| yesterday| this week| in the last (?:7|seven) days)?"
+  ],
+  "yesterday": "\\b(?:ieri|yesterday)\\b",
+  "week": "\\b(?:settimana|7 giorni|sette giorni|week|7 days|seven days)\\b",
+  "not_an_app": "\\b(?:timer|sveglia|promemoria|batteria|carica|spazio|memoria|ram|disco|download|battery|charge|space|memory|disk|alarm|reminder)\\b",
+  "time_left_other": [
+    "(?:ma |e )?quanto (?:tempo )?(?:resta|rimane|manca|e rimasto) (?:a|ad|per) (?P<name>[a-z][a-z'-]{1,30})(?: (?:al|sul|di|per il) (?:computer|pc|portatile))?(?: oggi)?",
+    "(?:ma |e )?quanto (?:tempo )?(?:puo|potra) (?:ancora )?(?:stare|usare il computer|giocare|restare)(?: (?:al|sul) (?:computer|pc))? (?P<name>[a-z][a-z'-]{1,30})(?: oggi)?",
+    "fino a (?:che ora|quando) (?:puo|potra) (?:usare il computer|stare al computer|stare sul computer|giocare) (?P<name>[a-z][a-z'-]{1,30})(?: oggi)?",
+    "how much (?:computer |screen )?time (?:does|has) (?P<name>[a-z][a-z'-]{1,30}) (?:got |have )?left(?: today)?(?: on the computer)?",
+    "how much time is left for (?P<name>[a-z][a-z'-]{1,30})(?: today)?(?: on the computer)?",
+    "until when can (?P<name>[a-z][a-z'-]{1,30}) (?:use the computer|play)(?: today)?"
+  ],
+  "time_left_self": [
+    "(?:ma |e )?quanto (?:tempo )?(?:mi resta|mi rimane|mi manca|ho ancora)(?: (?:al|sul|di|per il) (?:computer|pc|portatile))?(?: oggi)?",
+    "(?:ma |e )?fino a (?:che ora|quando) posso (?:usare il computer|stare al computer|stare sul computer|giocare)(?: oggi)?",
+    "how much (?:computer |screen )?time do i have left(?: today)?(?: on the computer)?",
+    "how much time (?:have i got|is) left(?: for me)?(?: today)?(?: on the computer)?",
+    "until when can i (?:use the computer|play)(?: today)?"
+  ],
+  "not_names": ["il", "lo", "la", "al", "allo", "alla", "computer", "pc", "me", "mi", "the", "it", "timer", "sveglia", "batteria", "download", "battery"]
+}

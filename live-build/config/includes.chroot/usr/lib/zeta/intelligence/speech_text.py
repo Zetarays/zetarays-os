@@ -470,3 +470,154 @@ def normalize(text: str, lang: str = "it", lexicon: bool = True) -> str:
     text = re.sub(r"^[\s,;:]+", "", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text if re.search(r"\w", text) else ""
+
+
+# ------------------------------------------------- the first words of a reply
+# In a voice conversation the wait for the first sound is what the person
+# feels: the voice starts with the first clause, or with the first few words
+# when the clause is long, instead of waiting for the whole first sentence.
+FIRST_WORDS = 5          # said at once when no clause ends before
+FIRST_CLAUSE = 6         # a clause that ends within this many words is said whole
+_FIRST_FALLBACK = (FIRST_WORDS, 4, 3, 6, 7, 8)     # other places to cut, best first
+CLAUSE_WORDS = 2         # a later piece that ends with a comma holds at least this many
+
+_CLOSERS = "\"'»”’)\\]*_"
+_CLAUSE_MARK = re.compile(r"([,;:.!?…])[%s]*$" % _CLOSERS)
+# what the abbreviation patterns look like without their look-ahead
+_ABBREVIATION_ENDS = [re.compile(re.sub(r"\(\?=[^)]*\)$", "", pattern) + r"$", re.I)
+                      for patterns in _ABBREVIATIONS.values() for pattern, _words in patterns]
+
+
+def _balanced(head: str) -> bool:
+    """Nothing is left open at the end of `head`: a quoted string, a
+    bracket, inline code, a Markdown emphasis."""
+    if head.count('"') % 2 or head.count("`") % 2 or head.count("**") % 2:
+        return False
+    for opening, closing in (("«", "»"), ("“", "”"), ("‘", "’"), ("(", ")"), ("[", "]")):
+        if head.count(opening) > head.count(closing):
+            return False
+    # an ASCII quote opens at the start of a word and closes at its end; in
+    # the middle of a word, or after one ("un po'"), it is an apostrophe
+    opened = len(re.findall(r"(?:^|\s)'(?=\S)", head))
+    closed = len(re.findall(r"\S'(?=[\s,;:.!?…]|$)", head))
+    return opened <= closed
+
+
+def _ends_clause(word: str, head: str) -> str:
+    """The mark that ends a clause after `word` ("," ";" ":" "." "!" "?" "…"),
+    or "" when the word does not end one: "3." of a list, "J." of a name and
+    "dott." end nothing."""
+    m = _CLAUSE_MARK.search(word)
+    if not m:
+        return ""
+    mark = m.group(1)
+    body = word[:m.start()]
+    if not any(c.isalnum() for c in body):
+        return ""                              # a bullet, a lone mark
+    if mark == ".":
+        letters = [c for c in body if c.isalpha()]
+        if len(letters) < 2 or any(p.search(head) for p in _ABBREVIATION_ENDS):
+            return ""
+    return mark
+
+
+def _light(word: str) -> bool:
+    """An article, a preposition, a conjunction, by its looks: up to three
+    letters. The voice sounds better when a piece does not end on one."""
+    return sum(c.isalnum() for c in word) <= 3
+
+
+def first_chunk(text: str, final: bool = False):
+    """Where the first thing said aloud ends: an index into `text`, or None
+    when more text is needed to decide.
+
+    The first clause, when it ends within the first FIRST_CLAUSE words (one
+    word alone only when it is a whole sentence: "Certo!"); otherwise the first
+    FIRST_WORDS words, or one or two fewer when that avoids stopping on an
+    article or a preposition. Words are what spaces separate, so "dell'atmosfera"
+    and "3,5" stay whole. The cut never falls inside a quoted string, a
+    bracket or a piece of code, nor next to a number (a number and its unit,
+    a date, are read together). `final`: the text is complete.
+    """
+    words = [(m.start(), m.end()) for m in re.finditer(r"\S+", text or "")]
+    if not words:
+        return None
+    # the last word is whole only when something follows it
+    whole = len(words) if (final or text[-1].isspace()) else len(words) - 1
+
+    def end_of(k: int) -> int:
+        """The cut after the k-th word: the spaces that follow go with it."""
+        return words[k][0] if k < len(words) else len(text)
+
+    def word(k: int) -> str:
+        return text[words[k - 1][0]:words[k - 1][1]] if 0 < k <= len(words) else ""
+
+    for k in range(1, min(whole, FIRST_CLAUSE) + 1):
+        head = text[:words[k - 1][1]]
+        mark = _ends_clause(word(k), head)
+        if not mark or not _balanced(head):
+            continue
+        if k == 1 and mark in ",;:":
+            continue                           # "Hello," alone: wait for what follows
+        return end_of(k)
+    if whole < FIRST_CLAUSE and not final:
+        return None                            # a clause may still end in time
+    def can_end(k: int) -> bool:
+        if k > whole or (k == whole and not final):
+            return False                       # the next word must be known
+        here, after = word(k), word(k + 1)
+        if any(c.isdigit() for c in here + after):
+            return False
+        if after and not any(c.isalnum() for c in after):
+            return False                       # a dash, a lone mark: not before it
+        return _balanced(text[:words[k - 1][1]])
+
+    if not final:
+        # better not to stop on an article or a preposition, when stopping
+        # one or two words earlier avoids it (it costs no time)
+        for k in _FIRST_FALLBACK[:3]:
+            if can_end(k) and not _light(word(k)):
+                return end_of(k)
+    for k in _FIRST_FALLBACK:
+        if can_end(k):
+            return end_of(k)
+    return len(text) if final else None
+
+
+def clause_cut(text: str, final: bool = False, limit: int = 0):
+    """Where the next piece said aloud in a conversation ends, after the
+    first one: an index into `text`, or None when more text is needed.
+
+    At the end of a sentence, at a line break, or at a comma, semicolon or
+    colon that closes at least CLAUSE_WORDS words: the voice follows the
+    model clause by clause, and its waits fall where a person would breathe.
+    `limit`, when set, also cuts after that many words with no mark in
+    sight (never next to a number, and if possible not on an article or a
+    preposition). Like first_chunk, never inside a quoted
+    string, a bracket or a piece of code. `final`: the text is complete.
+    """
+    words = [(m.start(), m.end()) for m in re.finditer(r"\S+", text or "")]
+    if not words:
+        return None
+    whole = len(words) if (final or text[-1].isspace()) else len(words) - 1
+    for k in range(1, whole + 1):
+        start, end = words[k - 1]
+        after = words[k][0] if k < len(words) else len(text)
+        head = text[:end]
+        if not _balanced(head):
+            continue
+        if "\n" in text[end:after]:
+            return after
+        mark = _ends_clause(text[start:end], head)
+        if mark and (mark not in ",;:" or k >= CLAUSE_WORDS):
+            return after
+        if limit and k >= limit and k < len(words) and (k < whole or final):
+            following = text[words[k][0]:words[k][1]]
+            if not any(c.isalnum() for c in following):
+                continue                       # a dash, a lone mark: not before it
+            if any(c.isdigit() for c in text[start:end] + following):
+                continue
+            if _light(text[start:end]) and k < limit + 3:
+                continue                       # not on an article or a preposition
+            return after
+    return len(text) if final else None

@@ -527,10 +527,12 @@ class QuickLook(Gtk.ApplicationWindow):
         bar = Gtk.Box(spacing=10, css_classes=["ql-footer"])
         bar.append(_icon(self.meta.get("mime"), 32))
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        # a minimum width: next to the two buttons of a narrow window (a PDF
+        # page) the name and the details shrank to «…» (9 Dec)
         text.append(Gtk.Label(label=self.meta["name"], css_classes=["ql-name"], xalign=0,
-                              ellipsize=Pango.EllipsizeMode.MIDDLE))
+                              ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=28))
         self.details = Gtk.Label(label=self._details(), css_classes=["ql-sub"], xalign=0,
-                                 ellipsize=Pango.EllipsizeMode.END)
+                                 ellipsize=Pango.EllipsizeMode.END, width_chars=28)
         text.append(self.details)
         bar.append(text)
         if self.meta["kind"] in ("image", "pdf") and shutil.which("zeta-text-capture"):

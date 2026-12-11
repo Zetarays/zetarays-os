@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-repair-notice: tell the user, once, that one of their services stopped.
+
+Started by zeta-health (the health check that already runs every five
+minutes, /usr/local/libexec/zeta-health), as the user, and only when the list
+of that user's failed services changed: nothing of it runs otherwise. The
+verdict is the Monitor's (monitor/unitstate.py): a service for hardware this
+computer does not have is not told. Each failure is told once; the
+notification says that ZETA can explain it («what's wrong with the
+computer?», intelligence/repair.py).
+"""
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+
+from intelligence import repair  # noqa: E402
+
+sys.exit(repair.notice_main(sys.argv[1:]))

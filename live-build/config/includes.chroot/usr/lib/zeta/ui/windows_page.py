@@ -134,7 +134,11 @@ class WindowsPage(Adw.PreferencesPage):
     def _on_follow(self, row, _p):
         self.prefs["focus_follows_pointer"] = row.get_active()
         self._store()
-        hypr_eval("hl.config({ input = { follow_mouse = %d } })" % follow_mouse_value(self.prefs))
+        # the pointer warps to a window brought forward only when focus follows it
+        # (hyprland.lua: no_warps with click to focus)
+        fm = follow_mouse_value(self.prefs)
+        hypr_eval("hl.config({ input = { follow_mouse = %d }, cursor = { no_warps = %s } })"
+                  % (fm, "true" if fm == 2 else "false"))
 
     def _on_forget(self, *_a):
         confirm(self, tr("Forget the saved positions?"),

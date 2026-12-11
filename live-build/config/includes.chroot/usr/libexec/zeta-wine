@@ -1,0 +1,246 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-wine: Windows programs with Wine, one prefix per program (5.0; the
+logic is in /usr/lib/zeta/intelligence/winapps.py).
+
+    zeta-wine open FILE        the double click on a .exe or .msi
+                               (zeta-run-windows.desktop): a small window says
+                               what the file needs here. Without Wine: what
+                               gets installed and its size, then «Install
+                               Wine» opens a terminal (pkexec asks for the
+                               password) and the file opens again afterwards.
+                               With Wine: «Run» runs it in its own prefix.
+                               On ARM, a program for Intel/AMD is explained,
+                               not run.
+    zeta-wine install FILE     runs FILE in its own prefix, without asking
+                               (called after a confirmation: the window above,
+                               or ZETA's), then makes the menu entries and
+                               tells what is in the app menu
+    zeta-wine run NAME ENTRY   starts an installed program (the Exec line of
+                               its menu entries)
+    zeta-wine refresh NAME     reads the menu entries of a program again
+                               (after an update it installed by itself)
+    zeta-wine list             the Windows programs set up here
+
+Removing a program: the app menu («Uninstall…», zeta-app) or ZETA («remove
+the Windows program NAME»): the prefix goes to the Trash.
+"""
+import fcntl
+import os
+import subprocess
+import sys
+import threading
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import tr  # noqa: E402
+from intelligence import winapps as W  # noqa: E402
+
+ICON = "application-x-ms-dos-executable"
+
+
+def notify(title, text="", icon="zeta-ai"):
+    try:
+        subprocess.run(["notify-send", "-a", "ZETA", "-i", icon, title, text], timeout=5,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def detach(argv):
+    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ================================================================ install / run
+def cmd_install(path):
+    if not os.path.isfile(path):
+        notify(tr("File not found"), path, "dialog-warning")
+        return 1
+    name = W.program_name(path)
+    prefix = W.prefix_path(name)
+    os.makedirs(prefix, mode=0o700, exist_ok=True)
+    # one run at a time per prefix: a second double click while the
+    # installer is open would start it twice in the same Windows
+    lock = open(os.path.join(prefix, ".zeta-lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        notify(tr("“{file}” is already running").format(file=os.path.basename(path)),
+               tr("Wait until it ends."), "dialog-information")
+        return 1
+    ok, message, _new = W.install(path, notify=notify)
+    for label in W.read_meta(name).get("desktop", []):
+        _desktop_shortcut(name, label)
+    notify(tr("Windows program ready") if ok else tr("Windows program"), message,
+           "zeta-ai" if ok else "dialog-information")
+    print(message)
+    return 0 if ok else 1
+
+
+def _desktop_shortcut(name, label):
+    """The installer put a shortcut on the Windows desktop: ZETA puts its own
+    on the Desktop (Wine's was taken away by winapps.tidy_desktop)."""
+    try:
+        from system import applications as reg
+    except Exception:  # noqa: BLE001 - no GTK: no shortcut, the menu entry is there
+        return
+    for e in W.read_meta(name).get("entries", []):
+        if e.get("name") == label:
+            a = reg.find(os.path.basename(W.entry_path(name, e["id"])))
+            if a is not None:
+                reg.add_to_desktop(a)
+
+
+def cmd_run(name, eid):
+    try:
+        argv, cwd = W.run_argv(name, eid)
+    except ValueError:
+        notify(tr("This Windows program isn't installed any more"),
+               tr("Remove its entry from the app menu with a right click."), "dialog-warning")
+        return 1
+    if not W.wine_command():
+        notify(tr("Wine isn't installed any more"),
+               tr("Windows programs need it: double-click a .exe file to install it again."),
+               "dialog-warning")
+        return 1
+    os.chdir(cwd)
+    os.execve(argv[0], argv, W.wine_env(name))
+
+
+def cmd_refresh(name):
+    new = W.sync_entries(name)
+    print("\n".join(new))
+    return 0
+
+
+def cmd_list():
+    for m in W.list_programs():
+        print("%-24s %s" % (m["name"], m.get("label") or ""))
+        for e in m.get("entries", []):
+            print("    %-20s %s" % (e.get("id"), e.get("name")))
+    return 0
+
+
+# ================================================================ the window
+def cmd_open(path):
+    path = os.path.abspath(path)
+    info = W.inspect(path)
+    try:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, GLib, Gtk
+    except (ImportError, ValueError):
+        p = W.plan(info, W.state())
+        print(W.refusal_text(p) if p["action"] == "unsupported" else
+              W.offer_text(p, W.plan_sizes(p)) if p["action"] == "install" else path)
+        return 1
+
+    def build(application):
+        win = Adw.ApplicationWindow(application=application, title=tr("Windows program"),
+                                    default_width=500, default_height=380)
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        view.set_content(stack)
+        win.set_content(view)
+        spinner = Gtk.Spinner(width_request=32, height_request=32, halign=Gtk.Align.CENTER,
+                              valign=Gtk.Align.CENTER, spinning=True)
+        stack.add_named(spinner, "wait")
+
+        def page(icon, title, text, buttons):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=18,
+                          margin_start=22, margin_end=22, margin_bottom=16)
+            head = Gtk.Box(spacing=14)
+            head.append(Gtk.Image(icon_name=icon, pixel_size=56))
+            # hexpand: without it the label took its narrowest width and
+            # "Wine is needed" broke after every word
+            t = Gtk.Label(label=title, xalign=0, wrap=True, hexpand=True, css_classes=["title-3"])
+            head.append(t)
+            box.append(head)
+            box.append(Gtk.Label(label=text, xalign=0, wrap=True, selectable=True))
+            box.append(Gtk.Box(vexpand=True))
+            line = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            for label, fn, css in buttons:
+                b = Gtk.Button(label=label, css_classes=[css] if css else [])
+                b.connect("clicked", lambda _b, f=fn: f())
+                line.append(b)
+            box.append(line)
+            stack.add_named(box, "page")
+            stack.set_visible_child_name("page")
+
+        base = os.path.basename(path)
+
+        def work():
+            st = W.state()
+            p = W.plan(info, st)
+            s = W.plan_sizes(p) if p["action"] == "install" else {}
+            GLib.idle_add(show, p, s)
+
+        def show(p, s):
+            if p["action"] == "unsupported":
+                page("dialog-information-symbolic", base, W.refusal_text(p),
+                     [(tr("Close"), win.close, "suggested-action")])
+            elif p["action"] == "install":
+                def install():
+                    argv = W.install_wine_argv(p, then_open=path)
+                    if argv:
+                        detach(argv)
+                    win.close()
+                page(ICON, tr("Wine is needed"), W.offer_text(p, s),
+                     [(tr("Cancel"), win.close, None), (tr("Install Wine"), install, "suggested-action")])
+            else:
+                name = W.program_name(path)
+                where = W.prefix_path(name).replace(W.HOME, "~", 1)
+                if os.path.isdir(os.path.join(W.prefix_path(name), "drive_c")):
+                    text = tr("It runs in the space “{name}” it already has ({path}): an update or a "
+                              "repair goes there.").format(name=name, path=where)
+                else:
+                    text = tr("It runs in its own space ({path}), separate from the other Windows "
+                              "programs; what it installs goes to the app menu.").format(path=where)
+                text += " " + tr("Run only programs you trust.")
+
+                def run():
+                    detach([W.HELPER, "install", path])
+                    win.close()
+                page(ICON, base, text, [(tr("Cancel"), win.close, None), (tr("Run"), run, "suggested-action")])
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
+        return win
+
+    app = Adw.Application(application_id="org.zetarays.WindowsProgram",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+
+    def activate(a):
+        try:
+            from ui import theme
+            theme.apply("")
+        except Exception:  # noqa: BLE001 - the window works with the default look too
+            pass
+        build(a).present()
+    app.connect("activate", activate)
+    return app.run([])
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[0] == "open":
+        return cmd_open(argv[1])
+    if len(argv) >= 2 and argv[0] == "install":
+        return cmd_install(argv[1])
+    if len(argv) >= 3 and argv[0] == "run":
+        return cmd_run(argv[1], argv[2])
+    if len(argv) >= 2 and argv[0] == "refresh":
+        return cmd_refresh(argv[1])
+    if argv[:1] == ["list"]:
+        return cmd_list()
+    print(__doc__.split("\n\n", 1)[1].rsplit("\n\n", 1)[0])
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except ValueError as e:          # a name that is not one of ours
+        print("zeta-wine: %s" % e, file=sys.stderr)
+        sys.exit(2)

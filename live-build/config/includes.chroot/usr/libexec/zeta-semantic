@@ -1,0 +1,68 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-semantic: prepares the user's documents for search by meaning (5.0).
+
+  zeta-semantic            the job: vectors for the files of the content
+                           index that changed (zeta-semantic.timer runs it
+                           only on AC power, with the screen locked, when
+                           ~/.cache/zeta/semantic.todo exists)
+  zeta-semantic --status   what is prepared (JSON, for diagnostics)
+  zeta-semantic --search Q the files found by meaning and by words for Q,
+                           in the hybrid order (diagnostics)
+
+The job stops by itself when the user comes back (the screen is unlocked),
+on battery, when paused in Settings › AI or in guest mode, and the model
+leaves the memory at the end. Exit code 0 in every normal case. Details in
+/usr/lib/zeta/search/semantic.py.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from search import semantic  # noqa: E402
+
+
+def job():
+    pending = semantic.pending_count()
+    why = semantic.live_reason(pending)
+    if why:
+        semantic.update_todo_flag(pending)
+        print("not now: %s" % why)
+        return 0
+    try:
+        out = semantic.run_job()
+    finally:
+        semantic.update_todo_flag()
+    print(json.dumps(out))
+    return 0
+
+
+def search(text):
+    words = semantic.search_words(text, 8)
+    hits = semantic.vector_hits(text)
+    if not hits:
+        print("(no vectors used: model missing, nothing prepared, Ollama busy or low memory)")
+    by_hit = {h.path: h for h in hits}
+    for path, _h in semantic.fuse(words, hits, 10):
+        h = by_hit.get(path)
+        how = ("words+meaning %.2f" % h.similarity if path in words else "meaning %.2f" % h.similarity) \
+            if h else "words"
+        print("%-22s %s" % (how, path.replace(os.path.expanduser("~"), "~", 1)))
+    return 0
+
+
+def main(argv):
+    if len(argv) > 1 and argv[1] == "--status":
+        print(json.dumps(semantic.status()))
+        return 0
+    if len(argv) > 2 and argv[1] == "--search":
+        return search(" ".join(argv[2:]))
+    if len(argv) > 1:
+        print(__doc__)
+        return 2
+    return job()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

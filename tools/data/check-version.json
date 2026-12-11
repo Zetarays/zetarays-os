@@ -53,6 +53,11 @@
       "seo-zetarays/seo-optimized-4.5/screenshots/index.html",
       "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
       "the screenshots page describes the blue pyramid as the wallpaper of 4.0, on purpose"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-5.0-0-defaults.json",
+      "ZETA RAYS 4.5 to 5.0",
+      "migration data: names the release it upgrades from"
     ]
   ],
   "page_patterns": [

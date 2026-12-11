@@ -1,0 +1,785 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS Photos: your photos by month.
+
+  zeta-photos                 the photos of Pictures and of the added folders,
+                              newest month first
+  zeta-photos --search TEXT   the same, searching ("october", "2024", "beach")
+  zeta-photos FILE            opens that photo (the others of its folder next to it)
+  zeta-photos --scan          brings the index up to date and prints the counts
+  zeta-photos --describe      the describing job (systemd timer, see below)
+
+The logic is in /usr/lib/zeta/system/photos.py. The date of each photo comes
+from its EXIF data (the moment it was taken), else from the file. The
+thumbnails are the ones of the system cache (~/.cache/thumbnails), made by
+the thumbnail service the file manager uses (tumbler, over D-Bus); without
+it, the app makes them itself and stores them in the same cache.
+
+Finding photos by what is in them ("photos at the beach") needs the optional
+vision model (Settings › AI › Let ZETA see). Then zeta-photos-describe.timer
+starts "zeta-photos --describe" only on AC power, only while the screen is
+locked (the user is away) and only when there is something to describe; it
+stops as soon as the screen is unlocked or the charger is pulled, and the
+Pause button stops it for good. Nothing leaves the computer and nothing
+runs while the app is closed.
+"""
+import os
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import ntr, tr  # noqa: E402
+from i18n_data import load  # noqa: E402
+from system import photos as P  # noqa: E402
+
+APP_ID = "org.zetarays.Photos"
+TILE = 180                    # pixels of a thumbnail cell
+GAP = 6
+TEXTURES = 900                # thumbnails kept in memory
+VIEW_MAX = 4096               # a photo is shown at most this big (memory)
+DESCRIBE_UNIT = "zeta-photos-describe.service"
+_W = load("apps")
+MONTHS = None                 # translated month names, filled at start
+
+
+def months():
+    global MONTHS
+    if MONTHS is None:
+        MONTHS = (tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"),
+                  tr("July"), tr("August"), tr("September"), tr("October"), tr("November"),
+                  tr("December"))
+    return MONTHS
+
+
+def month_title(year, month):
+    return tr("{month} {year}").format(month=months()[month - 1], year=year)
+
+
+def run_quiet(argv, timeout=60):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).returncode
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
+def screen_locked():
+    return run_quiet(["pgrep", "-x", "-u", str(os.getuid()), "hyprlock"], 5) == 0
+
+
+def vision_model():
+    try:
+        from intelligence import vision
+        return vision.vision_model()
+    except Exception:  # noqa: BLE001 - no AI part, a damaged store: no describing
+        return ""
+
+
+def on_ac():
+    from search.indexer import on_ac_power
+    return on_ac_power()
+
+
+def folders():
+    cfg = P.load_config()
+    return cfg, P.roots(cfg, P.pictures_folder(), P.protected_paths())
+
+
+def update_index(progress=None):
+    cfg, roots = folders()
+    idx = P.Index()
+    try:
+        from search.indexer import load_exclusions
+        excluded = load_exclusions()
+    except Exception:  # noqa: BLE001
+        excluded = []
+    counts = P.scan(idx, roots, P.protected_paths(), excluded, progress=progress)
+    P.update_todo_flag(P.pending_count(idx), cfg, vision_model())
+    return idx, roots, counts
+
+
+# ================================================================ the describing job
+def describe():
+    """Describe photos with the vision model while the computer is idle on
+    AC power. Exit code 0 in every normal case (nothing to do included)."""
+    cfg = P.load_config()
+    model = vision_model()
+    idx = P.Index()
+    pending = P.pending_count(idx)
+    reason = P.describe_reason(cfg, model, on_ac(), screen_locked(), pending)
+    P.update_todo_flag(pending, cfg, model)
+    if reason:
+        print("not now: %s" % reason)
+        return 0
+    from i18n import language
+    from intelligence import registry, vision
+    from intelligence.registry import language_name
+    if vision.make_room(model) == "short":
+        print("not now: memory")
+        return 0
+    prov = vision.provider_for(registry.Registry().resolve_default(), model)
+    prov.config.system = "You write short keyword lists that describe photos."
+    prompt = P.caption_prompt(language_name(language()))
+    done = 0
+    try:
+        while True:
+            batch = idx.to_describe(10)
+            if not batch:
+                break
+            for path, _mtime in batch:
+                cfg = P.load_config()
+                if P.describe_reason(cfg, model, on_ac(), screen_locked(), 1):
+                    print("stopped: %s" % P.describe_reason(cfg, model, on_ac(), screen_locked(), 1))
+                    return 0
+                try:
+                    image, _orig, _sent = vision.shrink(vision.read_image(path), vision.MIN_IMAGE_TOKENS)
+                except vision.SeeError:
+                    idx.mark_failed(path)
+                    continue
+                message = vision.build_message("image", os.path.basename(path), prompt, image)
+                text, error = vision.see(prov, message)
+                if error in ("memory", "canceled", "timeout", "network", "server", "model"):
+                    print("stopped: %s" % error)
+                    return 0
+                if error or not P.clean_caption(text):
+                    idx.mark_failed(path)
+                else:
+                    idx.set_caption(path, text)
+                    done += 1
+    finally:
+        try:
+            prov.unload()             # the 4 GB of the vision model leave the memory
+        except Exception:  # noqa: BLE001
+            pass
+        P.update_todo_flag(P.pending_count(idx), P.load_config(), model)
+        print("described %d" % done)
+    return 0
+
+
+def scan_cli():
+    _idx, roots, counts = update_index()
+    print("folders: %s" % ", ".join(roots))
+    print("added %(added)d, changed %(changed)d, removed %(removed)d" % counts)
+    return 0
+
+
+# ================================================================ the window
+def gui(argv):
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+    from ui import theme
+
+    css = """
+    listview.photo-list, listview.photo-list > row { background: none; padding: 0; }
+    listview.photo-list > row:hover { background: none; }
+    .photo-tile { border-radius: 8px; background: @surface_2; }
+    .photo-tile:hover { box-shadow: 0 0 0 2px @accent_line; }
+    .month-title { font-size: 17px; font-weight: 700; margin: 18px 4px 8px 4px; }
+    .photo-count { color: @ink_dim; margin: 18px 4px 8px 8px; }
+    .viewer { background: black; }
+    .viewer-bar { background: alpha(black, 0.6); border-radius: 12px; padding: 4px; }
+    .viewer-info { color: white; }
+    """
+
+    class Thumbs:
+        """Textures of the visible thumbnails; missing ones are asked of the
+        thumbnail service, or made here when it is not there."""
+
+        def __init__(self, on_ready):
+            self.on_ready = on_ready
+            self.cache = {}
+            self.order = []
+            self.asked = set()
+            self.proxy = None
+            self.lock = threading.Lock()
+            self.local_queue = []
+            self.local_busy = False
+            try:
+                self.proxy = Gio.DBusProxy.new_for_bus_sync(
+                    Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
+                    "org.freedesktop.thumbnails.Thumbnailer1", "/org/freedesktop/thumbnails/Thumbnailer1",
+                    "org.freedesktop.thumbnails.Thumbnailer1", None)
+                self.proxy.connect("g-signal", self._signal)
+            except GLib.Error:
+                self.proxy = None
+
+        def texture(self, path, mtime):
+            key = (path, mtime)
+            t = self.cache.get(key)
+            if t is not None:
+                return t
+            thumb = P.cached_thumbnail(path, mtime, TILE)
+            if thumb:
+                try:
+                    t = Gdk.Texture.new_from_filename(thumb)
+                except GLib.Error:
+                    t = None
+                if t is not None:
+                    self.cache[key] = t
+                    self.order.append(key)
+                    if len(self.order) > TEXTURES:
+                        self.cache.pop(self.order.pop(0), None)
+                    return t
+            self.ask(path, mtime)
+            return None
+
+        def ask(self, path, mtime):
+            if (path, mtime) in self.asked or P.failed_thumbnail(path):
+                return
+            self.asked.add((path, mtime))
+            if self.proxy is not None:
+                mime, _u = Gio.content_type_guess(path, None)
+                mime = Gio.content_type_get_mime_type(mime) or "image/jpeg"
+                try:
+                    self.proxy.call("Queue", GLib.Variant("(asasssu)", ([P.file_uri(path)], [mime], "large",
+                                                                         "foreground", 0)),
+                                    Gio.DBusCallFlags.NONE, 10000, None, self._queued, (path, mtime))
+                    return
+                except GLib.Error:
+                    pass
+            self._local(path, mtime)
+
+        def _queued(self, proxy, result, key):
+            try:
+                proxy.call_finish(result)
+            except GLib.Error:
+                self._local(*key)          # the service refused: make it here
+
+        def _signal(self, _proxy, _sender, signal, params):
+            if signal == "Ready":
+                uris = set(params.unpack()[1])
+                GLib.idle_add(self.on_ready, uris)
+
+        def _local(self, path, mtime):
+            with self.lock:
+                self.local_queue.append((path, mtime))
+                if self.local_busy:
+                    return
+                self.local_busy = True
+            threading.Thread(target=self._make_local, daemon=True).start()
+
+        def _make_local(self):
+            while True:
+                with self.lock:
+                    if not self.local_queue:
+                        self.local_busy = False
+                        return
+                    path, mtime = self.local_queue.pop()
+                uri = P.file_uri(path)
+                out = P.thumbnail_path(path, "large")
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 256, 256, True)
+                    pb = pb.apply_embedded_orientation() or pb
+                    os.makedirs(os.path.dirname(out), mode=0o700, exist_ok=True)
+                    keys = P.thumbnail_png_text(uri, mtime)
+                    tmp = out + ".%d.tmp" % os.getpid()
+                    pb.savev(tmp, "png", ["tEXt::" + k for k in keys], list(keys.values()))
+                    os.chmod(tmp, 0o600)
+                    os.replace(tmp, out)
+                except (GLib.Error, OSError):
+                    continue
+                GLib.idle_add(self.on_ready, {uri})
+
+    class Window(Adw.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(application=app, title=tr("Photos"), default_width=1100, default_height=760)
+            self.all_rows = []
+            self.shown = []
+            self.roots = []
+            self.lines = []
+            self.cols = 5
+            self.current = -1
+            self.zoom = 0.0                     # 0: fit to the window
+            self.full = None
+            self.thumbs = Thumbs(self._thumbs_ready)
+            self.toasts = Adw.ToastOverlay()
+            self.set_content(self.toasts)
+            self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+            self.toasts.set_child(self.stack)
+            self._build_grid()
+            self._build_viewer()
+            keys = Gtk.EventControllerKey()
+            keys.connect("key-pressed", self._key)
+            self.add_controller(keys)
+
+        # ---------------------------------------------------------- grid
+        def _build_grid(self):
+            view = Adw.ToolbarView()
+            header = Adw.HeaderBar()
+            self.search = Gtk.SearchEntry(placeholder_text=tr("Search: october, 2024, beach…"), width_chars=30)
+            self.search.set_search_delay(250)
+            self.search.connect("search-changed", lambda *_: self.refresh())
+            header.set_title_widget(self.search)
+            menu = Gio.Menu()
+            menu.append(tr("Add a folder…"), "win.add-folder")
+            menu.append(tr("Folders and searching…"), "win.settings")
+            self.describe_item = Gio.Menu()
+            menu.append_section(None, self.describe_item)
+            header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
+                                           tooltip_text=tr("Menu")))
+            for name, cb in (("add-folder", self._add_folder), ("settings", self._open_settings),
+                             ("pause", self._pause), ("resume", self._resume)):
+                act = Gio.SimpleAction.new(name, None)
+                act.connect("activate", lambda *_a, f=cb: f())
+                self.add_action(act)
+            view.add_top_bar(header)
+            self.banner = Adw.Banner(revealed=False)
+            self.banner.connect("button-clicked", lambda *_: self._pause())
+            view.add_top_bar(self.banner)
+
+            self.model = Gtk.StringList()
+            factory = Gtk.SignalListItemFactory()
+            factory.connect("setup", self._setup)
+            factory.connect("bind", self._bind)
+            self.list = Gtk.ListView(model=Gtk.NoSelection(model=self.model), factory=factory)
+            self.list.add_css_class("photo-list")
+            self.scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                             child=self.list)
+            self.scroll.get_hadjustment().connect("notify::page-size", lambda *_: self._columns())
+            self.empty = Adw.StatusPage(icon_name="zeta-photos", title=tr("No photos yet"))
+            self.inner = Gtk.Stack()
+            self.inner.add_named(self.scroll, "grid")
+            self.inner.add_named(self.empty, "empty")
+            self.loading = Adw.StatusPage(title=tr("Reading your photos…"))
+            self.loading.set_child(Gtk.Spinner(spinning=True, width_request=32, height_request=32))
+            self.inner.add_named(self.loading, "loading")
+            self.inner.set_visible_child_name("loading")
+            view.set_content(self.inner)
+            self.stack.add_named(view, "grid")
+
+        def _setup(self, _f, item):
+            item.set_child(Gtk.Box(spacing=GAP, margin_start=GAP, margin_end=GAP, margin_bottom=GAP))
+
+        def _bind(self, _f, item):
+            box = item.get_child()
+            while (c := box.get_first_child()) is not None:
+                box.remove(c)
+            kind, value = self.lines[int(item.get_item().get_string())]
+            if kind == "month":
+                (year, month), n = value
+                box.append(Gtk.Label(label=month_title(year, month), css_classes=["month-title"], xalign=0))
+                box.append(Gtk.Label(label=ntr("{n} photo", "{n} photos", n).format(n=n),
+                                     css_classes=["photo-count"], xalign=0))
+                return
+            for i in value:
+                row = self.shown[i]
+                pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True,
+                                  width_request=TILE, height_request=TILE, css_classes=["photo-tile"])
+                pic.set_overflow(Gtk.Overflow.HIDDEN)
+                t = self.thumbs.texture(row["path"], row["mtime"])
+                if t is not None:
+                    pic.set_paintable(t)
+                pic.set_tooltip_text(os.path.basename(row["path"]))
+                click = Gtk.GestureClick()
+                click.connect("released", lambda *_a, n=i: self.open_photo(n))
+                pic.add_controller(click)
+                box.append(pic)
+
+        def _thumbs_ready(self, uris):
+            for n in range(len(self.lines)):
+                kind, value = self.lines[n]
+                if kind == "photos" and any(P.file_uri(self.shown[i]["path"]) in uris for i in value):
+                    self.model.splice(n, 1, [str(n)])
+            return False
+
+        def _columns(self):
+            width = self.scroll.get_hadjustment().get_page_size() or self.get_width()
+            cols = max(2, int((width - 2 * GAP) // (TILE + GAP)))
+            if cols != self.cols:
+                self.cols = cols
+                self._lines()
+            return False
+
+        def _lines(self):
+            self.lines = []
+            index = {id(r): i for i, r in enumerate(self.shown)}
+            for key, items in P.group_by_month(self.shown):
+                self.lines.append(("month", (key, len(items))))
+                ids = [index[id(r)] for r in items]
+                for k in range(0, len(ids), self.cols):
+                    self.lines.append(("photos", ids[k:k + self.cols]))
+            self.model.splice(0, self.model.get_n_items(), [str(i) for i in range(len(self.lines))])
+
+        def load(self, search_text=""):
+            if search_text:
+                self.search.set_text(search_text)
+
+            def work():
+                try:
+                    idx, roots, _c = update_index()
+                    rows = idx.rows()
+                    counts = idx.counts()
+                    idx.close()
+                except Exception as e:  # noqa: BLE001 - shown, not a crash
+                    GLib.idle_add(self._loaded, [], [], {}, str(e))
+                    return
+                GLib.idle_add(self._loaded, rows, roots, counts, "")
+            threading.Thread(target=work, daemon=True).start()
+
+        def _loaded(self, rows, roots, counts, error):
+            self.all_rows, self.roots = rows, roots
+            self.counts = counts
+            if error:
+                self.toasts.add_toast(Adw.Toast(title=tr("Could not read the photos: {error}").format(error=error),
+                                                use_markup=False))
+            self._describe_state()
+            self.refresh()
+            return False
+
+        def refresh(self):
+            text = self.search.get_text().strip()
+            if text:
+                terms = P.search_terms(text, kind_words=_W["photo_kind_words"], stopwords=_W["photo_stopwords"])
+                self.shown = [r for r in self.all_rows if P.matches(r, terms, self.roots)]
+            else:
+                self.shown = list(self.all_rows)
+            self._lines()
+            if self.shown:
+                self.inner.set_visible_child_name("grid")
+                self.scroll.get_vadjustment().set_value(0)
+            else:
+                self.inner.set_visible_child_name("empty")
+                if text:
+                    self.empty.set_title(tr("No photos found"))
+                    hint = ""
+                    if not vision_model():
+                        hint = tr("Photos are found by month, year and the names of their folders. To find "
+                                  "them also by what is in them (beach, snow, a dog), turn on “Let ZETA see” "
+                                  "in Settings › AI.")
+                    self.empty.set_description(hint)
+                else:
+                    self.empty.set_title(tr("No photos yet"))
+                    self.empty.set_description(tr("Put your photos in the Pictures folder, or add a folder "
+                                                  "from the menu."))
+
+        # ---------------------------------------------------------- describing
+        def _describe_state(self):
+            self.describe_item.remove_all()
+            model = vision_model()
+            cfg = P.load_config()
+            if not model or not cfg.get("describe", True):
+                self.banner.set_revealed(False)
+                return
+            if cfg.get("paused"):
+                self.describe_item.append(tr("Resume finding photos by content"), "win.resume")
+                self.banner.set_revealed(False)
+                return
+            self.describe_item.append(tr("Pause finding photos by content"), "win.pause")
+            c = getattr(self, "counts", {}) or {}
+            total, done = c.get("total", 0), c.get("described", 0)
+            if total and done < total:
+                self.banner.set_title(tr("Getting photos ready to be found by content: {done} of {total}. "
+                                         "It works only while the screen is locked and the charger is in.")
+                                      .format(done=done, total=total))
+                self.banner.set_button_label(tr("Pause"))
+                self.banner.set_revealed(True)
+            else:
+                self.banner.set_revealed(False)
+
+        def _pause(self):
+            cfg = P.load_config()
+            cfg["paused"] = True
+            P.save_config(cfg)
+            run_quiet(["systemctl", "--user", "stop", DESCRIBE_UNIT], 15)
+            P.update_todo_flag(0, cfg, "")
+            self._describe_state()
+            self.toasts.add_toast(Adw.Toast(title=tr("Paused. Resume it from the menu when you like."), timeout=3))
+
+        def _resume(self):
+            cfg = P.load_config()
+            cfg["paused"] = False
+            P.save_config(cfg)
+            self.load()
+
+        # ---------------------------------------------------------- folders
+        def _add_folder(self):
+            dialog = Gtk.FileDialog(title=tr("Add a folder of photos"))
+
+            def done(d, result):
+                try:
+                    f = d.select_folder_finish(result)
+                except GLib.Error:
+                    return
+                path = f.get_path() if f else None
+                if not path:
+                    return
+                if P.under(path, P.protected_paths()):
+                    self.toasts.add_toast(Adw.Toast(title=tr("This folder is protected: Photos does not read it.")))
+                    return
+                cfg = P.load_config()
+                if path not in cfg["folders"]:
+                    cfg["folders"].append(path)
+                    P.save_config(cfg)
+                self.inner.set_visible_child_name("loading")
+                self.load()
+            dialog.select_folder(self, None, done)
+
+        def _open_settings(self):
+            subprocess.Popen(["zeta-settings", "apps"], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        # ---------------------------------------------------------- viewer
+        def _build_viewer(self):
+            overlay = Gtk.Overlay(css_classes=["viewer"])
+            self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+            self.view_scroll = Gtk.ScrolledWindow(child=self.picture, hexpand=True, vexpand=True)
+            overlay.set_child(self.view_scroll)
+            top = Gtk.Box(spacing=4, css_classes=["viewer-bar"], halign=Gtk.Align.FILL,
+                          valign=Gtk.Align.START, margin_top=10, margin_start=10, margin_end=10)
+
+            def button(icon, tip, cb):
+                b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat"])
+                b.connect("clicked", lambda *_: cb())
+                return b
+            top.append(button("go-previous-symbolic", tr("Back to the photos (Esc)"), self.close_photo))
+            self.info = Gtk.Label(css_classes=["viewer-info"], hexpand=True, xalign=0,
+                                  ellipsize=Pango.EllipsizeMode.MIDDLE)
+            top.append(self.info)
+            for icon, tip, cb in (("zoom-out-symbolic", tr("Zoom out (−)"), lambda: self.zoom_by(1 / 1.5)),
+                                  ("zoom-fit-best-symbolic", tr("Fit to the window (0)"), self.zoom_fit),
+                                  ("zoom-in-symbolic", tr("Zoom in (+)"), lambda: self.zoom_by(1.5)),
+                                  ("object-rotate-right-symbolic", tr("Rotate (R)"), self.rotate),
+                                  ("emblem-shared-symbolic", tr("Share with nearby devices"), self.share),
+                                  ("preferences-desktop-wallpaper-symbolic", tr("Set as wallpaper"),
+                                   self.wallpaper),
+                                  ("user-trash-symbolic", tr("Move to the Trash (Delete)"), self.trash)):
+                top.append(button(icon, tip, cb))
+            overlay.add_overlay(top)
+            for icon, tip, align, step in (("go-previous-symbolic", tr("Previous (←)"), Gtk.Align.START, -1),
+                                           ("go-next-symbolic", tr("Next (→)"), Gtk.Align.END, 1)):
+                b = Gtk.Button(icon_name=icon, tooltip_text=tip, halign=align, valign=Gtk.Align.CENTER,
+                               margin_start=10, margin_end=10, css_classes=["circular", "osd"])
+                b.connect("clicked", lambda *_a, s=step: self.step(s))
+                overlay.add_overlay(b)
+            self.stack.add_named(overlay, "viewer")
+
+        def open_photo(self, n):
+            if not 0 <= n < len(self.shown):
+                return
+            self.current = n
+            self.zoom = 0.0
+            row = self.shown[n]
+            when = time.strftime("%x %H:%M", time.localtime(row["taken"]))
+            self.info.set_text("%s · %s" % (os.path.basename(row["path"]), when))
+            self.picture.set_paintable(self.thumbs.texture(row["path"], row["mtime"]))
+            self._apply_zoom()
+            self.stack.set_visible_child_name("viewer")
+            path = row["path"]
+
+            def work():
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, VIEW_MAX, VIEW_MAX, True)
+                    pb = pb.apply_embedded_orientation() or pb
+                except GLib.Error:
+                    pb = None
+                GLib.idle_add(self._full_ready, path, pb)
+            threading.Thread(target=work, daemon=True).start()
+
+        def _full_ready(self, path, pb):
+            if self.current < 0 or self.shown[self.current]["path"] != path:
+                return False
+            if pb is None:
+                self.toasts.add_toast(Adw.Toast(title=tr("This photo can't be opened.")))
+                return False
+            self.full = Gdk.Texture.new_for_pixbuf(pb)
+            self.picture.set_paintable(self.full)
+            self._apply_zoom()
+            return False
+
+        def close_photo(self):
+            self.stack.set_visible_child_name("grid")
+            self.full = None
+            self.picture.set_paintable(None)
+            self.current = -1
+
+        def step(self, d):
+            if self.current >= 0 and self.shown:
+                self.open_photo((self.current + d) % len(self.shown))
+
+        def zoom_fit(self):
+            self.zoom = 0.0
+            self._apply_zoom()
+
+        def zoom_by(self, f):
+            p = self.picture.get_paintable()
+            if p is None:
+                return
+            if self.zoom == 0.0:
+                w = max(1, self.view_scroll.get_width())
+                self.zoom = min(1.0, w / max(1, p.get_intrinsic_width()))
+            self.zoom = max(0.05, min(8.0, self.zoom * f))
+            self._apply_zoom()
+
+        def _apply_zoom(self):
+            p = self.picture.get_paintable()
+            if self.zoom == 0.0 or p is None:
+                self.picture.set_size_request(-1, -1)
+                self.picture.set_can_shrink(True)
+                return
+            self.picture.set_can_shrink(False)
+            self.picture.set_size_request(int(p.get_intrinsic_width() * self.zoom),
+                                          int(p.get_intrinsic_height() * self.zoom))
+
+        def _changed(self, path):
+            """After a rotation: index again and show the same photo."""
+            def work():
+                idx, _roots, _c = update_index()
+                rows = idx.rows()
+                idx.close()
+                GLib.idle_add(self._after_change, rows, path)
+            threading.Thread(target=work, daemon=True).start()
+
+        def _after_change(self, rows, path):
+            self.all_rows = rows
+            self.refresh()
+            for i, r in enumerate(self.shown):
+                if r["path"] == path:
+                    self.open_photo(i)
+                    break
+            return False
+
+        def rotate(self):
+            if self.current < 0:
+                return
+            row = self.shown[self.current]
+            path = row["path"]
+            if path.rpartition(".")[2].lower() not in P.ROTATABLE_EXTS:
+                self.toasts.add_toast(Adw.Toast(title=tr("This kind of image can't be rotated here.")))
+                return
+            new = P.rotate_orientation(row.get("orientation") or 1)
+
+            def work():
+                rc = run_quiet(P.rotate_command(path, new), 60)
+                GLib.idle_add(self._rotated, rc, path)
+            threading.Thread(target=work, daemon=True).start()
+
+        def _rotated(self, rc, path):
+            if rc != 0:
+                self.toasts.add_toast(Adw.Toast(title=tr("Could not rotate the photo.")))
+                return False
+            self._changed(path)
+            return False
+
+        def share(self):
+            if self.current >= 0:
+                subprocess.Popen(["zeta-share", self.shown[self.current]["path"]], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def wallpaper(self):
+            if self.current < 0:
+                return
+            path = self.shown[self.current]["path"]
+
+            def work():
+                rc = run_quiet(["zeta-wallpaper", "set", path, "fill"], 30)
+                GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast(
+                    title=tr("Wallpaper changed.") if rc == 0 else tr("Could not change the wallpaper."),
+                    timeout=3)) and False)
+            threading.Thread(target=work, daemon=True).start()
+
+        def trash(self):
+            if self.current < 0:
+                return
+            row = self.shown[self.current]
+            try:
+                Gio.File.new_for_path(row["path"]).trash(None)
+            except GLib.Error as e:
+                self.toasts.add_toast(Adw.Toast(title=tr("Could not move it to the Trash: {error}").format(
+                    error=e.message), use_markup=False))
+                return
+            n = self.current
+            self.all_rows = [r for r in self.all_rows if r["path"] != row["path"]]
+            self.shown = [r for r in self.shown if r["path"] != row["path"]]
+            self._lines()
+            self.toasts.add_toast(Adw.Toast(title=tr("Moved to the Trash."), timeout=3))
+            if self.shown:
+                self.open_photo(min(n, len(self.shown) - 1))
+            else:
+                self.close_photo()
+
+        def open_file(self, path):
+            """zeta-photos FILE: that photo, the others of its folder around it."""
+            path = os.path.abspath(path)
+            for i, r in enumerate(self.shown):
+                if r["path"] == path:
+                    self.open_photo(i)
+                    return
+            folder = os.path.dirname(path)
+            rows = []
+            for p, size, mtime in P.walk([folder]):
+                if os.path.dirname(p) == folder:
+                    info = P.read_exif(p)
+                    ts, source = P.taken(info, mtime)
+                    rows.append({"path": p, "size": size, "mtime": mtime, "taken": ts, "source": source,
+                                 "orientation": info.get("orientation", 1), "caption": ""})
+            rows.sort(key=lambda r: -r["taken"])
+            self.shown = rows
+            self._lines()
+            self.inner.set_visible_child_name("grid" if rows else "empty")
+            for i, r in enumerate(rows):
+                if r["path"] == path:
+                    self.open_photo(i)
+
+        def _key(self, _c, keyval, _code, state):
+            if self.stack.get_visible_child_name() != "viewer":
+                if keyval == Gdk.KEY_f and state & Gdk.ModifierType.CONTROL_MASK:
+                    self.search.grab_focus()
+                    return True
+                return False
+            name = Gdk.keyval_name(keyval) or ""
+            actions = {"Escape": self.close_photo, "Left": lambda: self.step(-1), "Right": lambda: self.step(1),
+                       "Delete": self.trash, "plus": lambda: self.zoom_by(1.5), "KP_Add": lambda: self.zoom_by(1.5),
+                       "equal": lambda: self.zoom_by(1.5), "minus": lambda: self.zoom_by(1 / 1.5),
+                       "KP_Subtract": lambda: self.zoom_by(1 / 1.5), "0": self.zoom_fit, "r": self.rotate,
+                       "R": self.rotate}
+            if name in actions:
+                actions[name]()
+                return True
+            return False
+
+    class App(Adw.Application):
+        def __init__(self):
+            super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+            self.win = None
+
+        def do_command_line(self, cl):
+            args = cl.get_arguments()[1:]
+            first = self.win is None
+            if first:
+                theme.apply(css)
+                self.win = Window(self)
+            self.win.present()
+            text = ""
+            if "--search" in args:
+                i = args.index("--search")
+                text = args[i + 1] if i + 1 < len(args) else ""
+                args = args[:i] + args[i + 2:]
+            files = [a for a in args if not a.startswith("-")]
+            if files and os.path.isfile(files[0]):
+                path = files[0]
+                if first:
+                    self.win.load()
+                GLib.timeout_add(300, lambda: self.win.open_file(path) and False)
+            elif first:
+                self.win.load(text)
+            elif text:
+                self.win.search.set_text(text)
+            return 0
+
+    return App().run([argv[0]] + argv[1:])
+
+
+def main(argv):
+    if "--describe" in argv:
+        return describe()
+    if "--scan" in argv:
+        return scan_cli()
+    return gui(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

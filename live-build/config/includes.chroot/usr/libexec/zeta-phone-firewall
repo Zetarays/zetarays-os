@@ -1,0 +1,244 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: the firewall ports of the phone link (KDE Connect, 5.0).
+
+Runs only as root, through pkexec (action org.zetarays.phone, an
+administrator's password). Settings › Phone calls it when the phone link is
+turned on or off (intelligence/phone.py).
+
+    zeta-phone-firewall [--lang=CODE] open     ports 1714-1764 TCP and UDP, local network only
+    zeta-phone-firewall [--lang=CODE] close    closed again
+    zeta-phone-firewall [--lang=CODE] status
+
+The choice is the file /etc/nftables.d/zeta-phone.nft, rewritten in full:
+it puts the range into the phone_lan set of /etc/nftables.conf, whose rules
+accept it only from the local_nets sets. The file is included at every
+start and reload of nftables, so the choice survives a restart. The set in
+use is changed in place (no reload: counters, blocked addresses and the
+other choices stay as they are). When the set is missing because the
+running firewall was loaded from an older configuration (after an upgrade,
+before the restart it asks for), only the set and its two rules are added to
+the running table inet zeta: a full reload would start with "flush ruleset"
+and wipe the tables of other programs (Docker, virtual machines, the
+hotspot's address translation) and ZETA WATCH's blocked addresses. Only when
+the table itself is missing is the configuration checked and loaded again.
+A firewall that is off is not turned on: only the choice is saved.
+ufw is installed but off: its rules are kept ready, as zeta-ssh does.
+
+Output: one JSON line ({"ok", "open", "firewall", "error"}).
+"""
+import json
+import os
+import subprocess
+import re
+import sys
+
+RULE_FILE = "/etc/nftables.d/zeta-phone.nft"
+CONF = "/etc/nftables.conf"
+SET = "phone_lan"
+FIRST, LAST = 1714, 1764
+ELEMENT = "{ %d-%d }" % (FIRST, LAST)
+# the same networks as the local_nets sets of /etc/nftables.conf and zeta-ssh
+LOCAL_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7", "fe80::/10")
+UFW_COMMENT = "ZETA RAYS phone link (LAN)"
+
+
+def rule_text():
+    return ("# ZETA RAYS: written by zeta-phone-firewall, do not edit by hand.\n"
+            "# Phone link (KDE Connect) on: ports %d-%d TCP and UDP open to the local network only\n"
+            "add element inet zeta %s %s\n") % (FIRST, LAST, SET, ELEMENT)
+
+
+def nft_add():
+    return ["nft", "add", "element", "inet", "zeta", SET, ELEMENT]
+
+
+def nft_delete():
+    return ["nft", "delete", "element", "inet", "zeta", SET, ELEMENT]
+
+
+def nft_list():
+    return ["nft", "list", "set", "inet", "zeta", SET]
+
+
+def nft_list_table():
+    return ["nft", "list", "table", "inet", "zeta"]
+
+
+def nft_list_other(name):
+    return ["nft", "list", "set", "inet", "zeta", name]
+
+
+# The phone_lan set and its two rules exactly as /etc/nftables.conf has them,
+# for a running firewall loaded from an older configuration. Appended at the
+# end of the input chain: after every drop rule of the older configuration,
+# and their accept only takes the local networks, as in the configuration.
+SET_COMMENT = "LAN ONLY: phone link, only while it is on"
+RULE_COMMENT = "LAN ONLY: phone link (KDE Connect), only while it is on"
+
+
+def own_rules_text():
+    """nft commands (one transaction with `nft -f -`) that add only the
+    phone link's set and rules to the running table inet zeta."""
+    return ("add set inet zeta %s { type inet_service; flags interval; comment \"%s\"; }\n"
+            "add rule inet zeta input ip saddr @local_nets4 meta l4proto { tcp, udp } th dport @%s accept comment \"%s\"\n"
+            "add rule inet zeta input ip6 saddr @local_nets6 meta l4proto { tcp, udp } th dport @%s accept comment \"%s\"\n"
+            "add element inet zeta %s %s\n") % (SET, SET_COMMENT, SET, RULE_COMMENT, SET, RULE_COMMENT, SET, ELEMENT)
+
+
+def ufw_commands(action):
+    """The ufw rules kept ready: one per local network and protocol."""
+    out = []
+    for net in LOCAL_NETS:
+        for proto in ("tcp", "udp"):
+            rule = ["from", net, "to", "any", "port", "%d:%d" % (FIRST, LAST), "proto", proto]
+            if action == "allow":
+                out.append(["ufw", "allow"] + rule + ["comment", UFW_COMMENT])
+            else:
+                out.append(["ufw", "delete", "allow"] + rule)
+    return out
+
+
+def live_open(listing):
+    """True when `nft list set` shows the range in the set."""
+    return "%d-%d" % (FIRST, LAST) in listing
+
+
+def _run(argv, timeout=30, stdin=None):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, input=stdin,
+                           env=dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8"))
+        return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+
+
+def firewall_on():
+    return _run(["systemctl", "is-active", "--quiet", "nftables.service"])[0] == 0
+
+
+def set_state():
+    """(the set exists, the range is in it)."""
+    rc, out = _run(nft_list())
+    return rc == 0, rc == 0 and live_open(out)
+
+
+def table_present():
+    return _run(nft_list_table())[0] == 0
+
+
+def add_own_rules():
+    """Add the set and its rules to the running table (see own_rules_text).
+    Needs the local_nets sets the rules use; checked first, then applied
+    as one transaction, so nothing is half added."""
+    if any(_run(nft_list_other(n))[0] != 0 for n in ("local_nets4", "local_nets6")):
+        return False
+    text = own_rules_text()
+    if _run(["nft", "-c", "-f", "-"], stdin=text)[0] != 0:
+        return False
+    return _run(["nft", "-f", "-"], stdin=text)[0] == 0
+
+
+def reload_all():
+    if _run(["nft", "-c", "-f", CONF], timeout=60)[0] != 0:
+        return False
+    return _run(["nft", "-f", CONF], timeout=60)[0] == 0
+
+
+def conf_has_set(text=None):
+    """True when /etc/nftables.conf defines the phone_lan set in table inet zeta.
+    A configuration the owner replaced may not: then the rule file must never be
+    written, or nftables would fail to load the whole firewall at the next boot."""
+    if text is None:
+        try:
+            with open(CONF, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            return False
+    return (re.search(r"(?m)^\s*table\s+inet\s+zeta\b", text) is not None
+            and re.search(r"(?m)^\s*set\s+%s\s*\{" % SET, text) is not None)
+
+
+def remove_rule():
+    try:
+        os.remove(RULE_FILE)
+    except FileNotFoundError:
+        pass
+
+
+def write_rule():
+    os.makedirs(os.path.dirname(RULE_FILE), exist_ok=True)
+    tmp = RULE_FILE + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(rule_text())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, RULE_FILE)
+
+
+def ufw(action):
+    if not any(os.access(os.path.join(d, "ufw"), os.X_OK) for d in ("/usr/sbin", "/sbin", "/usr/bin")):
+        return
+    for argv in ufw_commands(action):
+        _run(argv)
+
+
+def do_open():
+    on = firewall_on()
+    if not conf_has_set():
+        return {"ok": False, "open": False, "firewall": "on" if on else "off",
+                "error": "The firewall configuration has no phone_lan set (it was changed by hand): nothing applied."}
+    write_rule()
+    if on:
+        exists, is_open = set_state()
+        if not exists:
+            if table_present():
+                if not add_own_rules():
+                    remove_rule()
+                    return {"ok": False, "open": False, "firewall": "on",
+                            "error": "The running firewall is from an older configuration: "
+                                     "restart the computer, then try again."}
+            elif not reload_all():
+                remove_rule()
+                return {"ok": False, "open": False, "firewall": "on",
+                        "error": "The firewall configuration fails the check: nothing applied."}
+        elif not is_open:
+            _run(nft_add())
+    ufw("allow")
+    is_open = set_state()[1] if on else True
+    return {"ok": os.path.isfile(RULE_FILE) and is_open, "open": is_open, "firewall": "on" if on else "off"}
+
+
+def do_close():
+    remove_rule()
+    on = firewall_on()
+    if on and set_state()[1]:
+        _run(nft_delete())
+    ufw("delete")
+    still = set_state()[1] if on else False
+    return {"ok": not os.path.exists(RULE_FILE) and not still, "open": still,
+            "firewall": "on" if on else "off"}
+
+
+def do_status():
+    on = firewall_on()
+    return {"ok": True, "saved": os.path.isfile(RULE_FILE), "open": set_state()[1] if on else False,
+            "firewall": "on" if on else "off"}
+
+
+def main(argv):
+    if argv and argv[0].startswith("--lang="):
+        argv = argv[1:]          # messages here are few and in English
+    action = argv[0] if len(argv) == 1 else ""
+    if action not in ("open", "close", "status"):
+        print(json.dumps({"ok": False, "error": "usage: zeta-phone-firewall open|close|status"}))
+        return 2
+    if os.geteuid() != 0:
+        print(json.dumps({"ok": False, "error": "This needs an administrator (pkexec)."}))
+        return 1
+    result = {"open": do_open, "close": do_close, "status": do_status}[action]()
+    print(json.dumps(result))
+    return 0 if result.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

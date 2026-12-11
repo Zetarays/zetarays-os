@@ -5,6 +5,7 @@
 Usage:
   zeta                      start an interactive conversation
   zeta <question>           a single question
+  zeta --talk [--once]      a voice conversation: talk, ZETA answers aloud and listens again
   zeta --status             the local model and its state
   zeta --plan               the engine, the memory and the speed for this computer
   zeta --doctor             checks the AI, with a fix for every problem
@@ -14,6 +15,9 @@ Usage:
   zeta --forget             clear the conversation memory
   zeta --forget-all         clear the conversation and the long-term memories
   zeta --learn FILE         give ZETA a text file as reference (local)
+  zeta --reminders          the reminders, timers and alarms that are waiting
+  zeta --notes              the notes ZETA wrote down for you
+  zeta --actions            what ZETA did on the computer, and what can be undone
   zeta summarize FILE       a summary of a text, PDF, Word or LibreOffice file
   zeta -- <question>        a question that starts like a command below
 
@@ -31,7 +35,7 @@ sys.path.insert(0, "/usr/lib/zeta")
 
 from i18n import speaking, tr  # noqa: E402
 from i18n_data import load  # noqa: E402
-from intelligence.actions import ActionResult  # noqa: E402
+from intelligence.agent.agent import ConfirmationRequest  # noqa: E402
 from intelligence.assistant import Assistant  # noqa: E402
 from intelligence.memory import Memory  # noqa: E402
 from intelligence.registry import Registry  # noqa: E402
@@ -46,7 +50,7 @@ R = "\033[0m"
 ANSWERS = load("zeta")
 
 
-def _confirm(res: ActionResult) -> bool:
+def _confirm(res: ConfirmationRequest) -> bool:
     print("\n%s╭─ %s%s" % (ACCENT, tr("ACTION REQUESTED"), R))
     print("%s│%s %s" % (ACCENT, R, tr("Command:  {command}").format(command=res.preview)))
     print("%s│%s %s" % (ACCENT, R, tr("Impact:   {impact}").format(impact=res.impact)))
@@ -201,6 +205,49 @@ def interactive(assistant: Assistant) -> int:
     return 0
 
 
+def cmd_talk(once: bool) -> int:
+    """A voice conversation in the terminal: the states and the text are
+    printed, ZETA answers aloud. It ends on a goodbye, on silence, with
+    Ctrl+C or with the conversation key (the ZETA window sends it here)."""
+    import signal
+    import time
+    from intelligence import conversation
+    labels = {"listening": tr("Listening…"), "thinking": tr("Thinking…"),
+              "speaking": tr("Speaking…")}
+
+    def on_state(state):
+        if state in labels:
+            print("%s● %s%s" % (DIM, labels[state], R), flush=True)
+
+    def on_answer(answer, turn):
+        with speaking(turn.get("language")):
+            print("%s\n" % _with_notes(answer, turn), flush=True)
+
+    conv = conversation.Conversation(
+        on_state=on_state, on_answer=on_answer,
+        on_heard=lambda text: print("%s› %s%s" % (ACCENT, R, text), flush=True),
+        confirm=_confirm, consent=_consent, once=once, takes_signal=True)
+    signal.signal(signal.SIGUSR1, lambda *_: conv.press())
+    print("%s%sZETA RAYS%s %s· %s%s" % (BOLD, ACCENT, R, DIM, tr("voice conversation"), R))
+    print("%s%s%s\n" % (DIM, tr("Talk when you see “Listening…”. Say “goodbye”, stay silent "
+                                "or press Ctrl+C to end."), R))
+    conv.start()
+    try:
+        while conv.active():
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        print()
+        conv.stop()
+        end = time.monotonic() + 5
+        while conv.active() and time.monotonic() < end:
+            time.sleep(0.05)
+    if conv.message:
+        print(conv.message, file=sys.stderr)
+        return 1
+    print("%s%s%s" % (DIM, tr("Conversation ended."), R))
+    return 0
+
+
 SYSTEM_WORDS = {"system", "status", "memory", "processes", "ps", "repositories",
                 "repository", "repo", "ai", "shell", "diagnose"}
 
@@ -215,6 +262,10 @@ def cmd_help() -> int:
     print(tr("""Usage:
   zeta                      start a conversation
   zeta QUESTION             ask one question
+  zeta --talk [--once]      talk with ZETA: she answers aloud and listens again
+  zeta --reminders          the reminders, timers and alarms that are waiting
+  zeta --notes              the notes ZETA wrote down for you
+  zeta --actions            what ZETA did on the computer, and what can be undone
   zeta --status             the local model and its state
   zeta --memories           what you asked ZETA to remember
   zeta --remember TEXT      add a long-term memory
@@ -234,15 +285,37 @@ system ask for confirmation first."""))
     return 0
 
 
+# options that read or change the owner's memories, lists or journal: closed
+# while guest mode is on, before anything is read or written (intelligence/guest.py)
+GUEST_CLOSED = ("--memories", "--reminders", "--notes", "--actions", "--forget", "--forget-all",
+                "--remember", "--learn")
+
+
+def guest_refused(args: list[str]) -> bool:
+    """True (and the refusal printed) when guest mode is on and `args`
+    start with one of GUEST_CLOSED."""
+    if not args or args[0] not in GUEST_CLOSED:
+        return False
+    from intelligence import guest
+    if not guest.active():
+        return False
+    print(guest.refusal())
+    return True
+
+
 def main(argv: list[str]) -> int:
     args = argv[1:]
     if args and args[0] in ("-h", "--help"):
         return cmd_help()
+    if guest_refused(args):
+        return 1
     if args and args[0] == "--":
         args = args[1:]                  # everything else is a question
     elif args and args[0] in SYSTEM_WORDS:
         import os
         os.execvp("zeta-system", ["zeta-system"] + args)
+    if args and args[0] == "--talk" and args[1:] in ([], ["--once"]):
+        return cmd_talk(once=len(args) == 2)
     if args and args[0] == "--status":
         return cmd_status()
     if args and args[0] == "--plan":
@@ -269,6 +342,12 @@ def main(argv: list[str]) -> int:
         return 0
     if args and args[0] == "--learn" and len(args) == 2:
         return cmd_learn(args[1])
+    if args and args[0] in ("--reminders", "--notes") and len(args) == 1:
+        from intelligence import reminders
+        return reminders.cli(args[0])
+    if args and args[0] == "--actions" and len(args) == 1:
+        from intelligence.agent import journal
+        return journal.cli()
     if args and args[0] == "summarize" and len(args) >= 2:
         import os
         path = os.path.abspath(os.path.expanduser(" ".join(args[1:])))

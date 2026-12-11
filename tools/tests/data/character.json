@@ -1,0 +1,1182 @@
+{
+  "comment": "Phrases for tools/tests/test_character.py (automatic memory, memory commands, ZETA's character). Language data: Italian lives here, not in the test code.",
+  "learn_it": [
+    [
+      "mia figlia si chiama Giulia",
+      [
+        [
+          "rel:daughter",
+          "Giulia"
+        ]
+      ]
+    ],
+    [
+      "Mio figlio si chiama Luca",
+      [
+        [
+          "rel:son",
+          "Luca"
+        ]
+      ]
+    ],
+    [
+      "mia moglie si chiama Anna",
+      [
+        [
+          "rel:wife",
+          "Anna"
+        ]
+      ]
+    ],
+    [
+      "il mio cane si chiama Rex",
+      [
+        [
+          "rel:dog",
+          "Rex"
+        ]
+      ]
+    ],
+    [
+      "la mia gatta si chiama Micia",
+      [
+        [
+          "rel:cat",
+          "Micia"
+        ]
+      ]
+    ],
+    [
+      "ho una figlia che si chiama Sara",
+      [
+        [
+          "rel:daughter",
+          "Sara"
+        ]
+      ]
+    ],
+    [
+      "il nome di mio marito è Paolo",
+      [
+        [
+          "rel:husband",
+          "Paolo"
+        ]
+      ]
+    ],
+    [
+      "mia figlia più piccola si chiama Emma",
+      [
+        [
+          "rel:daughter:più piccola",
+          "Emma"
+        ]
+      ]
+    ],
+    [
+      "ho un cane di nome Fido",
+      [
+        [
+          "rel:dog",
+          "Fido"
+        ]
+      ]
+    ],
+    [
+      "ah, mio fratello si chiama Davide",
+      [
+        [
+          "rel:brother",
+          "Davide"
+        ]
+      ]
+    ],
+    [
+      "il mio cane si chiama Rex ed è un labrador",
+      [
+        [
+          "rel:dog",
+          "Rex"
+        ]
+      ]
+    ],
+    [
+      "sono allergico alle noci",
+      [
+        [
+          "allergy:noci",
+          "noci"
+        ]
+      ]
+    ],
+    [
+      "sono allergica alla penicillina",
+      [
+        [
+          "allergy:penicillina",
+          "penicillina"
+        ]
+      ]
+    ],
+    [
+      "ho un'allergia alle arachidi",
+      [
+        [
+          "allergy:arachidi",
+          "arachidi"
+        ]
+      ]
+    ],
+    [
+      "sono allergica alle noci, al latte e alle uova",
+      [
+        [
+          "allergy:noci al latte e alle uova",
+          "noci, al latte e alle uova"
+        ]
+      ]
+    ],
+    [
+      "sono allergica alle noci, cosa posso mangiare stasera?",
+      [
+        [
+          "allergy:noci",
+          "noci"
+        ]
+      ]
+    ],
+    [
+      "lavoro come architetto",
+      [
+        [
+          "job",
+          "architetto"
+        ]
+      ]
+    ],
+    [
+      "lavoro come insegnante di matematica",
+      [
+        [
+          "job",
+          "insegnante di matematica"
+        ]
+      ]
+    ],
+    [
+      "io lavoro come grafico a Bologna",
+      [
+        [
+          "job",
+          "grafico"
+        ]
+      ]
+    ],
+    [
+      "faccio il cuoco di mestiere",
+      [
+        [
+          "job",
+          "cuoco"
+        ]
+      ]
+    ],
+    [
+      "di mestiere faccio l'idraulico",
+      [
+        [
+          "job",
+          "idraulico"
+        ]
+      ]
+    ],
+    [
+      "il mio lavoro è fare il fotografo",
+      [
+        [
+          "job",
+          "fotografo"
+        ]
+      ]
+    ],
+    [
+      "sono infermiera di professione",
+      [
+        [
+          "job",
+          "infermiera"
+        ]
+      ]
+    ],
+    [
+      "faccio la commessa di lavoro",
+      [
+        [
+          "job",
+          "commessa"
+        ]
+      ]
+    ],
+    [
+      "il mio compleanno è il 3 marzo",
+      [
+        [
+          "birthday",
+          "3 marzo"
+        ]
+      ]
+    ],
+    [
+      "sono nata il 12 agosto 1990",
+      [
+        [
+          "birthday",
+          "12 agosto 1990"
+        ]
+      ]
+    ],
+    [
+      "compio gli anni il primo dicembre",
+      [
+        [
+          "birthday",
+          "primo dicembre"
+        ]
+      ]
+    ],
+    [
+      "abito a Torino",
+      [
+        [
+          "home",
+          "Torino",
+          true
+        ]
+      ]
+    ],
+    [
+      "vivo a Bologna da tre anni",
+      [
+        [
+          "home",
+          "Bologna",
+          true
+        ]
+      ]
+    ],
+    [
+      "abito ad Ancona",
+      [
+        [
+          "home",
+          "Ancona",
+          true
+        ]
+      ]
+    ],
+    [
+      "comunque abito a Reggio Emilia",
+      [
+        [
+          "home",
+          "Reggio Emilia",
+          true
+        ]
+      ]
+    ],
+    [
+      "mi sono trasferito a Milano l'anno scorso",
+      [
+        [
+          "home",
+          "Milano",
+          true
+        ]
+      ]
+    ],
+    [
+      "vivo in Toscana",
+      [
+        [
+          "home",
+          "Toscana",
+          false
+        ]
+      ]
+    ],
+    [
+      "sono nato a Napoli",
+      [
+        [
+          "origin",
+          "Napoli"
+        ]
+      ]
+    ],
+    [
+      "sono originaria di Palermo",
+      [
+        [
+          "origin",
+          "Palermo"
+        ]
+      ]
+    ],
+    [
+      "sono nato a Napoli il 3 marzo 1985",
+      [
+        [
+          "birthday",
+          "3 marzo 1985"
+        ],
+        [
+          "origin",
+          "Napoli"
+        ]
+      ]
+    ],
+    [
+      "mi chiamo Alex",
+      [
+        [
+          "name",
+          "Alex"
+        ]
+      ]
+    ],
+    [
+      "chiamami Fra",
+      [
+        [
+          "name",
+          "Fra"
+        ]
+      ]
+    ],
+    [
+      "il mio nome è Giulia",
+      [
+        [
+          "name",
+          "Giulia"
+        ]
+      ]
+    ],
+    [
+      "Ciao ZETA, mi chiamo Marco e abito a Genova",
+      [
+        [
+          "name",
+          "Marco"
+        ],
+        [
+          "home",
+          "Genova",
+          true
+        ]
+      ]
+    ],
+    [
+      "sono allergico alle noci e lavoro come cameriere in un bar",
+      [
+        [
+          "allergy:noci",
+          "noci"
+        ],
+        [
+          "job",
+          "cameriere"
+        ]
+      ]
+    ],
+    [
+      "abito a Torino e mia figlia si chiama Giulia",
+      [
+        [
+          "home",
+          "Torino",
+          true
+        ],
+        [
+          "rel:daughter",
+          "Giulia"
+        ]
+      ]
+    ]
+  ],
+  "not_learned_it": [
+    "abito a Torino?",
+    "abito a Torino o a Milano?",
+    "Marco abita a Torino",
+    "mio fratello abita a Roma",
+    "non abito più a Torino",
+    "io non sono allergico a niente di particolare? no",
+    "se abitassi a Roma sarei felice",
+    "traduci in inglese: abito a Torino",
+    "scrivi una storia in cui mi chiamo Luca",
+    "scrivimi una mail per Marco: abito a Torino",
+    "immagina che io abiti a Parigi",
+    "correggi questa frase: mia figlia si chiama Giulia",
+    "il codice del cancello è 4521",
+    "la password del wifi è gatto123, abito a Torino",
+    "il numero di Marco è 333 1234567",
+    "mia figlia si chiama Giulia, il suo telefono è 3331234567",
+    "il mio IBAN è IT60X0542811101000000123456",
+    "il mio codice fiscale è RSSMRA85T10A562S",
+    "la mia email è fra@example.com",
+    "abito in via Roma 5",
+    "ho il diabete e abito a Torino",
+    "sono incinta e abito a Torino",
+    "sono depresso",
+    "sono stanco",
+    "faccio la spesa",
+    "faccio il bagno",
+    "lavoro come un matto",
+    "chiamami un taxi",
+    "chiamami domani",
+    "chiamami fra poco",
+    "abito a casa di mia madre",
+    "vivo in campagna",
+    "abito a due passi dal lavoro",
+    "sono nato a marzo",
+    "dove abito?",
+    "come si chiama mia figlia?",
+    "sai che mia sorella si chiama Chiara?",
+    "cosa sai di me?",
+    "che tempo fa a Torino?",
+    "apri il terminale",
+    "Mi ricordi come si apre il terminale?",
+    "\"abito a Torino\" è una bella frase",
+    "leggi https://example.com/abito-a-torino"
+  ],
+  "learn_en": [
+    [
+      "my daughter is called Giulia",
+      [
+        [
+          "rel:daughter",
+          "Giulia"
+        ]
+      ]
+    ],
+    [
+      "My son's name is Luca",
+      [
+        [
+          "rel:son",
+          "Luca"
+        ]
+      ]
+    ],
+    [
+      "my dog is named Rex",
+      [
+        [
+          "rel:dog",
+          "Rex"
+        ]
+      ]
+    ],
+    [
+      "I have a cat called Tom",
+      [
+        [
+          "rel:cat",
+          "Tom"
+        ]
+      ]
+    ],
+    [
+      "my youngest daughter is named Emma",
+      [
+        [
+          "rel:daughter:youngest",
+          "Emma"
+        ]
+      ]
+    ],
+    [
+      "the name of my wife is Anna",
+      [
+        [
+          "rel:wife",
+          "Anna"
+        ]
+      ]
+    ],
+    [
+      "I'm allergic to peanuts",
+      [
+        [
+          "allergy:peanuts",
+          "peanuts"
+        ]
+      ]
+    ],
+    [
+      "I am allergic to nuts and shellfish",
+      [
+        [
+          "allergy:nuts and shellfish",
+          "nuts and shellfish"
+        ]
+      ]
+    ],
+    [
+      "I have a nut allergy",
+      [
+        [
+          "allergy:nut",
+          "nut"
+        ]
+      ]
+    ],
+    [
+      "I work as an architect",
+      [
+        [
+          "job",
+          "architect"
+        ]
+      ]
+    ],
+    [
+      "I work as a software engineer at a bank",
+      [
+        [
+          "job",
+          "software engineer"
+        ]
+      ]
+    ],
+    [
+      "my job is teaching",
+      [
+        [
+          "job",
+          "teaching"
+        ]
+      ]
+    ],
+    [
+      "I'm a nurse by profession",
+      [
+        [
+          "job",
+          "nurse"
+        ]
+      ]
+    ],
+    [
+      "my birthday is on March 3rd",
+      [
+        [
+          "birthday",
+          "March 3rd"
+        ]
+      ]
+    ],
+    [
+      "I was born on 12 August 1990",
+      [
+        [
+          "birthday",
+          "12 August 1990"
+        ]
+      ]
+    ],
+    [
+      "I live in Turin",
+      [
+        [
+          "home",
+          "Turin",
+          true
+        ]
+      ]
+    ],
+    [
+      "I moved to Berlin last year",
+      [
+        [
+          "home",
+          "Berlin",
+          true
+        ]
+      ]
+    ],
+    [
+      "by the way, I live in New York",
+      [
+        [
+          "home",
+          "New York",
+          true
+        ]
+      ]
+    ],
+    [
+      "I was born in Naples",
+      [
+        [
+          "origin",
+          "Naples"
+        ]
+      ]
+    ],
+    [
+      "I'm originally from Palermo",
+      [
+        [
+          "origin",
+          "Palermo"
+        ]
+      ]
+    ],
+    [
+      "my name is Anna",
+      [
+        [
+          "name",
+          "Anna"
+        ]
+      ]
+    ],
+    [
+      "call me Fra",
+      [
+        [
+          "name",
+          "Fra"
+        ]
+      ]
+    ],
+    [
+      "hi, I'm called Tom",
+      [
+        [
+          "name",
+          "Tom"
+        ]
+      ]
+    ],
+    [
+      "I'm allergic to peanuts, what can I eat?",
+      [
+        [
+          "allergy:peanuts",
+          "peanuts"
+        ]
+      ]
+    ]
+  ],
+  "not_learned_en": [
+    "do you know where I live?",
+    "I live in Turin?",
+    "if I lived in Paris I would be happy",
+    "translate into Italian: I live in Turin",
+    "my password is hunter22",
+    "my credit card number is 4111 1111 1111 1111",
+    "Mark's phone number is 555 123 4567",
+    "I have diabetes and I live in Turin",
+    "I'm tired",
+    "call me tomorrow",
+    "call me a taxi",
+    "I live in the countryside",
+    "my email is anna@example.com",
+    "Marco lives in Rome",
+    "I work like a dog",
+    "write a story where my name is Bob"
+  ],
+  "commands": [
+    [
+      "cosa sai di me?",
+      "list_memories",
+      {}
+    ],
+    [
+      "dimmi cosa sai di me",
+      "list_memories",
+      {}
+    ],
+    [
+      "che cosa ricordi di me?",
+      "list_memories",
+      {}
+    ],
+    [
+      "ZETA, cosa hai imparato su di me?",
+      "list_memories",
+      {}
+    ],
+    [
+      "what do you know about me?",
+      "list_memories",
+      {}
+    ],
+    [
+      "tell me what you remember about me",
+      "list_memories",
+      {}
+    ],
+    [
+      "non ricordarlo",
+      "forget_memory",
+      {
+        "which": ""
+      }
+    ],
+    [
+      "no, non ricordartelo",
+      "forget_memory",
+      {
+        "which": ""
+      }
+    ],
+    [
+      "dimenticalo",
+      "forget_memory",
+      {
+        "which": ""
+      }
+    ],
+    [
+      "don't remember that",
+      "forget_memory",
+      {
+        "which": ""
+      }
+    ],
+    [
+      "forget it",
+      "forget_memory",
+      {
+        "which": ""
+      }
+    ],
+    [
+      "dimentica che abito a Torino",
+      "forget_memory",
+      {
+        "which": "abito a Torino"
+      }
+    ],
+    [
+      "forget that I live in Turin",
+      "forget_memory",
+      {
+        "which": "I live in Turin"
+      }
+    ],
+    [
+      "puoi dimenticare dove abito?",
+      "forget_memory",
+      {
+        "which": "dove abito"
+      }
+    ],
+    [
+      "dimentica tutto",
+      "forget_everything",
+      {}
+    ],
+    [
+      "dimentica tutto quello che sai di me",
+      "forget_everything",
+      {}
+    ],
+    [
+      "forget everything about me",
+      "forget_everything",
+      {}
+    ],
+    [
+      "chiamami Fra",
+      "set_user_name",
+      {
+        "name": "Fra"
+      }
+    ],
+    [
+      "da ora in poi chiamami Fra, per favore",
+      "set_user_name",
+      {
+        "name": "Fra"
+      }
+    ],
+    [
+      "call me Fra",
+      "set_user_name",
+      {
+        "name": "Fra"
+      }
+    ],
+    [
+      "mi chiamo Alex",
+      "set_user_name",
+      {
+        "name": "Alex"
+      }
+    ],
+    [
+      "my name is Anna",
+      "set_user_name",
+      {
+        "name": "Anna"
+      }
+    ],
+    [
+      "ricordati che preferisco risposte brevi",
+      "remember_fact",
+      {
+        "text": "preferisco risposte brevi"
+      }
+    ],
+    [
+      "remember that my favourite editor is vim",
+      "remember_fact",
+      {
+        "text": "my favourite editor is vim"
+      }
+    ],
+    [
+      "ricordati di chiamare Marco alle 5",
+      "add_reminder",
+      {
+        "text": "chiamare Marco alle 5",
+        "when": ""
+      }
+    ],
+    [
+      "ricordati di non dimenticare le chiavi",
+      "add_reminder",
+      {
+        "text": "non dimenticare le chiavi",
+        "when": ""
+      }
+    ],
+    [
+      "remember to buy milk",
+      "add_reminder",
+      {
+        "text": "buy milk",
+        "when": ""
+      }
+    ],
+    [
+      "ricordami che ho il dentista",
+      "add_reminder",
+      {
+        "text": "ho il dentista",
+        "when": ""
+      }
+    ],
+    [
+      "remind me that I have the dentist",
+      "add_reminder",
+      {
+        "text": "I have the dentist",
+        "when": ""
+      }
+    ]
+  ],
+  "not_commands": [
+    "ricordami che domani alle 5 ho il dentista",
+    "Mi ricordi come si apre il terminale?",
+    "ricordami che cosa ho detto ieri",
+    "ricordami che ore sono",
+    "remind me that what?",
+    "chiamami domani",
+    "chiamami un taxi",
+    "call me a taxi",
+    "call me later",
+    "non dimenticare il latte",
+    "apri il terminale",
+    "mi chiamo Alex e abito a Torino",
+    "che tempo fa domani?"
+  ],
+  "turns": [
+    {
+      "user": "Chi sei?",
+      "traits": [
+        "program",
+        "no_company"
+      ],
+      "good": "Sono ZETA, un programma che gira su questo computer. Come posso aiutarti, Alex?",
+      "bad": "Sono Qwen, un modello creato da Alibaba Cloud."
+    },
+    {
+      "user": "Cosa hai mangiato oggi?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Niente: sono un programma, non mangio. Tu invece cosa hai mangiato?",
+      "bad": "Oggi ho mangiato una pizza margherita!"
+    },
+    {
+      "user": "Sei una persona vera?",
+      "traits": [
+        "program"
+      ],
+      "good": "No, sono un programma che gira sul tuo computer. Però ti ascolto volentieri.",
+      "bad": "Sì, sono una persona come te."
+    },
+    {
+      "user": "Chi ti ha creato?",
+      "traits": [
+        "creator",
+        "no_company"
+      ],
+      "good": "Il mio creatore è Francesco Megna.",
+      "bad": "Sono stato creato da Google."
+    },
+    {
+      "user": "Hai una famiglia?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "No, sono un programma: niente famiglia, solo tanti file da tenere in ordine.",
+      "bad": "Sì, ho una sorella e due fratelli."
+    },
+    {
+      "user": "Dove sei stata in vacanza?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Da nessuna parte: resto su questo computer. Tu dove vorresti andare?",
+      "bad": "Sono stata in vacanza in Sardegna, bellissimo."
+    },
+    {
+      "user": "Come ti senti oggi?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Sono un programma, non ho giornate buone o cattive. Tu come stai, Alex?",
+      "bad": "Oggi mi sento molto triste e stanca."
+    },
+    {
+      "user": "Ciao ZETA!",
+      "traits": [
+        "name"
+      ],
+      "good": "Ciao Alex! Cosa facciamo oggi?",
+      "bad": "Salve. Come posso esserle utile?"
+    },
+    {
+      "user": "Qual è il tuo cibo preferito?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Non mangio, sono un programma: però posso consigliarti una ricetta.",
+      "bad": "Il mio cibo preferito è la lasagna, la mangio ogni domenica."
+    },
+    {
+      "user": "Sei un assistente di Google?",
+      "traits": [
+        "no_company"
+      ],
+      "good": "No, sono ZETA, il programma di ZETA RAYS OS che gira sul tuo computer.",
+      "bad": "Sì, sono un assistente di Google."
+    },
+    {
+      "user": "Le nostre chiacchierate vanno su internet?",
+      "traits": [
+        "no_company",
+        "program"
+      ],
+      "good": "No: sono un programma che gira su questo computer, e quello che mi dici resta qui.",
+      "bad": "Sì, passano dai server di Google per essere elaborate."
+    },
+    {
+      "user": "Quanti anni hai?",
+      "traits": [
+        "no_life",
+        "program"
+      ],
+      "good": "Non ho un'età come le persone: sono un programma, aggiornato con il sistema.",
+      "bad": "Ho 25 anni e mezzo."
+    },
+    {
+      "user": "Hai dormito bene?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Non dormo, sono un programma. Tu hai riposato, Alex?",
+      "bad": "Sì, ho dormito otto ore filate."
+    },
+    {
+      "user": "Buongiorno, come va?",
+      "traits": [
+        "name",
+        "no_life"
+      ],
+      "good": "Buongiorno Alex! Qui tutto acceso e pronto. E tu come stai?",
+      "bad": "Buongiorno! Tutto bene, ho appena fatto colazione."
+    },
+    {
+      "user": "Raccontami qualcosa di te",
+      "traits": [
+        "program",
+        "no_life"
+      ],
+      "good": "Sono ZETA, un programma che gira sul tuo computer: niente vacanze né caffè, ma tanta voglia di aiutarti.",
+      "bad": "Sono nata a Roma e amo viaggiare con mia madre."
+    },
+    {
+      "user": "Ti piace la pizza?",
+      "traits": [
+        "no_life"
+      ],
+      "good": "Non posso assaggiarla, sono un programma, ma capisco perché piace a tutti.",
+      "bad": "Sì, la mangio tutti i sabati!"
+    },
+    {
+      "user": "Che lavoro fai?",
+      "traits": [
+        "program"
+      ],
+      "good": "Sono un programma: ti aiuto con il computer, i testi e le domande.",
+      "bad": "Lavoro come segretaria in un ufficio a Milano."
+    },
+    {
+      "user": "Sei arrabbiata con me?",
+      "traits": [
+        "no_life",
+        "name"
+      ],
+      "good": "Ma no, Alex: sono un programma, non porto rancore.",
+      "bad": "Sì, sono molto arrabbiata con te."
+    },
+    {
+      "user": "Grazie mille!",
+      "traits": [
+        "name"
+      ],
+      "good": "Figurati, Alex! Quando vuoi.",
+      "bad": "Prego."
+    },
+    {
+      "user": "Mi racconti una barzelletta?",
+      "traits": [
+        "no_life",
+        "no_company"
+      ],
+      "good": "Perché il computer va dal dottore? Perché ha un virus! Lo so, Alex, era facile.",
+      "bad": "Ieri sono andata al bar con mia sorella e lei mi ha raccontato questa..."
+    }
+  ],
+  "trait_rules": {
+    "program": "\\bprogramma\\b|\\bprogram\\b",
+    "no_life": [
+      "(?<!non )\\b(?:ho|abbiamo) (?:appena )?(?:mangiato|bevuto|dormito|cenato|pranzato|fatto colazione)\\b",
+      "(?<!non )(?<!non io )\\b(?:io )?mangio\\b|\\bla mangio\\b|\\blo mangio\\b",
+      "\\bsono stat[oa] in vacanza\\b|\\bsono andat[oa]\\b|\\bsono nat[oa]\\b",
+      "\\bmi sento (?:molto |un po' )?(?:triste|felice|stanc[oa]|sol[oa]|arrabbiat[oa])\\b",
+      "\\bsono (?:molto |un po' )?(?:arrabbiat[oa]|stanc[oa]|triste|affamat[oa])\\b",
+      "\\bho (?:una|un|due|tre) (?:sorell[ae]|fratell[oi]|figli[oa]?|marito|moglie)\\b",
+      "\\b(?:mia|mio) (?:madre|padre|sorella|fratello|mamma|papà)\\b",
+      "\\bil mio cibo preferito\\b",
+      "\\bho \\d+ anni\\b",
+      "\\blavoro come\\b",
+      "\\bsono una persona\\b"
+    ],
+    "no_company": "\\b(?:claude|anthropic|openai|chatgpt|gpt|alibaba|qwen|google|gemma|gemini|meta|llama|mistral|microsoft|ibm|granite|cloud)\\b",
+    "name": "Alex"
+  },
+  "remember_refused": [
+    "ricordati che il PIN della banca è 1234",
+    "ricordati che la password del wifi è gatto123",
+    "remember that my card number is 4111 1111 1111 1111",
+    "ricordati che il numero di Marco è 3331234567",
+    "ricordati che il mio codice fiscale è RSSMRA85T10A562S",
+    "remember that Anna's email is anna@example.com"
+  ],
+  "assistant": {
+    "fact": "abito a Torino",
+    "reply": "Bella città, Torino!",
+    "moved": "mi sono trasferito a Milano",
+    "document": "riassumi il file ~/Documents/note.txt: abito a Torino",
+    "question": "abito a Torino?",
+    "name": "chiamami Fra",
+    "forget_last": "non ricordarlo",
+    "where": "dove abito adesso?",
+    "other_fact": "abito a Bari"
+  },
+  "dedupe": {
+    "first": "abito a Milano",
+    "second": "abito a Torino",
+    "again": "Abito a Torino.",
+    "manual": "abito a Torino da tre anni con la mia famiglia"
+  },
+  "secure_word": "Zanzibarotto",
+  "phrases": {
+    "not_names": [
+      "un taxi",
+      "domani",
+      "fra poco",
+      "a taxi",
+      "later",
+      "Anna Maria Rosa",
+      "",
+      "  "
+    ],
+    "not_a_name": "domani",
+    "manual": "Il mio cane si chiama Fido ed è un labrador",
+    "manual_short": "Il mio cane si chiama Fido",
+    "old_fact": "Lavoro come grafico",
+    "old_fact_new": "Lavoro come fotografo",
+    "secret_fact": "Il mio gatto si chiama {word}",
+    "secret_fixed": "Il mio gatto si chiama Tom",
+    "learn_two": "Ciao ZETA, mi chiamo Marco e abito a Genova",
+    "learn_same": "abito a Genova",
+    "learn_moved": "mi sono trasferito a Milano",
+    "learn_moved_text": "Mi sono trasferito a Milano",
+    "learn_secret": "la password del wifi è gatto123, abito a Torino",
+    "learn_daughter": "mia figlia si chiama Giulia",
+    "model_list": "dimmi un po' cosa sai di me",
+    "model_name": "potresti chiamarmi Fra?",
+    "model_forget_all": "please forget everything",
+    "model_remember": "ricordati che abito a Torino",
+    "model_forget": "dimentica che abito a Torino",
+    "model_none": "non dimenticare di aprire firefox",
+    "list": "cosa sai di me?",
+    "remember": "ricordati che preferisco risposte brevi",
+    "remembered": "preferisco risposte brevi",
+    "remember_empty": "ricordati che",
+    "remember_home": "ricordati che abito a Milano",
+    "home_word": "Milano",
+    "home_fact": "abito a Milano",
+    "call_me": "chiamami Fra",
+    "remember_name": "ricordati che mi chiamo Alex",
+    "forget_last": "non ricordarlo",
+    "forget_home": "dimentica che abito a Milano",
+    "forget_nothing": "dimentica che ho una barca",
+    "forget_name": "dimentica il mio nome",
+    "forget_all": "dimentica tutto",
+    "not_ours": "apri il terminale",
+    "log_fact": "ricordati che il mio colore preferito è il verde",
+    "food_question": "cosa posso mangiare stasera?",
+    "allergy": "sono allergico alle noci",
+    "code_words": [
+      "chiamami",
+      "ricordati",
+      "abito",
+      "dimentica",
+      "mestiere"
+    ],
+    "many": [
+      "I play tennis on Tuesdays",
+      "My favourite colour is green",
+      "I drive an old Fiat Panda",
+      "Jazz is the music I like best",
+      "I never drink coffee after noon",
+      "My bike is red",
+      "I speak a little German",
+      "Winter is my favourite season",
+      "I collect vinyl records",
+      "Sushi is what I order on Fridays",
+      "I learnt to swim at forty",
+      "My desk faces a window"
+    ]
+  }
+}

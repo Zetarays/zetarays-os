@@ -7,10 +7,14 @@ the user only, and never leaves the computer:
   turns      the conversation (it used to be history.jsonl). Only the latest
              turns go back to the model (memory.trim_history); older ones are
              deleted after the retention period chosen in Settings › AI.
-  facts      long-term memories, only the ones the user asked for ("remember
-             that…", or added in Settings › AI › Memory). Nothing is stored
-             here by itself. Each question gets at most a few of them, the
-             ones that match it, never the whole list.
+  facts      long-term memories: the ones the user asked for ("remember
+             that…", or added in Settings › AI) and, since 5.0, the durable
+             personal facts the user stated about themselves, picked by local
+             rules (memory.extract; the switch "Remember by herself" turns
+             it off). A fact with a slot ("home", "job", "rel:daughter"...)
+             replaces the older fact of the same slot. Each question gets at
+             most a few of them, the ones that match it, never the whole
+             list.
   knowledge  reference material with its provenance: the verified facts
              shipped with ZETA RAYS (reference.json, with the date they were
              checked), the sources found by the web lookup (address,
@@ -64,6 +68,11 @@ class Fact:
     text: str
     created: float
     used: float
+    slot: str = ""          # what the fact is about ("home", "job"...): one per slot
+    auto: bool = False      # saved by ZETA herself, not asked for
+
+
+_FACT_COLUMNS = "id, text, created, used, slot, auto"
 
 
 @dataclass
@@ -88,7 +97,8 @@ def _create(db: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS facts(
             id INTEGER PRIMARY KEY, text TEXT NOT NULL, key TEXT NOT NULL UNIQUE,
             created REAL NOT NULL, used REAL NOT NULL DEFAULT 0,
-            uses INTEGER NOT NULL DEFAULT 0);
+            uses INTEGER NOT NULL DEFAULT 0, slot TEXT NOT NULL DEFAULT '',
+            auto INTEGER NOT NULL DEFAULT 0);
         CREATE VIRTUAL TABLE IF NOT EXISTS facts_fts USING fts5(
             text, content='facts', content_rowid='id', tokenize='trigram');
         CREATE TRIGGER IF NOT EXISTS facts_ai AFTER INSERT ON facts BEGIN
@@ -113,6 +123,13 @@ def _create(db: sqlite3.Connection) -> None:
             VALUES ('delete', old.id, old.title, old.body); END;
     """)
     db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
+    # files made before 5.0: the facts gain their slot and origin (old rows
+    # keep "" and 0, so nothing changes for them)
+    have = {r[1] for r in db.execute("PRAGMA table_info(facts)")}
+    if "slot" not in have:
+        db.execute("ALTER TABLE facts ADD COLUMN slot TEXT NOT NULL DEFAULT ''")
+    if "auto" not in have:
+        db.execute("ALTER TABLE facts ADD COLUMN auto INTEGER NOT NULL DEFAULT 0")
 
 
 def _set_aside(path: Path) -> None:
@@ -149,6 +166,8 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
                 _import_old_history(db)
                 _load_reference(db)
         db.execute("PRAGMA synchronous=NORMAL")
+        # a deleted memory is overwritten in the file, not only unlinked
+        db.execute("PRAGMA secure_delete=ON")
         return db
     except sqlite3.DatabaseError:
         db.close()
@@ -264,10 +283,11 @@ def search_facts(query: str, limit: int = 3, path: Path | None = None) -> list[F
         return []
     with opened(path) as db:
         rows = db.execute(
-            "SELECT f.id, f.text, f.created, f.used FROM facts_fts JOIN facts f ON f.id = facts_fts.rowid "
+            "SELECT f.id, f.text, f.created, f.used, f.slot, f.auto FROM facts_fts "
+            "JOIN facts f ON f.id = facts_fts.rowid "
             "WHERE facts_fts MATCH ? ORDER BY bm25(facts_fts) LIMIT ?", (q, limit * 3)).fetchall()
         need = _needed(query)
-        found = [Fact(*r) for r in rows if _hits(query, r[1]) >= need][:limit]
+        found = [_fact(r) for r in rows if _hits(query, r[1]) >= need][:limit]
         if found:
             db.executemany("UPDATE facts SET used=?, uses=uses+1 WHERE id=?",
                            [(time.time(), f.id) for f in found])
@@ -317,43 +337,133 @@ def _similar(a: str, b: str) -> float:
     return len(ga & gb) / max(1, len(ga | gb))
 
 
-def add_fact(text: str, path: Path | None = None) -> tuple[Fact | None, str]:
-    """Store a memory the user asked for. Returns (fact, "added" | "updated" |
-    "duplicate" | "empty" | "full")."""
-    text = " ".join((text or "").split())[:MAX_FACT_CHARS].strip(" .")
+def _purge(db: sqlite3.Connection) -> None:
+    """After a memory is deleted or rewritten: merge the full-text index, so
+    the old words leave its pages too (with secure_delete they are then
+    overwritten in the file). A few milliseconds for hundreds of facts."""
+    db.execute("INSERT INTO facts_fts(facts_fts) VALUES ('optimize')")
+
+
+def _fact(row) -> Fact:
+    return Fact(row[0], row[1], row[2], row[3], row[4] or "", bool(row[5]))
+
+
+def _clean_fact(text: str) -> str:
+    return " ".join((text or "").split())[:MAX_FACT_CHARS].strip(" .")
+
+
+def add_fact(text: str, path: Path | None = None, slot: str = "",
+             auto: bool = False) -> tuple[Fact | None, str]:
+    """Store a memory. Returns (fact, "added" | "updated" | "duplicate" |
+    "empty" | "full").
+
+    `slot`: what the fact is about ("home", "job", "rel:daughter"): a new
+    fact of a slot replaces the older one ("I live in Turin" after "I live
+    in Milan"). `auto`: saved by ZETA herself (memory.Memory.learn)."""
+    text = _clean_fact(text)
     if len(_key(text)) < 3:
         return None, "empty"
     now = time.time()
     with opened(path) as db:
         key = _key(text)
-        row = db.execute("SELECT id, text, created, used FROM facts WHERE key=?", (key,)).fetchone()
+        row = db.execute("SELECT %s FROM facts WHERE key=?" % _FACT_COLUMNS, (key,)).fetchone()
+        same = (db.execute("SELECT %s FROM facts WHERE slot=? ORDER BY created DESC" % _FACT_COLUMNS,
+                           (slot,)).fetchone() if slot else None)
         if row:
-            return Fact(*row), "duplicate"
-        # the same memory said again with a detail more: replace, don't pile up
-        q = _match(text)
-        if q:
-            for fid, old in db.execute(
-                    "SELECT f.id, f.text FROM facts_fts JOIN facts f ON f.id = facts_fts.rowid "
-                    "WHERE facts_fts MATCH ? ORDER BY bm25(facts_fts) LIMIT 5", (q,)).fetchall():
-                if _similar(old, text) >= 0.6:
-                    db.execute("UPDATE facts SET text=?, key=?, created=? WHERE id=?",
-                               (text, key, now, fid))
-                    return Fact(fid, text, now, 0.0), "updated"
+            if slot and row[4] != slot:
+                # the same words said again: they now own the slot
+                if same is not None and same[0] != row[0]:
+                    db.execute("DELETE FROM facts WHERE id=?", (same[0],))
+                    _purge(db)
+                db.execute("UPDATE facts SET slot=? WHERE id=?", (slot, row[0]))
+                return _fact(row[:4] + (slot, row[5])), "updated" if same is not None else "duplicate"
+            return _fact(row), "duplicate"
+        target = same[0] if same is not None else None
+        if target is None:
+            # the same memory said again with a detail more: replace, don't pile up
+            q = _match(text)
+            if q:
+                for fid, old in db.execute(
+                        "SELECT f.id, f.text FROM facts_fts JOIN facts f ON f.id = facts_fts.rowid "
+                        "WHERE facts_fts MATCH ? ORDER BY bm25(facts_fts) LIMIT 5", (q,)).fetchall():
+                    if _similar(old, text) >= 0.6:
+                        target = fid
+                        break
+            if target is not None and auto:
+                # ZETA never rewrites what the user said in their own words
+                if slot:
+                    db.execute("UPDATE facts SET slot=? WHERE id=?", (slot, target))
+                got = db.execute("SELECT %s FROM facts WHERE id=?" % _FACT_COLUMNS, (target,)).fetchone()
+                return _fact(got), "duplicate"
+        if target is not None:
+            if slot:
+                db.execute("UPDATE facts SET text=?, key=?, created=?, slot=?, auto=? WHERE id=?",
+                           (text, key, now, slot, int(auto), target))
+            else:
+                db.execute("UPDATE facts SET text=?, key=?, created=? WHERE id=?",
+                           (text, key, now, target))
+            got = db.execute("SELECT %s FROM facts WHERE id=?" % _FACT_COLUMNS, (target,)).fetchone()
+            _purge(db)
+            return _fact(got), "updated"
         if db.execute("SELECT count(*) FROM facts").fetchone()[0] >= MAX_FACTS:
             return None, "full"
-        cur = db.execute("INSERT INTO facts(text, key, created) VALUES (?,?,?)", (text, key, now))
-        return Fact(cur.lastrowid, text, now, 0.0), "added"
+        cur = db.execute("INSERT INTO facts(text, key, created, slot, auto) VALUES (?,?,?,?,?)",
+                         (text, key, now, slot, int(auto)))
+        return Fact(cur.lastrowid, text, now, 0.0, slot, auto), "added"
+
+
+def update_fact(fact_id: int, text: str, path: Path | None = None) -> tuple[Fact | None, str]:
+    """The text of a memory corrected by the user (Settings). Returns (fact,
+    "updated" | "duplicate" | "empty" | "missing"); a text equal to another
+    memory merges the two."""
+    text = _clean_fact(text)
+    if len(_key(text)) < 3:
+        return None, "empty"
+    key = _key(text)
+    with opened(path) as db:
+        row = db.execute("SELECT %s FROM facts WHERE id=?" % _FACT_COLUMNS, (fact_id,)).fetchone()
+        if row is None:
+            return None, "missing"
+        other = db.execute("SELECT %s FROM facts WHERE key=? AND id!=?" % _FACT_COLUMNS,
+                           (key, fact_id)).fetchone()
+        if other is not None:
+            db.execute("DELETE FROM facts WHERE id=?", (fact_id,))
+            _purge(db)
+            return _fact(other), "duplicate"
+        # corrected by hand: it is the user's own words now, no longer automatic
+        db.execute("UPDATE facts SET text=?, key=?, auto=0 WHERE id=?", (text, key, fact_id))
+        _purge(db)
+        return Fact(row[0], text, row[2], row[3], row[4] or "", False), "updated"
+
+
+def last_fact(path: Path | None = None) -> Fact | None:
+    """The memory saved (or updated) most recently."""
+    with opened(path) as db:
+        row = db.execute("SELECT %s FROM facts ORDER BY created DESC, id DESC LIMIT 1"
+                         % _FACT_COLUMNS).fetchone()
+    return _fact(row) if row else None
+
+
+def slot_facts(path: Path | None = None, limit: int = 60) -> list[Fact]:
+    """The facts that have a slot, newest first (memory.recall)."""
+    with opened(path) as db:
+        return [_fact(r) for r in db.execute(
+            "SELECT %s FROM facts WHERE slot != '' ORDER BY created DESC LIMIT ?" % _FACT_COLUMNS,
+            (limit,)).fetchall()]
 
 
 def list_facts(path: Path | None = None) -> list[Fact]:
     with opened(path) as db:
-        return [Fact(*r) for r in db.execute(
-            "SELECT id, text, created, used FROM facts ORDER BY created DESC").fetchall()]
+        return [_fact(r) for r in db.execute(
+            "SELECT %s FROM facts ORDER BY created DESC, id DESC" % _FACT_COLUMNS).fetchall()]
 
 
 def delete_fact(fact_id: int, path: Path | None = None) -> bool:
     with opened(path) as db:
-        return db.execute("DELETE FROM facts WHERE id=?", (fact_id,)).rowcount > 0
+        gone = db.execute("DELETE FROM facts WHERE id=?", (fact_id,)).rowcount > 0
+        if gone:
+            _purge(db)
+        return gone
 
 
 def forget_matching(text: str, path: Path | None = None) -> list[str]:
@@ -361,6 +471,8 @@ def forget_matching(text: str, path: Path | None = None) -> list[str]:
     found = search_facts(text, limit=5, path=path)
     with opened(path) as db:
         db.executemany("DELETE FROM facts WHERE id=?", [(f.id,) for f in found])
+        if found:
+            _purge(db)
     return [f.text for f in found]
 
 
@@ -459,8 +571,8 @@ def export(dest: str, path: Path | None = None) -> bool:
     """Everything the user's ZETA remembers, as one readable JSON file."""
     with opened(path) as db:
         data = {
-            "facts": [{"text": t, "created": c} for t, c in
-                      db.execute("SELECT text, created FROM facts ORDER BY created")],
+            "facts": [{"text": t, "created": c, "automatic": bool(a)} for t, c, a in
+                      db.execute("SELECT text, created, auto FROM facts ORDER BY created")],
             "conversation": [{"t": t, "role": r, "content": c} for t, r, c in
                              db.execute("SELECT t, role, content FROM turns ORDER BY id")],
             "knowledge": [{"title": a, "url": b, "retrieved": c, "origin": d, "text": e}

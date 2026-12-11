@@ -1,0 +1,14 @@
+{
+ "_comment": "Sentences of tools/tests/test_journal.py, in Italian and in English: what must be understood as «undo the last action» or «what did you do today?», and what must not.",
+ "undo": ["annulla", "Annulla l'ultima cosa", "annulla l'ultima azione", "annulla quello che hai fatto",
+          "torna indietro", "ZETA, annulla per favore", "puoi annullare?", "rimetti com'era", "annullalo",
+          "undo", "undo that", "undo the last thing", "can you undo that?", "revert that", "put it back"],
+ "today": ["cosa hai fatto oggi?", "che cosa hai fatto oggi", "Cosa hai fatto?", "che hai fatto finora?",
+           "what did you do today?", "what have you done today", "what did you do"],
+ "not_undo": ["annulla il timer", "come si annulla un ordine su amazon?", "cosa hai fatto ieri sera al cinema",
+              "undo the changes in my document please explain how", "torna su firefox",
+              "annullare un abbonamento e' difficile", "how do I undo a git commit?"],
+ "bare": "annulla",
+ "compound": "annulla e apri il terminale",
+ "today_question": "cosa hai fatto oggi?"
+}

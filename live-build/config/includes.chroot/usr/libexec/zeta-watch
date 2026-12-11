@@ -5,6 +5,7 @@
     zeta-watch run                 the service (zeta-watch.service)
     zeta-watch status              what is watched, in JSON
     zeta-watch config get|set KEY VALUE   (Settings, through pkexec)
+    zeta-watch block ADDRESS [MINUTES]   (asked by the user; no minutes: until unblocked or a restart)
     zeta-watch unblock ADDRESS|all
     zeta-watch scan                malware and rootkit checks (weekly timer)
     zeta-watch test                writes a test alert
@@ -72,6 +73,7 @@ DEFAULTS = {
     "block_minutes": 60,
     "suricata": False,    # read Suricata's alerts (Settings installs it)
 }
+MAX_BLOCK_MINUTES = 7 * 24 * 60     # the longest timed block asked by hand (a week)
 CATEGORY_KEY = {"ssh": "ssh", "login": "logins", "root": "root", "accounts": "accounts",
                 "files": "files", "network": "network", "processes": "processes",
                 "services": "services", "firewall": "firewall", "scan": "scans", "ids": "suricata",
@@ -276,12 +278,58 @@ class Blocker:
             self.writer.emit(W.ev("address_blocked", "warning", "ssh", key, address=key,
                                   minutes=self.cfg["block_minutes"], attempts=len(times)))
 
+    def scanned(self, addr):
+        """A port scan from this address (the firewall's log line): blocked
+        right away for block_minutes, with the same exceptions as SSH."""
+        if not self.cfg["block"]:
+            return
+        ip = self.blockable(addr, self.cfg["block_lan"])
+        if ip is None or str(ip) in self.connected_addresses():
+            return
+        fam = "watch_block6" if ip.version == 6 else "watch_block4"
+        rc = command(["nft", "add", "element", "inet", "zeta", fam,
+                      "{ %s timeout %dm }" % (ip, self.cfg["block_minutes"])], timeout=10)
+        if rc == 0:
+            self.writer.emit(W.ev("address_blocked_scan", "warning", "network", str(ip), address=str(ip),
+                                  minutes=self.cfg["block_minutes"]))
+
     def succeeded(self, addr):
         """A real login from this address: its earlier mistakes are forgiven."""
         try:
             self.fails.pop(str(ipaddress.ip_address(addr)), None)
         except ValueError:
             pass
+
+
+def block(target, minutes=None):
+    """Blocks an address asked by the user (zeta-watch block ADDRESS [MINUTES]):
+    never this computer or something that is not an address; the local
+    network is allowed here, because the user asked for it by name."""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(target)
+    except ValueError:
+        print("zeta-watch: not an address: %s" % target, file=sys.stderr)
+        return 2
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_reserved:
+        print("zeta-watch: this address cannot be blocked: %s" % ip, file=sys.stderr)
+        return 3
+    own = capture(["ip", "-o", "addr"])
+    if re.search(r"inet6? %s/" % re.escape(str(ip)), own):
+        print("zeta-watch: this computer cannot be blocked: %s" % ip, file=sys.stderr)
+        return 3
+    fam = "watch_block6" if ip.version == 6 else "watch_block4"
+    el = "{ %s }" % ip if not minutes else "{ %s timeout %dm }" % (ip, minutes)
+    command(["nft", "delete", "element", "inet", "zeta", fam, "{ %s }" % ip], timeout=10)
+    rc = command(["nft", "add", "element", "inet", "zeta", fam, el], timeout=10)
+    if rc != 0:
+        print("zeta-watch: the firewall refused the block (is it on?)", file=sys.stderr)
+        return 4
+    Writer(load_config()).emit(W.ev("address_blocked_manual", "notice", "network", str(ip),
+                                     address=str(ip), minutes=minutes or 0))
+    return 0
 
 
 def unblock(target):
@@ -323,6 +371,8 @@ def follow_journal(writer, blocker, stop):
                 writer.emit(e)
                 if e["code"] == "ssh_failed" and e["params"].get("password"):
                     blocker.failed(e["params"]["address"])
+                elif e["code"] == "port_scan":
+                    blocker.scanned(e["params"]["address"])
                 elif e["code"] in ("ssh_login", "ssh_login_root"):
                     blocker.succeeded(e["params"]["address"])
         p.kill()
@@ -417,9 +467,22 @@ def listeners():
     return items
 
 
+def _nm_shared(obj):
+    """Part of NetworkManager's own table while the hotspot shares the
+    connection (address translation, "nm-shared-<interface>"): it comes and
+    goes with the hotspot, it is not a change of the firewall."""
+    for kind, inner in obj.items():
+        if isinstance(inner, dict):
+            name = inner.get("name") if kind == "table" else inner.get("table")
+            if str(name or "").startswith("nm-shared-"):
+                return True
+    return False
+
+
 def ruleset_hash():
     """The firewall rules without the contents of the sets that change by
-    themselves (rate limits, blocked addresses, lan/remote access)."""
+    themselves (rate limits, blocked addresses, lan/remote access, hotspot)
+    and without NetworkManager's table of a shared connection."""
     out = capture(["nft", "-j", "list", "ruleset"])
     try:
         data = json.loads(out)["nftables"]
@@ -427,6 +490,8 @@ def ruleset_hash():
         return ""
     keep = []
     for obj in data:
+        if _nm_shared(obj):
+            continue
         if "set" in obj:
             s = dict(obj["set"])
             s.pop("elem", None)
@@ -710,6 +775,19 @@ def main(argv):
         return status()
     if cmd == "config":
         return config_cmd(argv[1:])
+    if cmd == "block" and len(argv) in (2, 3):
+        # a length that is not a number of minutes from 1 to a week is an
+        # error, never a block for ever
+        minutes = None
+        if len(argv) == 3:
+            try:
+                minutes = int(argv[2])
+            except ValueError:
+                minutes = 0
+            if not 1 <= minutes <= MAX_BLOCK_MINUTES:
+                print("zeta-watch: block: minutes must be 1-%d" % MAX_BLOCK_MINUTES, file=sys.stderr)
+                return 2
+        return block(argv[1], minutes)
     if cmd == "unblock" and len(argv) == 2:
         return unblock(argv[1])
     if cmd == "scan":

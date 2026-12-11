@@ -137,6 +137,10 @@ before = {("tcp", "0.0.0.0", 22, "sshd")}
 now = before | {("tcp", "0.0.0.0", 4444, "nc"), ("tcp", "127.0.0.1", 11434, "ollama")}
 e = W.new_listeners(before, now)
 check("new listener (not loopback)", codes(e) == ["new_listener"] and e[0]["params"]["port"] == 4444, e)
+e = W.new_listeners(before, before | {("udp", "0.0.0.0", 52300, "avahi-daemon"), ("udp", "::", 59451, "avahi-daemon")})
+check("avahi random UDP port is quiet", e == [], e)
+e = W.new_listeners(before, before | {("tcp", "0.0.0.0", 52300, "avahi-daemon")})
+check("avahi on TCP still reported", codes(e) == ["new_listener"], e)
 check("process from tmp", W.suspicious_process(10, "/tmp/.x/miner", "zeta")["code"] == "process_from_temp")
 check("AppImage mount not suspicious", W.suspicious_process(10, "/tmp/.mount_ObsidiXXXX/obsidian", "zeta") is None)
 check("deleted system binary ok", W.suspicious_process(10, "/usr/bin/python3.13 (deleted)", "root") is None)

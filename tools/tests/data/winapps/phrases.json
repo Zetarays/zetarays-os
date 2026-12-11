@@ -1,0 +1,189 @@
+{
+ "_comment": "Phrases of test_winapps.py: what each one must become (capability, arguments), and phrases that must not become a Windows-program action.",
+ "phrases": [
+  [
+   "installa questo programma windows",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "voglio installare questo programma per windows",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "apri questo .exe",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "apri l'exe",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "install this windows program",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "open this exe file",
+   "run_windows_program",
+   {}
+  ],
+  [
+   "apri Firefox Setup 120.0.exe",
+   "run_windows_program",
+   {
+    "file": "Firefox Setup 120.0.exe"
+   }
+  ],
+  [
+   "esegui il file setup.msi",
+   "run_windows_program",
+   {
+    "file": "setup.msi"
+   }
+  ],
+  [
+   "run putty.exe",
+   "run_windows_program",
+   {
+    "file": "putty.exe"
+   }
+  ],
+  [
+   "installa wine",
+   "install_wine",
+   {}
+  ],
+  [
+   "install wine",
+   "install_wine",
+   {}
+  ],
+  [
+   "aggiungi il supporto ai programmi windows",
+   "install_wine",
+   {}
+  ],
+  [
+   "installa wine a 32 bit",
+   "install_wine",
+   {
+    "bits": "32"
+   }
+  ],
+  [
+   "quali programmi windows ho?",
+   "list_windows_programs",
+   {}
+  ],
+  [
+   "which windows programs do i have",
+   "list_windows_programs",
+   {}
+  ],
+  [
+   "rimuovi il programma windows putty",
+   "remove_windows_program",
+   {
+    "program": "putty"
+   }
+  ],
+  [
+   "remove the windows program putty",
+   "remove_windows_program",
+   {
+    "program": "putty"
+   }
+  ],
+  [
+   "disinstalla putty",
+   "remove_windows_program",
+   {
+    "program": "putty"
+   }
+  ],
+  [
+   "uninstall the windows program",
+   "remove_windows_program",
+   {}
+  ],
+  [
+   "installa steam",
+   "windows_help",
+   {
+    "topic": "steam"
+   }
+  ],
+  [
+   "come installo steam?",
+   "windows_help",
+   {
+    "topic": "steam"
+   }
+  ],
+  [
+   "how do i get steam",
+   "windows_help",
+   {
+    "topic": "steam"
+   }
+  ],
+  [
+   "posso giocare ai giochi windows?",
+   "windows_help",
+   {
+    "topic": "games"
+   }
+  ],
+  [
+   "can i play windows games here",
+   "windows_help",
+   {
+    "topic": "games"
+   }
+  ],
+  [
+   "come faccio a usare i programmi windows?",
+   "windows_help",
+   {
+    "topic": "programs"
+   }
+  ],
+  [
+   "how can i run windows programs",
+   "windows_help",
+   {
+    "topic": "programs"
+   }
+  ]
+ ],
+ "not_ours": [
+  "apri firefox",
+  "installa vlc",
+  "disinstalla vlc",
+  "apri steam",
+  "apri la finestra",
+  "chiudi tutte le finestre",
+  "open the downloads folder"
+ ],
+ "model_words": [
+  [
+   "run_windows_program",
+   "apri setup.exe",
+   true
+  ],
+  [
+   "remove_windows_program",
+   "togli quel programma windows",
+   true
+  ],
+  [
+   "install_wine",
+   "apri firefox",
+   false
+  ]
+ ]
+}

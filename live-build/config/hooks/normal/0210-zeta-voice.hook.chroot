@@ -26,6 +26,10 @@ cp -f "$BUNDLED"/voices/*.onnx "$BUNDLED"/voices/*.onnx.json /usr/share/zeta/voi
 # the voice, it_IT-sara-kokoro.onnx.json, come with the system files)
 mkdir -p /usr/share/zeta/voices/kokoro
 cp -f "$BUNDLED"/kokoro/kokoro-v1.0.int8.onnx "$BUNDLED"/kokoro/voices-v1.0.bin /usr/share/zeta/voices/kokoro/
+# Kitten TTS 2 Mini (5.0): the model, its vocabulary and the Italian and
+# English voice packs (the voices are described in *-kitten.onnx.json)
+mkdir -p /usr/share/zeta/voices/kitten
+cp -f "$BUNDLED"/kitten/kitten_tts_2_mini.onnx "$BUNDLED"/kitten/vocab.json "$BUNDLED"/kitten/voices_*.npz /usr/share/zeta/voices/kitten/
 rm -rf "$BUNDLED"
 # Voices trained with Piper 1.5 (Serena) list five two-character diphthongs
 # ("aɪ", "aʊ"...) in their phoneme table. The Piper 2023.11.14-2 program
@@ -78,5 +82,18 @@ for d in /usr/share/zeta/voices/*-kokoro.onnx.json; do
     fi
     kvoices="$kvoices $1 ($size bytes)"
 done
+# Kitten: the same check for every Kitten voice described
+for d in /usr/share/zeta/voices/*-kitten.onnx.json; do
+    [ -e "$d" ] || continue
+    # shellcheck disable=SC2046
+    set -- $(python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["kitten"]; print(k["voice"], k["language"])' "$d")
+    echo "ZETA RAYS OS, 2026: one, two, three." | /usr/libexec/zeta-kokoro --engine kitten --voice "$1" --espeak "$2" > /tmp/zeta-kokoro.raw 2>/tmp/zeta-kokoro.err || true
+    size="$(stat -c %s /tmp/zeta-kokoro.raw 2>/dev/null || echo 0)"
+    if [ "$size" -lt 48000 ]; then
+        echo "ZETA RAYS: ERROR - the Kitten voice $1 ($2) produces no audio ($size bytes): $(tail -3 /tmp/zeta-kokoro.err 2>/dev/null)" >&2
+        exit 1
+    fi
+    kvoices="$kvoices $1 ($size bytes)"
+done
 rm -f /tmp/zeta-kokoro.raw /tmp/zeta-kokoro.err
-echo "ZETA RAYS: natural voices (Kokoro) installed:$kvoices"
+echo "ZETA RAYS: natural voices (Kokoro, Kitten) installed:$kvoices"

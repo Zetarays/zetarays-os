@@ -1,0 +1,220 @@
+{
+  "_comment": "Test data of tools/tests/test_netguard.py: what the person says is language data (the test itself is English only). 'cases': [what is said, [the capability understood, its arguments]]; 'not_an_address': a word given as an address; 'other_command': a command that is not about the network.",
+  "cases": [
+    [
+      "sono al sicuro?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "are we safe?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "Is someone attacking me?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "qualcuno mi sta attaccando?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "siamo protetti?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "controlla la sicurezza della rete",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "am I safe?",
+      [
+        "security_check",
+        {}
+      ]
+    ],
+    [
+      "chi c'è sulla mia rete?",
+      [
+        "network_devices",
+        {}
+      ]
+    ],
+    [
+      "scansiona la rete",
+      [
+        "network_devices",
+        {
+          "refresh": true
+        }
+      ]
+    ],
+    [
+      "who is on my network",
+      [
+        "network_devices",
+        {}
+      ]
+    ],
+    [
+      "who is connected?",
+      [
+        "network_devices",
+        {}
+      ]
+    ],
+    [
+      "chi è connesso?",
+      [
+        "network_devices",
+        {}
+      ]
+    ],
+    [
+      "which devices are on my network?",
+      [
+        "network_devices",
+        {}
+      ]
+    ],
+    [
+      "chi è connesso a internet?",
+      [
+        "internet_connections",
+        {}
+      ]
+    ],
+    [
+      "blocca 203.0.113.5 per un'ora",
+      [
+        "block_address",
+        {
+          "address": "203.0.113.5",
+          "minutes": 60
+        }
+      ]
+    ],
+    [
+      "block 203.0.113.5 for half an hour",
+      [
+        "block_address",
+        {
+          "address": "203.0.113.5",
+          "minutes": 30
+        }
+      ]
+    ],
+    [
+      "quali porte sono aperte?",
+      [
+        "open_ports",
+        {}
+      ]
+    ],
+    [
+      "chi si collega a internet?",
+      [
+        "internet_connections",
+        {}
+      ]
+    ],
+    [
+      "ci sono stati attacchi oggi?",
+      [
+        "security_events",
+        {}
+      ]
+    ],
+    [
+      "ci sono stati attacchi nelle ultime 48 ore",
+      [
+        "security_events",
+        {
+          "hours": 48
+        }
+      ]
+    ],
+    [
+      "blocca 203.0.113.7",
+      [
+        "block_address",
+        {
+          "address": "203.0.113.7"
+        }
+      ]
+    ],
+    [
+      "blocca l'indirizzo 203.0.113.7 per 2 ore",
+      [
+        "block_address",
+        {
+          "address": "203.0.113.7",
+          "minutes": 120
+        }
+      ]
+    ],
+    [
+      "block 8.8.8.8 for 30 minutes",
+      [
+        "block_address",
+        {
+          "address": "8.8.8.8",
+          "minutes": 30
+        }
+      ]
+    ],
+    [
+      "sblocca tutto",
+      [
+        "unblock_all",
+        {}
+      ]
+    ],
+    [
+      "scansiona 192.168.1.20",
+      [
+        "scan_device",
+        {
+          "address": "192.168.1.20"
+        }
+      ]
+    ],
+    [
+      "quali porte ha aperte il router",
+      [
+        "scan_device",
+        {
+          "address": "router"
+        }
+      ]
+    ],
+    [
+      "scansiona questo computer",
+      [
+        "scan_device",
+        {
+          "address": "this"
+        }
+      ]
+    ]
+  ],
+  "not_an_address": "ciao",
+  "other_command": "apri firefox"
+}

@@ -1,0 +1,37 @@
+{
+  "_comment": "Italian sentences for tools/tests/test_apps.py (data, so the test code stays English). now = Tuesday 8 December 2026 14:00.",
+  "events": [
+    {"say": "crea un evento giovedì alle 10 dentista", "title": "Dentista", "start": "2026-12-10 10:00", "end": "2026-12-10 11:00"},
+    {"say": "metti in agenda giovedì alle 10 dentista", "title": "Dentista", "start": "2026-12-10 10:00", "end": "2026-12-10 11:00"},
+    {"say": "aggiungi dentista al calendario giovedì alle 10", "title": "Dentista", "start": "2026-12-10 10:00", "end": "2026-12-10 11:00"},
+    {"say": "Appuntamento dal dentista giovedì alle 10", "title": "Dal dentista", "start": "2026-12-10 10:00", "end": "2026-12-10 11:00"},
+    {"say": "crea un evento giovedì dalle 10 alle 11:30 riunione con Marco", "title": "Riunione con Marco", "start": "2026-12-10 10:00", "end": "2026-12-10 11:30"},
+    {"say": "crea un evento venerdì alle 9 per due ore corso di yoga", "title": "Corso di yoga", "start": "2026-12-11 09:00", "end": "2026-12-11 11:00"},
+    {"say": "aggiungi al calendario il 25 dicembre pranzo di Natale", "title": "Pranzo di Natale", "all_day": "2026-12-25"},
+    {"say": "crea una riunione con Marco lunedì alle 15", "title": "Riunione con Marco", "start": "2026-12-14 15:00", "end": "2026-12-14 16:00"},
+    {"say": "per favore segna in agenda domani alle 18:30 palestra", "title": "Palestra", "start": "2026-12-09 18:30", "end": "2026-12-09 19:30"}
+  ],
+  "ambiguous": {"say": "crea un evento domani alle 5 cena", "body": "domani alle 5 cena", "answer": "del pomeriggio", "title": "Cena", "start": "2026-12-09 17:00"},
+  "no_when": {"say": "crea un evento dentista", "answer": "giovedì alle 10", "title": "Dentista", "start": "2026-12-10 10:00"},
+  "other": [
+    ["apri il calendario", "open_calendar", {"app": "calendar"}],
+    ["apri i contatti", "open_calendar", {"app": "contacts"}],
+    ["apri la rubrica", "open_calendar", {"app": "contacts"}],
+    ["installa il calendario", "install_calendar", {"app": "calendar"}],
+    ["mostrami le foto del mare", "show_photos", {"query": "del mare"}],
+    ["trova le foto di ottobre", "show_photos", {"query": "di ottobre"}],
+    ["apri l'app foto", "show_photos", {"query": ""}],
+    ["cosa ho in agenda domani?", "list_reminders", {"day": "domani", "kind": ""}],
+    ["ricordami giovedì alle 10 il dentista", "add_reminder", null]
+  ],
+  "not_ours": ["appuntamento con il destino", "sposta le foto vecchie in Immagini", "apri le foto", "cosa vuol dire evento?", "quando è l'appuntamento?"],
+  "photo_search": [
+    {"text": "ottobre", "after": "2026-10-01", "before": "2026-11-01", "words": []},
+    {"text": "foto di ottobre", "after": "2026-10-01", "before": "2026-11-01", "words": []},
+    {"text": "del mare", "words": ["mare"]},
+    {"text": "mare 2025", "after": "2025-01-01", "before": "2026-01-01", "words": ["mare"]},
+    {"text": "di Roma del 2024", "after": "2024-01-01", "before": "2025-01-01", "words": ["roma"]}
+  ],
+  "day_question": "domani",
+  "pending_answer_not_time": "apri firefox"
+}

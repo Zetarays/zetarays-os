@@ -148,8 +148,11 @@ VOICE_NOTICES = {
         "https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian, CC0 1.0."),
     "en_US-lessac": (
         "English voice \"Lessac\" (Piper, rhasspy/piper-voices, MIT).\n"
-        "Trained on the Lessac Blizzard 2013 dataset,\n"
-        "http://www.cstr.ed.ac.uk/projects/blizzard/2011/lessac_blizzard2013/ (see its terms)."),
+        "Trained on the Lessac Blizzard 2013 dataset (Voice Factory International and\n"
+        "Lessac Technologies), https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/.\n"
+        "The dataset itself is distributed under a research licence agreement\n"
+        "(https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html);\n"
+        "ZETA RAYS OS ships only the trained voice model as published by the Piper project."),
 }
 VOICES_DIR = "/usr/share/zeta/voices"
 voices_installed = sorted(f[:-5] for f in os.listdir(VOICES_DIR) if f.endswith(".onnx")) \
@@ -169,11 +172,12 @@ print("ZETA RAYS: voice attributions in %s/piper-voices/NOTICE.txt (%d voices)"
 # for the ones ZETA RAYS ships: whoever redistributes it gives recipients a
 # copy, section 4). The official text travels inside the model (the
 # "license" layer of the Ollama package): it is copied from there, so it
-# always matches the included version. Folder: <family>/ (qwen3/, granite4/).
+# always matches the included version. Folder: <family>/ (qwen3/, granite4.2/).
 import glob, json, os
 MODELS_DIR = "/usr/share/ollama/.ollama/models"
 NOTICES = {
     "qwen3:4b-instruct": "the Qwen3 4B Instruct (2507) model by the Qwen team (Alibaba Cloud)",
+    "granite-embedding:278m": "the Granite Embedding 278M multilingual model by IBM (search by meaning)",
 }
 for manifest in sorted(glob.glob(MODELS_DIR + "/manifests/registry.ollama.ai/library/*/*")):
     family, tag = manifest.split("/")[-2], manifest.split("/")[-1]
@@ -229,5 +233,23 @@ if os.path.isfile(KOKORO_DIR + "/kokoro-v1.0.int8.onnx"):
         "/usr/lib/zeta/intelligence/kokoro.py. The model runs with ONNX Runtime (MIT)\n"
         "and espeak-ng (GPL-3.0-or-later), both Debian packages.\n")
     print("ZETA RAYS: Kokoro license and notice in %s/kokoro" % DEST)
+
+# Kitten TTS 2 Mini (Apache-2.0): four more Italian voices (5.0), installed by hook 0210
+KITTEN_DIR = "/usr/share/zeta/voices/kitten"
+if os.path.isfile(KITTEN_DIR + "/kitten_tts_2_mini.onnx"):
+    os.makedirs(DEST + "/kitten", exist_ok=True)
+    open(DEST + "/kitten/LICENSE.txt", "w").write(
+        open("/usr/share/common-licenses/Apache-2.0", encoding="utf-8").read())
+    open(DEST + "/kitten/NOTICE.txt", "w").write(
+        "ZETA RAYS OS can speak with the voices of Kitten TTS 2 Mini by KittenML,\n"
+        "https://huggingface.co/KittenML/kitten-tts-2-mini (revision 8e89ae2a718e),\n"
+        "Apache License 2.0 (LICENSE.txt). Files used, unmodified: kitten_tts_2_mini.onnx\n"
+        "(the model, int8 weights), vocab.json, voices_it.npz and voices_en.npz (the\n"
+        "voice packs). The text-to-phoneme steps follow the kittenml package\n"
+        "(https://github.com/KittenML/KittenTTS, Apache-2.0), including parts of misaki\n"
+        "by hexgrad (Apache-2.0), rewritten in /usr/lib/zeta/intelligence/kitten.py.\n"
+        "The model runs with ONNX Runtime (MIT) and espeak-ng (GPL-3.0-or-later),\n"
+        "both Debian packages.\n")
+    print("ZETA RAYS: Kitten license and notice in %s/kitten" % DEST)
 PYEND
 exit 0

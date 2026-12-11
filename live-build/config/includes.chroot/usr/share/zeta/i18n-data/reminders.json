@@ -1,0 +1,186 @@
+{
+ "_comment": "What the user says about reminders, timers, alarms and notes, in Italian and English (agent/cap_reminders.py). The patterns are matched on the sentence in lowercase without accents, after the polite words at both ends are removed.",
+ "notes_file": {
+  "en": "ZETA Notes.md",
+  "it": "Note di ZETA.md"
+ },
+ "preamble": "^(?:(?:zeta|ehi|ok|okay|allora|senti|ascolta|per favore|per piacere|puoi|potresti|mi puoi|mi potresti|riesci a|vorrei che|vorrei|voglio che|voglio|devi|dovresti|please|can you please|can you|could you please|could you|would you|will you|hey|hi|listen|i want you to|i need you to|i'd like you to|i want to|i'd like to|i need to|i want|i need|i'd like|go ahead and|kindly)[ ,]+)+",
+ "trailing": "[ ,]*(?:per favore|per piacere|grazie mille|grazie|please|thanks|thank you)?[ .!?]*$",
+ "snooze": [
+  "(?:ricordamelo|ridimmelo|ripetimelo|riproponimelo)(?: (?:di nuovo|ancora|piu tardi|dopo))?(?: (?P<when>.+))?",
+  "(?:posticipa|posticipalo|posticipala|rimanda|rimandalo|rimandala|snooze|postpone)(?: (?:il promemoria|la sveglia|il timer|the reminder|the alarm|the timer|it|that))?(?: (?:di|a|by|for|to|until))?(?: (?P<when>.+))?",
+  "remind me again(?: (?:later|of that|about that|about it))?(?: (?P<when>.+))?"
+ ],
+ "snooze_weak": [
+  "(?:ancora|altri|altre|dammi altri|dammi ancora|another|give me another|just another) (?P<when>\\S+ (?:minut[oi]|minutes?|or[ae]|hours?|secondi|seconds))(?: (?:ancora|more))?",
+  "(?P<when>\\S+ (?:minut[oi]|minutes?)) (?:ancora|more)"
+ ],
+ "later": "^(?:piu tardi|dopo|later|again|di nuovo|ancora)$",
+ "cancel": [
+  "(?:cancella|cancellami|elimina|eliminami|annulla|annullami|togli|toglimi|rimuovi|leva|ferma|fermami|stoppa|spegni|disattiva|interrompi|zittisci|cancel|delete|remove|stop|clear|dismiss|turn off|switch off|kill|end|silence) (?P<all>tutti i |tutte le |tutti gli |all (?:of )?(?:the |my )?|every )?(?:il |lo |la |l'|i |le |gli |the |my |that |this |quel |quella |questo |questa )?(?:mio |mia |miei |mie )?(?P<key>promemoria|timer|sveglia|sveglie|conto alla rovescia|reminders?|timers?|alarm clock|alarms?|countdown)(?: (?P<which>.+))?"
+ ],
+ "delete_note": [
+  "(?:cancella|cancellami|elimina|eliminami|rimuovi|togli|butta|delete|remove|erase|trash|forget) (?:(?P<last>l'ultima nota|l'ultimo appunto|(?:the |my )?(?:last|latest) note)|(?:la |il |l'|the |my |that |quella |quell')?(?:mia |mio )?(?:nota|appunto|note)(?: (?P<which>.+))?)"
+ ],
+ "list": [
+  "(?:(?P<verb>mostrami|mostra|fammi vedere|fai vedere|elenca|elencami|dimmi|leggi|leggimi|dammi|quali sono|vedi) )?(?:tutti |tutte )?(?:i |gli |le |l')?(?:miei |mie |mia )?(?P<key>promemoria|impegni|appuntamenti|agenda|timer|sveglie|sveglia)(?: (?:che ho|che ci sono|attivi|attive|in corso|in programma|impostati|impostate))?(?: (?:di|per|del|della|dell'))?(?: (?P<day>.+))?",
+  "(?P<verb>che|quali|quanti|quante) (?P<key>promemoria|impegni|appuntamenti|timer|sveglie)(?: (?:ho|ci sono|abbiamo|mi restano|restano|ho impostato|sono attivi|sono attive|ho in programma))?(?: (?:attivi|attive|in programma|in corso))?(?: (?:di|per))?(?: (?P<day>.+))?",
+  "(?P<verb>ho|ci sono|c'e|abbiamo) (?:qualche |dei |degli |delle |altri |altre |un |una )?(?P<key>promemoria|impegni|impegno|appuntamenti|appuntamento|timer|sveglie|sveglia)(?: (?:attivi|attive|attivo|attiva|in programma|in corso|impostati|impostate))?(?: (?:di|per))?(?: (?P<day>.+))?",
+  "(?P<verb>cosa|che cosa|che) (?:ho|c'e|abbiamo) in (?P<key>agenda|programma|calendario)(?: (?:di|per))?(?: (?P<day>.+))?",
+  "(?P<verb>quanto)\\b.*\\b(?:manca|resta|rimane)\\b.*\\b(?P<key>timer|sveglia)\\b.*",
+  "(?:(?P<verb>show|list|tell|read|give|check)(?: me)? )?(?:all )?(?:my |the |me my )?(?P<key>reminders|agenda|schedule|appointments|timers|alarms)(?: (?:for|on|of))?(?: (?P<day>.+))?",
+  "(?P<verb>what|which|how many) (?P<key>reminders|appointments|timers|alarms)(?: (?:do i have|have i got|are there|are set|are active|are running))?(?: (?:set ))?(?: (?:for|on))?(?: (?P<day>.+))?",
+  "(?P<verb>what)(?:'s| is) on (?:my |the )?(?P<key>agenda|schedule|calendar)(?: (?:for|on))?(?: (?P<day>.+))?",
+  "(?P<verb>do i have|have i got|are there|is there) (?:any |some |a |an )?(?P<key>reminders?|appointments?|timers?|alarms?)(?: (?:set|running|active|planned|scheduled))?(?: (?:for|on))?(?: (?P<day>.+))?",
+  "(?P<verb>how) (?:much time|much longer|long)\\b.*\\b(?P<key>timer|alarm)\\b.*"
+ ],
+ "list_weak": [
+  "(?:cosa|che cosa|che) (?:ho|devo fare|c'e|abbiamo|ho da fare|c'e da fare)(?: da fare| in programma)?(?: (?:di|per))? (?P<day>.+)",
+  "(?:ho|c'e) (?:qualcosa|qualche cosa|niente|nulla|da fare)(?: (?:da fare|in programma))?(?: (?:di|per))? (?P<day>.+)",
+  "what(?:'s| is) (?:on|planned|scheduled|happening|going on)(?: for| on)? (?P<day>.+)",
+  "what (?:do i have|have i got|am i doing|do i need to do|do i have to do|should i do)(?: planned| scheduled| to do| on| going on)?(?: for| on)? (?P<day>.+)",
+  "(?:do i have|have i got|is there) (?:anything|something)(?: planned| scheduled| to do| on| going on)?(?: for| on)? (?P<day>.+)"
+ ],
+ "list_notes": [
+  "(?:(?:mostrami|mostra|fammi vedere|fai vedere|elenca|elencami|dimmi|leggi|leggimi|dammi|quali sono|vedi) )?(?:tutte |tutti )?(?:le |i |gli )?(?:mie |miei )?(?:note|appunti)",
+  "(?:che|quali|quante|quanti) (?:note|appunti) (?:ho|ci sono|ho preso|ho scritto)",
+  "(?:cerca|cercami|trova|trovami)(?: (?:nelle|tra le|fra le|negli|tra gli|fra gli|nei|in))?(?: (?:mie|miei))? (?:note|appunti)(?: (?:di|su|sul|sulla|sullo|sull'|per|con))? ?(?P<q>.+)",
+  "(?:cerca|cercami|trova|trovami|leggi|leggimi|mostrami|mostra|dimmi|qual e|quale e|dammi) (?:la |l'|il )?(?:nota|appunto)(?: (?:sul|sulla|sullo|sull'|su|del|della|dello|dell'|di|con|per|che parla di|riguardo a|riguardo))? ?(?P<q>.+)",
+  "(?:cosa|che cosa|che) (?:mi ero|mi sono|avevo|ho|mi avevi) (?:segnato|annotato|appuntato|scritto)(?: nelle note)?(?: (?:sul|sulla|sullo|sull'|su|del|della|di|per|riguardo a|riguardo))? ?(?P<q>.+)?",
+  "(?:note|appunti) (?:sul|sulla|sullo|sull'|su) ?(?P<q>.+)",
+  "(?:(?:show|list|tell|read|give|check)(?: me)? )?(?:all )?(?:my |the |me my )?notes",
+  "(?:what|which|how many) notes (?:do i have|have i got|are there)",
+  "(?:search|look in|look through|find in|check)(?: in| through)? (?:my |the )?notes (?:for|about) (?P<q>.+)",
+  "(?:find|show me|show|read me|read|tell me|what is|what's|what was)(?: me)? (?:the |my |that )?note (?:about|on|for|with|regarding) (?P<q>.+)",
+  "what did i (?:note|write|jot|save)(?: down)?(?: (?:about|on|for|regarding))?(?: (?P<q>.+))?",
+  "notes (?:about|on) (?P<q>.+)"
+ ],
+ "add_timer": [
+  "(?:(?:metti|mettimi|imposta|impostami|avvia|avviami|fai partire|fammi partire|fammi|fai|crea|punta|attiva|start|set|create|make|begin|run|give me|put|add) )?(?:un |il |a |an |the |me a )?(?:nuovo |new )?(?:timer|conto alla rovescia|countdown)\\b",
+  "cronometra\\b"
+ ],
+ "add_timer_suffix": [
+  "(?:(?:metti|mettimi|imposta|avvia|fai partire|start|set|create|make|give me|run) )?(?:un |a |an )?(?P<rest>.+?)[ -](?:di )?(?:timer|countdown)"
+ ],
+ "add_alarm": [
+  "svegliami\\b",
+  "(?:(?P<verb>metti|mettimi|imposta|impostami|punta|puntami|crea|attiva|aggiungi|fai|fammi) )?(?:una |la |un'|l')?(?:nuova )?sveglia\\b",
+  "wake me(?: up)?\\b",
+  "(?:(?P<verb>set|add|create|make|put) )?(?:an |the |a |me an )?(?:new )?alarm(?: clock)?\\b"
+ ],
+ "add_reminder": [
+  "ricorda(?:mi|rmi)\\b",
+  "mi ricordi\\b",
+  "fammi ricordare\\b",
+  "(?:(?:crea|creami|aggiungi|aggiungimi|metti|mettimi|imposta|impostami|fai|fammi|segna|segnami|nuovo) )?(?:un |il )?(?:nuovo )?(?P<noun>promemoria)\\b",
+  "avvisami\\b",
+  "avvertimi\\b",
+  "remind me\\b",
+  "(?:(?:set|add|create|make|put|give me) )?(?:me )?(?:a |an )?(?:new )?(?P<noun>reminder)\\b"
+ ],
+ "_comment_question": "«remind me how…», «mi ricordi come…»: a question to answer, never a reminder. A reminder needs a time, or the explicit form (lead_explicit, or the noun).",
+ "question_lead": "(?:(?:di|del|della|a|in|per|con|su|da|about|of|to|for|at|on|with) )?(?:(?:come|cosa|che cosa|quando|dove|perche|chi|quale|quali|qual|quanto|quanta|quanti|quante|se|how|what|when|where|why|who|whom|whose|which|whether|if)\\b|(?:cos|dov|com|quant)'|what's|che (?:cos'|ora|ore|giorno|tempo|tipo|numero|data|differenza)\\b)",
+ "lead_explicit": "(?:di|del|dello|della|dell'|dei|degli|delle|to|about|of)(?: |(?<=')|$)",
+ "polite": "(?:(?:per favore|per piacere|gentilmente|please|kindly)[ ,]+)+",
+ "new_words": [
+  "timer",
+  "sveglia",
+  "alarm"
+ ],
+ "add_note": [
+  "(?:segnati|segnami|segnatelo|appuntati|appuntami|appunta|annotati|annotami|annota|prendi nota|prendi un appunto|prendi appunto|aggiungi (?:una nota|un appunto|alle note|nelle note|agli appunti)|crea una nota|nuova nota)\\b",
+  "(?:segna|nota|scrivi(?:ti|mi)? (?:una nota|un appunto|nelle note|negli appunti))(?= ?:| che\\b)",
+  "(?:note that|note down|take (?:a )?note(?: that| of)?|make (?:a )?note(?: that| of)?|add (?:a )?note(?: that)?|add to (?:my )?notes|write (?:this )?down|jot (?:this )?down|new note)\\b",
+  "write (?:a )?note(?= ?:| that\\b)",
+  "note(?= ?:)"
+ ],
+ "_comment_write": "«write a note to my landlord», «scrivi una nota nel file…» are texts to compose or files: the bare words are a note to keep only before a colon or «that».",
+ "kinds": {
+  "promemoria": "reminder",
+  "reminder": "reminder",
+  "reminders": "reminder",
+  "timer": "timer",
+  "timers": "timer",
+  "conto alla rovescia": "timer",
+  "countdown": "timer",
+  "sveglia": "alarm",
+  "sveglie": "alarm",
+  "alarm": "alarm",
+  "alarms": "alarm",
+  "alarm clock": "alarm"
+ },
+ "all_words": [
+  "tutti",
+  "tutte",
+  "tutto",
+  "all",
+  "every",
+  "everything"
+ ],
+ "last_words": [
+  "ultima",
+  "ultimo",
+  "last",
+  "latest"
+ ],
+ "note_words": [
+  "nota",
+  "note",
+  "appunto",
+  "appunti"
+ ],
+ "yes_words": [
+  "yes",
+  "true",
+  "1",
+  "si",
+  "all",
+  "tutti",
+  "tutte"
+ ],
+ "lead_text": "^(?:di|che|per|to|that|about|for|of)\\b[ :,]*",
+ "lead_note": "^[ :,-]*(?:che|di|that)?\\b[ :,]*",
+ "lead_which": "^(?:di|del|della|dello|dell'|dei|delle|degli|per|su|sul|sulla|sullo|sull'|con|che parla di|about|for|to|of|on|at|with|regarding|the|il|lo|la|l'|numero|number|n\\.|#)(?: |(?<=['#]))",
+ "lead_label": "^(?:per|for|di|da|of|chiamato|chiamata|called|named)\\b ?(?:la |il |lo |l'|i |le |gli |the |my |un |una |a )?",
+ "lead_duration": "^(?:di|da|per|for|of|a)\\b ?",
+ "stopwords": [
+  "il",
+  "lo",
+  "la",
+  "i",
+  "gli",
+  "le",
+  "un",
+  "una",
+  "uno",
+  "di",
+  "del",
+  "della",
+  "dello",
+  "dei",
+  "delle",
+  "a",
+  "al",
+  "alla",
+  "da",
+  "in",
+  "con",
+  "su",
+  "per",
+  "che",
+  "e",
+  "the",
+  "an",
+  "of",
+  "to",
+  "for",
+  "on",
+  "at",
+  "about",
+  "with",
+  "and",
+  "my",
+  "mio",
+  "mia"
+ ]
+}

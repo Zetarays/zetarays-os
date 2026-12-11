@@ -9,6 +9,7 @@ one in Settings › AI.
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import urllib.error
@@ -188,7 +189,12 @@ class OllamaProvider(Provider):
         recent = list(messages)
         while recent and recent[0].role != "user":
             recent = recent[1:]
-        out.extend({"role": m.role, "content": m.content} for m in recent)
+        for m in recent:
+            entry = {"role": m.role, "content": m.content}
+            if getattr(m, "images", ()):
+                # 5.0 a picture for a model that sees (intelligence/vision.py)
+                entry["images"] = [base64.b64encode(i).decode("ascii") for i in m.images]
+            out.append(entry)
         return out
 
     # The longest reply when the profile is unknown. Each profile has its
@@ -255,6 +261,7 @@ class OllamaProvider(Provider):
         reply = Reply(text=data.get("message", {}).get("content", ""))
         reply.input_tokens = data.get("prompt_eval_count", 0)
         reply.output_tokens = data.get("eval_count", 0)
+        reply.cut = data.get("done_reason") == "length"
         self._record_speed(data)
         return reply
 
@@ -328,5 +335,6 @@ class OllamaProvider(Provider):
             if ev.get("done"):
                 reply.input_tokens = ev.get("prompt_eval_count", reply.input_tokens)
                 reply.output_tokens = ev.get("eval_count", reply.output_tokens)
+                reply.cut = ev.get("done_reason") == "length"
                 self._record_speed(ev)
         return reply

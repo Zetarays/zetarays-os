@@ -1,0 +1,1 @@
+{"type":"aa{sv}","data":[[{"app-name":{"type":"s","data":"zeta-health"},"summary":{"type":"s","data":"Disk almost full"},"body":{"type":"s","data":"On /, only 900 MB is left (3% free)."},"id":{"type":"u","data":40}}]]}

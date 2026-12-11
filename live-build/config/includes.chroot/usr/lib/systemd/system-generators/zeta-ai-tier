@@ -81,14 +81,24 @@ fi
 # engine (zeta-ai-engine.service, the user service that runs the model).
 # Writing both drop-ins in both cases is harmless: each manager only has
 # one of the two units.
+# ZETA CORE's engine also runs the optional vision model (4.0-4.3 GB with its
+# projector, measured in 5.0), which does not fit under 45 % of an 8 GB
+# computer (MemTotal is about 7.7 GiB): there the engine gets 55 % / 65 %.
+# It holds one model at a time (vision frees the others first), so the
+# desktop keeps at least a third of the RAM. models.py ENGINE_LIMITS repeats
+# these values.
+ehigh=$high; emax=$max
+if [ "$tier" = 8gb ]; then
+    ehigh=55; emax=65
+fi
 for unit in zeta-ai-engine zeta-colibri; do
     edir="$out/$unit.service.d"
     if mkdir -p "$edir" 2>/dev/null; then
         {
             echo "# Written by zeta-ai-tier: $gb GB of RAM, tier $tier."
             echo "[Service]"
-            echo "MemoryHigh=$high%"
-            echo "MemoryMax=$max%"
+            echo "MemoryHigh=$ehigh%"
+            echo "MemoryMax=$emax%"
         } > "$edir/50-zeta-tier.conf.tmp" 2>/dev/null && mv -f "$edir/50-zeta-tier.conf.tmp" "$edir/50-zeta-tier.conf"
     fi
 done

@@ -1,0 +1,45 @@
+{
+ "_comment": "ZETA's first start (core/firstrun.py): the words that answer a step by voice or typed. A whole answer is compared after lower case and without punctuation; the patterns take the name or the town out of a sentence.",
+ "skip": {
+  "it": ["salta", "salta tutto", "salta la presentazione", "salta pure", "basta", "basta così", "lascia stare", "lascia perdere", "fine", "esci", "chiudi", "stop"],
+  "en": ["skip", "skip it", "skip all", "skip everything", "skip the tour", "that's enough", "enough", "stop", "close", "exit", "quit"]
+ },
+ "next": {
+  "it": ["avanti", "vai avanti", "prosegui", "continua", "andiamo", "dopo", "più tardi", "non ora", "non adesso", "passa", "prossimo", "prossima", "il prossimo", "la prossima", "salta questo", "salta questa", "salta questa domanda", "ok", "okay", "va bene", "fatto", "ho fatto", "pronto", "pronta", "iniziamo", "cominciamo"],
+  "en": ["next", "go on", "continue", "carry on", "later", "not now", "pass", "skip this", "skip this one", "skip this step", "ok", "okay", "done", "ready", "let's start", "let's go", "start"]
+ },
+ "back": {
+  "it": ["indietro", "torna indietro", "vai indietro", "torna", "quello di prima", "la domanda di prima"],
+  "en": ["back", "go back", "previous", "the previous one"]
+ },
+ "repeat": {
+  "it": ["ripeti", "ripeti per favore", "puoi ripetere", "come", "come hai detto", "non ho capito", "cosa"],
+  "en": ["repeat", "repeat that", "say it again", "again", "pardon", "sorry", "what", "i didn't get it"]
+ },
+ "yes": {
+  "it": ["sì", "si", "sì grazie", "si grazie", "certo", "certamente", "va bene", "ok", "okay", "d'accordo", "volentieri", "perché no", "sì certo", "sì va bene", "ricorda", "ricordale", "ricordati"],
+  "en": ["yes", "yes please", "yeah", "yep", "sure", "of course", "ok", "okay", "please", "please do", "why not", "go ahead", "remember"]
+ },
+ "no": {
+  "it": ["no", "no grazie", "meglio di no", "preferisco di no", "non ora", "non adesso", "dopo", "più tardi", "no no", "non voglio", "lascia stare", "non ricordare", "non ricordarle"],
+  "en": ["no", "no thanks", "no thank you", "nope", "not now", "later", "i'd rather not", "rather not", "don't", "don't remember"]
+ },
+ "name_patterns": {
+  "it": [
+   "^(?:ciao\\s+)?(?:mi chiamo|il mio nome è|il mio nome e'|io sono|sono|chiamami|puoi chiamarmi|chiamatemi)\\s+(.+?)(?:\\s+(?:e tu|piacere))?$"
+  ],
+  "en": [
+   "^(?:hi\\s+|hello\\s+)?(?:my name is|my name's|i'm|i am|call me|you can call me|it's|this is)\\s+(.+?)(?:\\s+(?:and you|nice to meet you))?$"
+  ]
+ },
+ "town_patterns": {
+  "it": [
+   "^(?:io\\s+)?(?:abito|vivo|sto|lavoro)\\s+(?:a|ad|in|vicino a)\\s+(.+)$",
+   "^(?:sono di|sono a|a|ad|in|vicino a)\\s+(.+)$"
+  ],
+  "en": [
+   "^(?:i\\s+)?(?:live|stay|work)\\s+(?:in|near|at)\\s+(.+)$",
+   "^(?:i'm in|i am in|i'm from|i am from|in|near)\\s+(.+)$"
+  ]
+ }
+}
