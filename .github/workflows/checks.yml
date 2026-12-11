@@ -18,7 +18,7 @@ jobs:
           # apt-get update (403 Forbidden, "no longer signed").
           sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu*' -print -delete
           sudo apt-get update -qq
-          sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo lua5.4
+          sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo python3-numpy lua5.4
       - name: Shell script syntax
         run: |
           set -e

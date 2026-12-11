@@ -32,7 +32,12 @@ import tempfile
 import time
 from urllib.parse import quote
 
-ROOT = os.path.realpath(tempfile.mkdtemp(prefix="zeta-tidy-test-"))
+# Not under /tmp: ZETA never remembers paths in /tmp, /var/tmp or /dev/shm
+# (temporary folders), so a home there would hide every folder of the test.
+# Linux puts tempfile's folders in /tmp; the test folder is used instead.
+_BASE = (None if not os.path.realpath(tempfile.gettempdir()).startswith(("/tmp", "/var/tmp", "/dev/shm"))
+       else os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.realpath(tempfile.mkdtemp(prefix="zeta-tidy-test-", dir=_BASE))
 HOME = os.path.join(ROOT, "home", "u")
 os.makedirs(HOME)
 os.environ["HOME"] = HOME

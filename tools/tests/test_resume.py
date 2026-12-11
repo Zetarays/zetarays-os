@@ -12,8 +12,10 @@ report (.cache/v50/reports/resume.md).
 
     python3 tools/tests/test_resume.py
 """
+import atexit
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -24,7 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHROOT = os.path.join(HERE, "..", "..", "live-build", "config", "includes.chroot")
 sys.path.insert(0, os.path.join(CHROOT, "usr", "lib", "zeta"))
 os.environ.setdefault("ZETA_I18N_DATA", os.path.join(CHROOT, "usr", "share", "zeta", "i18n-data"))
-TMP = os.path.realpath(tempfile.mkdtemp(prefix="zeta-resume-test-"))
+# Not under /tmp: ZETA never remembers paths in /tmp, /var/tmp or /dev/shm
+# (temporary folders), so a home there would hide every folder of the test.
+# Linux puts tempfile's folders in /tmp; the test folder is used instead.
+_BASE = (None if not os.path.realpath(tempfile.gettempdir()).startswith(("/tmp", "/var/tmp", "/dev/shm"))
+       else os.path.dirname(os.path.abspath(__file__)))
+TMP = os.path.realpath(tempfile.mkdtemp(prefix="zeta-resume-test-", dir=_BASE))
+atexit.register(shutil.rmtree, TMP, True)
 os.environ["HOME"] = TMP                       # nothing of the user's is read or written
 os.environ["XDG_DATA_HOME"] = os.path.join(TMP, ".local", "share")
 os.environ.pop("XDG_CONFIG_HOME", None)
