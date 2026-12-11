@@ -70,11 +70,10 @@ if os.path.isfile(KITTEN_VOCAB_PATH):
     with open(KITTEN_VOCAB_PATH, encoding="utf-8") as f:
         VOCAB = json.load(f)
 else:
-    # the Kitten vocabulary is Kokoro's plus a few symbols: enough for these tests
+    # the Kitten vocabulary is Kokoro's plus a few symbols (the brackets
+    # included, 12 and 13 as in Kokoro): enough for these tests
     VOCAB = dict(KOKORO_VOCAB)
     VOCAB.update({"ʕ": 7, "ħ": 8, "ˤ": 26, "ʑ": 27, "ʏ": 28, "ʉ": 29})
-    VOCAB.pop("(", None)
-    VOCAB.pop(")", None)
 
 # --- 1. text to phonemes ----------------------------------------------------------
 with open(os.path.join(HERE, "data", "kitten.json"), encoding="utf-8") as f:
