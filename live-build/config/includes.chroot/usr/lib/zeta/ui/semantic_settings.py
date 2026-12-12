@@ -9,7 +9,6 @@ are prepared while the computer is plugged in and the screen is locked; the
 switch pauses that work, and the row says how far it is. Remove deletes the
 model and every vector made with it.
 """
-import threading
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -19,16 +18,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 from i18n import tr  # noqa: E402
 from intelligence import ollama_manager as og  # noqa: E402
 from search import semantic  # noqa: E402
-
-
-def _in_thread(job, done):
-    def worker():
-        try:
-            r = job()
-        except Exception as e:  # noqa: BLE001 - no error may bring Settings down
-            r = e
-        GLib.idle_add(lambda: (done(r), False)[1])
-    threading.Thread(target=worker, daemon=True).start()
+from ui.page_tools import bg as _in_thread  # noqa: E402
 
 
 def build_group(toast):

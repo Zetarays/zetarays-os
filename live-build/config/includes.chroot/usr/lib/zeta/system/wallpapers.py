@@ -35,8 +35,6 @@ CATALOG = [(f, name, tuple(_DATA["search_names"][f])) for f, name in (
     ("zeta-pyramid-green.jpg", tr("Green pyramid")),
     ("zeta-pyramid-red.jpg", tr("Red pyramid")),
     ("zeta-circuit-core.jpg", tr("Circuit core")),
-    ("zeta-fortress.jpg", tr("Fortress")),
-    ("zeta-watch.jpg", tr("Watch")),
     ("zeta-goddess.jpg", tr("Goddess")),
     ("zeta-rays.jpg", tr("Rays")),
     ("zeta-blue-waves.jpg", tr("Blue waves")),

@@ -9754,14 +9754,6 @@ msgstr "Piramide rossa"
 msgid "Circuit core"
 msgstr "Nucleo"
 
-#: usr/lib/zeta/system/wallpapers.py:38
-msgid "Fortress"
-msgstr "Fortezza"
-
-#: usr/lib/zeta/system/wallpapers.py:39
-msgid "Watch"
-msgstr "Sentinella"
-
 #: usr/lib/zeta/system/wallpapers.py:40
 msgid "Goddess"
 msgstr "Dea"

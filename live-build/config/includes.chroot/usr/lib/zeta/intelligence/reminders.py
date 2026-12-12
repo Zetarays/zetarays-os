@@ -74,6 +74,7 @@ MISSED_SHOWN = 8              # lines in the notification of the missed items
 NOTIFY_SERVICE = "org.freedesktop.Notifications"
 NOTIFY_WAIT = 90              # seconds the missed notice waits for that service at login
 CATEGORY = "x-zeta.reminder"
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 
 # Sounds already in the system (sound-theme-freedesktop): the first that exists
@@ -701,18 +702,7 @@ def _documents() -> str:
 
 def _protected(path: str) -> bool:
     """Inside a path nothing of ZETA RAYS may write to (/etc/zeta/protected-paths)."""
-    real = os.path.realpath(path)
-    try:
-        with open(PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    p = os.path.realpath(ln)
-                    if real == p or real.startswith(p.rstrip("/") + "/"):
-                        return True
-    except OSError:
-        pass
-    return False
+    return _prot.protected(path, PROTECTED_LIST)
 
 
 def notes_path(store: Store) -> str:

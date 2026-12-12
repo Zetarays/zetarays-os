@@ -53,6 +53,7 @@ NOTICE_FILE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME
 FRESH_SECONDS = 600            # «do the first one» works this long after the list
 MAX_FIXES = 3
 ERROR_CHARS = 1200             # of an error text, what the model reads
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 SIZE_WALK_LIMIT = 200_000      # entries counted at most per folder (a huge cache stays quick)
 
@@ -396,16 +397,7 @@ def aggregate(samples):
 
 # ------------------------------------------------------------------ sizes and safe paths
 def protected_paths(listfile=None):
-    out = []
-    try:
-        with open(listfile or PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    out.append(os.path.realpath(ln).rstrip("/") or "/")
-    except OSError:
-        pass
-    return out
+    return _prot.roots(listfile or PROTECTED_LIST)
 
 
 def touches_protected(path, protected):
@@ -794,7 +786,7 @@ def last_notification():
 def clean_text(text, limit=ERROR_CHARS):
     """An error as the model reads it: no control or invisible characters,
     no square brackets (they frame ZETA's own note), at most 30 lines."""
-    t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f​-‏‪-‮⁠-⁤﻿]", "", text or "")
+    t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]", "", text or "")
     t = t.replace("[", "(").replace("]", ")")
     lines = [ln.rstrip() for ln in t.splitlines() if ln.strip()][:30]
     t = "\n".join(lines)

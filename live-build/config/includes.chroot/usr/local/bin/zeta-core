@@ -31,9 +31,11 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+gi.require_version("Graphene", "1.0")
+from gi.repository import Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
 from core import opened, screen  # noqa: E402
+from core.face_view import FaceView, append_picture  # noqa: E402
 from core.presence import Presence  # noqa: E402
 from core.welcome_ui import WelcomeRun  # noqa: E402
 from core.zeta_mode import CSS as ZETA_MODE_CSS, ZetaMode, draw_wave  # noqa: E402
@@ -56,6 +58,7 @@ def _make_body():
         return Presence()
 
 HYPRBARS = "/usr/lib/zeta/hypr/hyprbars.so"
+QUIET_AFTER = 180                 # seconds without anything: the resting face slows down
 
 CSS = """
 window.zeta-core { background: @surface; }
@@ -155,7 +158,6 @@ class Window(Gtk.ApplicationWindow):
         self.state = "idle"
         self.t = 0.0
         self.presence = _make_body()
-        self._rest_id = 0                # the next resting form of the avatar
         self.mode = "compact"            # or "zeta": ZETA mode, the whole screen above the bar (5.0)
         self._session = time.time()      # "this session": what ZETA opened and did since
         self._normal_place = None        # (x, y, w, h) before ZETA mode, to go back to
@@ -198,8 +200,7 @@ class Window(Gtk.ApplicationWindow):
 
         # --- ZETA's face, with the way to ZETA mode in its corner ---
         stage = Gtk.Overlay(css_classes=["stage"])
-        self.area = Gtk.DrawingArea(content_height=330, hexpand=True)
-        self.area.set_draw_func(self.on_draw)
+        self.area = FaceView(self, content_height=330, hexpand=True)
         stage.set_child(self.area)
         to_mode = Gtk.Button(icon_name="view-fullscreen-symbolic", css_classes=["flat", "to-zeta-mode"],
                              halign=Gtk.Align.END, valign=Gtk.Align.START,
@@ -260,6 +261,7 @@ class Window(Gtk.ApplicationWindow):
         self.entry = Gtk.Entry(hexpand=True, css_classes=["prompt"],
                                placeholder_text=tr("Type a command…  “open documents”"))
         self.entry.connect("activate", lambda *_: self.submit(self.entry.get_text()))
+        self.entry.connect("changed", self._typed)
         self.mic = Gtk.Button(css_classes=["circle"], tooltip_text=tr("Speak"))
         self.mic.set_child(Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic"))
         self.mic.connect("clicked", lambda *_: self.on_mic())
@@ -305,11 +307,15 @@ class Window(Gtk.ApplicationWindow):
         if self.find_property("suspended"):    # back on screen: the face moves again
             self.connect("notify::suspended", lambda *_: self._wake())
 
-        # The pyramid is drawn only while it moves: at rest the timer stops
-        # (Presence.animated) and a hidden window draws nothing at all.
+        # The face lives while it is in view (_fps): at full speed while
+        # something happens, at a calm pace at rest; a hidden window draws
+        # nothing at all.
         self._last_tick = GLib.get_monotonic_time()
         self._tick_id = 0
-        for area in (self.area, self.zeta.area):
+        self._tick_fps = 0
+        self._face_error = False
+        self.zeta.entry.connect("changed", self._typed)
+        for area in (self.area, self.zeta.face):
             area.connect("map", lambda *_: self._wake())
         self._network(None)
         opened.install()
@@ -320,19 +326,54 @@ class Window(Gtk.ApplicationWindow):
         self._prepare_model()
 
     # ---------- the avatar ----------
-    def on_draw(self, _a, ctx, w, h):
-        self.draw_presence(ctx, w, h)
+    def snapshot_presence(self, view, snapshot, w, h, focus):
+        """Draws the face in a view (core/face_view.py): the particles as
+        one texture over the whole view, or the pyramid with Cairo in the
+        square `focus` = (cx, cy, side)."""
+        if self._face_error:
+            return
+        try:
+            picture = getattr(self.presence, "picture", None)
+            if picture is not None:
+                # level: neither the recognizer nor the voice tells it
+                # cheaply: the particles read the letters of the sentence
+                pic = picture(self.t, self.state, None, w, h, focus, view.scale(), self.color)
+                if pic is not None:
+                    append_picture(snapshot, pic)
+                return
+            cx, cy, side = focus if focus else (w / 2.0, h / 2.0, min(w, h))
+            ctx = snapshot.append_cairo(Graphene.Rect().init(0, 0, w, h))
+            ctx.translate(cx - side / 2.0, cy - side / 2.0)
+            self.presence.draw(ctx, side, side, self.t, self.color, self.state, None)
+        except Exception:  # noqa: BLE001 - one error, said once: the window goes on
+            import traceback
+            traceback.print_exc()
+            self._face_error = True
 
-    def draw_presence(self, ctx, w, h):
-        # the stage behind is already black (CSS): black only under the
-        # picture, where the light is blended
-        ctx.rectangle(*self.presence.box(w, h))
-        ctx.set_source_rgb(0, 0, 0)
-        ctx.fill()
-        # level: neither the recognizer nor the voice tells it cheaply: the
-        # avatar makes its own (the pyramid breathes, the particles read
-        # the letters of the sentence)
-        self.presence.draw(ctx, w, h, self.t, self.color, self.state, None)
+    def _typed(self, entry):
+        """A key in a field: the face answers while the person writes."""
+        typing = getattr(self.presence, "typing", None)
+        if typing is None or self.state != "idle":
+            return
+        if (self.mode == "zeta") != (entry is self.zeta.entry):
+            return                        # the field of the other view, copied
+        try:
+            typing(entry.get_text())
+        except Exception:  # noqa: BLE001 - the face must never stop the typing
+            return
+        self._wake()
+
+    def _avatar_hear(self, text):
+        """A question was asked (typed or spoken): the face takes the form
+        of what it is about while she thinks."""
+        hear = getattr(self.presence, "hear", None)
+        if hear is None:
+            return
+        try:
+            hear(text)
+        except Exception:  # noqa: BLE001
+            return
+        self._wake()
 
     def draw_wave(self, ctx, w, h):
         voice = getattr(self.presence, "voice", None)
@@ -393,35 +434,15 @@ class Window(Gtk.ApplicationWindow):
         if quiet is not None:
             quiet()
 
-    def _rest_wake(self):
-        """At rest and in view, the avatar changes form now and then
-        (Particles.next_wake): one one-shot timer, none while hidden, none
-        after a few quiet minutes."""
-        if self._rest_id or not hasattr(self.presence, "next_wake") or self.state != "idle":
-            return
-        if not self.get_mapped() or not self._visible_area().get_mapped() \
-                or getattr(self.props, "suspended", False):
-            return
-        secs = self.presence.next_wake()
-        if secs is None:
-            return
-
-        def fire():
-            self._rest_id = 0
-            if self.state == "idle" and self.get_mapped() and self._visible_area().get_mapped() \
-                    and not getattr(self.props, "suspended", False):
-                self.presence.idle_step()
-                self._wake()
-            return False
-        self._rest_id = GLib.timeout_add(int(secs * 1000) + 1, fire)
-
     def _visible_area(self):
-        return self.zeta.area if self.mode == "zeta" else self.area
+        return self.zeta.face if self.mode == "zeta" else self.area
 
-    # How many frames per second for the pyramid: none at rest or when
-    # hidden, 30 while it moves (half with software rendering, where every
-    # frame recomputes the window on the CPU: virtual machines without
-    # acceleration, GSK_RENDERER=cairo).
+    # Frames per second for the face. Hidden, minimized or on another
+    # workspace: none. While something happens (a question, the voice, a new
+    # form, a key): 30, half with software rendering (virtual machines
+    # without acceleration, GSK_RENDERER=cairo, where every frame is drawn
+    # on the CPU). At rest the particles stay alive at a calm pace, slower
+    # still after a few quiet minutes; the pyramid stops (Presence.animated).
     def _fps(self):
         if not self.get_mapped() or not self._visible_area().get_mapped():
             return 0                      # hidden or minimized: nothing
@@ -430,41 +451,54 @@ class Window(Gtk.ApplicationWindow):
                 return 0                  # on another workspace, not drawn (GTK 4.12)
         except TypeError:
             pass
-        if not self.presence.animated(self.state):
-            return 0                      # at rest: the glass as it is, no timer
-        k = 2 if os.environ.get("GSK_RENDERER") == "cairo" else 1
-        return 30 // k
+        soft = os.environ.get("GSK_RENDERER") == "cairo"
+        busy = getattr(self.presence, "busy", None)
+        if busy is None:
+            if not self.presence.animated(self.state):
+                return 0                  # the pyramid at rest: the glass as it is, no timer
+            return 15 if soft else 30
+        if busy(self.state):
+            return 15 if soft else 30
+        if self.presence.idle_for() < QUIET_AFTER:
+            return 10 if soft else 20
+        return 6 if soft else 10
+
+    def _arm(self, fps):
+        self._tick_fps = fps
+        self._tick_id = GLib.timeout_add(1000 // fps, self._tick)
 
     def _wake(self):
-        """Start the timer if the pyramid has something to show."""
-        if self._tick_id:
-            return
+        """Start the timer, or change its pace, when the face must move."""
         fps = self._fps()
-        if fps:
+        if self._tick_id:
+            if fps == self._tick_fps:
+                return
+            GLib.source_remove(self._tick_id)
+            self._tick_id = 0
+        else:
             self._last_tick = GLib.get_monotonic_time()
-            self._tick_id = GLib.timeout_add(1000 // fps, self._tick)
+        if fps:
+            self._arm(fps)
         else:
             self._visible_area().queue_draw()       # one still frame (a new color, a new view)
-            self._rest_wake()
 
     def _tick(self):
         now = GLib.get_monotonic_time()
         # the animation time follows the clock, not the frame count: the
-        # light moves at the same speed at 15 or 30 fps
+        # light moves at the same speed at any pace
         self.t += min(0.25, (now - self._last_tick) / 1e6)
         self._last_tick = now
         area = self._visible_area()
         area.queue_draw()
         if self.mode == "zeta":
             self.zeta.wave.queue_draw()
-        if self._fps():
+        fps = self._fps()
+        if fps == self._tick_fps:
             return True
-        self._tick_id = 0                 # at rest or hidden: stop until the next change
-        area.queue_draw()                 # the last frame, with the light gone
-        if self.mode == "zeta":
-            self.zeta.wave.queue_draw()
-        self._rest_wake()
-        return False
+        self._tick_id = 0
+        if fps:
+            self._arm(fps)                # another pace
+        return False                      # else hidden, or the pyramid at rest
 
     def set_state(self, state, revert_after=0):
         self.state = state
@@ -853,6 +887,7 @@ class Window(Gtk.ApplicationWindow):
         self.entry.set_text("")
         self.zeta.entry.set_text("")
         self._say_user(text)
+        self._avatar_hear(text)
         self._busy = True
         self._streamed = ""
         self._phase_text = ""
@@ -1447,6 +1482,7 @@ class Window(Gtk.ApplicationWindow):
             # a new question: the action it runs is the one the avatar shows
             self._turn_started = time.time()
             self._say_user(text)
+            self._avatar_hear(text)
         return False
 
     def _talk_reply(self, conv, chunk):
@@ -1509,7 +1545,7 @@ class Window(Gtk.ApplicationWindow):
         # the voice runs in its own process group: it would go on reading
         # after the window is gone
         self.stop_voice()
-        for name in ("_rest_id", "_site_timer", "_pending_timer"):
+        for name in ("_site_timer", "_pending_timer"):
             if getattr(self, name, 0):
                 GLib.source_remove(getattr(self, name))
                 setattr(self, name, 0)

@@ -48,6 +48,7 @@ CONFIG = os.path.join(HOME, ".config", "zeta", "photos.json")
 DB = os.path.join(HOME, ".cache", "zeta", "photos.db")
 TODO_FLAG = os.path.join(HOME, ".cache", "zeta", "photos-describe.todo")
 THUMB_CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "thumbnails")
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 
 IMAGE_EXTS = frozenset("jpg jpeg jpe png webp heic heif avif tif tiff gif bmp".split())
@@ -112,26 +113,12 @@ def pictures_folder() -> str:
 
 
 def protected_paths(listing: str | None = None) -> list:
-    out = []
-    try:
-        with open(listing or PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.split("#", 1)[0].strip()
-                if line.startswith("/"):
-                    out.append(os.path.realpath(line))
-    except OSError:
-        pass
-    return out
+    return _prot.roots(listing or PROTECTED_LIST)
 
 
 def under(path: str, folders) -> bool:
     """Is `path` one of the folders or inside one (real paths compared)?"""
-    path = os.path.realpath(path)
-    for f in folders:
-        f = os.path.realpath(f)
-        if path == f or path.startswith(f.rstrip("/") + "/"):
-            return True
-    return False
+    return _prot.inside(path, folders)
 
 
 def roots(cfg: dict, pictures: str, protected: list) -> list:

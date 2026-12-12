@@ -12,7 +12,10 @@ Full notes: `docs/RELEASE-5.0.md`.
 - **ZETA's face**: thousands of particles that rest scattered, gather into
   the ZETA RAYS symbol and take the form of what she does (a shield, a
   folder, a terminal...). While she speaks they become an oscilloscope that
-  follows her voice. Happy or sad, it shows in the colors and in her voice
+  follows her voice, across the whole screen in ZETA mode. They react to
+  what you write and ask: a folder while you type "create a folder", the sky
+  for the weather, Saturn for a question about Saturn. Always alive while in
+  view, never cut at the sides. Happy or sad, it shows in the colors and in her voice
   (a little brighter and quicker, or lower, slower and softer). The
   particles take the accent color you choose (White makes them silver), at
   once, also while ZETA is open. ZETA mode (`Super + Shift + J`, `F11`) is
@@ -80,6 +83,8 @@ Full notes: `docs/RELEASE-5.0.md`.
 - "Remind me to ..." creates a reminder; "Note that ..." saves a note.
 - One engine understands simple commands; the 4.x recognizer is gone.
 - `steam-devices` is no longer in the image (installed with Steam).
+- The Fortress and Watch wallpapers are gone (18 wallpapers); a desktop that
+  used one of them gets the black pyramid.
 - BBC News is off by default in the news sources.
 - The installer's Partitions page has no preselected choice: the user picks
   Erase disk, Alongside, Replace or Manual (Erase was preselected, also next

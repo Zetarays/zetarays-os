@@ -26,9 +26,8 @@ M.VISIBLE   = 160    -- gentle pass: this much of the window stays on screen
 M.BUTTONS   = 96     -- width of the title bar strip holding the buttons
 M.GRIP      = 24     -- without title bars: top strip of the window kept visible
 M.BOTTOM    = 48     -- gentle pass: this much of the window stays above the bottom
-M.MAX_FIXES = 4      -- corrections in a row before backing off
+M.MAX_FIXES = 4      -- corrections in a row before leaving the window alone
 M.MAX_DEFER = 4      -- passes a correction waits while the pointer holds the window
-M.BACKOFF   = 20     -- at most one correction every BACKOFF passes after that
 M.TOLERANCE = 2      -- pixels a window may stick out without being moved
 M.MIN_W     = 200    -- untitled X11 windows smaller than this are menus and
 M.MIN_H     = 120    -- tooltips: they place themselves and are never touched
@@ -263,7 +262,7 @@ function M.new(adapter, bar)
         ad = adapter, bar = bar or 0,
         last = {},        -- address -> geometry seen at the previous pass
         counts = {},      -- address -> corrections in a row
-        skipped = {},     -- address -> passes skipped while backing off
+        gave_up = {},     -- address -> geometry the program keeps against every correction
         deferred = {},    -- address -> passes waited while the pointer held it
         requested = {},   -- address -> size requested at the last correction
         minimum = {},     -- address -> size the program refused to go below
@@ -274,7 +273,7 @@ function M.new(adapter, bar)
     end
 
     local function forget(addr)
-        g.last[addr], g.counts[addr], g.skipped[addr] = nil, nil, nil
+        g.last[addr], g.counts[addr], g.gave_up[addr] = nil, nil, nil
         g.deferred[addr], g.requested[addr], g.minimum[addr] = nil, nil, nil
     end
 
@@ -309,7 +308,7 @@ function M.new(adapter, bar)
             untitled = (k == "untitled"),
         })
         if not c then
-            g.counts[addr], g.skipped[addr], g.deferred[addr] = nil, nil, nil
+            g.counts[addr], g.gave_up[addr], g.deferred[addr] = nil, nil, nil
             return false
         end
         if mode == "gentle" and held(w) then
@@ -318,14 +317,21 @@ function M.new(adapter, bar)
             if d <= M.MAX_DEFER then return false end
         end
         g.deferred[addr] = nil
-        -- a program that keeps moving itself back out is not chased in a
-        -- tight loop: after MAX_FIXES corrections in a row it is corrected
-        -- only once every BACKOFF passes (the manual recovery always acts)
+        -- A program that keeps putting itself back is left alone after
+        -- MAX_FIXES corrections in a row, for as long as it stays where it
+        -- put itself. Retrying now and then would resize and move an idle
+        -- window every half minute, forever: it flickers while nobody
+        -- touches anything. A new place (the user moved it) starts over,
+        -- and the manual recovery always acts (reset()).
+        local here = sig(w)
+        if g.gave_up[addr] then
+            if g.gave_up[addr] == here then return false end
+            g.gave_up[addr], g.counts[addr] = nil, nil
+        end
         local n = (g.counts[addr] or 0) + 1
         if n > M.MAX_FIXES then
-            local s = (g.skipped[addr] or 0) + 1
-            if s < M.BACKOFF then g.skipped[addr] = s; return false end
-            g.skipped[addr] = 0
+            g.gave_up[addr] = here
+            return false
         end
         g.counts[addr] = n
         -- Hyprland computes move and resize as a delta from the window's
@@ -378,7 +384,7 @@ function M.new(adapter, bar)
 
     -- after a display change everything gets a fresh start
     function g.reset()
-        g.counts, g.skipped, g.deferred = {}, {}, {}
+        g.counts, g.gave_up, g.deferred = {}, {}, {}
     end
 
     -- Manual recovery (Super + Shift + W, "zeta-windows recover", Settings

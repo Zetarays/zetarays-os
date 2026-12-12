@@ -72,6 +72,7 @@ CACHE = HOME / ".cache" / "zeta"
 DB = CACHE / "index.db"
 LOCK = CACHE / "index.lock"
 STATE = CACHE / "index-state.json"          # progress of the first build (progress.py)
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 EXCLUDE_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "zeta" / "search-exclude"
 NOINDEX = ".noindex"
@@ -168,16 +169,7 @@ def protected_paths(listing: str | None = None) -> list:
     """The real paths listed in /etc/zeta/protected-paths (one absolute
     path per line, # comments): data folders that nothing of ZETA RAYS may
     walk, watch or write. Empty when the list does not exist."""
-    out = []
-    try:
-        with open(listing or PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.split("#", 1)[0].strip()
-                if line.startswith("/"):
-                    out.append(os.path.realpath(line))
-    except OSError:
-        pass
-    return out
+    return _prot.roots(listing or PROTECTED_LIST)
 
 
 def load_exclusions(text: str | None = None, home: str | None = None, real: bool = True) -> list:

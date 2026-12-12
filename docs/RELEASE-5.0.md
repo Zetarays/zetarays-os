@@ -22,7 +22,13 @@ is in Settings › About › Privacy).
   into the ZETA RAYS symbol; when she listens they ripple, when she thinks
   they become a network, after an action they take its form (a shield, a
   folder, a terminal, a check mark or a cross). While she speaks they become
-  an oscilloscope that follows her voice. The particles take the accent
+  an oscilloscope that follows her voice, across the whole screen in ZETA
+  mode. They react to what you write and ask: while you type, the form of
+  what you are writing (a folder for "create a folder", the sky for the
+  weather) and a ring of light at every key; while she thinks, the form of
+  your question (Saturn for a question about Saturn). They stay alive while
+  ZETA is in view, at a calm pace at rest, and stop only when she is hidden;
+  nothing is ever cut at the sides. The particles take the accent
   color chosen in Settings › Appearance (White makes them silver), at once,
   also while ZETA is open. **ZETA mode** (`Super + Shift + J`, F11) is the
   same window in real full screen, with what she opened and what she did; a
@@ -193,6 +199,8 @@ is in Settings › About › Privacy).
 - The family web filter does not work when systemd-resolved is in use (the
   dialog warns).
 - `steam-devices` is no longer in the image: it is installed with Steam.
+- The Fortress and Watch wallpapers are gone (18 wallpapers remain); a
+  desktop that used one of them gets the black pyramid.
 - The `zeta-emoji` command is removed (the emoji picker is `Super + .`).
 - The copies of the developer documents in `/usr/share/zeta/docs` are no
   longer shipped; the documents are in the project repository.

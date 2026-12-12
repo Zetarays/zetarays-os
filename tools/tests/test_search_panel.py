@@ -159,9 +159,15 @@ apps.spawn = lambda *a, **k: SPAWNED.append(a[0])
 apps.SOURCES = {}
 system = types.ModuleType("system")
 system.applications = apps
+# the real list of protected folders (no GTK in it): the indexer reads it
+_spec = importlib.util.spec_from_file_location(
+    "system.protected", os.path.join(CHROOT, "usr", "lib", "zeta", "system", "protected.py"))
+system.protected = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(system.protected)
 ui = types.ModuleType("ui")
 ui.app_menu, ui.popup = Namespace("app_menu"), Namespace("popup")
-sys.modules.update({"system": system, "system.applications": apps, "ui": ui,
+sys.modules.update({"system": system, "system.applications": apps,
+                    "system.protected": system.protected, "ui": ui,
                     "ui.app_menu": ui.app_menu, "ui.popup": ui.popup})
 SPAWNED = []
 

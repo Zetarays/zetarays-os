@@ -8,7 +8,6 @@ moment (Ollama, downloads, the memory store) runs in a thread: the window
 never stops to wait.
 """
 import os
-import threading
 import time
 
 import gi
@@ -24,17 +23,7 @@ from intelligence import memory as M  # noqa: E402
 from intelligence.memory import Memory  # noqa: E402
 from intelligence.registry import (DEFAULT_SYSTEM, LOCAL, Registry,  # noqa: E402
                                    load_settings, save_settings)
-
-
-def _in_thread(job, done):
-    """job() in a thread; done(result) back on the window's thread."""
-    def run_worker():
-        try:
-            r = job()
-        except Exception as e:  # noqa: BLE001 - no error may bring Settings down
-            r = e
-        GLib.idle_add(lambda: (done(r), False)[1])
-    threading.Thread(target=run_worker, daemon=True).start()
+from ui.page_tools import bg as _in_thread  # noqa: E402
 
 
 def _gb(x):

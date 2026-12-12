@@ -809,7 +809,25 @@ seconds behind the voice, heavier on the processor than the captions alone.
 that form the ZETA RAYS symbol at rest, become an oscilloscope that follows
 her voice while she speaks, take the shape of what she just did (a tick, a cross,
 a folder...) and change color with her mood (`intelligence/voice_mood.py`).
-It replaces the glass pyramid of the first 5.0 build and the particle sphere
+They also react to what the person writes and asks (`Particles.typing()` on
+every key, `Particles.hear()` for a question, typed or spoken): the words
+are matched against `i18n-data/avatar-words.json`, a list of [form, pattern]
+where the first match wins ("create a folder" -> folder, "what's the
+weather" -> sky, "what is Saturn" -> saturn). Typing shows the form at once
+with a ring of light; a question keeps its form while she thinks and while
+she answers without the voice.
+
+The picture covers the whole view (`core/face_view.py`: one RGB texture per
+frame, scaled by GTK with a linear filter): in ZETA mode the face is the
+background of the whole stage, centered on the place of the pyramid, so
+forms in motion and the oscilloscope across the width are never cut by a
+square; the light fades out softly at the edges. Only the part with light
+is computed and handed over (about 5-10 ms per frame at 1920x1080).
+The window draws at 30 frames per second while something happens (15 with
+software rendering, `GSK_RENDERER=cairo` in virtual machines), at 20 (10)
+at rest, where the particles still breathe and change form every few
+seconds, and at 10 (6) after three quiet minutes; a hidden or minimized
+window, or one on another workspace, draws nothing. It replaces the glass pyramid of the first 5.0 build and the particle sphere
 of 4.x. Under the engine's name a small network chip says
 "On your computer, no internet".
 
@@ -819,11 +837,12 @@ button in the corner of the pyramid, F11, `Super + Shift + J` or
 (Escape first silences a voice that is speaking; it never closes ZETA from
 here). What it shows:
 
-- in the middle the pyramid, "ZETA" and what she is doing ("I'm listening",
-  "Thinking", "Replying"), the person's last sentence in a pill, her answer
-  in large type (what the model writes in bold takes the accent color), and
-  at the bottom the field to type, the microphone, the conversation button
-  and send: the same paths as the compact window;
+- her face over the whole stage (centered where the pyramid was), "ZETA"
+  and what she is doing ("I'm listening", "Thinking", "Replying"), the
+  person's last sentence in a pill, her answer in large type (what the
+  model writes in bold takes the accent color), and at the bottom the field
+  to type, the microphone, the conversation button and send: the same
+  paths as the compact window;
 - left, "What ZETA opened": the last file, folder or page an action opened
   in this session, where it is, and a button to show it. The window watches
   the openings of its own actions (`core/opened.py`: `xdg-open` and

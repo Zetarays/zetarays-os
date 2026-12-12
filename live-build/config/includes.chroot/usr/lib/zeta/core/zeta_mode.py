@@ -2,15 +2,16 @@
 """ZETA mode: the full-screen view of ZETA's window (5.0).
 
 The same window as the compact one (usr/local/bin/zeta-core), shown full
-screen: the glass pyramid in the middle of a black stage, "ZETA" and what
+screen: ZETA's face over the whole black stage (its middle where the
+pyramid's place is, the light free to go anywhere around it), "ZETA" and what
 she is doing under it, the person's last sentence in a pill, her answer in
 large type, and a field to type at the bottom. Left column: what ZETA
 opened in this session. Right column: what ZETA did, with Undo. Top right:
 the network chip and the microphone chip.
 
-Nothing here runs by itself: the window draws the pyramid and the small
-voice bars only while it animates them (core/presence.py stops at rest), and
-the columns are refreshed by the window after each turn and after an undo.
+Nothing here runs by itself: the window draws the face and the small
+voice bars while they are in view (zeta-core _fps), and the columns are
+refreshed by the window after each turn and after an undo.
 The decisions that need no widget are in core/screen.py.
 """
 import math
@@ -20,6 +21,7 @@ import re
 from gi.repository import Gio, GLib, Gtk, Pango
 
 from core import opened, screen
+from core.face_view import FaceView
 from i18n import tr
 
 LOGO = "/usr/share/zeta/brand/zeta-logo-white.svg"
@@ -165,8 +167,8 @@ class ZetaMode(Gtk.Overlay):
     """The view. `host` is the window: this view calls host.submit(text),
     host.on_send_from(entry), host.on_mic(), host.toggle_talk(),
     host.leave_zeta_mode(), host.stop_speaking(), host.undo_action(entry_id),
-    host.show_opened(item), and draws with host.draw_presence(ctx, w, h)
-    and host.draw_wave(ctx, w, h)."""
+    host.show_opened(item), and draws with host.snapshot_presence() (the
+    face, core/face_view.py) and host.draw_wave(ctx, w, h)."""
 
     def __init__(self, host):
         super().__init__(css_classes=["zeta-stage"])
@@ -174,10 +176,11 @@ class ZetaMode(Gtk.Overlay):
         self._layout = None
         self._answer_text = ""
 
-        # the full view, behind everything: it only tells its size
-        self.backdrop = Gtk.DrawingArea(hexpand=True, vexpand=True)
-        self.backdrop.connect("resize", self._resized)
-        self.set_child(self.backdrop)
+        # the face, behind everything and as large as the view; it also
+        # tells the size of the view for the layout
+        self.face = FaceView(host, focus=self._focus, hexpand=True, vexpand=True)
+        self.face.connect("resize", self._resized)
+        self.set_child(self.face)
 
         stage = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add_overlay(stage)
@@ -205,9 +208,8 @@ class ZetaMode(Gtk.Overlay):
         top.append(self.guest_chip)
         stage.append(top)
 
-        # --- the pyramid
-        self.area = Gtk.DrawingArea(hexpand=True, content_height=260, margin_top=8)
-        self.area.set_draw_func(lambda _a, ctx, w, h: host.draw_presence(ctx, w, h))
+        # --- the place of the face (drawn by self.face, behind)
+        self.area = Gtk.Box(hexpand=True, height_request=260, margin_top=8)
         stage.append(self.area)
 
         # --- ZETA, the state, the pill, the answer
@@ -312,6 +314,15 @@ class ZetaMode(Gtk.Overlay):
         self.set_state("idle")
 
     # ------------------------------------------------------------ layout
+    def _focus(self, w, h):
+        """Where her face is in the view: the middle of its place, as high
+        as its place: (cx, cy, side)."""
+        ok, rect = self.area.compute_bounds(self.face)
+        if ok and rect.get_height() > 8:
+            return (rect.get_x() + rect.get_width() / 2.0, rect.get_y() + rect.get_height() / 2.0,
+                    rect.get_height())
+        return (w / 2.0, h * 0.3, h * 0.45)
+
     def _resized(self, _area, w, h):
         GLib.idle_add(self._apply_layout, w, h)
 
@@ -320,7 +331,7 @@ class ZetaMode(Gtk.Overlay):
         if lay == self._layout:
             return False
         self._layout = lay
-        self.area.set_content_height(lay.pyramid_height)
+        self.area.set_size_request(-1, lay.pyramid_height)
         if lay.compact:
             self.add_css_class("compact")
         else:

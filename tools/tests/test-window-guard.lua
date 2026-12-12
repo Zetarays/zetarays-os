@@ -291,6 +291,11 @@ do
     for _ = 1, 60 do F.pass(g) end
     check("fighter: bounded corrections", F.moves >= G.MAX_FIXES and F.moves <= G.MAX_FIXES + 4,
           "moves " .. F.moves)
+    -- 11 Dec: half an hour later (1200 passes) not one more correction: a
+    -- retry every half minute made an idle window flicker on a mini PC
+    local m60 = F.moves
+    for _ = 1, 1200 do F.pass(g) end
+    eq("fighter: left alone afterwards, no flicker", F.moves, m60)
     local m = F.moves
     g.recover()
     check("fighter: recover still acts", F.moves > m)

@@ -60,23 +60,14 @@ def available(language: str = "it") -> bool:
     """True when the model, the voice pack of `language`, onnxruntime, numpy
     and espeak-ng are all present."""
     import importlib.util
-    import ctypes.util
     return (all(os.path.isfile(p) for p in (MODEL, VOCAB, voices_file(language)))
             and importlib.util.find_spec("onnxruntime") is not None
             and importlib.util.find_spec("numpy") is not None
             and _espeak_path() is not None)
 
 
-_ESPEAK = []
-
-
-def _espeak_path():
-    """find_library runs «ldconfig -p» each time: asked once per process
-    (it is asked for every voice, on the window's own thread)."""
-    if not _ESPEAK:
-        import ctypes.util
-        _ESPEAK.append(ctypes.util.find_library("espeak-ng"))
-    return _ESPEAK[0]
+# the espeak-ng library, looked up once per process for both voice engines
+_espeak_path = kokoro._espeak_path
 
 
 def split_phonemes(phonemes: str, limit: int = MAX_PHONEMES) -> list[str]:

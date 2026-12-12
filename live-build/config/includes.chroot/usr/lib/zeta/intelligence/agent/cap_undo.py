@@ -43,6 +43,7 @@ from . import capabilities as C
 from . import state as S
 from .capabilities import Outcome, capabilities
 
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 RUN = S.run                     # the commands run here (tests replace it)
 WALLPAPER_CONF = os.path.join(S.HOME, ".config", "zeta", "wallpaper.json")
@@ -135,18 +136,7 @@ def understand(t: str):
 # ================================================================ helpers
 def _protected(path: str) -> bool:
     """Inside a path listed in /etc/zeta/protected-paths."""
-    real = os.path.realpath(path)
-    try:
-        with open(PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    p = os.path.realpath(ln)
-                    if real == p or real.startswith(p.rstrip("/") + "/"):
-                        return True
-    except OSError:
-        pass
-    return False
+    return _prot.protected(path, PROTECTED_LIST)
 
 
 def _allowed(*paths) -> bool:

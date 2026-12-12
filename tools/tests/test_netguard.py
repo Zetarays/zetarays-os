@@ -177,7 +177,12 @@ with mock.patch.object(N, "_run", side_effect=fake_run):
         check(not out.ok and "password" in out.message, "a cancelled password prompt is said plainly")
     out = C.REGISTRY["open_ports"].execute({})
     check(out.ok and "TCP 22 (SSH)" in out.message, "open ports names the services")
-    with mock.patch.object(N, "events", return_value=[]):
+    # the updates check reads this computer's apt state: up to date here, so
+    # the verdict does not depend on the machine the test runs on
+    from security import audit as _A
+    _fresh = _A.Check("updates", "Updates", _A.ACTIVE, "up to date")
+    with mock.patch.object(N, "events", return_value=[]), \
+            mock.patch.object(_A, "check_updates", return_value=_fresh):
         out = C.REGISTRY["security_check"].execute({})
     check(out.ok and out.data.get("mood") == "happy", "all good: a happy verdict")
 

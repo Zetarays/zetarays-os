@@ -68,6 +68,7 @@ SESSIONS = os.path.join(HOME, ".local", "share", "zeta", "sessions.json")
 SCENES = os.path.join(HOME, ".config", "zeta", "scenes.json")
 XBEL = os.path.join(DATA_HOME, "recently-used.xbel")
 MINIMIZED = os.path.join(HOME, ".cache", "zeta", "windows.json")
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 
 MAX_RECORDS = 30                 # about a month of days
@@ -135,18 +136,7 @@ def _key_of(text) -> str:
 
 
 def _protected(path: str) -> bool:
-    real = os.path.realpath(path)
-    try:
-        with open(PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    p = os.path.realpath(ln)
-                    if real == p or real.startswith(p.rstrip("/") + "/"):
-                        return True
-    except OSError:
-        pass
-    return False
+    return _prot.protected(path, PROTECTED_LIST)
 
 
 def _inside_user_space(path: str) -> bool:

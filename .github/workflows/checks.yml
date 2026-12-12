@@ -71,11 +71,11 @@ jobs:
           set -e
           export PYTHONDONTWRITEBYTECODE=1
           for t in search_answers search_first search_natural search_panel documents timeparse \
-                   reminders sources conversation presence \
+                   reminders sources conversation presence particles \
                    journal character texts settings_voice zeta_screen \
                    welcome wake privacy resume repair \
                    winapps phone captions vision kitten tidy mail \
-                   safety devices family apps firewall guest_cli semantic \
+                   safety devices family apps firewall guest_cli semantic netguard \
                    exposed_services reply_cut system_tools site_free_font; do
             python3 tools/tests/test_$t.py
           done

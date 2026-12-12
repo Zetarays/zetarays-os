@@ -65,6 +65,7 @@ _CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
 _DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 PLAN_FILE = os.path.join(_CACHE, "zeta", "tidy-plan.json")
 RECORD_DIR = os.path.join(_DATA, "zeta", "tidy")
+from system import protected as _prot  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 PROC = "/proc"
 MOUNTINFO = "/proc/self/mountinfo"
@@ -304,21 +305,11 @@ def referenced(path: str, text: str, home: str = HOME) -> bool:
 
 
 def protected_roots(listfile: str | None = None) -> list[str]:
-    out = []
-    try:
-        with open(listfile or PROTECTED_LIST, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    out.append(os.path.realpath(ln).rstrip("/") or "/")
-    except OSError:
-        pass
-    return out
+    return _prot.roots(listfile or PROTECTED_LIST)
 
 
 def is_protected(path: str, roots) -> bool:
-    real = os.path.realpath(path)
-    return any(real == r or real.startswith(r.rstrip("/") + "/") for r in roots)
+    return _prot.inside(path, roots)
 
 
 def remote_roots(mountinfo: str | None = None) -> list[str]:

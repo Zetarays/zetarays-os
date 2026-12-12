@@ -1090,7 +1090,7 @@ def set_theme(args):
 
 
 @capabilities("set_wallpaper", "Changes the wallpaper to an image, to one of the ZETA RAYS wallpapers "
-          "(Blue/purple/white/green/red pyramid, Circuit core, Fortress, Watch, Goddess, Rays, "
+          "(Blue/purple/white/green/red pyramid, Circuit core, Goddess, Rays, "
           "Blue waves, Green circuits, Red waves, "
           "Terminal, Blue/green/red/purple/white logo) "
           "or back to the ZETA RAYS default.",
