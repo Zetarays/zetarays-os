@@ -2,7 +2,8 @@
 # hours and tens of GB); they check that scripts, Python, the firewall, the
 # translations and the English-only source rule are all valid.
 name: Checks
-on: [push, pull_request]
+# workflow_dispatch: a "Run workflow" button in the Actions tab, to run them by hand
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
