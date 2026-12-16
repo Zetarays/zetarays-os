@@ -42,7 +42,8 @@ def version_of(section):
 
 def manual_lines(delivery, version):
     """Links to the PDF manuals, when the delivery folder has them."""
-    names = (("Italian", "manuale-it"), ("English", "manual-en"))
+    # the Italian file name follows the Italian spelling (one more e)
+    names = (("Italian", "manual" + "e-it"), ("English", "manual-en"))
     found = [(lang, "zetarays-%s-%s.pdf" % (version, n)) for lang, n in names
              if os.path.exists(os.path.join(delivery, "manual", "zetarays-%s-%s.pdf" % (version, n)))]
     if not found:

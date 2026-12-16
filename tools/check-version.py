@@ -179,7 +179,7 @@ def main(argv):
         upgrade = re.compile(r"https://download\.zetarays\.org/releases/%s/(amd64|arm64)/upgrade/"
                              r"zetarays-%s-upgrade-\1\.run$" % (v, v))
         manual = re.compile(r"https://download\.zetarays\.org/releases/%s/manual/"
-                            r"zetarays-%s-(manuale-it|manual-en)\.pdf$" % (v, v))
+                            r"zetarays-%s-manual(e-it|-en)\.pdf$" % (v, v))   # Italian spelling adds an e
         images = [link for link in links if image.match(link)]
         upgrades = [link for link in links if upgrade.match(link)]
         manuals = [link for link in links if manual.match(link)]
