@@ -19,6 +19,10 @@ called first by agent/understanding.py, on the sentence as the user wrote
 it, because the text of a reminder or of a note is free: it must never be
 split at an "and" or rewritten.
 
+Repeats: every day, Monday to Friday, every Monday, the 5th of every month
+and, since 5.1, every year on a date ("every year on May 5 at 9": the
+family birthdays of cap_memory.py use it; timeparse.next_occurrence).
+
 A time that is missing, ambiguous or already past is asked back. The
 request is kept for three minutes (state "pending" in the store): when the
 next sentence is only the missing piece ("at 10", "in the afternoon", "20
@@ -99,6 +103,21 @@ def _pending(now: datetime):
 
 
 # ================================================================ local understanding
+def _time_first(rx, core: str, orig, now: datetime):
+    """(the match of `rx` after a leading time, those time words) for "in 20
+    minutes remind me to…"; (None, "") when the words before the first match
+    are not only a time."""
+    for pos in [i + 1 for i, ch in enumerate(core) if ch == " "]:
+        m = rx.match(core, pos)
+        if m:
+            head = orig(0, pos).strip(" ,;:")
+            r = T.parse(head, now)
+            if r.matched and not r.rest.strip(" ,;:"):
+                return m, head
+            break
+    return None, ""
+
+
 def understand(text: str, now: datetime | None = None):
     """[(capability, arguments)] when the sentence is about reminders,
     timers, alarms or notes; None otherwise (and whenever anything goes
@@ -244,7 +263,9 @@ def _understand(text: str, now: datetime):
     # to…", or the noun ("a reminder…").
     asks = norm.rstrip().endswith("?")
     for rx in _RULES["add_reminder"]:
-        m = rx.match(core)
+        m, head = rx.match(core), ""
+        if not m:
+            m, head = _time_first(rx, core, orig, now)    # "in 20 minutes remind me to…"
         if m:
             at = m.end() + len(core[m.end():]) - len(core[m.end():].lstrip(" ,:"))
             polite = _POLITE.match(core, at)
@@ -256,7 +277,7 @@ def _understand(text: str, now: datetime):
             explicit = not noun and bool(_EXPLICIT.match(core, at))
             if asks and (noun or at >= len(core)):
                 return None                       # "is the reminder still there?"
-            r = T.parse(_clean(orig(at)), now)
+            r = T.parse((head + " " + _clean(orig(at))).strip(), now)
             if r.matched:
                 if asks and not explicit and r.problem == T.PAST:
                     return None                   # "…of yesterday?": about the past
@@ -354,7 +375,8 @@ def _schedule(capability: str, kind: str, args: dict) -> Outcome:
 
 @capabilities("add_reminder", "Sets a reminder: at the given time a notification appears and ZETA says it.",
               {"text": "what to be reminded of",
-               "when": "when, in the user's words (tomorrow at 5 pm, in 20 minutes, every Monday at 9)"})
+               "when": "when, in the user's words (tomorrow at 5 pm, in 20 minutes, every Monday at 9, "
+                       "every year on May 5 at 9)"})
 def add_reminder(args):
     return _schedule("add_reminder", "reminder", args)
 

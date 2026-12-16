@@ -1,0 +1,12 @@
+[Unit]
+Description=ZETA RAYS: ZETA speaks first (%i)
+# Started by ~/.config/systemd/user/zeta-nudge-download.path, which exists
+# only while Settings › AI › "ZETA can speak first" is on
+# (intelligence/nudges.py). zeta-nudge checks the switch again first.
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-nudge %i
+Nice=10
+TimeoutStartSec=3min

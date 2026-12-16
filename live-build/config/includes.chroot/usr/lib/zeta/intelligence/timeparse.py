@@ -10,9 +10,11 @@ patterns find:
 
   relative   in 20 minutes, in an hour and a half
   clock      at 17, at 5:30 pm, half past five
-  day        today, tomorrow, Monday, the 15th, January 3
+  day        today, tomorrow, Monday, the 15th, January 3, 3/2, 3/2/2027,
+             in a month, at the end of the month
   part       this evening (20:00), tomorrow morning (8:00): the table is data
-  repeat     every day at 8, every Monday, on weekdays, every month on the 5th
+  repeat     every day at 8, every Monday, on weekdays, every month on the 5th,
+             every year on May 5 (a date is needed: it is asked back)
 
 The rules that decide what a phrase means:
 
@@ -33,6 +35,12 @@ The rules that decide what a phrase means:
     bare weekday given as the answer ("Saturday") is the day of that name
     in the same week (Monday to Sunday) as the date.
 
+A numeric date ("3/2") is read day first, unless ZETA is answering in English
+and the date format of the session (LC_ALL, LC_TIME, LANG) is a month-first
+one (en_US): see date_order(). A lead word of a day-first language ("il
+3/2") always means day first. This is the only thing read from the
+environment.
+
 parse() returns the moment, what was understood in words (for the
 confirmation sentence) and the text left once the time words are removed
 (what to be reminded of). When something has to be asked back, `problem`
@@ -41,12 +49,13 @@ says what and `question` is the sentence to ask.
 from __future__ import annotations
 
 import calendar
+import os
 import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from i18n import ntr, tr
+from i18n import ntr, speaking_language, tr
 from i18n_data import load
 
 _D = load("timeparse")
@@ -63,7 +72,7 @@ MISMATCH = "mismatch"            # "Friday, December 12" when the 12th is a Satu
 @dataclass
 class Result:
     when: datetime | None = None
-    repeat: str = ""             # "", daily, weekdays, weekly:<0-6>, monthly:<1-31>
+    repeat: str = ""             # "", daily, weekdays, weekly:<0-6>, monthly:<1-31>, yearly:<month>-<day>
     problem: str = ""
     question: str = ""           # what to ask back (when there is a problem)
     spoken: str = ""             # what was understood, in words
@@ -131,6 +140,7 @@ _DAY_PARTS = _D["day_parts"]
 _WEEKDAYS = _D["weekdays"]
 _MONTHS = _D["months"]
 PART_TIMES = {k: (int(v[:2]), int(v[3:])) for k, v in _D["part_times"].items()}
+_MONTH_FIRST = set(_D.get("month_first_locales", ()))
 
 _WORD = "(?:%s)" % _alt(_NUMBERS)
 _N = r"(?:\d{1,2}|%s)" % _alt(_NUMBERS)
@@ -204,11 +214,50 @@ def _minutes(word):
     return _number(word)
 
 
+def date_order() -> str:
+    """"md" when a numeric date is written month first (US English), "dm"
+    otherwise: from the language ZETA is answering in, then from the region
+    of the date format of the session."""
+    lang = speaking_language()
+    if lang and lang != "en":
+        return "dm"
+    for var in ("LC_ALL", "LC_TIME", "LANG"):
+        value = os.environ.get(var, "")
+        if value:
+            return "md" if value.split(".")[0].split("@")[0] in _MONTH_FIRST else "dm"
+    return "dm"
+
+
+def _add_months(day: date, months: int) -> date:
+    """The same day `months` later (the last day of a shorter month)."""
+    year, month = divmod(day.month - 1 + months, 12)
+    year, month = day.year + year, month + 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
 def _read(p, m):
     """What the match of pattern `p` means, or None when it is not a time
     after all (hour 30, minute 75)."""
     g = m.groupdict()
     kind = p["kind"]
+    if p.get("numeric"):
+        # "3/2", "3/2/2027": the order of day and month is the locale's,
+        # unless only one order makes a date ("12/15")
+        a, b = int(g["a"]), int(g["b"])
+        d, mon = (b, a) if (p.get("order") or date_order()) == "md" else (a, b)
+        if mon > 12 and d <= 12:
+            d, mon = mon, d
+        if not (1 <= mon <= 12 and 1 <= d <= 31):
+            return None
+        v = {"d": d, "mon": mon}
+        if g.get("y"):
+            v["y"] = int(g["y"]) + (2000 if len(g["y"]) == 2 else 0)
+        return v
+    if kind == "months":
+        n = _number(g["n"])
+        return {"months": n} if n and 0 < n <= 24 else None
+    if kind == "eom":
+        return {"eom": True}
     if kind == "repeat":
         v = {"repeat": p["value"]}
         if g.get("wd"):
@@ -407,6 +456,10 @@ def describe_repeat(repeat: str) -> str:
         return tr("every {weekday}").format(weekday=_weekday(date(2024, 1, 1 + int(arg))))
     if kind == "monthly":
         return tr("day {day} of every month").format(day=int(arg))
+    if kind == "yearly":
+        month, day = _yearly(arg)
+        if month:
+            return tr("every year on {month} {day}").format(month=_month(date(2024, month, 1)), day=day)
     return ""
 
 
@@ -450,6 +503,15 @@ def _month_with_day(year: int, month: int, day: int, tries: int = 24):
     return None
 
 
+def _yearly(arg: str) -> tuple:
+    """(month, day) of a yearly repeat ("5-5"), or (0, 0)."""
+    try:
+        month, day = (int(x) for x in arg.split("-"))
+    except ValueError:
+        return 0, 0
+    return (month, day) if 1 <= month <= 12 and 1 <= day <= 31 else (0, 0)
+
+
 def next_occurrence(repeat: str, hour: int, minute: int, after: datetime) -> datetime | None:
     """The first moment of the series strictly after `after`."""
     base = after.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -473,6 +535,15 @@ def next_occurrence(repeat: str, hour: int, minute: int, after: datetime) -> dat
             if when > after:
                 return when
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    if kind == "yearly":
+        month, day = _yearly(arg)
+        if not month:
+            return None
+        for year in range(after.year, after.year + 3):
+            # February 29 in a year without it is the 28th
+            when = datetime(year, month, min(day, calendar.monthrange(year, month)[1]), hour, minute)
+            if when > after:
+                return when
     return None
 
 
@@ -482,6 +553,10 @@ def _resolve_day(f: _Found, today: date):
     v = f.value
     if "day" in v:
         return today + timedelta(days=v["day"]), None
+    if "months" in v:
+        return _add_months(today, v["months"]), None
+    if "eom" in v:
+        return date(today.year, today.month, calendar.monthrange(today.year, today.month)[1]), None
     if "wd" in v:
         # the next one to come: said on a Monday, "Monday" is next week
         return today + timedelta(days=(v["wd"] - today.weekday()) % 7 or 7), None
@@ -573,7 +648,7 @@ def parse(text: str, now: datetime, lenient: bool = False, prefer_morning: bool 
 
     last = {}
     for f in found:
-        if f.kind in ("day", "weekday", "date", "dom"):
+        if f.kind in ("day", "weekday", "date", "dom", "months", "eom"):
             last["day"] = f
         elif f.kind == "daypart":
             last["day"] = last["part"] = f
@@ -655,11 +730,26 @@ def parse(text: str, now: datetime, lenient: bool = False, prefer_morning: bool 
             hm, certain = (v["h"], v["m"]), False
     elif part:
         hm = PART_TIMES[part]
+    elif dayf is not None and "months" in dayf.value and not rep:
+        hm = (now.hour, now.minute)                  # "in a month": at this same time
     res.hm, res.certain = hm, certain
 
     # --- every ... ---------------------------------------------------------
     if rep:
         res.repeat = rep.value["repeat"]
+        if res.repeat == "yearly":
+            # every year: on the date said with it ("May 5 every year"); a
+            # year said with it is the first one, not a limit
+            if dayf is None or "mon" not in dayf.value:
+                res.problem = NO_TIME
+                res.question = tr("On which day of the year? For example: “every year on May 5”.")
+                return res
+            month, day = dayf.value["mon"], dayf.value["d"]
+            if day > calendar.monthrange(2024, month)[1]:
+                res.problem = INVALID
+                res.question = tr("That date doesn't exist. Tell me another one.")
+                return res
+            res.repeat = "yearly:%d-%d" % (month, day)
         if hm is None:
             res.problem = NO_TIME
             res.question = tr("At what time? I understood: {day}.").format(day=describe_repeat(res.repeat))

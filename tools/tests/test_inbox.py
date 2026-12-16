@@ -103,6 +103,24 @@ with tempfile.TemporaryDirectory() as profile:
         got = U.understanding(DATA["reply_after_reading"])
         check(got and got[0][0] == "draft_mail" and got[0][1].get("kind") == "reply" and got[0][1].get("from_inbox"),
               "after reading, a 'reply that ...' request is a reply to that message")
+        # 14 Dec: a bare «reply» asks what to answer; the answer then makes the draft
+        CI._asked[0] = 0.0
+        for said in DATA["reply_answers"]:
+            got = U.understanding(said)
+            check(not got or got[0][0] != "draft_mail", "%r before the question is not a reply (%s)" % (said, got))
+        for said in DATA["reply_bare"]:
+            got = U.understanding(said)
+            check(got == [("ask_reply", {})], "%r after reading asks what to answer (%s)" % (said, got))
+        r = C.REGISTRY["ask_reply"].execute({})
+        check(r.ok and "Marco" in r.message and "?" in r.message, "ask_reply names the sender and asks (%r)" % r.message)
+        for said in DATA["reply_answers"]:
+            got = U.understanding(said)
+            check(got and got[0][0] == "draft_mail" and got[0][1].get("kind") == "reply"
+                  and got[0][1].get("from_inbox") and got[0][1].get("request") == said,
+                  "%r right after the question is the reply (%s)" % (said, got))
+        CI._asked[0] -= CI.ASK_SECONDS + 1
+        got = U.understanding(DATA["reply_answers"][0])
+        check(not got or got[0][0] != "draft_mail", "the question is forgotten after two minutes (%s)" % got)
         seen = {}
 
         def fake_write(request, kind, message, language, sender):
@@ -128,6 +146,10 @@ I._last = (0.0, None)
 for text, name in DATA["requests"]:
     got = U.understanding(text)
     check(bool(got) and got[0][0] == name, "%r -> %s (got %s)" % (text, name, got))
+for said in DATA["reply_bare"]:
+    got = U.understanding(said)
+    check(not got or got[0][0] not in ("ask_reply", "draft_mail"), "%r with nothing read is not a reply (%s)" % (said, got))
+check(not C.REGISTRY["ask_reply"].execute({}).ok, "ask_reply with nothing read says to read one first")
 check(U.understanding(DATA["reply_nothing_read"]) is None or
       U.understanding(DATA["reply_nothing_read"])[0][0] != "draft_mail",
       "a 'reply that ...' request with nothing read: not a reply to an old message")

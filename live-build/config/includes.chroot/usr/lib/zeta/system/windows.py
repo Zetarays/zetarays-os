@@ -13,12 +13,21 @@ import subprocess
 import time
 
 from i18n import ntr, tr
+from system import hypr_ipc
 
 HIDDEN = "special:zetamin"
 STATE = os.path.expanduser("~/.cache/zeta/windows.json")
 
 
 def _hyprctl(args, as_json=False):
+    if as_json:
+        # Reads go straight to Hyprland's socket: the bar calls this every
+        # 30 s and on every minimize ("zeta-windows count"), and a hyprctl
+        # process per read was pure overhead. hyprctl stays the fallback
+        # (no session in the environment, socket not reachable).
+        data = hypr_ipc.request_json(" ".join(args))
+        if data is not hypr_ipc.NO_SOCKET:
+            return data
     try:
         out = subprocess.run(["hyprctl"] + (["-j"] if as_json else []) + args,
                              capture_output=True, text=True, timeout=5)
@@ -69,10 +78,9 @@ def _notify_bar():
 
 def _save(d):
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(STATE) as f:
         json.dump(d, f)
-    os.replace(tmp, STATE)
     _notify_bar()
 
 
@@ -235,9 +243,9 @@ def compose_preview(capture_png, dest, class_name="", height=84):
         except Exception:  # noqa: BLE001
             pass
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    tmp = dest + ".tmp.png"
-    sup.write_to_png(tmp)
-    os.replace(tmp, dest)
+    from system import atomic_file
+    with atomic_file(dest, binary=True) as f:
+        sup.write_to_png(f)
     return dest
 
 

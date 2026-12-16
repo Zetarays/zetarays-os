@@ -55,7 +55,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from system import clipboard, spawn  # noqa: E402
+from system import clipboard, notify  # noqa: E402
 from ui import clipboard_view, emoji_view, notification_view  # noqa: E402
 
 CSS = """
@@ -161,8 +161,7 @@ class QuickWindow(Gtk.ApplicationWindow):
         """From the paste thread: no window to paste into (or no virtual
         keyboard): the text is on the clipboard, and the user is told."""
         if not ok:
-            spawn(["notify-send", "-a", "ZETA RAYS", "-i", "zeta-clipboard", "-t", "2500",
-                   tr("Copied"), tr("Paste it with Ctrl + V.")])
+            notify(tr("Copied"), tr("Paste it with Ctrl + V."), "zeta-clipboard", timeout_ms=2500)
 
 
 class App(Gtk.Application):
@@ -189,12 +188,16 @@ class App(Gtk.Application):
         args = cmdline.get_arguments()[1:]
         view = args[0] if args and args[0] in VIEWS else "clipboard"
         if self.hidden:              # started by the session: ready, not visible
-            self.hidden = False
-            self.win = QuickWindow(self)
-            self.win.clip.prepare()  # the history is read now, not at the first Super+V
+            self.start_hidden()
             return 0
         self.toggle(view)
         return 0
+
+    def start_hidden(self):
+        """Ready in memory, not shown (also called by zeta-panels)."""
+        self.hidden = False
+        self.win = QuickWindow(self)
+        self.win.clip.prepare()      # the history is read now, not at the first Super+V
 
     def toggle(self, view="clipboard"):
         """Same shortcut again: close. The other shortcut: switch view."""

@@ -60,10 +60,8 @@ def choice():
 
 def _save_choice(value):
     os.makedirs(os.path.dirname(CHOICE), exist_ok=True)
-    tmp = CHOICE + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(value + "\n")
-    os.replace(tmp, CHOICE)
+    from system import atomic_write
+    atomic_write(CHOICE, value + "\n")
 
 
 def custom():

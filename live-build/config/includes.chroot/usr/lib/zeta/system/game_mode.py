@@ -161,9 +161,9 @@ def load_config(path=None):
 def save_config(automatic, path=None):
     path = path or CONFIG
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({"automatic": bool(automatic)}, f)
-    os.replace(path + ".tmp", path)
 
 
 # ================================================================ the system
@@ -185,9 +185,9 @@ def load_state(path=None):
 def save_state(state, path=None):
     path = path or state_path()
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump(state, f)
-    os.replace(path + ".tmp", path)
 
 
 def _call(argv, timeout=8):

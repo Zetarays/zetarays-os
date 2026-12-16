@@ -56,12 +56,13 @@ TILE_SPACING = 16
 CSS = """
 window.zeta-launcher { background: @scrim_strong; }
 .zeta-launcher * { font-family: "Roboto", sans-serif; color: @ink; }
-.zeta-search {
+window.zeta-launcher .zeta-launcher-search,
+window.zeta-launcher .zeta-launcher-search:focus-within {
   min-height: 46px; padding: 0 16px; font-size: 14px;
   border-radius: 16px; background: @hover;
   border: 1px solid @accent_line; box-shadow: 0 0 0 4px @accent_soft; outline: none;
 }
-.zeta-search image { color: @ink_dim; }
+window.zeta-launcher .zeta-launcher-search image { color: @ink_dim; }
 .zeta-chip {
   min-height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px;
   background: @hover; border: 1px solid @line;
@@ -75,15 +76,18 @@ window.zeta-launcher { background: @scrim_strong; }
 .zeta-chip.active { background: @accent; border-color: @accent; }
 .zeta-chip.active label { color: @accent_ink; font-weight: 500; }
 .zeta-app { padding: 14px 6px 12px; border-radius: 20px; background: none; border: none; box-shadow: none; }
-.zeta-app:hover, .zeta-app:focus-visible, flowboxchild:selected .zeta-app { background: @hover; }
-flowboxchild, flowboxchild:selected { background: none; padding: 0; outline: none; }
+.zeta-app:hover, .zeta-app:focus-visible, window.zeta-launcher flowboxchild:selected .zeta-app { background: @hover; }
+window.zeta-launcher flowboxchild, window.zeta-launcher flowboxchild:selected { background: none; padding: 0; outline: none; }
 .zeta-app-icon { -gtk-icon-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 .zeta-app-label { font-size: 12px; color: @ink; }
 /* an app dragged over another: it will be placed before this one */
 .zeta-app.drop-before { box-shadow: inset 3px 0 0 @accent; background: @accent_soft; }
 .zeta-empty { color: @ink_dim; font-size: 14px; }
-scrolledwindow, viewport { background: none; }
+window.zeta-launcher scrolledwindow, window.zeta-launcher viewport { background: none; }
 """
+# Every rule above names the launcher's own classes or starts at its window:
+# the bar panels can share one process (zeta-panels), where a bare
+# "scrolledwindow" or ".zeta-search" rule would also restyle the others.
 
 DEFAULT_COLORS = """
 @define-color accent #3A8DFF;
@@ -129,7 +133,7 @@ class Launcher(Gtk.ApplicationWindow):
 
         # Search
         self.search = Gtk.SearchEntry(placeholder_text=tr("Search apps"), halign=Gtk.Align.CENTER)
-        self.search.add_css_class("zeta-search")
+        self.search.add_css_class("zeta-launcher-search")
         self.search.set_size_request(520, -1)
         self.search.connect("search-changed", lambda *_: self.refilter())
         self.search.connect("activate", lambda *_: self.launch_first())
@@ -617,10 +621,14 @@ class App(Gtk.Application):
 
     def do_activate(self):
         if self.hidden:              # started by the session: icons ready, not visible
-            self.hidden = False
-            self.win = Launcher(self)
+            self.start_hidden()
             return
         self.toggle()
+
+    def start_hidden(self):
+        """Ready in memory, not shown (also called by zeta-panels)."""
+        self.hidden = False
+        self.win = Launcher(self)
 
     def toggle(self):
         # second call while it is open: close it (toggle behavior)

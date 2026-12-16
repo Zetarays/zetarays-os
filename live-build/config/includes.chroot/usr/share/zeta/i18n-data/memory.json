@@ -44,6 +44,10 @@
   "remind_that": [
    "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:per favore\\s+)?(?:ricordami|ricordarmi)\\s+(?P<lead>che)\\s+(?P<text>.{3,})$",
    "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti)[,\\s]+)*(?:please\\s+)?remind me\\s+(?P<lead>that)\\s+(?P<text>.{3,})$"
+  ],
+  "forget_correction": [
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti|no)[,\\s]+)*(?:per favore\\s+)?(?:dimentica|scordati|cancella|togli|elimina)\\s+(?:questa|quella|l'ultima|la tua ultima|l'ultima tua)\\s+correzione(?:\\s+per favore)?\\s*[.!]*$",
+   "^(?:(?:zeta|ehi|hey|ok|okay|allora|senti|no)[,\\s]+)*(?:please\\s+)?(?:forget|delete|remove|undo)\\s+(?:this|that|the last|your last)\\s+correction(?:\\s+please)?\\s*[.!]*$"
   ]
  },
  "stopwords": {
@@ -161,5 +165,134 @@
    "them"
   ]
  },
- "name_words": "(?i)\\b(?:(?:il\\s+)?mio nome|come mi chiamo|come ti ho detto di chiamarmi|my name|what i'm called|what to call me)\\b"
+ "name_words": "(?i)\\b(?:(?:il\\s+)?mio nome|come mi chiamo|come ti ho detto di chiamarmi|my name|what i'm called|what to call me)\\b",
+ "_comment_5_0_1": "5.1. 'recall': «what did we talk about yesterday?» (agent/cap_memory.py recall_conversation), matched in full on the sentence in lowercase without accents; group about: what it was about, when: the time words, one of 'periods' or a weekday ({WHEN}). 'periods': day (days from today) and part (hours in 'part_hours'), week or month (0 this one, -1 the one before), recent (that many days back). 'contacts': «scrivi a mia moglie che arrivo tardi» (an email draft for the name memory knows, 'mail_request' is the request handed to the drafts) and «chiama mia figlia» (the phone link), {REL}: the people of character.json relations; matched in lowercase without accents. 'your': the word that turns the user's «mia figlia» into ZETA's «tua figlia». 'offer_yes' / 'offer_no': the answer to «Shall I remind you every year?». 'period_lead': words before the time words that change nothing («nel», 'on').",
+ "recall": {
+  "it": [
+   "^(?:(?:zeta|ehi|hey|senti|allora|dimmi|ok)[,\\s]+)*(?:mi ricordi |ricordami |dimmi )?(?:di )?(?:che )?(?:cosa|che) (?:abbiamo|avevamo) (?:parlato|detto|chiacchierato)(?: (?:di|su|sul|sulla|sullo|del|della|dello|riguardo a|a proposito di) (?P<about>.+?))?(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|senti|allora|dimmi|ok)[,\\s]+)*(?:ti ricordi |ricordi |mi ricordi |ricordami )?(?:di )?(?:che )?(?:cosa|che) ti (?:avevo|ho) (?:detto|chiesto|raccontato|domandato)(?: (?:su|sul|sulla|sullo|sui|sulle|sugli|del|della|dello|dei|delle|riguardo a|riguardo al|riguardo alla|a proposito di|a proposito del|a proposito della|di) (?P<about>.+?))?(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\??$",
+   "^(?:(?:zeta|ehi|hey|senti|allora|ok)[,\\s]+)*(?:ti ricordi |ricordi )?(?:quando |se )?(?:abbiamo|avevamo) (?:gia )?parlato (?:di|del|della|dello|dei|delle|degli|dell') ?(?P<about>.+?)(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\?$"
+  ],
+  "en": [
+   "^(?:(?:zeta|hey|ok|so)[,\\s]+)*(?:tell me |remind me )?what (?:did|have) we (?:talk|talked|speak|spoken|spoke|chat|chatted) about(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\??$",
+   "^(?:(?:zeta|hey|ok|so)[,\\s]+)*(?:do you remember |tell me |remind me )?what (?:did|have) i (?:ask|asked|tell|told|say to|said to) you(?: (?:about|regarding|on) (?P<about>.+?))?(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\??$",
+   "^(?:(?:zeta|hey|ok|so)[,\\s]+)*what (?:were we|was i) (?:talking|saying|asking you) about(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\??$",
+   "^(?:(?:zeta|hey|ok|so)[,\\s]+)*(?:do you remember )?(?:when |if )?(?:did |have )?we (?:talk|talked|spoke|spoken) about (?P<about>.+?)(?: (?P<when>(?:(?:in |on |during |nel |nella |durante |di )?{WHEN})))?\\s*\\?$"
+  ]
+ },
+ "periods": [
+  {
+   "re": "oggi|today",
+   "day": 0
+  },
+  {
+   "re": "stamattina|stamani|stamane|questa mattina|this morning",
+   "day": 0,
+   "part": "morning"
+  },
+  {
+   "re": "oggi pomeriggio|questo pomeriggio|this afternoon",
+   "day": 0,
+   "part": "afternoon"
+  },
+  {
+   "re": "stasera|questa sera|this evening|tonight",
+   "day": 0,
+   "part": "evening"
+  },
+  {
+   "re": "ieri mattina|yesterday morning",
+   "day": -1,
+   "part": "morning"
+  },
+  {
+   "re": "ieri pomeriggio|yesterday afternoon",
+   "day": -1,
+   "part": "afternoon"
+  },
+  {
+   "re": "ieri sera|yesterday evening|last night",
+   "day": -1,
+   "part": "evening"
+  },
+  {
+   "re": "l'altro ieri|l'altroieri|altro ieri|altroieri|the day before yesterday",
+   "day": -2
+  },
+  {
+   "re": "ieri|yesterday",
+   "day": -1
+  },
+  {
+   "re": "(?:la )?settimana scorsa|(?:la )?scorsa settimana|(?:la )?settimana passata|last week|the week before|the other week",
+   "week": -1
+  },
+  {
+   "re": "questa settimana|this week",
+   "week": 0
+  },
+  {
+   "re": "(?:il )?mese scorso|(?:lo )?scorso mese|(?:il )?mese passato|last month",
+   "month": -1
+  },
+  {
+   "re": "questo mese|this month",
+   "month": 0
+  },
+  {
+   "re": "(?:di )?recente|ultimamente|negli ultimi giorni|l'altro giorno|recently|lately|in the last few days|the other day",
+   "recent": 7
+  }
+ ],
+ "weekday_last": "(?:(?:last |on |lo |il )?(?P<wd>{WEEKDAY})(?: scorso| scorsa| passato| passata)?)",
+ "part_hours": {
+  "morning": [
+   5,
+   12
+  ],
+  "afternoon": [
+   12,
+   18
+  ],
+  "evening": [
+   18,
+   24
+  ],
+  "night": [
+   0,
+   5
+  ]
+ },
+ "contacts": {
+  "it": {
+   "write": [
+    "^(?:(?:zeta|ehi|hey|ok|senti)[,\\s]+)*(?:per favore\\s+)?(?:scrivi|scrivere|manda un messaggio|mandare un messaggio|scrivi un messaggio|(?:manda|invia|scrivi|prepara) una (?:e-?mail|mail))(?: (?:a|ad|al|alla|per))? (?:la |il |lo )?(?P<poss>mia|mio) (?P<rel>{REL})(?:\\s*,?\\s*(?P<rest>(?:che|per dire|per dirle|per dirgli|dicendo|dicendole|dicendogli|per chiedere|per chiedergli|per chiederle|chiedendo|chiedendole|chiedendogli|per ricordare|per ricordargli|per ricordarle|per avvisare|per avvisarla|per avvisarlo|di)\\b.*))?$"
+   ],
+   "call": [
+    "^(?:(?:zeta|ehi|hey|ok|senti)[,\\s]+)*(?:per favore\\s+)?(?:chiama|chiamare|telefona|telefonare|fai una telefonata)(?: (?:a|ad|al|alla))? (?:la |il |lo )?(?P<poss>mia|mio) (?P<rel>{REL})(?:\\s+per favore)?$"
+   ]
+  },
+  "en": {
+   "write": [
+    "^(?:(?:zeta|hey|ok)[,\\s]+)*(?:please\\s+)?(?:write|send|email|e-mail|message|drop)(?: (?:an?|me an?) (?:email|e-mail|mail|message|note|line))?(?: to)? (?P<poss>my) (?P<rel>{REL})(?: an? (?:email|e-mail|mail|message|note))?(?:\\s*,?\\s*(?P<rest>(?:that|saying|to say|and say|and tell (?:her|him|them)|telling (?:her|him|them)|to tell (?:her|him|them)|asking|to ask|about)\\b.*))?$"
+   ],
+   "call": [
+    "^(?:(?:zeta|hey|ok)[,\\s]+)*(?:please\\s+)?(?:call|phone|ring|dial)(?: up)? (?P<poss>my) (?P<rel>{REL})(?:\\s+please)?$"
+   ]
+  }
+ },
+ "mail_request": {
+  "it": "scrivi una mail a {name} {rest}",
+  "en": "write an email to {name} {rest}"
+ },
+ "your": {
+  "mia": "tua",
+  "mio": "tuo",
+  "mie": "tue",
+  "miei": "tuoi",
+  "my": "your"
+ },
+ "offer_yes": "(?:(?:si|sì|certo|ok|okay|va bene|volentieri|perfetto|grazie|sì grazie|si grazie|certo che si|certo che sì|ricordamelo|fallo|dai|yes|yeah|yep|sure|please|please do|yes please|ok thanks|go ahead|do it)[,.!\\s]*)+",
+ "offer_no": "(?:no|no grazie|non serve|lascia stare|lascia perdere|non importa|meglio di no|no thanks|no thank you|not needed|don't|never mind|nope)[,.!\\s]*",
+ "period_lead": "^(?:in|on|during|nel|nella|durante|di) "
 }

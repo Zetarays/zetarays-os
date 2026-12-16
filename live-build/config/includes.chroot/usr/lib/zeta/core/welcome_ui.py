@@ -12,6 +12,7 @@ Nothing runs between steps: one recording per step (voice.Listener, given
 up as soon as the step changes), the town looked up once in a thread.
 """
 import subprocess
+import sys
 import threading
 from datetime import datetime
 
@@ -203,13 +204,16 @@ class WelcomeRun:
             elif kind == "end":
                 self._finish(effect[1])
 
-    @staticmethod
-    def _save(change):
+    def _save(self, change):
         try:
             from intelligence.memory import Memory
             change(Memory())
-        except Exception:  # noqa: BLE001 - the welcome goes on; Settings can do it later
-            pass
+        except Exception as e:  # noqa: BLE001 - the welcome goes on; Settings can do it later
+            # said and logged, never lost in silence: else ZETA later does not
+            # know the name and nothing tells why
+            print("zeta welcome: could not save: %s" % e, file=sys.stderr)
+            self.win._say_zeta(tr("I couldn't save that ({error}). You can set it later in Settings › AI.").format(
+                error=e))
 
     def _look_up(self, town):
         """Only the town's name (and the language) is sent: places.geocode."""

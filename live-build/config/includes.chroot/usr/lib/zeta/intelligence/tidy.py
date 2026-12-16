@@ -683,11 +683,9 @@ def summary(plan) -> str:
 # ================================================================ keeping the plan
 def _write_private(path: str, data) -> None:
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path, 0o600) as f:
         json.dump(data, f, ensure_ascii=False)
-    os.replace(tmp, path)
 
 
 def save_plan(plan, path: str | None = None) -> None:

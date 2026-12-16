@@ -81,10 +81,8 @@ def api_key() -> str:
         pass
     os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
     key = secrets.token_hex(24)
-    fd = os.open(KEY_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(key)
-    os.replace(KEY_FILE + ".tmp", KEY_FILE)
+    from system import atomic_write
+    atomic_write(KEY_FILE, key, 0o600)
     return key
 
 
@@ -227,9 +225,9 @@ class ColibriProvider(CoreProvider):
             pass
         api_key()
         os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
-        with open(RUN_FILE + ".tmp", "w") as f:
+        from system import atomic_file
+        with atomic_file(RUN_FILE) as f:
             json.dump(want, f)
-        os.replace(RUN_FILE + ".tmp", RUN_FILE)
         try:
             os.unlink(STATUS_FILE)
         except OSError:

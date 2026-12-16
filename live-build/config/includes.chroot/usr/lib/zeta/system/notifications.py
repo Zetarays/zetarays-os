@@ -125,11 +125,9 @@ def load_rules(path=None):
 def _write_json(path, data, mode=0o644):
     folder = os.path.dirname(path)
     os.makedirs(folder, mode=0o700, exist_ok=True)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path, mode) as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
 
 
 def save_rules(rules, path=None):

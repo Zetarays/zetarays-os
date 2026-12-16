@@ -1,5 +1,5 @@
 {
-  "_comment": "Test data of tools/tests/test_plans.py: what the person says is language data (the test itself is English only). 'undo_second', 'undo_only_last': undo one step of a plan; 'three_steps' and 'three_steps_said': a plan of three steps and the words each step keeps; 'shopping_list': a list of things, not a plan; 'mixed_plan': a plan whose second piece 'model_piece' only the model understands, answered with the search 'model_query'; the follow-ups of the last command: 'close_it', 'also_app', 'chat_not_app', 'redo', 'me_too', 'weather_place' with 'also_tomorrow' and its day 'tomorrow', 'also_place' [said, place], 'folder_name' with 'open_it'; 'undo_last_words': [said, the capability]; 'accents_plan', 'quoted': [said, field, text typed]; 'go_to_site': an app then a site; 'time_in': [said, place or null]; 'time_places': [place, has a time zone]; 'creator', 'not_creator': questions about who made ZETA and look-alikes; 'name_question', 'not_name_question': the user asking their name and look-alikes.",
+  "_comment": "Test data of tools/tests/test_plans.py: what the person says is language data (the test itself is English only). 'undo_second', 'undo_only_last': undo one step of a plan; 'three_steps' and 'three_steps_said': a plan of three steps and the words each step keeps; 'shopping_list': a list of things, not a plan; 'mixed_plan': a plan whose second piece 'model_piece' only the model understands, answered with the search 'model_query'; the follow-ups of the last command: 'close_it', 'also_app', 'chat_not_app', 'redo', 'me_too', 'weather_place' with 'also_tomorrow' and its day 'tomorrow', 'weather_when': [said right after a forecast, the day], 'weather_not_when': look-alikes, 'also_place' [said, place], 'folder_name' with 'open_it'; 'undo_last_words': [said, the capability]; 'accents_plan', 'quoted': [said, field, text typed]; 'go_to_site': an app then a site; 'time_in': [said, place or null]; 'time_places': [place, has a time zone]; 'creator', 'not_creator': questions about who made ZETA and look-alikes; 'name_question', 'not_name_question': the user asking their name and look-alikes.",
   "undo_second": "annulla solo il secondo",
   "undo_only_last": "annulla solo l'ultimo",
   "three_steps": "apri firefox, alza il volume e poi blocca lo schermo",
@@ -23,6 +23,15 @@
   "weather_place": "Roma",
   "also_tomorrow": "e anche domani?",
   "tomorrow": "domani",
+  "weather_when": [
+    ["e domani?", "domani"],
+    ["e sabato?", "sabato"],
+    ["e per il weekend?", "weekend"],
+    ["and tomorrow?", "tomorrow"],
+    ["and on Saturday?", "saturday"],
+    ["what about the weekend?", "weekend"]
+  ],
+  "weather_not_when": ["e poi?", "and then?", "e Marco?"],
   "also_place": [
     "anche a Milano",
     "milano"

@@ -138,7 +138,8 @@ def context(assistant, text: str, settings: dict):
         if page is not None and webpage.is_followup(text, S.norm):
             return "sources", [webpage.as_source(page, _page_chars(assistant.provider))], []
         told = weather.last()
-        if weather.is_weather(t) or (told is not None and weather.is_followup(t)):
+        from ..agent.followup import weather_when
+        if weather.is_weather(t) or (told is not None and (weather.is_followup(t) or weather_when(t))):
             if told is None:
                 place = places.load()
                 if place is None:

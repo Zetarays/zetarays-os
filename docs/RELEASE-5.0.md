@@ -62,7 +62,7 @@ is in Settings › About › Privacy).
   answers from the files you already have, with the file and the page.
 - **Search by meaning**: "lease contract" also finds the file that says
   "rental agreement", and an Italian query also finds English documents. The
-  computer prepares it only while idle and on AC power; nothing leaves the
+  computer prepares it only on AC power while the screen is locked; nothing leaves the
   computer (Settings › AI).
 - **Search** (`Super + S`) reads the words inside your files from the first
   login, answers sums, conversions and dates, and understands "pdfs from
@@ -135,8 +135,10 @@ is in Settings › About › Privacy).
   Commands that would start other programs, scans outside the home network
   and Wi-Fi passwords go to a real terminal or are refused; a command that
   never stops printing is stopped, and command lines never reach the logs.
-  "Unblock everything" is always confirmed. In guest mode the terminal, the
-  firewall and the home network's devices are closed. When you say "no" to a confirmation,
+  "Unblock everything" is always confirmed. In guest mode the terminal, firewall
+  changes, the security log and the lists of the home network's devices,
+  ports and connections are closed; only the overall "am I safe?" check
+  still answers. When you say "no" to a confirmation,
   ZETA is not sad: nothing went wrong.
 
 ### The system

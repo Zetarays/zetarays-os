@@ -19,7 +19,7 @@ from typing import Callable
 
 from i18n import tr
 
-from .base import Message, Provider, ProviderError, Reply, local_urlopen
+from .base import Message, Provider, ProviderError, Reply, local_json, local_request
 from .. import models, resources
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
@@ -100,8 +100,7 @@ class OllamaProvider(Provider):
         """Our model is already in memory: using it costs no extra memory.
         (Another model in memory does not count: ours would need room too.)"""
         try:
-            with local_urlopen(self._base() + "/api/ps", 2.0) as resp:
-                data = json.loads(resp.read(256 * 1024).decode("utf-8"))
+            data = local_json(self._base() + "/api/ps", 2.0, max_bytes=256 * 1024)
             names = {m.get("name") or m.get("model") for m in data.get("models") or []}
             return bool(names) and self._model() in names
         except (urllib.error.URLError, ValueError, OSError, AttributeError):
@@ -110,8 +109,7 @@ class OllamaProvider(Provider):
     def _tags(self) -> dict:
         """Installed models: {name: file size in GB} (empty if Ollama isn't running)."""
         try:
-            with local_urlopen(self._base() + "/api/tags", 2.0) as resp:
-                data = json.loads(resp.read(1024 * 1024).decode("utf-8"))
+            data = local_json(self._base() + "/api/tags", 2.0, max_bytes=1024 * 1024)
             tags = {m["name"]: (m.get("size") or 0) / 1e9 for m in data.get("models", [])
                     if m.get("name")}
             self._last_tags = tags
@@ -141,13 +139,11 @@ class OllamaProvider(Provider):
             # same options as the questions: a different context size would
             # make Ollama load the model a second time at the first question
             from ..registry import current_system_prompt
-            payload = json.dumps(dict(self._think(), model=self._model(), stream=False,
-                                      messages=[{"role": "system", "content": current_system_prompt()}],
-                                      keep_alive=self.KEEP_ALIVE,
-                                      options=dict(self.load_options(), num_predict=1))).encode()
-            req = urllib.request.Request(self._base() + "/api/chat", data=payload,
-                                         headers={"content-type": "application/json"})
-            with local_urlopen(req, 300) as resp:
+            payload = dict(self._think(), model=self._model(), stream=False,
+                           messages=[{"role": "system", "content": current_system_prompt()}],
+                           keep_alive=self.KEEP_ALIVE,
+                           options=dict(self.load_options(), num_predict=1))
+            with local_request(self._base() + "/api/chat", payload, 300) as resp:
                 resp.read()
             return True
         except (urllib.error.URLError, OSError, ValueError):
@@ -301,10 +297,8 @@ class OllamaProvider(Provider):
     def unload(self) -> bool:
         """Free the memory the model holds (it stays installed)."""
         try:
-            payload = json.dumps({"model": self._model(), "keep_alive": 0}).encode()
-            req = urllib.request.Request(self._base() + "/api/generate", data=payload,
-                                         headers={"content-type": "application/json"})
-            with local_urlopen(req, 20) as resp:
+            with local_request(self._base() + "/api/generate",
+                               {"model": self._model(), "keep_alive": 0}, 20) as resp:
                 resp.read()
             return True
         except (urllib.error.URLError, OSError, ValueError):

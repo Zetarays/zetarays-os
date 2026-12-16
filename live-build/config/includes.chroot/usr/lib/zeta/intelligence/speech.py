@@ -67,6 +67,11 @@ PITCH = "42"
 
 _lock = threading.Lock()
 _proc: "_Reading | None" = None
+# Bumped by every stop(): say() keeps the value its own stop() gave it and
+# claims its reading only if no stop() came after (M7). Else a Stop pressed,
+# or a newer say(), while the synthesizer was starting was lost: the voice
+# began after the user had silenced it.
+_generation = 0
 
 PIPER = "/usr/lib/zeta-piper/piper"
 KOKORO = "/usr/libexec/zeta-kokoro"
@@ -142,10 +147,9 @@ def _settings() -> dict:
 
 def _save_settings(data: dict) -> None:
     os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
-    tmp = SETTINGS + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(SETTINGS) as f:
         json.dump(data, f, indent=1)
-    os.replace(tmp, SETTINGS)
 
 
 def _voice_config(name: str) -> dict:
@@ -378,18 +382,51 @@ class _Reading:
                     pass
 
 
-def stop() -> None:
-    """Stops the reading in progress (immediately: the whole group is killed)."""
-    global _proc, _paused
+def stop() -> int:
+    """Stops the reading in progress (immediately: the whole group is killed).
+    Returns the new generation (see _claim)."""
+    global _proc, _paused, _generation
     with _lock:
         r, _proc = _proc, None
         _paused = False
+        _generation += 1
+        ticket = _generation
     if r and r.running():
         r.signal(signal.SIGCONT)          # a stopped process can't act on SIGTERM
         r.kill()
+    return ticket
 
 
 _paused = False
+
+
+def _claim(reading: _Reading, ticket: int | None = None) -> bool:
+    """Make `reading` the voice that speaks. Two voices never talk at once:
+    a reading another thread started meanwhile (the conversation and the
+    zeta-core readout can both start one, and stop() then start is not one
+    step) is stopped here. So a new utterance always interrupts the current
+    one, as say() has always meant, and never plays over it; a queue would
+    read an old answer after the user has moved on.
+
+    ticket: the generation stop() returned before the reading was started.
+    When another stop() came meanwhile (the Stop button, or a newer say()),
+    the reading is too late: it is stopped instead of claimed, and False is
+    returned. Without a ticket the reading is always claimed."""
+    global _proc, _paused
+    with _lock:
+        late = ticket is not None and ticket != _generation
+        if not late:
+            old, _proc = _proc, reading
+            _paused = False
+    if late:
+        if reading.running():
+            reading.signal(signal.SIGCONT)
+            reading.kill()
+        return False
+    if old is not None and old is not reading and old.running():
+        old.signal(signal.SIGCONT)        # a stopped process can't act on SIGTERM
+        old.kill()
+    return True
 
 
 def pause() -> bool:
@@ -531,7 +568,6 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
     lang and voice_name are for previews (Settings): by default the language
     is the one ZETA listens in and the voice is the user's choice. mood:
     happy, sad or calm (voice_mood); None reads it in the mood of its words."""
-    global _proc
     lang = (lang or _voice() or VOICE).split("_")[0]
     natural = _natural_voice(lang, voice_name)
     if natural is None and shutil.which("espeak-ng") is None:
@@ -539,7 +575,7 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
     clean = _clean(text, lang)
     if not clean:
         return False
-    stop()
+    ticket = stop()
     mood = voice_mood.valid(mood) or voice_mood.of_text(text)
     try:
         if natural is None:
@@ -556,8 +592,10 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
             reading = _start_voice(natural, clean)
     except OSError:
         return False
-    with _lock:
-        _proc = reading
+    # too late (a Stop or a newer say() came while it started): stopped
+    # here, and still watched below so that on_done runs as for any reading
+    # that was interrupted
+    _claim(reading, ticket)
 
     limit = _estimated_duration(clean)
     if natural and natural["engine"] in SERVED_ENGINES:
@@ -700,7 +738,6 @@ class Stream:
 
     def prepare(self) -> bool:
         """Start the voice now. False when no voice can read."""
-        global _proc
         natural = _natural_voice(self.lang)
         stop()
         if natural is None:
@@ -714,8 +751,7 @@ class Stream:
         except OSError:
             return False
         self._engine = natural["engine"]
-        with _lock:
-            _proc = self._reading
+        _claim(self._reading)
         return True
 
     def feed(self, chunk: str) -> None:
@@ -727,7 +763,6 @@ class Stream:
 
     def finish(self) -> None:
         """The reply is complete: say what is left, then let the voice end."""
-        global _proc
         with self._lock:
             if self._closed:
                 return
@@ -745,8 +780,7 @@ class Stream:
                 if self.on_done:
                     self.on_done()
                 return
-            with _lock:
-                _proc = reading
+            _claim(reading)
             _watch(reading, _estimated_duration(text), self.on_done)
             return
         if self._stdin is not None:
@@ -1108,7 +1142,6 @@ class _ServedStream(Stream):
         self._ended = False
 
     def prepare(self) -> bool:
-        global _proc
         stop()
         try:
             self._player = _start_player(self.voice["rate"], self._session.target)
@@ -1116,8 +1149,7 @@ class _ServedStream(Stream):
             return False
         self._reading = _Reading(self._player.pid, self._player)
         self._engine = self.voice["config"].get("engine", "kokoro")
-        with _lock:
-            _proc = self._reading
+        _claim(self._reading)
         if not self._session._begin(self):
             self._reading.kill()
             return False

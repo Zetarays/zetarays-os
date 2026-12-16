@@ -4,7 +4,6 @@
 search panel is read):
 
   find_in_files   the files that contain some words, with the sentence;
-  ask_documents   a question answered from the files, with file and page;
   open_found      «open the second one», «open it»: one of the files of
                   the list just shown.
 """
@@ -65,18 +64,6 @@ def find_in_files(args):
         lines.append(tr("To open one, say for example “open the second one”."))
     return Outcome(True, "\n".join(lines), {"found": [h.path for h in hits], "files": files,
                                              "log": _log_line(len(hits), [h.path for h in hits])})
-
-
-@capabilities("ask_documents", "Answers a question from the text of the user's own files, "
-              "with the file and the page it comes from.",
-              {"question": "the question, as the user asked it"}, risk="read")
-def ask_documents(args):
-    question = " ".join((args.get("question") or args.get("text") or "").split())
-    if not question:
-        return Outcome(False, tr("What do you want to know from your documents?"))
-    result = D.answer(question, D.model_asker())
-    return Outcome(result.ok, result.text, {"files": result.files, "state": result.state,
-                                            "log": _log_line(len(result.files or []), result.files or [])})
 
 
 @capabilities("open_found", "Opens one of the files of the list just shown by a search inside files.",

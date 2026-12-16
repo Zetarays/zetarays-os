@@ -10,13 +10,15 @@
                history. It is kept for a few minutes: «reply that ...» then
                writes the answer (agent/cap_mail.py, draft_mail, which opens
                it in Thunderbird and never sends).
+  ask_reply    a bare «reply» after a message was read: asks what to
+               answer; for two minutes «tell him that ...» is that answer.
 
 Words: i18n-data/inbox.json. Guest mode: refused (the owner's mail).
 """
 from __future__ import annotations
 
 import re
-import unicodedata
+import time
 
 from i18n import ntr, tr
 from i18n_data import load
@@ -25,17 +27,21 @@ from .. import guest
 from .. import inbox as I
 from .. import maildraft as M
 from .capabilities import Outcome, capabilities
+from .state import fold
 
 _W = load("inbox")
 _CHECK = re.compile(_W["check"])
 _READ = re.compile(_W["read"])
 _REPLY = re.compile(_W["reply"])
+_REPLY_BARE = re.compile(_W["reply_bare"])
+_REPLY_ANSWER = re.compile(_W["reply_answer"])
 BODY_CHARS = 1500
+ASK_SECONDS = 120                 # how long «tell him that ...» answers the question of ask_reply
+_asked = [0.0]
 
 
 def _norm(text):
-    t = unicodedata.normalize("NFD", (text or "").lower().replace("’", "'"))
-    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = fold((text or "").replace("’", "'"))
     return " ".join(t.split()).strip(" .,:;!?")
 
 
@@ -52,7 +58,10 @@ def understand(text: str):
         if re.fullmatch(_W["pronouns"], who):
             return None
         return [("read_mail", {"sender": who})]
-    if I.last_read() is not None and _REPLY.fullmatch(t):
+    if I.last_read() is not None and _REPLY_BARE.fullmatch(t):
+        return [("ask_reply", {})]
+    if I.last_read() is not None and (_REPLY.fullmatch(t) or (
+            time.time() - _asked[0] <= ASK_SECONDS and _REPLY_ANSWER.fullmatch(t))):
         return [("draft_mail", {"request": " ".join((text or "").split()), "kind": "reply",
                                 "from_inbox": True})]
     return None
@@ -103,6 +112,17 @@ def check_mail(args):
     who = shown[0].name.split()[0] if shown[0].name else shown[0].address
     lines.append(tr("Say “read the email from {name}” to hear one.").format(name=who))
     return Outcome(True, "\n".join(lines), {"form": "text", "log": "check mail: %d unread" % len(unread)})
+
+
+@capabilities("ask_reply", "Asks what to answer to the email just read.", risk="read", check=_guest)
+def ask_reply(args):
+    mail = I.last_read()
+    if mail is None:
+        return Outcome(False, tr("Which email? Ask me to read it first, then say “reply that …”."))
+    _asked[0] = time.time()
+    who = (mail.name or mail.address or "").split()[0] if (mail.name or mail.address) else ""
+    return Outcome(True, tr("What should I answer {name}? Say, for example: “reply that Thursday is fine”.").format(
+        name=who), {"form": "text"})
 
 
 @capabilities("read_mail", "Reads one email aloud: the latest, or the latest from someone (a name or part of the "

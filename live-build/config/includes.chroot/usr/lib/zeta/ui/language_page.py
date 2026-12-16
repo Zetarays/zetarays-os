@@ -113,9 +113,8 @@ def write_fcitx_profile(keyboard, im):
              "[Groups/0/Items/0]\nName=keyboard-%s\nLayout=\n\n"
              "[Groups/0/Items/1]\nName=%s\nLayout=\n\n"
              "[GroupOrder]\n0=Default\n") % (first, im, first, im)
-    with open(FCITX_PROFILE + ".tmp", "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(FCITX_PROFILE + ".tmp", FCITX_PROFILE)
+    from system import atomic_write
+    atomic_write(FCITX_PROFILE, text)
 
 
 class LanguagePage(Adw.PreferencesPage):

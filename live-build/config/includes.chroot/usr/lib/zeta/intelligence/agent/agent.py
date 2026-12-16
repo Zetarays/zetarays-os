@@ -171,10 +171,9 @@ def forget_text(text: str) -> int:
         if len(kept) == len(lines):
             continue
         try:
-            fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+            from system import atomic_file
+            with atomic_file(path, 0o600, errors="surrogateescape") as f:
                 f.writelines(kept)
-            os.replace(path + ".tmp", path)
         except OSError:
             pass
     try:
@@ -203,10 +202,15 @@ def execute(name, args, confirm=None, origin="local", authorized=False) -> C.Out
     data = es.data if isinstance(getattr(es, "data", None), dict) else {}
     _last_action = {"at": time.time(), "name": name, "ok": bool(es.ok),
                     "mood": data.get("mood"), "form": data.get("form")}
-    if origin != "undo" and es.ok and name not in ("undo_last", "undo_step"):
+    if origin != "undo" and name not in ("undo_last", "undo_step"):
         from . import journal
         if not getattr(journal._scope, "plan", None):
-            remember([(name, args)])           # a plan remembers itself, whole
+            if es.ok:
+                remember([(name, args)])       # a plan remembers itself, whole
+            # tried, worked or not: «no, I meant ...» corrects above all a
+            # command that failed («open work»: no such app)
+            global _tried
+            _tried = {"at": time.time(), "actions": [(name, dict(args or {}))]}
     return es
 
 
@@ -421,6 +425,18 @@ def remember(actions) -> None:
     _previous = {"at": time.time(), "actions": [(n, dict(a or {})) for n, a in actions]}
 
 
+_tried = {"at": 0.0, "actions": []}
+
+
+def tried(within: float = 300.0):
+    """(the last single command tried in the last `within` seconds, even
+    one that failed, as [(capability, arguments)], when), or ([], 0.0)."""
+    p = _tried
+    if p["actions"] and time.time() - p["at"] <= within:
+        return list(p["actions"]), p["at"]
+    return [], 0.0
+
+
 def previous(within: float = 300.0):
     """[(capability, arguments)] of the last request of the last `within`
     seconds, or []."""
@@ -511,29 +527,71 @@ def choose_with_model(text: str, provider) -> list | None:
     return [(name, args)]
 
 
-def plan_with_model(text: str, provider, stop=None):
+def plan_with_model(text: str, provider, stop=None, report=None):
     """A request with several steps that local understanding did not take
     whole («open firefox and write to Marco that I'm late»): each piece is
     understood locally when possible, otherwise the model picks the action of
     that piece alone (same rules as choose_with_model: plausible, grounded in
     the piece). Every piece must be understood, or None: half a plan is
-    never run. At most MAX_STEPS pieces."""
+    never run. At most MAX_STEPS pieces.
+
+    `report`, a dict, says why there is no plan: "too_many" (the number of
+    pieces), or "missing" (the words of the first piece nobody understood)
+    with "understood" (True when some other piece was understood: the
+    request really has several steps, so no single action taken from the
+    whole sentence may stand in for it, see half_plan)."""
     from . import understanding as U
     parts = U.pieces(text)
-    if not parts or len(parts) > MAX_STEPS:
+    if not parts:
+        return None
+    if len(parts) > MAX_STEPS:
+        if report is not None:
+            report["too_many"] = len(parts)
         return None
     plan = U.Plan()
     said = []
-    for lower, orig in parts:
+    for i, (lower, orig) in enumerate(parts):
         if stop is not None and stop():
             return None
         r = U.pronoun(lower, plan) or U.one(lower, orig)
         if not r:
             chosen = choose_with_model(orig, provider)
             if not chosen:
+                if report is not None:
+                    report["missing"] = orig.strip(" ,;")
+                    report["understood"] = bool(plan) or _any_understood(parts[i + 1:], provider, stop)
                 return None
             r = chosen[0]
         plan.append(r)
         said.append(orig.strip(" ,;"))
     plan.said = said
     return plan
+
+
+def _any_understood(parts, provider, stop=None) -> bool:
+    """Is any of these pieces understood on its own? Locally first (no
+    wait), then by the model, piece by piece."""
+    from . import understanding as U
+    if any(U.one(lower, orig) for lower, orig in parts):
+        return True
+    for _lower, orig in parts:
+        if stop is not None and stop():
+            return False
+        if choose_with_model(orig, provider):
+            return True
+    return False
+
+
+def half_plan(report: dict) -> str | None:
+    """The answer to a request with several steps that cannot all be run
+    (report from plan_with_model): nothing was done, and why. None when no
+    piece was understood: then the split was probably a mistake and the
+    whole sentence may still be one command."""
+    if report.get("too_many"):
+        return tr("That's too many steps for one request: at most {n}. Tell me the first ones, "
+                  "then the others.").format(n=MAX_STEPS)
+    if report.get("missing") and report.get("understood"):
+        return tr("Your request has several steps and I didn't understand “{step}”, so I did "
+                  "nothing: I never do only part of a request. Say that step in other words, or "
+                  "ask me the steps one at a time.").format(step=report["missing"])
+    return None

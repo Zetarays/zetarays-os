@@ -116,7 +116,7 @@ check("no fact learned while guest", not any("Giulia" in f.text for f in store.l
 names = P.guarded()
 for need in ("remember_fact", "list_memories", "forget_memory", "forget_everything", "set_user_name",
              "add_reminder", "add_timer", "add_alarm", "list_reminders", "cancel_reminder",
-             "add_note", "list_notes", "delete_note", "find_in_files", "ask_documents", "open_found",
+             "add_note", "list_notes", "delete_note", "find_in_files", "open_found",
              "undo_last", "actions_today", "add_event", "open_calendar", "install_calendar"):
     check("guarded: " + need, need in names, names)
 if "last_session" in C.REGISTRY:
@@ -130,7 +130,6 @@ REMINDERS_DB = os.path.join(TMP, ".local", "share", "zeta", "reminders.db")
 guest.start()
 for name, args in (("add_note", {"text": "gate code 4521"}), ("list_notes", {}),
                    ("list_reminders", {}), ("find_in_files", {"text": "mortgage"}),
-                   ("ask_documents", {"question": "how much for the windows?"}),
                    ("undo_last", {}), ("actions_today", {}), ("list_memories", {}),
                    ("forget_everything", {})):
     asked = []
@@ -402,6 +401,27 @@ check("zeta-settings knows the page", '"privacy": ("ui.privacy_page", "PrivacyPa
       and '"privacy"' in settings_text.split("SECTIONS = ")[1].split("\n\n")[0])
 check("guest flag cleared at login", "zeta/guest" in open(
     os.path.join(CHROOT, "usr", "local", "bin", "zeta-desktop-session"), encoding="utf-8").read())
+
+# 14 Dec: the Control Center tile says when guest mode did not switch (it
+# swallowed every error before). The function is read from the script without GTK.
+import ast  # noqa: E402
+_cc = open(os.path.join(CHROOT, "usr", "local", "bin", "zeta-control-center"), encoding="utf-8").read()
+_fn = next(n for n in ast.parse(_cc).body if isinstance(n, ast.FunctionDef) and n.name == "set_guest")
+_ns = {"tr": lambda t: t, "sys": types.SimpleNamespace(stderr=open(os.devnull, "w"))}
+exec(compile(ast.Module(body=[_fn], type_ignores=[]), "zeta-control-center", "exec"), _ns)
+check("control center: guest mode switched, no message", _ns["set_guest"](True) == "" and guest.active())
+check("control center: and back", _ns["set_guest"](False) == "" and not guest.active())
+with mock.patch.object(guest, "set_active", lambda on: False):
+    check("control center: a failed switch is said", _ns["set_guest"](True) == "Couldn't turn on guest mode.")
+
+
+def _boom(on):
+    raise RuntimeError("no runtime folder")
+
+
+with mock.patch.object(guest, "set_active", _boom):
+    check("control center: an error is said too", _ns["set_guest"](False) == "Couldn't turn off guest mode.")
+check("control center: the tile shows the message", "error = set_guest(on)" in _cc)
 
 guest.stop()
 shutil.rmtree(TMP, ignore_errors=True)

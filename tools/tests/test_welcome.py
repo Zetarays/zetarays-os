@@ -498,6 +498,23 @@ run3._ready(["intro", "keys"], False, False, "")
 run3.closing()
 check("ui: closed in the middle counts as seen", json.load(open(firstrun.MARKER))["how"] == "closed")
 
+# 14 Dec: the name typed at first start that cannot be saved is said, not lost in silence
+class _BrokenMemory:
+    def __init__(self):
+        raise OSError("database is locked")
+
+
+win4 = FakeWindow()
+run4 = welcome_ui.WelcomeRun(win4)
+real_memory = memory.Memory
+memory.Memory = _BrokenMemory
+try:
+    run4._save(lambda m: m.set_name("Fra"))
+finally:
+    memory.Memory = real_memory
+check("ui: a name that cannot be saved is said, with where to set it",
+      win4.said and "database is locked" in win4.said[-1] and "Settings" in win4.said[-1], win4.said)
+
 # the offer of W3-D: what was open last time, only when there is something
 g = greeting.compose(at(0, 7), "Anna", "", [], "", "Last time you had Firefox open.")
 check("greeting: the resume offer is in the text and in the voice",

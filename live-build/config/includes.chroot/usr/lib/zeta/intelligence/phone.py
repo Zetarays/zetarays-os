@@ -107,11 +107,9 @@ def save_config(cfg: dict, path: str | None = None) -> bool:
     path = path or config_path()
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path, 0o600) as f:
             json.dump(cfg, f, indent=1)
-        os.replace(tmp, path)
         return True
     except OSError:
         return False

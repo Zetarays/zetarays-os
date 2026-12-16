@@ -14,7 +14,11 @@ the user only, and never leaves the computer:
              it off). A fact with a slot ("home", "job", "rel:daughter"...)
              replaces the older fact of the same slot. Each question gets at
              most a few of them, the ones that match it, never the whole
-             list.
+             list. At the cap (MAX_FACTS) the oldest automatic fact that
+             was used the least (`uses`, counted at each recall) makes room.
+  corrections  since 5.1, what ZETA learned when the user corrected her
+             ("no, I meant the Work folder", agent/cap_learn.py): the
+             request as said, normalized, and the action it means.
   knowledge  reference material with its provenance: the verified facts
              shipped with ZETA RAYS (reference.json, with the date they were
              checked), the sources found by the web lookup (address,
@@ -23,7 +27,9 @@ the user only, and never leaves the computer:
 Search is SQLite full-text search (FTS5) with the trigram tokenizer: it
 matches parts of words, so "presidente", "presidenza" and "president" meet
 on "presid" without a stemmer for each language, and it costs a fraction of
-a millisecond for thousands of rows. No server, no extra model in memory.
+a millisecond for thousands of rows. Since 5.1 the conversation has its
+own index too (turns_fts: "what did we talk about yesterday?"), added to an
+older file the first time it is opened. No server, no extra model in memory.
 
 One connection per call: the assistant works in its own thread and Settings
 in the window's thread; SQLite in WAL mode lets them read and write without
@@ -48,7 +54,7 @@ STATE_DIR = Path(os.path.expanduser("~/.local/share/zeta"))
 DB_FILE = STATE_DIR / "memory.db"
 OLD_HISTORY = STATE_DIR / "history.jsonl"          # 2.1 and earlier
 REFERENCE_FILE = "/usr/share/zeta/knowledge/reference.json"
-SCHEMA = 1
+SCHEMA = 2                        # 2: turns_fts and corrections (5.1)
 
 # Retention of the conversation (Settings › AI › Memory)
 RETENTION_DAYS = 30
@@ -58,6 +64,7 @@ MAX_FACTS = 500
 MAX_FACT_CHARS = 400
 WEB_KNOWLEDGE_DAYS = 30           # web sources older than this are not reused
 MAX_WEB_ROWS = 300
+MAX_CORRECTIONS = 200
 
 _checked: set = set()             # databases already verified in this process
 
@@ -70,9 +77,29 @@ class Fact:
     used: float
     slot: str = ""          # what the fact is about ("home", "job"...): one per slot
     auto: bool = False      # saved by ZETA herself, not asked for
+    uses: int = 0           # how many times it went with a question (recall)
 
 
-_FACT_COLUMNS = "id, text, created, used, slot, auto"
+_FACT_COLUMNS = "id, text, created, used, slot, auto, uses"
+
+
+@dataclass
+class Exchange:
+    """One turn of the conversation: what the user said and the answer."""
+    t: float
+    asked: str
+    answered: str
+    action: bool = False
+
+
+@dataclass
+class Correction:
+    id: int
+    said: str               # the request as the user said it
+    capability: str
+    arguments: dict
+    created: float
+    uses: int = 0
 
 
 @dataclass
@@ -88,12 +115,27 @@ class Knowledge:
 
 # --- opening ---------------------------------------------------------------
 def _create(db: sqlite3.Connection) -> None:
+    # a file of 5.0 or older has no index of the conversation yet: it is
+    # made from the turns already there, once (a few milliseconds for the
+    # 4000 rows the store keeps at most)
+    had_turns_index = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='turns_fts'").fetchone() is not None
     db.executescript("""
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS turns(
             id INTEGER PRIMARY KEY, t REAL NOT NULL, role TEXT NOT NULL,
             content TEXT NOT NULL, action INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS turns_t ON turns(t);
+        CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(
+            content, content='turns', content_rowid='id', tokenize='trigram');
+        CREATE TRIGGER IF NOT EXISTS turns_ai AFTER INSERT ON turns BEGIN
+            INSERT INTO turns_fts(rowid, content) VALUES (new.id, new.content); END;
+        CREATE TRIGGER IF NOT EXISTS turns_ad AFTER DELETE ON turns BEGIN
+            INSERT INTO turns_fts(turns_fts, rowid, content) VALUES ('delete', old.id, old.content); END;
+        CREATE TABLE IF NOT EXISTS corrections(
+            id INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, said TEXT NOT NULL,
+            capability TEXT NOT NULL, arguments TEXT NOT NULL DEFAULT '{}',
+            created REAL NOT NULL, used REAL NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS facts(
             id INTEGER PRIMARY KEY, text TEXT NOT NULL, key TEXT NOT NULL UNIQUE,
             created REAL NOT NULL, used REAL NOT NULL DEFAULT 0,
@@ -122,7 +164,9 @@ def _create(db: sqlite3.Connection) -> None:
             INSERT INTO knowledge_fts(knowledge_fts, rowid, title, body)
             VALUES ('delete', old.id, old.title, old.body); END;
     """)
-    db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
+    if not had_turns_index:
+        db.execute("INSERT INTO turns_fts(turns_fts) VALUES ('rebuild')")
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
     # files made before 5.0: the facts gain their slot and origin (old rows
     # keep "" and 0, so nothing changes for them)
     have = {r[1] for r in db.execute("PRAGMA table_info(facts)")}
@@ -276,22 +320,33 @@ def _needed(query: str) -> int:
     return 1 if len(terms(query)) <= 1 else 2
 
 
-def search_facts(query: str, limit: int = 3, path: Path | None = None) -> list[Fact]:
-    """The long-term memories that match a question, best first."""
+def search_facts(query: str, limit: int = 3, path: Path | None = None, touch: bool = True) -> list[Fact]:
+    """The long-term memories that match a question, best first. `touch`:
+    count them as used (memory.recall counts only the ones it keeps)."""
     q = _match(query)
     if not q:
         return []
     with opened(path) as db:
         rows = db.execute(
-            "SELECT f.id, f.text, f.created, f.used, f.slot, f.auto FROM facts_fts "
+            "SELECT f.id, f.text, f.created, f.used, f.slot, f.auto, f.uses FROM facts_fts "
             "JOIN facts f ON f.id = facts_fts.rowid "
             "WHERE facts_fts MATCH ? ORDER BY bm25(facts_fts) LIMIT ?", (q, limit * 3)).fetchall()
         need = _needed(query)
         found = [_fact(r) for r in rows if _hits(query, r[1]) >= need][:limit]
-        if found:
-            db.executemany("UPDATE facts SET used=?, uses=uses+1 WHERE id=?",
-                           [(time.time(), f.id) for f in found])
+    if found and touch:
+        touch_facts([f.id for f in found], path)
     return found
+
+
+def touch_facts(ids, path: Path | None = None) -> None:
+    """The facts went with a question: `used` is when, `uses` how many
+    times (the cap of MAX_FACTS drops the automatic fact used least)."""
+    ids = [i for i in ids if i]
+    if not ids:
+        return
+    now = time.time()
+    with opened(path) as db:
+        db.executemany("UPDATE facts SET used=?, uses=uses+1 WHERE id=?", [(now, i) for i in ids])
 
 
 def search_knowledge(query: str, limit: int = 2, origins=("reference", "web", "document"),
@@ -345,7 +400,8 @@ def _purge(db: sqlite3.Connection) -> None:
 
 
 def _fact(row) -> Fact:
-    return Fact(row[0], row[1], row[2], row[3], row[4] or "", bool(row[5]))
+    return Fact(row[0], row[1], row[2], row[3], row[4] or "", bool(row[5]),
+                int(row[6] or 0) if len(row) > 6 else 0)
 
 
 def _clean_fact(text: str) -> str:
@@ -376,7 +432,7 @@ def add_fact(text: str, path: Path | None = None, slot: str = "",
                     db.execute("DELETE FROM facts WHERE id=?", (same[0],))
                     _purge(db)
                 db.execute("UPDATE facts SET slot=? WHERE id=?", (slot, row[0]))
-                return _fact(row[:4] + (slot, row[5])), "updated" if same is not None else "duplicate"
+                return _fact(row[:4] + (slot,) + row[5:]), "updated" if same is not None else "duplicate"
             return _fact(row), "duplicate"
         target = same[0] if same is not None else None
         if target is None:
@@ -406,7 +462,13 @@ def add_fact(text: str, path: Path | None = None, slot: str = "",
             _purge(db)
             return _fact(got), "updated"
         if db.execute("SELECT count(*) FROM facts").fetchone()[0] >= MAX_FACTS:
-            return None, "full"
+            # full: the oldest automatic fact among the ones used least makes
+            # room; what the user asked to remember is never dropped
+            old = db.execute("SELECT id FROM facts WHERE auto=1 ORDER BY uses, created, id LIMIT 1").fetchone()
+            if old is None:
+                return None, "full"
+            db.execute("DELETE FROM facts WHERE id=?", (old[0],))
+            _purge(db)
         cur = db.execute("INSERT INTO facts(text, key, created, slot, auto) VALUES (?,?,?,?,?)",
                          (text, key, now, slot, int(auto)))
         return Fact(cur.lastrowid, text, now, 0.0, slot, auto), "added"
@@ -433,7 +495,7 @@ def update_fact(fact_id: int, text: str, path: Path | None = None) -> tuple[Fact
         # corrected by hand: it is the user's own words now, no longer automatic
         db.execute("UPDATE facts SET text=?, key=?, auto=0 WHERE id=?", (text, key, fact_id))
         _purge(db)
-        return Fact(row[0], text, row[2], row[3], row[4] or "", False), "updated"
+        return Fact(row[0], text, row[2], row[3], row[4] or "", False, int(row[6] or 0)), "updated"
 
 
 def last_fact(path: Path | None = None) -> Fact | None:
@@ -467,8 +529,13 @@ def delete_fact(fact_id: int, path: Path | None = None) -> bool:
 
 
 def forget_matching(text: str, path: Path | None = None) -> list[str]:
-    """Delete the memories that match a description ("forget where I live")."""
-    found = search_facts(text, limit=5, path=path)
+    """Delete the memories that match a description ("forget where I live").
+    When no fact shares its words, the slot it names ("forget my daughter's
+    name": rel:daughter), by the same words as memory.recall."""
+    from .memory import names_slot, best_fit       # here: memory imports this module
+    found = best_fit(search_facts(text, limit=5, path=path, touch=False), text)
+    if not found:
+        found = best_fit([f for f in slot_facts(path) if names_slot(f.slot, text)], text)[:5]
     with opened(path) as db:
         db.executemany("DELETE FROM facts WHERE id=?", [(f.id,) for f in found])
         if found:
@@ -484,6 +551,58 @@ def save_turn(user_text: str, assistant_text: str, operation: bool = False,
         db.executemany("INSERT INTO turns(t, role, content, action) VALUES (?,?,?,?)",
                        [(now, "user", user_text, int(operation)),
                         (now, "assistant", assistant_text, int(operation))])
+
+
+def _exchanges(db, times) -> list[Exchange]:
+    """The turns saved at these moments (a question and its answer share
+    the moment save_turn wrote them), oldest first."""
+    out = []
+    for t in sorted(set(times)):
+        asked, answered, action = [], [], False
+        for role, content, act in db.execute(
+                "SELECT role, content, action FROM turns WHERE t=? ORDER BY id", (t,)):
+            (asked if role == "user" else answered).append(content)
+            action = action or bool(act)
+        out.append(Exchange(t, "\n".join(asked), "\n".join(answered), action))
+    return out
+
+
+def search_turns(about: str, start: float, end: float, limit: int = 5,
+                 path: Path | None = None) -> list[Exchange]:
+    """The exchanges between `start` and `end` (epoch seconds) whose
+    question or answer talks about `about`, oldest first ("what did I
+    tell you about the mortgage last week?")."""
+    q = _match(about)
+    if not q:
+        return []
+    need = _needed(about)
+    with opened(path) as db:
+        rows = db.execute(
+            "SELECT t.t, t.content FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid "
+            "WHERE turns_fts MATCH ? AND t.t >= ? AND t.t < ? ORDER BY bm25(turns_fts) LIMIT ?",
+            (q, start, end, limit * 6)).fetchall()
+        times = []
+        for t, content in rows:
+            if _hits(about, content) >= need and t not in times:
+                times.append(t)
+        return _exchanges(db, times[:limit])
+
+
+def turns_between(start: float, end: float, limit: int = 8, path: Path | None = None) -> list[Exchange]:
+    """The last `limit` exchanges between `start` and `end`, oldest first
+    ("what did we talk about yesterday?")."""
+    with opened(path) as db:
+        times = [r[0] for r in db.execute(
+            "SELECT DISTINCT t FROM turns WHERE t >= ? AND t < ? ORDER BY t DESC LIMIT ?",
+            (start, end, limit))]
+        return _exchanges(db, times)
+
+
+def last_turn_time(before: float, path: Path | None = None) -> float:
+    """When the newest saved turn before `before` was said (0: none)."""
+    with opened(path) as db:
+        row = db.execute("SELECT max(t) FROM turns WHERE t < ?", (before,)).fetchone()
+    return float(row[0] or 0.0)
 
 
 def recent_turns(pairs: int, path: Path | None = None) -> list[tuple[str, str, bool]]:
@@ -505,20 +624,94 @@ def prune(retention_days: int = RETENTION_DAYS, path: Path | None = None) -> int
         n += db.execute("DELETE FROM knowledge WHERE origin='web' AND id NOT IN "
                         "(SELECT id FROM knowledge WHERE origin='web' ORDER BY added DESC LIMIT ?)",
                         (MAX_WEB_ROWS,)).rowcount
+        if n:
+            # the words of the deleted turns leave the index pages too
+            db.execute("INSERT INTO turns_fts(turns_fts) VALUES ('optimize')")
     return n
 
 
 def clear(what: str = "conversation", path: Path | None = None) -> None:
-    """"conversation", "facts" or "everything" (the reference facts stay)."""
+    """"conversation", "facts" or "everything" (the reference facts stay).
+    The corrections ZETA learned go with the facts: they are what she knows
+    about the user too."""
     with opened(path) as db:
         if what in ("conversation", "everything"):
             db.execute("DELETE FROM turns")
+            db.execute("INSERT INTO turns_fts(turns_fts) VALUES ('rebuild')")
         if what in ("facts", "everything"):
             db.execute("DELETE FROM facts")
+            db.execute("DELETE FROM corrections")
         if what == "everything":
             db.execute("DELETE FROM knowledge WHERE origin != 'reference'")
     with contextlib.closing(connect(path)) as db:
         db.execute("VACUUM")                    # deleted text really leaves the disk file
+
+
+# --- corrections (agent/cap_learn.py) ------------------------------------------
+def _correction(row) -> Correction:
+    try:
+        args = json.loads(row[3] or "{}")
+    except ValueError:
+        args = {}
+    return Correction(row[0], row[1], row[2], args if isinstance(args, dict) else {}, row[4], int(row[5] or 0))
+
+
+_CORRECTION_COLUMNS = "id, said, capability, arguments, created, uses"
+
+
+def add_correction(request: str, said: str, capability: str, arguments: dict,
+                   path: Path | None = None) -> Correction:
+    """Learn that `request` (normalized) means this action; the same request
+    learned again replaces the older action. At most MAX_CORRECTIONS: the
+    one used least, then the oldest, makes room."""
+    now = time.time()
+    data = json.dumps(arguments or {}, ensure_ascii=False, sort_keys=True)
+    said = " ".join((said or "").split())[:MAX_FACT_CHARS]
+    with opened(path) as db:
+        db.execute("DELETE FROM corrections WHERE request=?", (request,))
+        extra = db.execute("SELECT count(*) FROM corrections").fetchone()[0] - MAX_CORRECTIONS + 1
+        if extra > 0:
+            db.execute("DELETE FROM corrections WHERE id IN (SELECT id FROM corrections "
+                       "ORDER BY uses, created, id LIMIT ?)", (extra,))
+        cur = db.execute("INSERT INTO corrections(request, said, capability, arguments, created) "
+                         "VALUES (?,?,?,?,?)", (request, said, capability, data, now))
+        return Correction(cur.lastrowid, said, capability, dict(arguments or {}), now)
+
+
+def find_correction(request: str, path: Path | None = None):
+    """(capability, arguments) learned for exactly this normalized request,
+    or None. Counts the use."""
+    if not request:
+        return None
+    with opened(path) as db:
+        row = db.execute("SELECT %s FROM corrections WHERE request=?" % _CORRECTION_COLUMNS,
+                         (request,)).fetchone()
+        if row is None:
+            return None
+        db.execute("UPDATE corrections SET used=?, uses=uses+1 WHERE id=?", (time.time(), row[0]))
+    c = _correction(row)
+    return c.capability, c.arguments
+
+
+def list_corrections(path: Path | None = None) -> list[Correction]:
+    with opened(path) as db:
+        return [_correction(r) for r in db.execute(
+            "SELECT %s FROM corrections ORDER BY created DESC, id DESC" % _CORRECTION_COLUMNS)]
+
+
+def delete_correction(correction_id: int, path: Path | None = None) -> bool:
+    with opened(path) as db:
+        return db.execute("DELETE FROM corrections WHERE id=?", (correction_id,)).rowcount > 0
+
+
+def delete_last_correction(path: Path | None = None) -> str | None:
+    """Forget the newest correction: the request it was for, or None."""
+    with opened(path) as db:
+        row = db.execute("SELECT id, said FROM corrections ORDER BY created DESC, id DESC LIMIT 1").fetchone()
+        if row is None:
+            return None
+        db.execute("DELETE FROM corrections WHERE id=?", (row[0],))
+    return row[1]
 
 
 # --- knowledge ---------------------------------------------------------------
@@ -575,6 +768,9 @@ def export(dest: str, path: Path | None = None) -> bool:
                       db.execute("SELECT text, created, auto FROM facts ORDER BY created")],
             "conversation": [{"t": t, "role": r, "content": c} for t, r, c in
                              db.execute("SELECT t, role, content FROM turns ORDER BY id")],
+            "corrections": [{"request": s, "action": c, "arguments": json.loads(a or "{}"), "created": t}
+                            for s, c, a, t in db.execute(
+                                "SELECT said, capability, arguments, created FROM corrections ORDER BY created")],
             "knowledge": [{"title": a, "url": b, "retrieved": c, "origin": d, "text": e}
                           for a, b, c, d, e in db.execute(
                               "SELECT title, url, retrieved, origin, body FROM knowledge "
@@ -593,7 +789,7 @@ def stats(path: Path | None = None) -> dict:
     """Sizes for Settings and the tests."""
     with opened(path) as db:
         count = {name: db.execute("SELECT count(*) FROM %s" % name).fetchone()[0]
-                 for name in ("turns", "facts", "knowledge")}
+                 for name in ("turns", "facts", "knowledge", "corrections")}
     p = Path(path or DB_FILE)
     count["bytes"] = sum(Path(str(p) + s).stat().st_size for s in ("", "-wal")
                          if Path(str(p) + s).exists())

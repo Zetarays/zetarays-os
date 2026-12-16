@@ -211,6 +211,10 @@ goes out through your connection, as with any router.
 **Windows programs.** Wine is installed from the software archive only when
 you ask. Its offer to download extra parts from the internet is turned off.
 
+**"Call my daughter"**: ZETA reads the number from Thunderbird's address book
+and, only after you confirm, sends it to your paired phone over the local
+network; you press Call on the phone. Nothing is sent anywhere else.
+
 ## 7. Parental controls (web filter)
 
 Off unless an administrator turns it on for an account in *Settings ›
@@ -254,12 +258,15 @@ folders are not copied, and nothing is sent anywhere.
 | What | Where |
 |---|---|
 | Desktop settings | `~/.config/zeta/` |
-| Conversations and memories of ZETA | `~/.local/share/zeta/memory.db` |
+| Conversations and memories of ZETA (with the corrections she learned) | `~/.local/share/zeta/memory.db` |
 | What ZETA did on the computer (passwords hidden) | `~/.local/share/zeta/actions.log` |
 | What ZETA did today, for Undo | `~/.local/share/zeta/journal.jsonl` |
 | Reminders, timers, alarms, notes | `~/.local/share/zeta/reminders.db` |
 | The apps open last time ("pick up where you left off") | `~/.local/share/zeta/sessions.json` |
 | Screen time | `~/.local/share/zeta/screentime/` |
+| Your rules («when… do…») and routines | `~/.local/share/zeta/rules.json`, `~/.local/share/zeta/routines.json` |
+| "ZETA speaks first": what she already told you today | `~/.local/share/zeta/nudges-state.json` |
+| The time of your next alarm (only a number), so the computer wakes up for it | `/var/lib/zeta/wake/` |
 | The town for the weather | `~/.config/zeta/place.json` |
 | Search index, cache | `~/.cache/zeta/` |
 | Clipboard history | `~/.cache/cliphist/` |
@@ -277,4 +284,4 @@ when you shut down.
 
 ---
 
-*Last updated: with ZETA RAYS OS 5.0.*
+*Last updated: with ZETA RAYS OS 5.1.*

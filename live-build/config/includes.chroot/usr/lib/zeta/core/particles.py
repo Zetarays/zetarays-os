@@ -380,18 +380,44 @@ def _quarter(a):
     return out
 
 
+def _channel_max(a):
+    """The brightest of the 3 channels of an (h, w, 3) picture, as (h, w, 1).
+
+    Same values as a.max(axis=2, keepdims=True), but numpy reduces a short
+    last axis one pixel at a time: two element-wise maximums over the
+    channel planes are about 10 times faster (measured 7.4 ms -> 0.6 ms on a
+    1152 x 648 picture), and this runs two or three times per frame of the
+    face."""
+    top = np.maximum(a[..., 0], a[..., 1])
+    np.maximum(top, a[..., 2], out=top)
+    return top[..., None]
+
+
+def _per_channel(op, a, g, out):
+    """op(a, g) for an (h, w, 3) picture and a gain g that broadcasts over
+    the channels ((h, w, 1) or (1, w, 1)), written to `out` (may be `a`).
+
+    Same values as op(a, g, out=out), but broadcasting a gain over the short
+    channel axis is slow in numpy; one call per channel plane is about 2.8
+    times faster (measured 0.84 ms -> 0.30 ms on a 1120 x 224 region)."""
+    g = g[..., 0]
+    for c in range(3):
+        op(a[..., c], g, out=out[..., c])
+    return out
+
+
 def _toned(a, k):
     """Light that piles up, brought into 0-1 without changing its color:
     the brightest channel follows 1 - e^(-k a) and the others keep their
     ratio to it. Toning each channel on its own would push every dense spot
     towards white: a red accent would look pink."""
-    top = a.max(axis=2, keepdims=True)
+    top = _channel_max(a)
     gain = top * np.float32(-k)
     np.exp(gain, out=gain)
     np.subtract(np.float32(1.0), gain, out=gain)
     np.maximum(top, np.float32(1e-6), out=top)
     gain /= top
-    return a * gain
+    return _per_channel(np.multiply, a, gain, np.empty_like(a))     # a * gain, faster
 
 
 def _fade(n, edge):
@@ -884,9 +910,9 @@ class Particles:
         light += _toned(sub, 1.15)
         # where glow and particles together pass full light: scaled down as
         # a whole, so the color keeps its hue instead of clipping to white
-        top = light.max(axis=2, keepdims=True)
+        top = _channel_max(light)            # see _channel_max: much faster than max(axis=2)
         np.maximum(top, np.float32(1.0), out=top)
-        light /= top
+        _per_channel(np.divide, light, top, light)       # light /= top, faster
         # the soft edges of the view: only the strips that need them
         fx, fy = self._fades
         w, h = len(fx), len(fy)
@@ -894,7 +920,7 @@ class Particles:
         if ry0 < edge or ry1 > h - edge:
             light *= fy[ry0:ry1, None, None]
         if rx0 < edge or rx1 > w - edge:
-            light *= fx[None, rx0:rx1, None]
+            _per_channel(np.multiply, light, fx[None, rx0:rx1, None], light)
         light *= np.float32(255)
         np.clip(light, 0, 255, out=light)
         return light.astype(np.uint8)
@@ -946,7 +972,7 @@ class Particles:
         rgb = np.frombuffer(data, np.uint8).reshape(ph, pw, 3)
         out = np.empty((ph, pw, 4), np.uint8)
         out[..., 0], out[..., 1], out[..., 2] = rgb[..., 2], rgb[..., 1], rgb[..., 0]
-        out[..., 3] = rgb.max(axis=2)
+        out[..., 3] = _channel_max(rgb)[..., 0]   # same as rgb.max(axis=2), faster
         stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_ARGB32, pw)
         if stride != pw * 4:
             return

@@ -1,0 +1,16 @@
+[Unit]
+Description=ZETA RAYS: tell the system when my next alarm is
+# Writes the time of the user's next alarm (only that number) to
+# /var/lib/zeta/wake/UID, for zeta-alarm-wake.service, which wakes a
+# suspended computer for it. At login and when the reminders change
+# (zeta-alarm-sync.path).
+ConditionPathIsDirectory=/var/lib/zeta/wake
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-alarm-wake sync
+Nice=10
+
+[Install]
+WantedBy=default.target

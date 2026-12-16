@@ -12,7 +12,7 @@ us privately first.
   (private advisory), or
 - write to **info@zetarays.org** with "SECURITY" in the subject.
 
-Please include: the image you used (`zetarays-5.0-amd64.iso`, …), what you did,
+Please include: the image you used (`zetarays-5.1-amd64.iso`, …), what you did,
 what happened, and if possible the output of `sudo zeta-diagnostics`. Do not open
 a public issue for security problems.
 
@@ -23,8 +23,9 @@ the release notes if you wish.
 
 | Version | Supported |
 |---|---|
-| 5.0 | ✓ |
-| 4.5 | ✓ until you install the 5.0 upgrade package (`zetarays-5.0-upgrade-amd64.run` or `-arm64.run`) |
+| 5.1 | ✓ |
+| 5.0 | ✓ until you install 5.1 from Settings › Software Update |
+| 4.5 | ✓ until you install the 5.1 upgrade package (`zetarays-5.1-upgrade-amd64.run` or `-arm64.run`) |
 | 4.0 and older | ✗ (please update) |
 
 Security updates of the underlying Debian packages are installed with the

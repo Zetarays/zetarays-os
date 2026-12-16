@@ -1,0 +1,60 @@
+{
+ "_comment": "Archives (agent/cap_archives.py): compress a folder or a file, extract an archive, list what an archive holds. Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. The group 'item' is the name of the file or folder; 'fmt' the archive format asked for. 'item_lead': words in front of a name that are not part of it. 'into': words before the place an archive is extracted to (a known place: desktop, documents...). 'this_archive': words that mean «the archive I have just downloaded» (the newest archive in Downloads). 'formats': the words of a format -> its file suffix. Italian and English. 'item_tail': words after a name that are not part of it («the photos folder»).",
+ "compress": [
+  "(?:comprimi|comprimimi|zippa|zippami) (?P<item>.+?)(?: (?:in|come|in formato|nel formato|a) (?P<fmt>zip|tar|tar\\.gz|tgz|7z|7zip|7-zip))?",
+  "(?:crea|creami|fai|fammi|prepara) (?:uno |un |l')?(?:zip|archivio|archivio zip|file zip|tar|tar\\.gz|7z)(?: compresso)? (?:di|della|del|dello|dei|delle|con|per) (?P<item>.+?)(?: (?:in|come|in formato) (?P<fmt>zip|tar|tar\\.gz|tgz|7z))?",
+  "(?:compress|zip up|zip) (?P<item>.+?)(?: (?:as|into|to|in) (?:a |an )?(?P<fmt>zip|tar|tar\\.gz|tgz|7z|7zip|7-zip)(?: file| archive)?)?",
+  "(?:make|create|build) (?:a |an )?(?:zip|zip file|archive|compressed archive|tar|tar\\.gz|7z)(?: file)? (?:of|from|with|for) (?P<item>.+?)(?: (?:as|in) (?:a |an )?(?P<fmt>zip|tar|tar\\.gz|tgz|7z))?"
+ ],
+ "extract": [
+  "(?:estrai|estraimi|decomprimi|decomprimimi|scompatta|scompattami|spacchetta|unzippa|dezippa) (?:il contenuto (?:di|del|della|dello|dell') |i file (?:di|del|dello|dell') |tutto (?:da|dal|dallo|dall') )?(?P<item>.+?)",
+  "(?:apri|aprimi) (?:e estrai |ed estrai )(?P<item>.+?)",
+  "(?:extract|unzip|decompress|unpack|uncompress|unarchive) (?:the contents of |the files (?:from|in) |everything from |all of )?(?P<item>.+?)"
+ ],
+ "list": [
+  "(?:cosa|che cosa|che) (?:c'e|ce|c'e scritto|ci sta|contiene|c'e dentro|ce dentro|ci sono) (?:in|nel|nello|nella|dentro|dentro a|dentro al|dentro allo|dentro alla|dentro il|dentro lo|dentro la)? ?(?P<item>.+?)",
+  "(?:cosa|che cosa|che) (?:contiene|contengono|c'e dentro) (?P<item>.+?)",
+  "(?:mostrami|mostra|fammi vedere|elenca|elencami|dimmi) (?:il contenuto|cosa c'e|cosa ce|cosa contiene|i file|cosa c'e dentro) (?:di |del |dello |della |dell'|in |nel |nello |nella |dentro )?(?P<item>.+?)",
+  "(?:what(?:'s| is| are)|whats) (?:in|inside|in the|inside the) (?P<item>.+?)",
+  "what does (?P<item>.+?) contain",
+  "(?:list|show|show me|tell me) (?:the contents of|what's in|what is in|the files in|what's inside|the files inside) (?P<item>.+?)",
+  "(?:list|show me) (?P<item>.+?) contents"
+ ],
+ "item_lead": "^(?:(?:la|il|lo|i|le|gli|un|una|uno|questa|questo|quella|quel|quello|mia|mio|the|my|this|that|a|an) |l'|dell'|quell')*(?:(?:cartella|cartelle|file|archivio|documento|folder|directory|archive|document) )?(?:(?:chiamata|chiamato|di nome|called|named) )?",
+ "item_tail": " (?:folder|directory|file|archive|cartella)$",
+ "into": " (?:in|nella|nel|sulla|sul|nei|into|to|onto|on|in the|to the|on the|into the|inside) (?:cartella |folder )?(?P<place>[a-z' ]+?)(?: folder)?$",
+ "this_archive": [
+  "questo zip",
+  "questo archivio",
+  "questo file zip",
+  "quello zip",
+  "lo zip",
+  "l'archivio",
+  "l'ultimo zip",
+  "l'ultimo archivio",
+  "zip",
+  "archivio",
+  "this zip",
+  "this archive",
+  "that zip",
+  "the zip",
+  "the archive",
+  "this zip file",
+  "the zip file",
+  "the latest zip",
+  "the last zip",
+  "the zip i downloaded",
+  "the archive i downloaded",
+  "lo zip che ho scaricato",
+  "l'archivio che ho scaricato"
+ ],
+ "formats": {
+  "zip": ".zip",
+  "tar": ".tar",
+  "tar.gz": ".tar.gz",
+  "tgz": ".tar.gz",
+  "7z": ".7z",
+  "7zip": ".7z",
+  "7-zip": ".7z"
+ }
+}

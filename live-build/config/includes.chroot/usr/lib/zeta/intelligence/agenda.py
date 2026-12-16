@@ -138,6 +138,9 @@ def rrule(repeat: str) -> str:
     if kind == "monthly" and arg.isdigit() and 1 <= int(arg) <= 31:
         d = int(arg)
         return "FREQ=MONTHLY;BYMONTHDAY=%d" % d if d <= 28 else "FREQ=MONTHLY;BYMONTHDAY=%d,-1;BYSETPOS=1" % d
+    if kind == "yearly" and re.fullmatch(r"\d{1,2}-\d{1,2}", arg):      # 5.1: birthdays
+        month, day = (int(x) for x in arg.split("-"))
+        return "FREQ=YEARLY;BYMONTH=%d;BYMONTHDAY=%d" % (month, day)
     return ""
 
 
@@ -227,11 +230,9 @@ def write_if_changed(path: str, text: str) -> bool:
     except OSError:
         pass
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+    from system import atomic_file
+    with atomic_file(path, 0o600, newline="") as f:
         f.write(text)
-    os.replace(tmp, path)
     return True
 
 

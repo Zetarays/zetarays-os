@@ -1,0 +1,14 @@
+# ZETA RAYS: the reminders changed (an alarm added, moved, rung or canceled):
+# the time of the next alarm is told to the system again. systemd watches the
+# file (inotify): nothing of ours waits.
+[Unit]
+Description=ZETA RAYS: my alarms changed
+
+[Path]
+PathModified=%h/.local/share/zeta/reminders.db
+Unit=zeta-alarm-sync.service
+TriggerLimitIntervalSec=10s
+TriggerLimitBurst=40
+
+[Install]
+WantedBy=default.target

@@ -165,17 +165,17 @@ def save(look):
     except OSError:
         pass
     os.makedirs(CFG, exist_ok=True)
-    tmp = PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, PATH)
+    from system import atomic_write
+    atomic_write(PATH, text)
     return True
 
 
 def update(**changes):
-    look = load()
-    look.update(changes)
-    return save(look)
+    from system import locked
+    with locked(PATH):              # read, change and save as one step
+        look = load()
+        look.update(changes)
+        return save(look)
 
 
 def reset():

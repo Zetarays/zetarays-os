@@ -102,10 +102,9 @@ def load_config(path: str = CONFIG) -> dict:
 
 def save_config(cfg: dict, path: str = CONFIG) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f)
-    os.replace(tmp, path)
 
 
 # ------------------------------------------------------------ language, model

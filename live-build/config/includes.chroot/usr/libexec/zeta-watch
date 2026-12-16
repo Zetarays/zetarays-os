@@ -578,10 +578,9 @@ def load_baseline():
 
 def save_baseline(b):
     os.makedirs(STATE_DIR, exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(STATE) as f:
         json.dump(b, f)
-    os.replace(tmp, STATE)
 
 
 def snapshots(writer, cfg, stop):
@@ -716,9 +715,9 @@ def config_cmd(args):
         return 2
     cfg[key] = value
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    with open(CONFIG + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(CONFIG) as f:
         json.dump(cfg, f, indent=1)
-    os.replace(CONFIG + ".tmp", CONFIG)
     # the setting is saved: a unit slow to start or stop is not an error here
     if key == "scans":
         command(["systemctl", "enable" if value else "disable", "--now", "zeta-watch-scan.timer"],

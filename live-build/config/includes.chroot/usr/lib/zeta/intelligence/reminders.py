@@ -730,12 +730,10 @@ def export_notes(store: Store) -> str:
     for n in notes:
         out.append("- %s (%s)" % (n.text.replace("\n", " "),
                                   time.strftime("%Y-%m-%d %H:%M", time.localtime(n.created))))
-    tmp = path + ".tmp"
+    from system import atomic_file
     try:
-        fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with atomic_file(path, 0o600) as f:
             f.write("\n".join(out) + "\n")
-        os.replace(tmp, path)
     except OSError:
         return ""
     store.set_state("notes_file", path)

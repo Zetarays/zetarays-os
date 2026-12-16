@@ -1,0 +1,41 @@
+{
+  "_comment": "Test data of tools/tests/test_half_plans.py: what the person says is language data (the test itself is English only). 'partial': requests with several steps where one piece is not understood locally [said, the piece nobody understands]; 'chat_steps': several steps none of which is an action; 'split_by_mistake': single commands the compound words split by mistake [said, capability]; 'filler_first': ZETA's name before a command [said, capability]; 'junk_app': a plan whose second piece only the model knows (it must never open an app named after the whole sentence); 'folder_names': [said, folder name, place] for «create a NAME folder» and «a folder for the NAME»; 'not_folder': sentences that create no folder.",
+  "partial": [
+    ["create a travel thing on the desktop and then turn up the volume", "create a travel thing on the desktop"],
+    ["write a poem and then turn up the volume", "write a poem"],
+    ["scrivi una poesia e poi alza il volume", "scrivi una poesia"],
+    ["prepara una sorpresa e poi blocca lo schermo", "prepara una sorpresa"],
+    ["blocca lo schermo e poi prepara una sorpresa", "prepara una sorpresa"]
+  ],
+  "chat_steps": [
+    "write a poem and then tell me a joke",
+    "scrivi una poesia e poi raccontami una barzelletta"
+  ],
+  "split_by_mistake": [
+    ["la modalità gioco è attiva?", "game_mode_status"],
+    ["dov'è installato firefox", "where_is_program"]
+  ],
+  "filler_first": [
+    ["ZETA, attiva l'hotspot!", "hotspot_on"],
+    ["hey zeta, lock the screen", "lock_screen"]
+  ],
+  "junk_app": "apri firefox e poi guarda su internet le ricette di pasta",
+  "folder_names": [
+    ["create a travel folder on the desktop", "travel", "desktop"],
+    ["create a Travel folder on the desktop", "Travel", "desktop"],
+    ["make a new photos folder in documents", "photos", "documents"],
+    ["create a folder called travel on the desktop", "travel", "desktop"],
+    ["create a folder for the trip on the desktop", "trip", "desktop"],
+    ["crea una cartella per il viaggio sulla scrivania", "viaggio", "scrivania"],
+    ["crea una cartella viaggio sulla scrivania", "viaggio", "scrivania"],
+    ["crea una nuova cartella per le foto", "foto", "home"]
+  ],
+  "not_folder": [
+    "create a new folder",
+    "create a folder",
+    "make a zip of the folder",
+    "crea una cartella"
+  ],
+  "full_plan": ["create a travel folder on the desktop and then turn up the volume",
+                "crea una cartella per il viaggio sulla scrivania e poi alza il volume"]
+}

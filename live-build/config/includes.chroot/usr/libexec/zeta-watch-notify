@@ -64,9 +64,8 @@ def read_pos():
 
 def write_pos(ino, off):
     os.makedirs(os.path.dirname(POS), exist_ok=True)
-    with open(POS + ".tmp", "w") as f:
-        f.write("%d %d\n" % (ino, off))
-    os.replace(POS + ".tmp", POS)
+    from system import atomic_write
+    atomic_write(POS, "%d %d\n" % (ino, off))
 
 
 def show(e, p):

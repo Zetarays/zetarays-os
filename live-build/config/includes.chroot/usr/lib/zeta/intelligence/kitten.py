@@ -43,7 +43,6 @@ VOCAB = os.path.join(MODEL_DIR, "vocab.json")
 SAMPLE_RATE = 24000
 MAX_PHONEMES = 350          # kittenml's MAX_PHON: longer phoneme strings are cut
 END_TOKEN = 10
-LANGUAGES = ("it", "en")    # the voice packs ZETA ships (voices_<language>.npz)
 # the espeak-ng voice of each language (kittenml phonemize_v1.ESPEAK_VOICE)
 ESPEAK_VOICE = {"it": "it", "en": "en-us", "es": "es", "de": "de", "fr": "fr-fr",
                 "pt": "pt-br", "ru": "ru"}

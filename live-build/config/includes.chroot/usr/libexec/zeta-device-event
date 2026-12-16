@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: a device event for the users' sessions (5.1).
+#
+#   zeta-device-event power | audio-added | audio-removed
+#
+# Run as root by udev (/etc/udev/rules.d/80-zeta-events.rules) and nothing
+# else. It takes no input but its one word, checked below: no name, path
+# or value of a device or of a user reaches it.
+#
+#   power          a power_supply changed (charger plugged in or out, battery
+#                  level or status): the battery icon of every user's bar is
+#                  refreshed at once (SIGRTMIN+17, system/dock.py), and
+#                  /run/zeta-events/power is rewritten
+#   audio-added    a USB sound card or a Bluetooth headset appeared, or went
+#   audio-removed  away: /run/zeta-events/audio is rewritten
+#
+# The users' path units zeta-power-event.path and zeta-audio-event.path watch
+# those files (systemd's own inotify: nothing of ours keeps running) and
+# start zeta-event@power.service / zeta-event@audio.service, which run
+# ZETA's rules and moments (/usr/libexec/zeta-rule). /run/zeta-events is
+# made here by root, so no user can put a file or a link in it.
+case "$1" in
+    power) kind=power ;;
+    audio-added|audio-removed) kind=audio ;;
+    *) exit 2 ;;
+esac
+if [ "$kind" = power ]; then
+    /usr/bin/pkill -RTMIN+17 -x waybar >/dev/null 2>&1
+fi
+dir=/run/zeta-events
+[ -L "$dir" ] && exit 1
+if [ ! -d "$dir" ]; then
+    /usr/bin/mkdir -m 0755 "$dir" 2>/dev/null || exit 0
+fi
+umask 022
+printf '%s %s\n' "$(/usr/bin/date +%s)" "$1" > "$dir/$kind" 2>/dev/null
+exit 0

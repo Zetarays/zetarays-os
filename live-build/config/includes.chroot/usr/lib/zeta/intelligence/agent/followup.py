@@ -9,9 +9,13 @@ minutes, never on disk).
   «also Thunderbird»,           the same action with something else: open,
   «in Milan too», «X too»       close, focus an app, open a folder, the
                                 weather of a place, a web search, install
+  «and tomorrow?»,              the weather just told, for another day
+  «what about Saturday?»        (within two minutes of the forecast)
   «open it»                     what the last command created, copied or
                                 moved (the same rule as «... and then open
                                 it» inside one request)
+  «no, I meant the Work         5.1: correction() finds what was meant;
+  folder»                       cap_learn.py redoes the command and learns
 
 Words: i18n-data/followup.json. Anything else, or nothing done recently:
 None, and the sentence goes on to the other rules.
@@ -29,6 +33,9 @@ _ALSO = re.compile(_W["also"])
 _DROP = re.compile(_W["drop"])
 _NOT = re.compile(_W["not_a_thing"])
 _WHEN = re.compile(_W["when_words"])
+_WEATHER_WHEN = re.compile(_W["weather_when"])
+_CORRECTION = re.compile(_W["correction"]) if _W.get("correction") else None
+_NOT_CORRECTION = re.compile(_W.get("correction_not") or "(?!)")
 WITHIN = 300.0                    # seconds: a follow-up refers to a command this recent
 ALSO_WITHIN = 120.0               # «also X» is vaguer: only right after the command
 # the actions «also X» may repeat with another thing, and which argument X is
@@ -36,6 +43,45 @@ ALSO = {"open_application": "app", "close_application": "app", "focus_applicatio
         "open_folder": "folder", "weather": "place", "search_web": "query",
         "install_package": "package", "remove_package": "package", "is_installed": "app"}
 OPENED_APPS = ("open_application", "focus_application")
+
+
+def weather_when(t: str) -> str:
+    """The day of «and tomorrow?», «what about Saturday?» (normalized
+    sentence), "" when the sentence is not only that."""
+    m = _WEATHER_WHEN.fullmatch((t or "").strip(" .,:;!?"))
+    if not m:
+        return ""
+    thing = m.group("x").strip()
+    while _DROP.match(thing):
+        thing = _DROP.sub("", thing, count=1).strip()
+    return thing if _WHEN.fullmatch(thing) else ""
+
+
+def correction(text: str) -> str:
+    """What the user meant in "no, I meant the Work folder" ("the Work
+    folder", as written), or ""."""
+    if _CORRECTION is None:
+        return ""
+    from .understanding import _two_versions
+    lower, orig = _two_versions(text or "")
+    lower = lower.rstrip(" .!")
+    m = _CORRECTION.fullmatch(lower)
+    if not m or not m.group("x") or _NOT_CORRECTION.fullmatch(m.group("x").strip(" ,.;:!")):
+        return ""                            # «I mean it» is not a correction
+    return orig[m.start("x"):m.end("x")].strip(" ,.;:!")
+
+
+def unwrap(last):
+    """The last command with a corrected action (cap_learn.apply_correction)
+    in place of its wrapper: «close it» and «do it again» are about what
+    was really done."""
+    out = []
+    for name, args in last or []:
+        if name == "apply_correction" and isinstance((args or {}).get("arguments"), dict):
+            out.append((args.get("capability"), dict(args["arguments"])))
+        else:
+            out.append((name, args))
+    return out
 
 
 def understand(t: str):
@@ -46,7 +92,7 @@ def understand(t: str):
     t = (t or "").strip(" .,:;!?")
     if not t or len(t) > 60:
         return None
-    last = agent.previous(WITHIN)
+    last = unwrap(agent.previous(WITHIN))
     if not last:
         return None
     if _CLOSE.fullmatch(t):
@@ -55,6 +101,10 @@ def understand(t: str):
     if _AGAIN.fullmatch(t):
         plan = U.Plan(last, [])
         return plan if len(last) > 1 else list(last)
+    when = weather_when(t)
+    if when and len(last) == 1 and last[0][0] == "weather" and agent.previous(ALSO_WITHIN):
+        args = last[0][1]
+        return [("weather", {**{k: v for k, v in args.items() if k != "when"}, "when": when})]
     opened = U.pronoun(t, last)
     if opened:
         return [opened]

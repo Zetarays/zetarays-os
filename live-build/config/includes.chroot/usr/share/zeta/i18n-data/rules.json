@@ -1,0 +1,61 @@
+{
+ "_comment": "Language data of intelligence/rules.py and agent/cap_rules.py (5.1): rules said by voice and run by events. Every pattern is matched on the normalized sentence (lowercase, no accents, single spaces, the polite words already removed). A rule is LEAD + TRIGGER + ACTION («quando collego le cuffie metti il volume al 30%») or ACTION + LEAD + TRIGGER («attiva non disturbare quando apro firefox»). The ACTION is understood by the usual rules (understanding.py); only the actions listed in rules.py ALLOWED can be used. A time rule is a repeat said with timeparse («ogni sera alle 23 attiva non disturbare»); a repeat whose action is a reminder stays a reminder.",
+ "lead": "(?:ogni volta che|tutte le volte che|non appena|appena|quando|qualora|se|whenever|every time|each time|as soon as|when|once|if)",
+ "then": "(?:\\s*,\\s*|\\s+)(?:(?:allora|poi|then|please|per favore)\\s*,?\\s+)?",
+ "triggers": {
+  "headphones_on": [
+   "(?:io )?(?:collego|attacco|inserisco|connetto|metto|accendo|infilo) (?:le |gli |i |delle |degli )?(?:mie |miei )?(?:cuffie|cuffiette|auricolari|headset)(?: bluetooth| usb| wireless)?",
+   "(?:le |gli |i )?(?:mie |miei )?(?:cuffie|cuffiette|auricolari|headset)(?: bluetooth| usb| wireless)? (?:sono |vengono |si )?(?:collegate|connesse|collegati|connessi|attaccate|attaccati|inserite|accese|collegano|connettono|accendono)",
+   "(?:i )?(?:connect|plug in|plug|attach|put on|turn on) (?:my |the |some |a )?(?:headphones|headset|earphones|earbuds)(?: in)?",
+   "(?:my |the )?(?:headphones|headset|earphones|earbuds) (?:are |get |is )?(?:connected|plugged in|attached|turned on)"
+  ],
+  "headphones_off": [
+   "(?:io )?(?:stacco|scollego|tolgo|disconnetto|spengo|sfilo) (?:le |gli |i )?(?:mie |miei )?(?:cuffie|cuffiette|auricolari|headset)(?: bluetooth| usb| wireless)?",
+   "(?:le |gli |i )?(?:mie |miei )?(?:cuffie|cuffiette|auricolari|headset)(?: bluetooth| usb| wireless)? (?:sono |vengono |si )?(?:staccate|scollegate|disconnesse|staccati|scollegati|disconnessi|tolte|spente|staccano|scollegano|disconnettono|spengono)",
+   "(?:i )?(?:disconnect|unplug|remove|take off|turn off) (?:my |the )?(?:headphones|headset|earphones|earbuds)",
+   "(?:my |the )?(?:headphones|headset|earphones|earbuds) (?:are |get |is )?(?:disconnected|unplugged|removed|turned off)"
+  ],
+  "charger_on": [
+   "(?:io )?(?:collego|attacco|metto|inserisco) (?:il |l'|la )?(?:caricatore|alimentatore|corrente|presa|spina)",
+   "(?:il |l'|la )?(?:caricatore|alimentatore|corrente) (?:e |viene |si )?(?:collegato|collegata|attaccato|attaccata|inserito|collega)",
+   "(?:il computer |il portatile )?(?:e |va |viene messo |inizia a stare )?(?:in carica|sotto carica|attaccato alla corrente)",
+   "(?:i )?(?:plug in|connect|attach) (?:the |my )?(?:charger|power cable|power adapter|power)",
+   "(?:the )?(?:charger|power cable|power adapter|power) (?:is |gets )?(?:plugged in|connected|attached)",
+   "(?:the computer |the laptop |it )?(?:starts charging|is charging|is plugged in)"
+  ],
+  "charger_off": [
+   "(?:io )?(?:stacco|scollego|tolgo) (?:il |l'|la )?(?:caricatore|alimentatore|corrente|spina)",
+   "(?:il |l'|la )?(?:caricatore|alimentatore|corrente) (?:e |viene |si )?(?:staccato|staccata|scollegato|scollegata|tolto|tolta|stacca)",
+   "(?:il computer |il portatile )?(?:va |passa |e |inizia ad andare )?a batteria",
+   "(?:i )?(?:unplug|disconnect|remove) (?:the |my )?(?:charger|power cable|power adapter|power)",
+   "(?:the )?(?:charger|power cable|power adapter|power) (?:is |gets )?(?:unplugged|disconnected|removed)",
+   "(?:the computer |the laptop |it )?(?:goes|switches|runs) (?:on|to) battery"
+  ],
+  "battery_below": [
+   "(?:la )?batteria (?:scende|va|cala|arriva|e|finisce|passa|e scesa|e arrivata) (?:sotto|al di sotto|a meno)(?: del| il| al| lo| di| dello)? (?P<n>\\d{1,2}) ?(?:%|per ?cento)?",
+   "(?:la )?batteria (?:e |sta |va )?(?:quasi )?(?:scarica|in riserva|per finire|bassa)",
+   "(?:the )?battery (?:drops|goes|falls|gets|is|runs|dips|level drops|level goes|level falls) (?:below|under|beneath|less than)(?: the)? (?P<n>\\d{1,2}) ?(?:%|percent|per cent)?",
+   "(?:the )?battery (?:is |gets |runs |goes )?(?:almost |nearly )?(?:low|empty|flat)"
+  ],
+  "window": [
+   "(?:io )?(?:apro|avvio|lancio|faccio partire|accendo|uso) (?P<app>.+)",
+   "(?:si apre|si avvia|parte|viene aperto|viene aperta|e aperto|e aperta) (?P<app>.+)",
+   "(?:i )?(?:open|start|launch|run|use) (?P<app>.+)"
+  ]
+ },
+ "battery_default": 20,
+ "notify": "(?:avvisami|avvertimi|dimmelo|fammelo sapere|fammi sapere|ricordami(?: di)?|ricordami che|dimmi(?: di)?|let me know|tell me(?: to)?|warn me|remind me(?: to| that)?|notify me)(?: (?P<text>.+))?",
+ "list": "(?:(?:quali|che) regole (?:hai|ho|ci sono|esistono|conosci|abbiamo|sono attive|hai impostato|ho impostato)|(?:elenca|elencami|mostrami|dimmi|fammi vedere|leggimi) (?:le )?(?:mie |tue )?regole|(?:le )?mie regole|(?:what|which) rules (?:do you have|do i have|are there|are on|are active|are set|did i set)|(?:list|show|tell|read)(?: me)? (?:my |the |your )?rules|my rules)",
+ "remove_all": "(?:(?:togli|rimuovi|elimina|cancella|disattiva|leva) (?:tutte )?(?:le )?(?:mie )?regole|(?:togli|rimuovi|elimina|cancella|disattiva) tutte le (?:mie )?regole|(?:remove|delete|clear|cancel|disable) all (?:my |the )?rules|(?:remove|delete|clear) (?:my |the )?rules)",
+ "remove": "(?:(?:togli|rimuovi|elimina|cancella|disattiva|leva|butta via|annulla) (?:la |una )?regola (?P<which>.+)|(?:remove|delete|cancel|drop|turn off|disable) (?:the |my |a )?rule (?P<which2>.+)|(?:remove|delete|cancel|drop|disable) (?:the |my )?(?P<which3>.+?) rule)",
+ "which_lead": "^(?:(?:che|della|delle|dello|del|degli|dei|di|sulla|sulle|sul|per la|per le|per il|per|con la|con le|con il|con|quando|numero|n\\.?|that|of the|of|for the|for|about the|about|with the|with|when|the|number|no\\.?|on the|on)\\s+)+",
+ "stop_words": ["la", "le", "il", "lo", "gli", "i", "di", "del", "della", "delle", "dei", "a", "al", "alla", "e", "che", "per", "con", "quando", "regola", "the", "of", "a", "an", "for", "with", "when", "rule", "my", "mia", "mie", "mio", "on", "to", "in"],
+ "ordinals": {"prima": 1, "primo": 1, "first": 1, "seconda": 2, "secondo": 2, "second": 2, "terza": 3, "terzo": 3, "third": 3, "quarta": 4, "quarto": 4, "fourth": 4, "quinta": 5, "quinto": 5, "fifth": 5, "ultima": -1, "ultimo": -1, "last": -1},
+ "keywords": {
+  "headphones": ["cuffie", "cuffiette", "auricolari", "headset", "headphones", "earphones", "earbuds"],
+  "charger": ["caricatore", "alimentatore", "corrente", "carica", "charger", "power", "plugged", "charging"],
+  "battery": ["batteria", "scarica", "battery", "low"],
+  "window": ["apro", "apri", "app", "open", "opens"],
+  "time": ["ogni", "sera", "mattina", "notte", "giorno", "giorni", "ore", "every", "evening", "morning", "night", "day", "daily"]
+ }
+}

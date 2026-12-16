@@ -30,7 +30,6 @@ import os
 import re
 import shutil
 import subprocess
-import unicodedata
 
 from i18n import ntr, tr
 from i18n_data import load
@@ -39,6 +38,7 @@ from system import netguard as N
 from system import terminal as T
 from .. import guest
 from .capabilities import REGISTRY, Outcome, capabilities
+from .state import fold
 
 _W = load("terminal")
 _RUN = re.compile(_W["run_prefix"], re.I)
@@ -62,8 +62,7 @@ _ARGISH = re.compile(r"^(?:-\S*|[~/.]\S*|\S*/\S*|\S+\.\S+|\d+)$")
 
 
 def _norm(text):
-    t = unicodedata.normalize("NFD", (text or "").lower().replace("’", "'"))
-    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = fold((text or "").replace("’", "'"))
     return " ".join(t.split()).strip(" .,:;!?")
 
 

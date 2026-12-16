@@ -57,6 +57,29 @@ def _make_body():
     except Exception:  # noqa: BLE001
         return Presence()
 
+
+class _BodyComing:
+    """ZETA's body while the real one is built in a thread (Window.__init__).
+
+    Importing numpy and building the particles took about 100 ms on a fast
+    computer and several times that on a slow one, all before the window
+    could appear. Now the window shows at once and the face fades in a
+    moment later. In between nothing is drawn and no timer runs; the last
+    sentence she was given to say is handed to the real body (a reply that
+    starts that early is rare, but must not lose its oscilloscope)."""
+
+    def __init__(self):
+        self.pending_say = None
+
+    def picture(self, *_args):
+        return None
+
+    def animated(self, _state):
+        return False
+
+    def say(self, text):
+        self.pending_say = text
+
 HYPRBARS = "/usr/lib/zeta/hypr/hyprbars.so"
 QUIET_AFTER = 180                 # seconds without anything: the resting face slows down
 
@@ -157,7 +180,7 @@ class Window(Gtk.ApplicationWindow):
         self._watchers = accent.follow(self._change_color)
         self.state = "idle"
         self.t = 0.0
-        self.presence = _make_body()
+        self.presence = _BodyComing()     # the real one is built below, in a thread
         self.mode = "compact"            # or "zeta": ZETA mode, the whole screen above the bar (5.0)
         self._session = time.time()      # "this session": what ZETA opened and did since
         self._normal_place = None        # (x, y, w, h) before ZETA mode, to go back to
@@ -314,6 +337,9 @@ class Window(Gtk.ApplicationWindow):
         self._tick_id = 0
         self._tick_fps = 0
         self._face_error = False
+        # the real body is built after the first frame (low priority idle,
+        # below GTK's redraw), in a thread: the window does not wait for it
+        GLib.idle_add(self._build_body, priority=GLib.PRIORITY_LOW)
         self.zeta.entry.connect("changed", self._typed)
         for area in (self.area, self.zeta.face):
             area.connect("map", lambda *_: self._wake())
@@ -326,6 +352,22 @@ class Window(Gtk.ApplicationWindow):
         self._prepare_model()
 
     # ---------- the avatar ----------
+    def _build_body(self):
+        def work():
+            body = _make_body()
+            GLib.idle_add(self._body_ready, body)
+        threading.Thread(target=work, name="zeta-body", daemon=True).start()
+        return False
+
+    def _body_ready(self, body):
+        waiting = self.presence
+        self.presence = body
+        said = getattr(waiting, "pending_say", None)
+        if said and (self._voice is not None or self._talk is not None):
+            self._avatar_say(said)        # still reading it: the oscilloscope joins in
+        self._wake()
+        return False
+
     def snapshot_presence(self, view, snapshot, w, h, focus):
         """Draws the face in a view (core/face_view.py): the particles as
         one texture over the whole view, or the pyramid with Cairo in the
@@ -546,12 +588,6 @@ class Window(Gtk.ApplicationWindow):
             self.unmaximize()
         self.entry.grab_focus()
         self._wake()
-
-    def toggle_zeta_mode(self):
-        if self.mode == "zeta":
-            self.leave_zeta_mode()
-        else:
-            self.enter_zeta_mode()
 
     def mode_key(self, was_in_front=None):
         """zeta-core --mode (Super + Shift + J): into ZETA mode; again while
@@ -1425,11 +1461,13 @@ class Window(Gtk.ApplicationWindow):
     def _talking(self):
         return self._talk is not None and self._talk.active()
 
-    def toggle_talk(self):
+    def toggle_talk(self, first=""):
         """The conversation button and the conversation key (zeta-core
         --talk): start a voice conversation. During one it is the key of
         intelligence/conversation.py: while ZETA speaks she stops and
-        listens, otherwise the conversation ends."""
+        listens, otherwise the conversation ends. `first`: the request said
+        with "Hey ZETA" in one breath (zeta-core --talk --first TEXT, from
+        the wake phrase listener): answered before she listens."""
         from intelligence import conversation
         if self._talking():
             self._talk.press()
@@ -1449,7 +1487,8 @@ class Window(Gtk.ApplicationWindow):
             on_answer=lambda answer, turn: add(self._talk_answer, conv, answer, turn),
             on_end=lambda reason: add(self._talk_end, conv, reason),
             confirm=self._confirm,
-            consent=lambda services: self._consent(services, self._request))
+            consent=lambda services: self._consent(services, self._request),
+            first=first if isinstance(first, str) else "")
         self._talk = conv
         self._talk_label = None
         self._conv_state = "idle"
@@ -1697,7 +1736,7 @@ def _bring_forward():
 
 
 class App(Gtk.Application):
-    """zeta-core [--summarize FILE | --ask TEXT | --talk | --mode | --welcome]: the file
+    """zeta-core [--summarize FILE | --ask TEXT | --talk [--first TEXT] | --mode | --welcome]: the file
     manager's «Ask ZETA to Summarize» opens ZETA (or reuses the open window)
     with the request already sent; the answer streams in as usual. --talk is
     the conversation key: it starts a voice conversation, or acts on the one
@@ -1732,7 +1771,9 @@ class App(Gtk.Application):
             # after the window is shown: the request appears in the chat
             GLib.idle_add(lambda: (win.submit(text), False)[1])
         elif args[:1] == ["--talk"] and win is not None:
-            GLib.idle_add(win.toggle_talk)
+            # --first TEXT: the request said with "Hey ZETA" in one breath (5.1)
+            first = " ".join(args[2:]) if args[1:2] == ["--first"] else ""
+            GLib.idle_add(lambda: win.toggle_talk(first))
         elif args[:1] == ["--mode"] and win is not None:
             GLib.idle_add(lambda: win.mode_key(in_front))
         elif args[:1] == ["--welcome"] and win is not None:

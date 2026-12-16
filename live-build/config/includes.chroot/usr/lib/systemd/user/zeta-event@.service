@@ -1,0 +1,15 @@
+[Unit]
+Description=ZETA RAYS: rules and moments after a %i event
+# Started by zeta-power-event.path and zeta-audio-event.path when udev
+# rewrote /run/zeta-events/%i (/usr/libexec/zeta-device-event). Runs ZETA's
+# rules for the event (intelligence/rules.py) and, for power, the battery
+# moment of "ZETA can speak first" (intelligence/nudges.py), then exits.
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+# nothing to do (no rule listens, the moments are off): skipped, no Python
+ExecCondition=/usr/libexec/zeta-event-wanted %i
+ExecStart=/usr/libexec/zeta-rule event %i
+Nice=10
+TimeoutStartSec=3min

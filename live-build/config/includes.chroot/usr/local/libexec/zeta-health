@@ -126,6 +126,15 @@ done < <(df -k --output=pcent,avail,target -x tmpfs -x devtmpfs -x squashfs -x o
 # job that failed once and will run again only goes to the report; services
 # for hardware this computer does not have are not mentioned at all. Each
 # failure is written to the journal once, then only to /run/zeta-health.txt.
+# The verdict (a Python interpreter that asks systemd again) runs only when
+# systemd lists a failed service: on a healthy computer, every five minutes,
+# one systemctl is enough. If systemctl itself fails, the verdict runs.
+if SYS_FAILED=$(systemctl list-units --state=failed --type=service --no-legend --plain 2>/dev/null) \
+   && [ -z "$SYS_FAILED" ]; then
+    UNITSTATE=(true)
+else
+    UNITSTATE=(python3 -I /usr/lib/zeta/monitor/unitstate.py --health)
+fi
 while IFS=$'\t' read -r level unit since title why; do
     key="service-$unit-$since"
     if [ "$level" != error ] && [ "$level" != warning ]; then
@@ -138,7 +147,7 @@ while IFS=$'\t' read -r level unit since title why; do
         echo "$NOW" > "$STATE_DIR/notified/$key"
         record "$title" "$why"
     fi
-done < <(python3 -I /usr/lib/zeta/monitor/unitstate.py --health 2>/dev/null)
+done < <("${UNITSTATE[@]}" 2>/dev/null)
 find "$STATE_DIR/notified" -name 'service-*' -mtime +30 -delete 2>/dev/null
 
 # --- failed services of the people at the desktop (5.0) ---
@@ -170,7 +179,10 @@ done < <(loginctl list-sessions --no-legend 2>/dev/null)
 #  - video transcoding: a hang of the video engines (Intel vcs/vecs, AMD
 #    vcn/uvd/vce) or in a media server's transcoder (Plex, Jellyfin's ffmpeg).
 #    The driver resets that engine; the desktop is not affected.
-GPU_ALL=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null \
+# The kernel lines since the last check, read once for the GPU and the
+# "blocked for more than" checks below (one journalctl instead of two).
+KLOG=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null)
+GPU_ALL=$(printf '%s\n' "$KLOG" \
       | grep -iE "GPU HANG|gpu hang|ring [a-z0-9_.]+ timeout|\*ERROR\* .*(reset|hang|timed out)|amdgpu.*(timeout|reset)|i915.*(reset|hang)|xe [0-9a-f]{4}:.*(reset|timeout)|nouveau.*(fault|timeout)" \
       | grep -viE "vmw_(msg|host)")
 GPU_DISPLAY='CRTC:|PLANE:|CONNECTOR:|flip_done|hw_done|commit wait|vblank|AUX [A-Z]|DDI [A-Z]|PHY [A-Z]|pipe [A-Z]([^a-z]|$)|PSR|HDCP|DPLL|link training'
@@ -208,7 +220,7 @@ if [ -n "$STUCK" ]; then
     notify disk-stuck "$(gettext "Apps stuck waiting for the disk")" \
         "$(printf "$(gettext 'Still not responding after several minutes: %s. The disk may be slow or failing.')" "$STUCK")"
 fi
-HUNG=$(journalctl -k --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -c "blocked for more than")
+HUNG=$(printf '%s\n' "$KLOG" | grep -c "blocked for more than")
 if [ "${HUNG:-0}" -gt 0 ]; then
     notify hung "$(gettext "The system froze")" \
         "$(printf "$(gettext 'The kernel saw %s processes stuck for more than two minutes. For the report: zeta-diagnostics.')" "$HUNG")"

@@ -142,10 +142,9 @@ def save_settings(s):
     path = _settings_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     clean = {k: s.get(k, v) for k, v in DEFAULTS.items()}
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump(clean, f)
-    os.replace(tmp, path)
 
 
 # ------------------------------------------------------------------ Hyprland
@@ -394,12 +393,9 @@ def notify(summary, body="", icon=None, actions=(), timeout=6000):
     the key of the chosen action ("" when none). mako runs the "default"
     action on a click; the others are offered by notification daemons
     that show buttons."""
-    cmd = ["notify-send", "-a", "ZETA RAYS", "-t", str(timeout)]
-    if icon:
-        cmd += ["-i", icon]
-    for key, label in actions:
-        cmd += ["-A", "%s=%s" % (key, label)]
-    cmd += [summary, html.escape(body, quote=False)]
+    from system import notify_command
+    cmd = notify_command(summary, html.escape(body, quote=False), icon, timeout_ms=timeout,
+                         extra=[a for key, label in actions for a in ("-A", "%s=%s" % (key, label))])
     if not actions:
         try:
             subprocess.Popen(cmd, stdout=DEVNULL, stderr=DEVNULL, stdin=DEVNULL,
@@ -733,10 +729,9 @@ def recording_state():
 
 
 def _write_state(st):
-    tmp = _state_path() + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(_state_path()) as f:
         json.dump(st, f)
-    os.replace(tmp, _state_path())
 
 
 def status():

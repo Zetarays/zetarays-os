@@ -1,0 +1,12 @@
+# ZETA RAYS: headphones (a USB sound card or a Bluetooth headset) connected
+# or disconnected (udev rewrites /run/zeta-events/audio:
+# /etc/udev/rules.d/80-zeta-events.rules). systemd watches the file.
+[Unit]
+Description=ZETA RAYS: headphone events for ZETA's rules
+
+[Path]
+PathChanged=/run/zeta-events/audio
+Unit=zeta-event@audio.service
+
+[Install]
+WantedBy=default.target

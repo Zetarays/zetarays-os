@@ -27,7 +27,9 @@ person), questions and hypotheses, and anything while memory is paused
 history is neither read nor saved and long-term memories are not recalled.
 
 The user's first name (what they said, "call me Fra", else the first word
-of the account's full name) goes into the system prompt (registry.py).
+of the account's full name) goes into the system prompt (registry.py), and
+so does the way they like their answers ("I prefer short answers": a fact
+of slot "style", reply_style below), which is never recalled as a fact.
 """
 from __future__ import annotations
 
@@ -52,6 +54,7 @@ MAX_TURNS = 20     # how many user/assistant pairs to keep in context
 LEARN_MAX_CHARS = 300
 MAX_NAME_CHARS = 30
 PAUSE_FLAG = "memory-paused"      # in $XDG_RUNTIME_DIR/zeta (also pauses; guest mode: guest.py)
+_turn_error_logged = False        # save_turn says it failed once per process, not per turn
 
 # History sent with each question: the most recent turns that fit in an
 # approximate token budget (and never more than the turn limit). A small local
@@ -161,10 +164,9 @@ class Memory:
 
     def _write_prefs(self, data: dict) -> None:
         PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = PREFS_FILE.with_suffix(".tmp")
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(PREFS_FILE) as f:
             json.dump(data, f)
-        tmp.replace(PREFS_FILE)
 
     def set_retention(self, days: int) -> None:
         if days not in store.RETENTION_CHOICES:
@@ -201,8 +203,15 @@ class Memory:
             return
         try:
             store.save_turn(self._without_secrets(user_text), assistant_text, operation)
-        except Exception:  # noqa: BLE001 - an answer is not lost because the disk is full
-            pass
+        except Exception as e:  # noqa: BLE001 - an answer is not lost because the disk is full
+            # but it is logged (once): else the history stops being saved
+            # and nothing tells why
+            global _turn_error_logged
+            if not _turn_error_logged:
+                _turn_error_logged = True
+                import sys
+                print("zeta memory: the conversation history could not be saved: %s" % e,
+                      file=sys.stderr)
 
     # --- long-term memories ------------------------------------------------
     def remember(self, text: str, slot: str = "") -> tuple[str, str]:
@@ -244,19 +253,23 @@ class Memory:
         return store.forget_matching(text)
 
     def recall(self, question: str, limit: int = 3) -> list[str]:
-        """The long-term memories that match a question (empty when off)."""
+        """The long-term memories that match a question (empty when off),
+        best first; the ones kept are counted as used (store.touch_facts)."""
         if not (self.enabled and self.long_term) or paused():
             return []
         try:
-            found = [f.text for f in store.search_facts(question, limit)]
-            if len(found) < limit:
-                # "what can I eat tonight?" shares no word with "I'm allergic
-                # to nuts": a fact with a slot also comes when the question
-                # talks about its subject (character.json, slot_words)
-                for f in store.slot_facts():
-                    if f.text not in found and slot_matches(f.slot, question):
-                        found.append(f.text)
-            return found[:limit]
+            found = [f for f in store.search_facts(question, limit * 2, touch=False) if f.slot != "style"]
+            ids = {f.id for f in found}
+            # "what can I eat tonight?" shares no word with "I'm allergic
+            # to nuts": a fact with a slot also comes when the question
+            # talks about its subject (character.json, slot_words)
+            for f in store.slot_facts():
+                if f.id not in ids and slot_matches(f.slot, question):
+                    found.append(f)
+                    ids.add(f.id)
+            chosen = best_fit(found, question)[:limit]
+            store.touch_facts([f.id for f in chosen])
+            return [f.text for f in chosen]
         except Exception:  # noqa: BLE001
             return []
 
@@ -267,6 +280,8 @@ class Memory:
         store.clear(what)
         if what in ("facts", "everything"):
             self.set_name("")              # the name said to ZETA is a memory too
+            if "yearly_asked" in self._prefs():
+                self._save_pref("yearly_asked", [])   # 5.1: the birthdays she offered to remind
 
     def export(self, dest: str) -> bool:
         return store.export(dest)
@@ -336,11 +351,14 @@ def said_name() -> tuple[str, float]:
 # --------------------------------------------------------------- automatic memory
 @dataclass
 class Learned:
-    kind: str           # name | relation | allergy | job | birthday | home | origin
-    slot: str           # "home", "rel:daughter", "allergy:nuts"...: one fact per slot
+    kind: str           # name | relation | allergy | job | birthday | home | origin |
+                        # diet | like | team | languages | style | relbirthday
+    slot: str           # "home", "rel:daughter", "allergy:nuts", "birthday:daughter"...: one fact per slot
     text: str           # what is stored: the clause, as the user said it
-    value: str          # the name, the town, the job...
+    value: str          # the name, the town, the job, the date...
     town: bool = False  # a town that may become the weather's (sources/places.py)
+    rel: str = ""       # relbirthday: whose birthday ("daughter")
+    who: str = ""       # relbirthday: that person as said ("mia figlia", "my daughter")
 
 
 _compiled: dict = {}
@@ -363,6 +381,11 @@ def _rules() -> dict:
     date = (r"(?:\d{1,2}|%s)(?:°|º|st|nd|rd|th)?(?: (?:%s))? (?:%s)(?: \d{4})?"
             r"|(?:%s) \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?" % (first, of, months, months))
     rels = "|".join(re.escape(r) for r in sorted(d["relations"], key=len, reverse=True))
+    jobs = "|".join(re.escape(j) for j in sorted(d.get("jobs", ()), key=len, reverse=True)) or "(?!)"
+
+    def alt(words):
+        return "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) or "(?!)"
+    lang = r"(?:(?:l'|il |lo |the )?(?:%s))" % alt(d.get("languages", ()))
     parts = {
         "{NAME}": r"(?P<v>%s(?: %s)??)" % (word, word),
         "{PLACE}": r"(?P<v>%s(?: %s){0,3}?)" % (word, word),
@@ -371,6 +394,15 @@ def _rules() -> dict:
         "{DATE}": r"(?P<v>%s)" % date,
         "{DATE_RAW}": date,
         "{REL}": r"(?P<rel>%s)" % rels,
+        "{JOB}": r"(?:%s)" % jobs,
+        # a town starts with a capital letter: "I'm from Naples", never "I'm from a good mood"
+        "{TOWN}": r"(?P<v>(?-i:[A-ZÀ-Þ])[\w'’-]*(?: [\w'’-]+){0,3}?)",
+        "{DIET}": r"(?:%s)" % alt(d.get("diets", {})),
+        "{FOOD}": r"(?:%s)" % alt(d.get("foods", ())),
+        "{FOOD_END}": d.get("food_end", "(?=\\s*$)"),
+        "{LANGS}": r"(?P<v>%s(?:(?:,\s*|\s+(?:e|ed|and)\s+|,\s*(?:e|and)\s+)%s){0,5})" % (lang, lang),
+        "{STYLE}": r"(?:%s)" % alt(d.get("styles", {})),
+        "{LIKE_END}": d.get("like_end", "(?=\\s*$)"),
         "{END}": r"(?=\s*$|\s*[,;:!.?]|\s+(?:%s)\b)" % connectors,
         "{LIST_END}": d["list_end"],
     }
@@ -385,7 +417,9 @@ def _rules() -> dict:
         skip=re.compile(d["skip"], re.I), hypothetical=re.compile(d["hypothetical"], re.I),
         quotes=re.compile(d["quotes"], re.I), never=[re.compile(p, re.I) for p in d["never"]],
         health=re.compile(d["health"], re.I), relations=d["relations"],
-        not_places={w.casefold() for w in d["not_places"]}, months={m.casefold() for m in d["months"]})
+        not_places={w.casefold() for w in d["not_places"]}, months={m.casefold() for m in d["months"]},
+        not_like=re.compile(d.get("not_like", "(?!)"), re.I), diets=d.get("diets", {}),
+        styles=d.get("styles", {}), articles=re.compile(d.get("articles", "(?!)"), re.I))
     return _compiled
 
 
@@ -409,6 +443,114 @@ def slot_matches(slot: str, question: str) -> bool:
             pattern += "|\\b(?:%s)\\b" % "|".join(re.escape(n) for n in names) if names else ""
         rx = _slot_rx[key] = re.compile(pattern, re.I)
     return bool(rx.search((question or "").replace("’", "'")))
+
+
+def names_slot(slot: str, text: str) -> bool:
+    """True when a description («the name of my daughter», «where I live»)
+    names the subject of a fact's slot: forget_memory uses it when the words
+    of the fact are not in the description. A relation only by the words
+    naming that person, never by the family words of recall."""
+    kind, _sep, rest = (slot or "").partition(":")
+    if kind != "rel":
+        return slot_matches(slot, text) and relation_fit(slot, text) >= 0
+    who = rest.partition(":")[0]
+    names = [k for k, v in _data()["relations"].items() if v == who]
+    return bool(names) and bool(re.search(r"\b(?:%s)\b" % "|".join(re.escape(n) for n in names),
+                                          (text or "").replace("’", "'"), re.I))
+
+
+def slot_relation(slot: str) -> str:
+    """Whose fact it is: "daughter" for "rel:daughter" and
+    "birthday:daughter", "" for the user's own ("home", "birthday")."""
+    kind, _sep, rest = (slot or "").partition(":")
+    return rest.partition(":")[0] if kind in ("rel", "birthday") and rest else ""
+
+
+_named_rx: dict = {}
+
+
+def named_relations(text: str) -> set:
+    """The relatives a sentence names ("my daughter's birthday": {"daughter"})."""
+    rx = _named_rx.get("rx")
+    if rx is None:
+        rels = _data()["relations"]
+        rx = _named_rx["rx"] = re.compile(r"\b(%s)\b" % "|".join(
+            re.escape(r) for r in sorted(rels, key=len, reverse=True)), re.I)
+    rels = _data()["relations"]
+    return {rels.get(m.group(1).casefold(), m.group(1).casefold())
+            for m in rx.finditer((text or "").replace("’", "'"))}
+
+
+def relation_fit(slot: str, text: str) -> int:
+    """How well a fact fits a question about someone: 1 the fact is about
+    the relative the question names, -1 it is about someone else (another
+    relative, or the user when the question names a relative), 0 no
+    relative either way."""
+    who = slot_relation(slot)
+    named = named_relations(text)
+    if who:
+        return 1 if who in named else -1
+    if slot and named:
+        return -1
+    return 0
+
+
+def best_fit(facts, question: str) -> list:
+    """The facts in the order they fit the question (recall, forget): the
+    relative it names first, then the facts whose subject it talks about,
+    then the rest as found. A fact about another relative never stays, nor
+    one about the user when a better one is there ("when is my
+    daughter's birthday?" is not answered with the user's own)."""
+    scored = []
+    for i, f in enumerate(facts):
+        fit = relation_fit(f.slot, question)
+        subject = 1 if f.slot and slot_matches(f.slot, question) else 0
+        scored.append((-fit, -subject, i, f))
+    scored.sort(key=lambda x: x[:3])
+    good = any(-x[0] >= 0 for x in scored)
+    return [f for fit, _s, _i, f in scored
+            if -fit >= 0 or not (slot_relation(f.slot) or good)]
+
+
+def relation_names(rel: str) -> list:
+    """The names of a relative ("daughter") in the facts, newest first
+    (two daughters: both)."""
+    names = []
+    for f in store.slot_facts(limit=200):
+        if f.slot.partition(":")[0] != "rel" or slot_relation(f.slot) != rel:
+            continue
+        for item in extract(f.text):
+            if item.kind == "relation" and slot_relation(item.slot) == rel and item.value not in names:
+                names.append(item.value)
+    return names
+
+
+# the line of the system prompt for each way of answering (English, as the
+# rest of the prompt: context.py)
+STYLE_LINES = {
+    "short": "The user prefers short answers: keep replies brief unless they ask for more.",
+    "detailed": "The user prefers detailed answers: explain fully, with the reasons.",
+    "simple": "The user prefers simple words: explain plainly, without jargon.",
+}
+
+
+def reply_style() -> str:
+    """The line the system prompt gets from a fact of slot "style" ("I
+    prefer short answers"), or "" (none, memory off, guest mode)."""
+    if paused():
+        return ""
+    prefs = Memory._prefs()
+    if not (prefs.get("enabled", True) and prefs.get("long_term", True)):
+        return ""
+    try:
+        facts = [f for f in store.slot_facts(limit=200) if f.slot == "style"]
+    except Exception:  # noqa: BLE001 - a style is a courtesy, never a reason to fail
+        return ""
+    for f in facts[:1]:
+        for item in extract(f.text):
+            if item.kind == "style":
+                return STYLE_LINES.get(item.value, "")
+    return ""
 
 
 def sensitive(text: str) -> bool:
@@ -494,6 +636,35 @@ def _learned(kind: str, m, town: bool):
         return Learned("allergy", "allergy:" + _slot_key(value), said, value)
     if kind == "birthday":
         return Learned("birthday", "birthday", said, value)
+    if kind == "relbirthday":
+        word = m.group("rel")
+        rel = _rules()["relations"].get(word.casefold(), word.casefold())
+        which = (m.groupdict().get("which") or "").strip().casefold()
+        poss = (m.groupdict().get("poss") or "").strip()
+        return Learned("relbirthday", "birthday:%s%s" % (rel, ":" + which if which else ""), said, value,
+                       rel=rel, who=("%s %s" % (poss, word)).strip())
+    r = _rules()
+    if kind == "diet":
+        diet = r["diets"].get(value.casefold(), "")
+        return Learned("diet", "diet", said, diet) if diet else None
+    if kind == "nofood":
+        food = r["articles"].sub("", value).strip()
+        return Learned("diet", "diet:no-" + _slot_key(food).replace(" ", "-"), said, food) if food else None
+    if kind == "like":
+        thing = r["articles"].sub("", value).strip(" ,'")
+        if not thing or r["not_like"].search(thing) or len(thing.split()) > 4:
+            return None
+        return Learned("like", "like:" + _slot_key(thing), said, thing)
+    if kind == "team":
+        team = r["articles"].sub("", value).strip(" ,'")
+        if not team or r["not_like"].search(team) or len(team.split()) > 3:
+            return None
+        return Learned("team", "team", said, team)
+    if kind == "languages":
+        return Learned("languages", "languages", said, value)
+    if kind == "style":
+        style = r["styles"].get(value.casefold(), "")
+        return Learned("style", "style", said, style) if style else None
     return None
 
 

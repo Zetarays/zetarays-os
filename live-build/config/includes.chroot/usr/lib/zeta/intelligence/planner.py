@@ -251,10 +251,9 @@ def _cached_bandwidth() -> float:
 def _save_bandwidth(gbs: float) -> None:
     try:
         os.makedirs(os.path.dirname(HW_CACHE), exist_ok=True)
-        tmp = HW_CACHE + ".tmp"
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(HW_CACHE) as f:
             json.dump({"boot": _boot_id(), "ram_gbs": gbs, "time": int(time.time())}, f)
-        os.replace(tmp, HW_CACHE)
     except OSError:
         pass
 

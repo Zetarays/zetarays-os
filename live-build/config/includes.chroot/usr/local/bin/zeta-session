@@ -161,11 +161,10 @@ supervise switcher zeta-switcher --daemon
 # when the computer is struggling; earlyoom does not kill it)
 supervise emergency zeta-emergency --daemon
 # Minimize with a preview in the bar and an animation: ready, hidden, no CPU
-# while idle (it waits for commands on a socket)
+# while idle (it waits for commands on a socket). The same process also
+# turns the light/dark buttons inside the text editor into its page color,
+# so the editor never runs in a mode different from the desktop's (flicker).
 supervise minimize zeta-minimize --daemon
-# The light/dark buttons inside the text editor become its page color, so
-# the editor never runs in a mode different from the desktop's (flicker).
-supervise editor-mode zeta-appearance follow-editor
 # Automatic lock (not on the live system: there everybody knows the password)
 [ -d /run/live/medium ] || pgrep -x -u "$(id -u)" hypridle >/dev/null || hypridle &
 # Night light: one wlsunset process follows the schedule by itself (no polling)
@@ -189,9 +188,13 @@ zeta-watchdog &
 
 # Bar panels kept ready in memory, hidden (launcher, control center, power,
 # search, clipboard/emoji): a click shows them instantly (zeta-panel) instead of restarting
-# Python and GTK every time. A few seconds after login, so as not to slow it
-# down; if one crashes, the next click restarts it by itself.
+# Python and GTK every time. All five share one process (zeta-panels, about
+# 80 MB less than five). A few seconds after login, so as not to slow it
+# down. If that process ever ends, each panel is started on its own as
+# before; if one of those crashes, the next click restarts it by itself.
 ( sleep 6
+  zeta-panels >/dev/null 2>&1
+  pgrep -x -u "$(id -u)" Hyprland >/dev/null || exit 0      # the session is over
   for p in zeta-launcher zeta-control-center zeta-power-menu zeta-search zeta-clipboard; do
       ZETA_PANEL_HIDDEN=1 "$p" >/dev/null 2>&1 &
       sleep 1

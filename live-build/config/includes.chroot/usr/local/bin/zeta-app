@@ -95,11 +95,8 @@ def print_found(name, found):
 
 
 def notice(title, text="", icon="zeta-app"):
-    try:
-        subprocess.run(["notify-send", "-a", "ZETA RAYS", "-i", icon, title, text],
-                       timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    from system import notify
+    notify(title, text, icon, wait=True)
 
 
 def focus_launch(args):

@@ -132,10 +132,14 @@ class App(Gtk.Application):
 
     def do_activate(self):
         if self.hidden:              # started by the session: ready, not visible
-            self.hidden = False
-            self.win = PowerWindow(self)
+            self.start_hidden()
             return
         self.toggle()
+
+    def start_hidden(self):
+        """Ready in memory, not shown (also called by zeta-panels)."""
+        self.hidden = False
+        self.win = PowerWindow(self)
 
     def toggle(self):
         if self.win is not None and self.win.get_visible():

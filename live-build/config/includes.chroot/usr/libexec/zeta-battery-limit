@@ -29,11 +29,8 @@ def out(code, **data):
 
 def write_conf(limit):
     os.makedirs(os.path.dirname(B.CONF), exist_ok=True)
-    tmp = B.CONF + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(B.conf_text(limit))
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, B.CONF)
+    from system import atomic_write
+    atomic_write(B.CONF, B.conf_text(limit), 0o644)
 
 
 def main(argv):

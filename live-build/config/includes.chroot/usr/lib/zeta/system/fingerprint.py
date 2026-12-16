@@ -215,11 +215,9 @@ def set_lock_screen(enabled):
                         tr("Reading the fingerprint…"))
     if new == text:
         return True
-    tmp = path + ".zeta-tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(new)
-        os.replace(tmp, path)
+        from system import atomic_write
+        atomic_write(path, new)
     except OSError:
         return False
     return True

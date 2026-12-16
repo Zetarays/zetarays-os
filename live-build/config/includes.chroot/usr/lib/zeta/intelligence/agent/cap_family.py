@@ -78,9 +78,8 @@ def children(conf=None) -> list[dict]:
 
 
 def _plain(text: str) -> str:
-    import unicodedata
-    t = unicodedata.normalize("NFD", (text or "").lower())
-    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+    from .state import fold
+    return fold(text)
 
 
 def find_child(name: str, kids=None) -> dict | None:

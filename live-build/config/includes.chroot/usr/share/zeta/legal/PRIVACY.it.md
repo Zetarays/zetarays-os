@@ -213,6 +213,10 @@ loro traffico esce dalla tua connessione, come con qualunque router.
 **Programmi Windows.** Wine viene installato dall'archivio dei programmi solo
 se lo chiedi. La sua proposta di scaricare altri pezzi da internet è spenta.
 
+**«Chiama mia figlia»**: ZETA legge il numero dalla rubrica di Thunderbird e,
+solo dopo la tua conferma, lo manda al telefono collegato sulla rete di casa;
+la chiamata la fai tu dal telefono. Non viene mandato da nessun'altra parte.
+
 ## 7. Controllo genitori (filtro web)
 
 È spento, finché un amministratore non lo accende per un account in
@@ -259,12 +263,15 @@ mandato da nessuna parte.
 | Che cosa | Dove |
 |---|---|
 | Impostazioni della scrivania | `~/.config/zeta/` |
-| Conversazioni e ricordi di ZETA | `~/.local/share/zeta/memory.db` |
+| Conversazioni e ricordi di ZETA (con le correzioni che ha imparato) | `~/.local/share/zeta/memory.db` |
 | Che cosa ha fatto ZETA sul computer (password nascoste) | `~/.local/share/zeta/actions.log` |
 | Che cosa ha fatto ZETA oggi, per Annulla | `~/.local/share/zeta/journal.jsonl` |
 | Promemoria, timer, sveglie, note | `~/.local/share/zeta/reminders.db` |
 | Le app aperte l'ultima volta («riprendi da dove eri») | `~/.local/share/zeta/sessions.json` |
 | Tempo davanti allo schermo | `~/.local/share/zeta/screentime/` |
+| Le tue regole («quando… fai…») e le routine | `~/.local/share/zeta/rules.json`, `~/.local/share/zeta/routines.json` |
+| «ZETA parla per prima»: che cosa ti ha già detto oggi | `~/.local/share/zeta/nudges-state.json` |
+| L'ora della tua prossima sveglia (solo un numero), per risvegliare il computer | `/var/lib/zeta/wake/` |
 | La città per il meteo | `~/.config/zeta/place.json` |
 | Indice della ricerca, cache | `~/.cache/zeta/` |
 | Cronologia degli appunti | `~/.cache/cliphist/` |
@@ -281,4 +288,4 @@ sul disco del computer**: tutto sta in memoria e sparisce allo spegnimento.
 
 ---
 
-*Ultimo aggiornamento: con ZETA RAYS OS 5.0.*
+*Ultimo aggiornamento: con ZETA RAYS OS 5.1.*

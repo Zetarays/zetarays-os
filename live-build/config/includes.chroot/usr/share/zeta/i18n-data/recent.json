@@ -1,0 +1,10 @@
+{
+ "_comment": "«Open my latest download» (agent/cap_recent.py): the newest file in the Downloads folder. Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. Italian and English.",
+ "latest_download": [
+  "(?:apri|aprimi|mostrami|mostra|fammi vedere) (?:l'|il |la )?(?:ultimo|ultima)(?: (?:file|cosa|documento|roba))? (?:download|scaricat[oa]|(?:che|che ho) (?:appena )?scaricato)",
+  "(?:apri|aprimi|mostrami|mostra|fammi vedere) (?:l'|il |la )?(?:download|file scaricato|file) (?:piu recente|piu nuovo)",
+  "(?:apri|aprimi|mostrami|fammi vedere) (?:il file |quello |cio )?che ho (?:appena )?scaricato(?: per ultimo)?",
+  "(?:open|show me|show) (?:the |my )?(?:latest|last|newest|most recent)(?: (?:file|thing))? (?:download|downloaded|i downloaded|i've downloaded|i just downloaded)(?: file)?",
+  "(?:open|show me|show) (?:the |my )?(?:file|thing) i (?:just |last )?downloaded(?: last)?"
+ ]
+}

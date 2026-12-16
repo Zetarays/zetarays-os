@@ -43,6 +43,17 @@ find_pid() {     # name (as in /proc/PID/comm) -> PID[name], 0 if not found
     done
     PID[$1]=0; return 1
 }
+count_mine() {   # name (as in /proc/PID/comm) -> COUNT: how many of this user's processes have it
+    local d n             # (a variable, not echo: $(...) would fork a shell)
+    COUNT=0
+    for d in /proc/[0-9]*; do
+        read -r n < "$d/comm" 2>/dev/null || continue
+        [ "$n" = "$1" ] && mine "${d#/proc/}" && pid_alive "${d#/proc/}" && COUNT=$((COUNT + 1))
+    done
+}
+# left by zeta-bar check when it saw more bars than screens once: the next
+# check confirms or clears it
+BAR_SUSPECT="${XDG_RUNTIME_DIR:-/tmp}/zeta-bar.suspect"
 alive() {
     local p=${PID[$1]:-0}
     [ "$p" != 0 ] && pid_alive "$p" && return 0
@@ -107,11 +118,18 @@ while true; do
     # wallpaper
     alive swaybg || zeta-wallpaper apply >/dev/null 2>&1
 
-    # there must be exactly ONE bottom bar: every minute bars and processes are
-    # counted (Waybar sometimes duplicates itself, for example when the screen
-    # turns back on; reloads and display changes already check on their own)
+    # there must be exactly ONE bottom bar (Waybar sometimes duplicates
+    # itself, for example when the screen turns back on). Reloads, display
+    # changes, the screen turning on and the wake from suspend run the full
+    # check themselves (zeta-bar check: hyprctl and jq). Here, every minute,
+    # only the Waybar processes are counted, without starting anything; the
+    # full check runs when two are found, when the last check left a
+    # suspicion to confirm, and every 10 minutes as a safety net.
     if [ $(( round % 10 )) -eq 0 ]; then
-        zeta-bar check >/dev/null 2>&1
+        count_mine waybar
+        if [ "$COUNT" -gt 1 ] || [ -e "$BAR_SUSPECT" ] || [ $(( round % 100 )) -eq 0 ]; then
+            zeta-bar check >/dev/null 2>&1
+        fi
     fi
 
     # desktop icons (only if the user wants them)

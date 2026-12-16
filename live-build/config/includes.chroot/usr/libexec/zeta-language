@@ -79,9 +79,8 @@ def ensure_locale(loc):
             found = True
     if not found:
         lines.append(want)
-    with open("/etc/locale.gen.tmp", "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
-    os.replace("/etc/locale.gen.tmp", "/etc/locale.gen")
+    from system import atomic_write
+    atomic_write("/etc/locale.gen", "\n".join(lines) + "\n")
     try:
         r = subprocess.run(["locale-gen"], capture_output=True, text=True, env=C, timeout=600)
         detail = r.stdout[-500:] + r.stderr[-500:]
@@ -141,12 +140,11 @@ def keyboard(layouts, variants=""):
     # and the ZETA desktop read: always written here, whatever localed did
     values = {"XKBMODEL": "pc105", "XKBLAYOUT": layouts, "XKBVARIANT": variants,
               "XKBOPTIONS": options, "BACKSPACE": "guess"}
-    with open("/etc/default/keyboard.tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file("/etc/default/keyboard", 0o644) as f:
         f.write("# KEYBOARD CONFIGURATION FILE (written by ZETA RAYS Settings)\n\n")
         for k, v in values.items():
             f.write('%s="%s"\n' % (k, v))
-    os.chmod("/etc/default/keyboard.tmp", 0o644)
-    os.replace("/etc/default/keyboard.tmp", "/etc/default/keyboard")
     out(0, keyboard=layouts, variant=variants)
 
 

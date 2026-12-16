@@ -20,7 +20,7 @@ the search panel (search/indexer.py), so nothing new is read or stored:
 
 Three things are offered: find() (the files that contain some words, with
 the sentence: the find_in_files action), answer() (retrieval, then the
-answer: the ask_documents action and Assistant.respond) and the list of the
+answer: Assistant.respond, through respond() here) and the list of the
 files just shown, so that «open the second one» opens the right one.
 
 When is a question about the user's documents? Only when it says so («in my
@@ -55,7 +55,7 @@ from dataclasses import dataclass, field
 from i18n import tr
 from i18n_data import load
 
-from . import context, websearch
+from . import websearch
 from .agent import state as S
 
 _W = load("documents")
@@ -877,29 +877,6 @@ def answer(question: str, ask=None, runner=None) -> Answer:
     quotes = "\n".join("[%d] «%s»" % (i, p.text) for i, p in enumerate(passages, 1))
     return Answer(True, "\n\n".join((head, quotes, where)) + more, "extract", files, passages,
                   kept=head + "\n\n" + where)
-
-
-def model_asker(provider=None):
-    """ask() for answer() outside a conversation (the ask_documents action
-    called on its own): one request to the local model, the question and
-    the Sources, no history."""
-    def ask(question, passages):
-        from .providers.base import Message
-        from .registry import Registry, always_language, current_system_prompt, load_settings
-        try:
-            prov = provider or Registry().resolve_default()
-            if not prov.available():
-                return ""
-            settings = load_settings()
-            prov.config.system = current_system_prompt(settings)
-            note = context.turn_note(reply_language=websearch.clear_language(question),
-                                     always_language=always_language(settings))
-            reply = prov.chat([Message("user", context.with_note(
-                question, note_with_sources(note, passages)))])
-        except Exception:  # noqa: BLE001 - no model: the passages are the reply
-            return ""
-        return "" if reply.error else context.strip_note_echo(reply.text).strip()
-    return ask
 
 
 class _Stopped(Exception):

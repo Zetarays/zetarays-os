@@ -1,0 +1,12 @@
+[Unit]
+Description=ZETA RAYS: a user's next alarm changed
+
+[Path]
+# a file of the folder created, rewritten or removed (systemd's inotify)
+PathChanged=/var/lib/zeta/wake
+Unit=zeta-alarm-wake.service
+TriggerLimitIntervalSec=10s
+TriggerLimitBurst=30
+
+[Install]
+WantedBy=multi-user.target

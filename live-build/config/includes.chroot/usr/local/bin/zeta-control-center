@@ -79,11 +79,15 @@ def guest_active():
 
 
 def set_guest(on):
+    """"" when guest mode is now as asked, else the reason to show: a privacy
+    switch that did not switch must never fail in silence."""
     try:
         from intelligence import guest
-        guest.set_active(on)
-    except Exception:  # noqa: BLE001
-        pass
+        if guest.set_active(on):
+            return ""
+    except Exception as e:  # noqa: BLE001
+        print("zeta-control-center: guest mode: %s" % e, file=sys.stderr)
+    return tr("Couldn't turn on guest mode.") if on else tr("Couldn't turn off guest mode.")
 
 
 def flip_dnd():
@@ -802,11 +806,30 @@ class Control(Gtk.ApplicationWindow):
             self._after_scan()
 
     def toggle_wifi(self):
-        if not network.has_wifi():
-            self.open_settings("network")
-            return
-        network.set_wifi(not network.wifi_enabled())
-        GLib.timeout_add(800, lambda: (self.refresh_all(), False)[1])
+        # three nmcli calls (6 s each at worst): away from the window, which
+        # froze while they ran (M10); the window is touched in its own thread
+        if getattr(self, "_wifi_busy", False):
+            return                  # the click before is still being applied
+        self._wifi_busy = True
+
+        def done(settings):
+            self._wifi_busy = False
+            if settings:
+                self.open_settings("network")
+            else:
+                GLib.timeout_add(800, lambda: (self.refresh_all(), False)[1])
+            return False
+
+        def work():
+            settings = False
+            try:
+                if network.has_wifi():
+                    network.set_wifi(not network.wifi_enabled())
+                else:
+                    settings = True
+            finally:
+                GLib.idle_add(done, settings)
+        threading.Thread(target=work, daemon=True).start()
 
     def toggle_bt(self):
         a = bluetooth.adapter()
@@ -842,7 +865,12 @@ class Control(Gtk.ApplicationWindow):
     def toggle_guest(self):
         on = "on" not in self.t_guest.get_css_classes()
         self.t_guest.set_state(on, tr("On") if on else tr("Off"))   # at once
-        self._in_thread(lambda: set_guest(on))
+
+        def work():
+            error = set_guest(on)
+            if error:
+                GLib.idle_add(self._message, error)
+        self._in_thread(work)
 
     def toggle_night(self):
         on = "on" not in self.t_night.get_css_classes()
@@ -990,11 +1018,15 @@ class App(Gtk.Application):
         args = cmdline.get_arguments()[1:]
         view = args[0] if args and args[0] in VIEWS else "control"
         if self.hidden:              # started by the session: data loaded, not shown
-            self.hidden = False
-            self.win = Control(self, view)
+            self.start_hidden(view)
             return 0
         self.toggle(view)
         return 0
+
+    def start_hidden(self, view="control"):
+        """Ready in memory, not shown (also called by zeta-panels)."""
+        self.hidden = False
+        self.win = Control(self, view)
 
     def toggle(self, view="control"):
         """Click on an icon: open its view at once, close it, or switch to it."""

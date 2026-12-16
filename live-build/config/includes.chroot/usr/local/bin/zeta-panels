@@ -1,0 +1,121 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: the bar panels kept ready in memory, in ONE process.
+
+    zeta-panels        started by the session (zeta-session), a few seconds
+                       after login; never needed by hand
+
+The launcher, the control center (with its Network and Audio views), the
+power menu, search, and the clipboard/emoji/notifications panel stay
+resident and hidden so that a click shows them at once (zeta-panel sends
+the "show" action over D-Bus). Until 5.0 each of them was its own Python
+and GTK process: five copies of the interpreter, of GTK and of the shared
+ZETA modules, about 120 MB together on an idle desktop. Here every panel
+keeps its own GApplication, its own bus name and its own actions, so
+zeta-panel and the panels themselves are unchanged; only the process is
+shared (about 80 MB less).
+
+Each panel's program is loaded as a module (its `if __name__ ==
+"__main__"` part does not run), its App is registered on the session bus
+and prepared hidden (App.start_hidden). A panel that fails to load is
+skipped and reported: its bar button then starts it on its own, as before
+(zeta-panel falls back to the program when the action finds nobody). If
+another copy of a panel already owns its name (a panel the user opened
+before this started), that one is left alone.
+
+The panels' styles are written so they cannot reach each other's windows
+(every rule names the panel's own classes or starts at its window), and the
+theme colors of all of them are reloaded together (ui/popup.py).
+"""
+import glob
+import importlib.machinery
+import importlib.util
+import os
+import sys
+import traceback
+
+# gtk4-layer-shell must be loaded before libwayland: the whole process is
+# started again with it preloaded, once. The marks tell every panel module
+# that it is already there (each would otherwise restart the process).
+MARKS = ("ZETA_LAYER_PRELOADED", "ZETA_LAUNCHER_PRELOADED", "ZETA_SEARCH_PRELOADED")
+if "ZETA_PANELS_PRELOADED" not in os.environ:
+    libs = glob.glob("/usr/lib/*/libgtk4-layer-shell.so.0")
+    env = dict(os.environ, ZETA_PANELS_PRELOADED="1")
+    if libs:
+        env["LD_PRELOAD"] = (libs[0] + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    for mark in MARKS:
+        env[mark] = "1"
+    os.execve(sys.executable, [sys.executable] + sys.argv, env)
+
+sys.path.insert(0, "/usr/lib/zeta")
+
+BIN = os.environ.get("ZETA_PANELS_BIN", "/usr/local/bin")
+# The order matters for the look. GTK applies style providers of the same
+# priority by the order they were added, not by how specific a rule is: the
+# later one wins. The control center, the power menu and the clipboard panel
+# add the shared panel style (ui/popup.py: entries, switches, selections);
+# the launcher and search have a complete style of their own, which must
+# come after it, as when each ran alone.
+PANELS = ("zeta-control-center", "zeta-power-menu", "zeta-clipboard", "zeta-launcher", "zeta-search")
+HIDDEN_ENV = "ZETA_PANEL_HIDDEN"
+
+
+def load(program):
+    """The panel's program as a module (its main part does not run)."""
+    path = os.path.join(BIN, program)
+    name = "zeta_panel_" + program.replace("zeta-", "").replace("-", "_")
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    loader.exec_module(module)
+    return module
+
+
+def start(module):
+    """Register the panel's App on the bus and prepare it hidden. Returns the
+    App, or None when another process already serves that panel."""
+    app = module.App()
+    os.environ[HIDDEN_ENV] = "1"          # read (and removed) by the App's startup
+    try:
+        app.register(None)
+    finally:
+        os.environ.pop(HIDDEN_ENV, None)
+    if app.get_is_remote():
+        return None                       # a copy of this panel already runs
+    app.start_hidden()
+    return app
+
+
+def main():
+    loaded = []
+    for program in PANELS:
+        try:
+            loaded.append((program, load(program)))
+        except Exception:  # noqa: BLE001 - one broken panel must not take the others
+            print("zeta-panels: %s did not load:" % program, file=sys.stderr)
+            traceback.print_exc()
+    # every module is imported before any panel starts: the first startup
+    # cleans LD_PRELOAD and the marks out of the environment (programs
+    # launched from the panels must not inherit them)
+    from gi.repository import GLib
+    apps = []
+    for program, module in loaded:
+        try:
+            app = start(module)
+        except Exception:  # noqa: BLE001
+            print("zeta-panels: %s did not start:" % program, file=sys.stderr)
+            traceback.print_exc()
+            continue
+        if app is not None:
+            apps.append(app)
+    for mark in MARKS + ("ZETA_PANELS_PRELOADED",):
+        os.environ.pop(mark, None)
+    if not apps:
+        return 1
+    GLib.MainLoop().run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

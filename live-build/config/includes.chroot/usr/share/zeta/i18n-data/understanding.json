@@ -166,6 +166,7 @@
   ]
  ],
  "create_folder": " (?:(?:una |la )?(?:nuova )?cartella(?: chiamata| di nome| con nome)?|(?:a |the )?(?:new )?(?:folder|directory)(?: called| named)?) (.+)",
+ "folder_purpose": "^(?:per |for )(?:il |lo |la |l'|i |gli |le |un |una |uno |the |my |a |an |our )?(?=\\S)",
  "create_file": " (?:un |il )?(?:nuovo )?file(?: di testo)?(?: chiamato| di nome| con nome)? (.+?)(?: con (?:scritto|dentro|il testo) (.+))?",
  "rename_item": "(?:rinomina|cambia (?:il )?nome (?:a|al|alla|del|della))\\s+(.+?)\\s+(?:in|come|con)\\s+(.+)",
  "copy_item": "(?:copia|duplica|copy|duplicate)\\s+(.+?)\\s+",

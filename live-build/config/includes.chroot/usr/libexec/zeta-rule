@@ -1,0 +1,117 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-rule: runs ZETA's rules for one event, then exits (5.1).
+
+    zeta-rule event window CLASS   a window of that class opened
+                                   (zeta-workspaces listen, rules.SessionHook)
+    zeta-rule event audio          headphones connected or disconnected
+                                   (zeta-event@audio.service, from udev)
+    zeta-rule event power          the charger or the battery changed
+                                   (zeta-event@power.service, from udev);
+                                   also ZETA's battery moment (nudges.py)
+    zeta-rule run ID               a time rule (zeta-rule@ID.service, its timer)
+    zeta-rule list                 the rules, as ZETA says them
+
+The rules are in ~/.local/share/zeta/rules.json (intelligence/rules.py).
+Nothing runs in guest mode. Debouncing and loop protection: rules.may_run.
+"""
+import os
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import rules as R  # noqa: E402
+
+
+def _run_all(chosen, event, state, now):
+    ran = 0
+    for rule in chosen:
+        why = R.may_run(rule, state, now, event)
+        if why:
+            print("zeta-rule: %s skipped (%s)" % (rule["id"], why), file=sys.stderr)
+            continue
+        # noted before running: an event the rule itself causes finds it busy
+        R.note_run(rule, state, now)
+        R.save_state(state)
+        for ok, text in R.run_rule(rule):
+            print("zeta-rule: %s %s %s" % (rule["id"], "ok" if ok else "failed", text[:120]),
+                  file=sys.stderr)
+        ran += 1
+    return ran
+
+
+def _window(cls, rules, state, now):
+    chosen = R.window_rules(rules, cls)
+    if not chosen:
+        return []
+    # «when I open Firefox»: the first window of the app, not every new one
+    try:
+        from intelligence.agent import state as S
+        same = [w for w in S.windows() if R.norm(w.get("class") or w.get("initialClass") or "") == R.norm(cls)]
+        if len(same) > 1:
+            return []
+    except Exception:  # noqa: BLE001 - without Hyprland's list, the rule still runs once (cooldown)
+        pass
+    return chosen
+
+
+def _audio(rules, state, now):
+    when, what = R.read_event("audio")
+    if not when or now - when > R.STALE or state.get("audio_seen") == "%s %s" % (when, what):
+        return []
+    state["audio_seen"] = "%s %s" % (when, what)
+    if what not in ("audio-added", "audio-removed"):
+        return []
+    return R.device_rules(rules, what == "audio-added")
+
+
+def _power(rules, state, now):
+    power = R.power_now()
+    chosen = R.power_rules(rules, power, state)
+    try:
+        from intelligence import nudges
+        nudges.battery(power)
+    except Exception as e:  # noqa: BLE001 - the battery moment never stops the rules
+        print("zeta-rule: battery moment: %s" % e, file=sys.stderr)
+    return chosen
+
+
+def main(argv):
+    args = argv[1:]
+    if args[:1] == ["list"]:
+        print(R.describe_all(R.load_rules()))
+        return 0
+    if R.guest_active():
+        return 0
+    rules = R.load_rules()
+    state = R.load_state()
+    now = time.time()
+    if args[:1] == ["run"] and len(args) == 2 and R.valid_id(args[1]):
+        chosen = [r for r in rules if r["id"] == args[1] and (r.get("trigger") or {}).get("type") == "time"]
+        if not chosen:
+            # a timer left behind by a rule that is gone: remove it
+            R.remove_timer(args[1])
+            return 0
+        _run_all(chosen, "time", state, now)
+        R.save_state(state)
+        return 0
+    if args[:1] != ["event"] or len(args) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    kind = args[1]
+    if kind == "window" and len(args) == 3:
+        chosen = _window(args[2], rules, state, now)
+    elif kind == "audio":
+        chosen = _audio(rules, state, now)
+    elif kind == "power":
+        chosen = _power(rules, state, now)
+    else:
+        return 2
+    _run_all(chosen, kind, state, now)
+    R.save_state(state)
+    return 0
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    sys.exit(main(sys.argv))

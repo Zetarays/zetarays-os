@@ -116,6 +116,13 @@ def only_interrupts(text: str) -> bool:
     return bool(words) and any(all(w in known for w in words) for known in _INTERRUPT.values())
 
 
+def first_request(text: str) -> str:
+    """The request passed with `zeta-core --talk --first TEXT`: one line of
+    at most 200 characters, "" when it is empty or only a goodbye."""
+    text = " ".join(str(text or "").split())[:200]
+    return "" if not text or is_goodbye(text) else text
+
+
 # --------------------------------------------------------- one at a time
 def lock_path() -> str:
     runtime = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
@@ -176,11 +183,14 @@ class Conversation:
     def __init__(self, assistant=None, *, on_state=None, on_heard=None, on_reply=None,
                  on_answer=None, on_end=None, confirm=None, consent=None,
                  idle: float | None = None, once: bool = False, takes_signal: bool = False,
-                 listener=None, voice=None, echo=None, missing=None, lock: bool = True):
+                 listener=None, voice=None, echo=None, missing=None, lock: bool = True,
+                 first: str = ""):
         """`confirm` and `consent` are passed to Assistant.respond (actions
         that change the system, «Search the web?»); without them nothing is
         confirmed. `once`: one turn only. `takes_signal`: this program
-        handles SIGUSR1 as the key (see press_running).
+        handles SIGUSR1 as the key (see press_running). `first`: a request
+        already heard ("Hey ZETA, what time is it" in one breath, wake.py): the
+        first turn answers it without listening first (first_request()).
 
         For tests: `listener` (voice.Listener), `voice` (speech.Session),
         `echo` (voice.EchoCancel, False for none), `missing` (a function
@@ -210,6 +220,7 @@ class Conversation:
         self._lock_file = None
         self._thread = None
         self._lang = None             # language of ZETA's own phrases
+        self._first = first_request(first)
 
     # --- from the interface (any thread) ---------------------------------------
     def start(self) -> None:
@@ -286,13 +297,16 @@ class Conversation:
         done = None           # the reply still being spoken
         unclear = 0
         while not self._stopping:
-            text = self._listen(done)
+            if self._first:
+                text, self._first, confidence = self._first, "", 1.0
+            else:
+                text = self._listen(done)
+                confidence = getattr(self.listener, "last_confidence", 0.0)
             done = None
             if self._stopping:
                 break
             if not text:
                 return "silence"
-            confidence = getattr(self.listener, "last_confidence", 0.0)
             if confidence and confidence < UNCLEAR and unclear < 2 and not is_goodbye(text):
                 # better to ask than to answer something that was not said
                 unclear += 1

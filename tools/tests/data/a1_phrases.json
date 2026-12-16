@@ -1,0 +1,725 @@
+{
+ "comment": "Test data of tools/tests/test_a1_understanding.py (5.1, agent A1): what the person says, in Italian and English, and the action understanding() must give. 'understood': [said, capability, arguments] (arguments compared in full; null = not compared). 'not_ours': [said, capability it must NOT be] for look-alikes. 'kept': [said, capability] requests that worked before 5.1 and must keep working. 'compound': a two-step request with a new action in it. 'shutdown_times': times for tools/tests/test_a1_power.py: in10 (10 minutes from 21:30), at23, vague (not a time).",
+ "understood": [
+  [
+   "quanto fa 15 per 23?",
+   "exact_answer",
+   {
+    "question": "15 per 23"
+   }
+  ],
+  [
+   "what's 2 plus 2",
+   "exact_answer",
+   {
+    "question": "2 plus 2"
+   }
+  ],
+  [
+   "how much is 3 times 4?",
+   "exact_answer",
+   {
+    "question": "3 times 4"
+   }
+  ],
+  [
+   "converti 10 miglia in km",
+   "exact_answer",
+   {
+    "question": "10 miglia in km"
+   }
+  ],
+  [
+   "convert 100 f to c",
+   "exact_answer",
+   {
+    "question": "100 f to c"
+   }
+  ],
+  [
+   "calcola il 15% di 80",
+   "exact_answer",
+   {
+    "question": "15% di 80"
+   }
+  ],
+  [
+   "how many days until Christmas?",
+   "exact_answer",
+   null
+  ],
+  [
+   "quanti giorni mancano a Natale?",
+   "exact_answer",
+   null
+  ],
+  [
+   "che giorno sarà il 3 marzo?",
+   "exact_answer",
+   null
+  ],
+  [
+   "metti in pausa",
+   "media_control",
+   {
+    "action": "pause"
+   }
+  ],
+  [
+   "pausa",
+   "media_control",
+   {
+    "action": "pause"
+   }
+  ],
+  [
+   "pause",
+   "media_control",
+   {
+    "action": "pause"
+   }
+  ],
+  [
+   "riprendi",
+   "media_control",
+   {
+    "action": "play"
+   }
+  ],
+  [
+   "resume",
+   "media_control",
+   {
+    "action": "play"
+   }
+  ],
+  [
+   "cosa sta suonando?",
+   "now_playing",
+   {}
+  ],
+  [
+   "che canzone è questa?",
+   "now_playing",
+   {}
+  ],
+  [
+   "chi canta?",
+   "now_playing",
+   {}
+  ],
+  [
+   "what song is this?",
+   "now_playing",
+   {}
+  ],
+  [
+   "what's playing?",
+   "now_playing",
+   {}
+  ],
+  [
+   "metti un po' di musica",
+   "play_music",
+   {}
+  ],
+  [
+   "metti un po’ di musica",
+   "play_music",
+   {}
+  ],
+  [
+   "metti la mia musica",
+   "play_music",
+   {}
+  ],
+  [
+   "musica rilassante",
+   "play_music",
+   {
+    "mood": "rilassante"
+   }
+  ],
+  [
+   "metti musica jazz",
+   "play_music",
+   {
+    "mood": "jazz"
+   }
+  ],
+  [
+   "play some music",
+   "play_music",
+   {}
+  ],
+  [
+   "play some relaxing music",
+   "play_music",
+   {
+    "mood": "relaxing"
+   }
+  ],
+  [
+   "più piano solo la musica",
+   "media_volume",
+   {
+    "change": -15
+   }
+  ],
+  [
+   "abbassa solo la musica",
+   "media_volume",
+   {
+    "change": -15
+   }
+  ],
+  [
+   "alza solo la musica",
+   "media_volume",
+   {
+    "change": 15
+   }
+  ],
+  [
+   "turn down just the music",
+   "media_volume",
+   {
+    "change": -15
+   }
+  ],
+  [
+   "set the music volume to 30%",
+   "media_volume",
+   {
+    "level": 30
+   }
+  ],
+  [
+   "spegni il computer tra 10 minuti",
+   "schedule_shutdown",
+   {
+    "when": "tra 10 minuti"
+   }
+  ],
+  [
+   "spegni il computer alle 23",
+   "schedule_shutdown",
+   {
+    "when": "alle 23"
+   }
+  ],
+  [
+   "spegni il pc fra mezz'ora",
+   "schedule_shutdown",
+   {
+    "when": "fra mezz'ora"
+   }
+  ],
+  [
+   "shut down the computer in 30 minutes",
+   "schedule_shutdown",
+   {
+    "when": "in 30 minutes"
+   }
+  ],
+  [
+   "turn off the computer at 11 pm",
+   "schedule_shutdown",
+   {
+    "when": "at 11 pm"
+   }
+  ],
+  [
+   "annulla lo spegnimento",
+   "cancel_shutdown",
+   {}
+  ],
+  [
+   "non spegnere il computer",
+   "cancel_shutdown",
+   {}
+  ],
+  [
+   "cancel the shutdown",
+   "cancel_shutdown",
+   {}
+  ],
+  [
+   "quando si spegne il computer?",
+   "shutdown_status",
+   {}
+  ],
+  [
+   "attiva la modalità aereo",
+   "airplane_mode",
+   {
+    "state": "on"
+   }
+  ],
+  [
+   "metti la modalità aereo",
+   "airplane_mode",
+   {
+    "state": "on"
+   }
+  ],
+  [
+   "turn on airplane mode",
+   "airplane_mode",
+   {
+    "state": "on"
+   }
+  ],
+  [
+   "disattiva la modalità aereo",
+   "airplane_mode",
+   {
+    "state": "off"
+   }
+  ],
+  [
+   "turn off airplane mode",
+   "airplane_mode",
+   {
+    "state": "off"
+   }
+  ],
+  [
+   "la modalità aereo è attiva?",
+   "airplane_mode",
+   {
+    "state": "status"
+   }
+  ],
+  [
+   "is airplane mode on?",
+   "airplane_mode",
+   {
+    "state": "status"
+   }
+  ],
+  [
+   "comprimi la cartella progetti",
+   "compress_item",
+   {
+    "item": "progetti"
+   }
+  ],
+  [
+   "comprimi la cartella progetti in 7z",
+   "compress_item",
+   {
+    "item": "progetti",
+    "format": ".7z"
+   }
+  ],
+  [
+   "zip the photos folder",
+   "compress_item",
+   {
+    "item": "photos"
+   }
+  ],
+  [
+   "compress the projects folder",
+   "compress_item",
+   {
+    "item": "projects"
+   }
+  ],
+  [
+   "extract photos.zip",
+   "extract_archive",
+   {
+    "item": "photos.zip"
+   }
+  ],
+  [
+   "estrai foto.zip sul desktop",
+   "extract_archive",
+   {
+    "item": "foto.zip",
+    "destination": "desktop"
+   }
+  ],
+  [
+   "decomprimi l'archivio progetti.tar.gz",
+   "extract_archive",
+   {
+    "item": "progetti.tar.gz"
+   }
+  ],
+  [
+   "cosa c'è in questo zip?",
+   "list_archive",
+   {
+    "item": "latest"
+   }
+  ],
+  [
+   "cosa c'è dentro foto.zip?",
+   "list_archive",
+   {
+    "item": "foto.zip"
+   }
+  ],
+  [
+   "what's in photos.zip?",
+   "list_archive",
+   {
+    "item": "photos.zip"
+   }
+  ],
+  [
+   "parla più lentamente",
+   "voice_settings",
+   {
+    "speed": "slower"
+   }
+  ],
+  [
+   "parla più veloce",
+   "voice_settings",
+   {
+    "speed": "faster"
+   }
+  ],
+  [
+   "speak more slowly",
+   "voice_settings",
+   {
+    "speed": "slower"
+   }
+  ],
+  [
+   "speak faster",
+   "voice_settings",
+   {
+    "speed": "faster"
+   }
+  ],
+  [
+   "parla più piano",
+   "voice_settings",
+   {
+    "volume": "softer"
+   }
+  ],
+  [
+   "parla più forte",
+   "voice_settings",
+   {
+    "volume": "louder"
+   }
+  ],
+  [
+   "speak louder",
+   "voice_settings",
+   {
+    "volume": "louder"
+   }
+  ],
+  [
+   "cambia voce",
+   "voice_settings",
+   {
+    "voice": "next"
+   }
+  ],
+  [
+   "change your voice",
+   "voice_settings",
+   {
+    "voice": "next"
+   }
+  ],
+  [
+   "usa la voce di Marco",
+   "voice_settings",
+   {
+    "voice": "Marco"
+   }
+  ],
+  [
+   "use Michael's voice",
+   "voice_settings",
+   {
+    "voice": "Michael"
+   }
+  ],
+  [
+   "use a male voice",
+   "voice_settings",
+   {
+    "gender": "male"
+   }
+  ],
+  [
+   "usa una voce femminile",
+   "voice_settings",
+   {
+    "gender": "female"
+   }
+  ],
+  [
+   "dove ho salvato il preventivo?",
+   "find_document",
+   {
+    "text": "il preventivo"
+   }
+  ],
+  [
+   "dove ho messo la lettera dell'assicurazione?",
+   "find_document",
+   {
+    "text": "la lettera dell'assicurazione"
+   }
+  ],
+  [
+   "where did I put the insurance letter?",
+   "find_document",
+   {
+    "text": "the insurance letter"
+   }
+  ],
+  [
+   "press the Tab key",
+   "press_key",
+   {
+    "key": "Tab",
+    "name": "Tab"
+   }
+  ],
+  [
+   "press the enter key",
+   "press_key",
+   {
+    "key": "Return",
+    "name": "enter"
+   }
+  ],
+  [
+   "premi il tasto tab",
+   "press_key",
+   {
+    "key": "Tab",
+    "name": "tab"
+   }
+  ],
+  [
+   "c'è un aggiornamento?",
+   "update_system",
+   {}
+  ],
+  [
+   "is there an update?",
+   "update_system",
+   {}
+  ],
+  [
+   "il sistema è aggiornato?",
+   "update_system",
+   {}
+  ],
+  [
+   "cambia sfondo",
+   "next_wallpaper",
+   {}
+  ],
+  [
+   "cambia lo sfondo del desktop",
+   "next_wallpaper",
+   {}
+  ],
+  [
+   "change the wallpaper",
+   "next_wallpaper",
+   {}
+  ],
+  [
+   "make it brighter",
+   "set_brightness",
+   {
+    "change": 10
+   }
+  ],
+  [
+   "make the screen dimmer",
+   "set_brightness",
+   {
+    "change": -10
+   }
+  ],
+  [
+   "schermo più luminoso",
+   "set_brightness",
+   {
+    "change": 10
+   }
+  ],
+  [
+   "che versione ho",
+   "os_version",
+   {}
+  ],
+  [
+   "what version am I running?",
+   "os_version",
+   {}
+  ],
+  [
+   "metti un timer per la pasta di 9 minuti",
+   "add_timer",
+   {
+    "duration": "9 minuti",
+    "label": "pasta"
+   }
+  ],
+  [
+   "set a pasta timer for 9 minutes",
+   "add_timer",
+   {
+    "duration": "9 minutes",
+    "label": "pasta"
+   }
+  ],
+  [
+   "pasta timer 9 minutes",
+   "add_timer",
+   {
+    "duration": "9 minutes",
+    "label": "pasta"
+   }
+  ]
+ ],
+ "not_ours": [
+  [
+   "metti la musica più forte",
+   "play_music"
+  ],
+  [
+   "50%",
+   "exact_answer"
+  ],
+  [
+   "2026",
+   "exact_answer"
+  ],
+  [
+   "che giorno è oggi",
+   "exact_answer"
+  ],
+  [
+   "cosa c'è nella cartella documenti",
+   "list_archive"
+  ],
+  [
+   "what's the weather in rome",
+   "list_archive"
+  ],
+  [
+   "spegni lo schermo tra 10 minuti",
+   "schedule_shutdown"
+  ],
+  [
+   "spegni il computer",
+   "schedule_shutdown"
+  ],
+  [
+   "pack my bag",
+   "compress_item"
+  ],
+  [
+   "stop",
+   "media_control"
+  ],
+  [
+   "riprendi il lavoro di ieri",
+   "media_control"
+  ],
+  [
+   "metti un timer di 10 minuti",
+   "press_key"
+  ],
+  [
+   "press save",
+   "press_key"
+  ]
+ ],
+ "kept": [
+  [
+   "spegni il computer",
+   "shutdown_system"
+  ],
+  [
+   "alza il volume",
+   "set_volume"
+  ],
+  [
+   "abbassa la musica",
+   "set_volume"
+  ],
+  [
+   "che giorno è oggi",
+   "current_time"
+  ],
+  [
+   "ferma la musica",
+   "media_control"
+  ],
+  [
+   "metti in pausa la musica",
+   "media_control"
+  ],
+  [
+   "timer di 9 minuti per la pasta",
+   "add_timer"
+  ],
+  [
+   "metti un timer di 10 minuti",
+   "add_timer"
+  ],
+  [
+   "premi tab",
+   "press_key"
+  ],
+  [
+   "cambia lo sfondo con il tramonto",
+   "set_wallpaper"
+  ],
+  [
+   "alza la luminosità",
+   "set_brightness"
+  ],
+  [
+   "annulla",
+   "undo_last"
+  ],
+  [
+   "spegni il wifi",
+   "wifi_off"
+  ],
+  [
+   "ci sono aggiornamenti?",
+   "update_system"
+  ],
+  [
+   "press save",
+   "press_ui"
+  ],
+  [
+   "set a timer for 10 minutes",
+   "add_timer"
+  ],
+  [
+   "premi il tasto Home",
+   "press_key"
+  ]
+ ],
+ "compound": "metti in pausa e poi blocca lo schermo",
+ "shutdown_times": {
+  "in10": "tra 10 minuti",
+  "at23": "alle 23",
+  "vague": "spegni il computer tra poco tempo forse"
+ }
+}

@@ -233,8 +233,16 @@ class Assistant:
         actions = None
         if not (follow_up or is_definition_question(text)):
             # several steps, some of them only the model understands (agent.plan_with_model)
-            actions = _agent.plan_with_model(text, self.provider, stop=self._canceled) or \
-                _agent.choose_with_model(text, self.provider)
+            report = {}
+            actions = _agent.plan_with_model(text, self.provider, stop=self._canceled, report=report)
+            # a request with several steps is never run in part, nor replaced
+            # by one action chosen from the whole sentence: nothing is done,
+            # and the answer says which step was not understood
+            refused = None if actions or self._canceled() else _agent.half_plan(report)
+            if refused:
+                return refused
+            if not actions and not self._canceled():
+                actions = _agent.choose_with_model(text, self.provider)
         if self._canceled():
             self.last_turn["canceled"] = True
             return tr("Request canceled.")

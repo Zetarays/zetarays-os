@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: whether a device event is worth a Python start (5.1).
+#
+#   zeta-event-wanted power | audio
+#
+# The ExecCondition= of zeta-event@.service: exit 0 when some rule listens
+# to that event (~/.local/share/zeta/rules.json) or, for power, when "ZETA
+# can speak first" is on (~/.config/zeta/nudges.json, the battery moment);
+# exit 1 otherwise, and systemd skips the service quietly. A battery that
+# reports every percent costs one grep, not a Python start.
+rules="${XDG_DATA_HOME:-$HOME/.local/share}/zeta/rules.json"
+nudges="${XDG_CONFIG_HOME:-$HOME/.config}/zeta/nudges.json"
+case "$1" in
+    power)
+        grep -qs '"type": "power"' "$rules" && exit 0
+        grep -qs '"enabled": true' "$nudges" && exit 0
+        ;;
+    audio)
+        grep -qs '"type": "device"' "$rules" && exit 0
+        ;;
+esac
+exit 1

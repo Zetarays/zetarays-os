@@ -328,6 +328,9 @@
   "in the evening": "evening",
   "at night": "night"
  },
+ "month_first_locales": [
+  "en_US"
+ ],
  "part_times": {
   "morning": "08:00",
   "afternoon": "15:00",
@@ -453,6 +456,11 @@
  "patterns": [
   {
    "kind": "repeat",
+   "value": "yearly",
+   "re": "(?:di |of )?(?:ogni anno|tutti gli anni|ogni santo anno|una volta (?:all'|l')anno|every year|each year|every single year|once a year|yearly|annually)"
+  },
+  {
+   "kind": "repeat",
    "value": "weekdays",
    "re": "(?:ogni|tutti i|nei) giorn[oi] ferial[ei]|(?:dal )?lunedi al venerdi|(?:da )?lunedi a venerdi|every weekday|each weekday|on weekdays|weekdays|(?:from )?monday (?:to|through) friday"
   },
@@ -487,6 +495,18 @@
    "re": "ogni giorno|tutti i giorni|ogni santo giorno|every day|each day|every single day|everyday|daily"
   },
   {
+   "kind": "months",
+   "re": "(?:tra|fra|in|entro|within)(?: circa| about| around)? (?P<n>@n@|un|una|a|an) (?:mese|mesi|month|months)"
+  },
+  {
+   "kind": "months",
+   "re": "(?P<n>@n@|un|una|a|an) (?:mese|mesi|month|months) (?:from now|from today|da adesso|da oggi|da ora)"
+  },
+  {
+   "kind": "eom",
+   "re": "(?:a |alla |per |per la |entro |entro la |verso |by |at |for |around |towards )?(?:fine (?:del |di questo |di )?mese|(?:the )?end of (?:the |this )?month)"
+  },
+  {
    "kind": "relative",
    "re": "(?:tra|fra|in|entro|within)(?: circa| about| around)? (?P<dur>@dur@)"
   },
@@ -504,6 +524,22 @@
   },
   {
    "kind": "date",
+   "numeric": true,
+   "order": "dm",
+   "re": "(?:per |entro )?(?:il giorno |il |l'|del |dell'|dal |al )(?P<a>\\d{1,2})/(?P<b>\\d{1,2})(?:/(?P<y>\\d{4}|\\d{2}))?"
+  },
+  {
+   "kind": "date",
+   "numeric": true,
+   "re": "(?:for |by |until )?(?:on the |on |the )(?P<a>\\d{1,2})/(?P<b>\\d{1,2})(?:/(?P<y>\\d{4}|\\d{2}))?"
+  },
+  {
+   "kind": "date",
+   "numeric": true,
+   "re": "(?:per |entro |for |by |on )?(?P<a>\\d{1,2})/(?P<b>\\d{1,2})/(?P<y>\\d{4})"
+  },
+  {
+   "kind": "date",
    "re": "(?:per |entro |for |by )?(?:il giorno |il |l'|del |dell'|on the |on |the )?(?P<d>\\d{1,2}|@ordinal@)(?:st|nd|rd|th|°|º)? (?:di |of )?(?P<mon>@month@)(?:,? (?:del )?(?P<y>\\d{4}))?"
   },
   {
@@ -516,7 +552,7 @@
   },
   {
    "kind": "dom",
-   "re": "(?:per |entro |for |by )?(?:il giorno |giorno |il |l'|on the |the )(?P<d>\\d{1,2})(?:st|nd|rd|th|°|º)?(?! ?(?:@unit@)\\b|[%:.,]?\\d)"
+   "re": "(?:per |entro |for |by )?(?:il giorno |giorno |il |l'|on the |the )(?P<d>\\d{1,2})(?:st|nd|rd|th|°|º)?(?! ?(?:@unit@)\\b|[%:.,/]?\\d)"
   },
   {
    "kind": "clock",

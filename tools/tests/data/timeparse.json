@@ -195,7 +195,19 @@
   ["friday, december 12 at 10am", "?mismatch", {"question": "December 12 is a Saturday, not a Friday. Which day do you mean?"}, "en"],
   ["friday the 11th at 10am", "2026-12-11 10:00", {}, "en"],
   ["saturday", "2026-12-12 10:00", {"earlier": "friday december 12 at 10am", "lenient": true}, "en"],
-  ["monday december 7 at 9am", "?past", {}, "en"]
+  ["monday december 7 at 9am", "?past", {}, "en"],
+  ["il 3/2 alle 9", "2027-02-03 09:00", {}, "it"],
+  ["il 3/2/2027 alle 10", "2027-02-03 10:00", {}, "it"],
+  ["ricordami il 3/2 alle 9 di pagare la bolletta", "2027-02-03 09:00", {"rest": "ricordami di pagare la bolletta"}, "it"],
+  ["il 31/2 alle 9", "?invalid", {}, "it"],
+  ["compra 1/2 litro di latte alle 9", "2026-12-07 21:00", {"rest": "compra 1/2 litro di latte"}, "it"],
+  ["tra un mese", "2027-01-07 14:00", {}, "it"],
+  ["tra 2 mesi alle 9", "2027-02-07 09:00", {}, "it"],
+  ["a fine mese alle 18", "2026-12-31 18:00", {}, "it"],
+  ["on 2/3 at 9am", "2027-03-02 09:00", {}, "en"],
+  ["on 12/15 at 9", "2026-12-15 09:00", {}, "en"],
+  ["in a month", "2027-01-07 14:00", {}, "en"],
+  ["at the end of the month at 6pm", "2026-12-31 18:00", {}, "en"]
  ],
  "durations": [
   ["10 minuti", 600, ""],
@@ -222,6 +234,6 @@
   ["10", null, "10"],
   ["", null, ""]
  ],
- "samples": {"tomorrow at 17": "domani alle 17", "to call Marco tomorrow at 17": "di chiamare Marco domani alle 17", "at 5": "alle 5", "tomorrow": "domani", "in 20 minutes": "tra 20 minuti", "in 1 minute": "tra 1 minuto", "10 minutes for the pasta": "10 minuti per la pasta", "10 minutes": "10 minuti", "spaced monday at five": "  Lunedì   alle  CINQUE  ", "normalized monday at five": "lunedi alle cinque", "monday": "Lunedì"},
+ "samples": {"tomorrow at 17": "domani alle 17", "to call Marco tomorrow at 17": "di chiamare Marco domani alle 17", "at 5": "alle 5", "tomorrow": "domani", "in 20 minutes": "tra 20 minuti", "in 1 minute": "tra 1 minuto", "10 minutes for the pasta": "10 minuti per la pasta", "10 minutes": "10 minuti", "spaced monday at five": "  Lunedì   alle  CINQUE  ", "normalized monday at five": "lunedi alle cinque", "monday": "Lunedì", "the 3/2 at 9": "il 3/2 alle 9"},
  "words_not_in_code": ["domani", "alle ", "stasera", "mezza", "lunedi", "gennaio", "pomeriggio", "minuti"]
 }

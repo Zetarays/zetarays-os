@@ -717,18 +717,19 @@ def load_state():
 def save_state(data):
     try:
         os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-        tmp = STATE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(STATE_FILE) as f:
             json.dump(data, f, indent=1, sort_keys=True)
-        os.replace(tmp, STATE_FILE)
     except OSError:
         pass
 
 
 def _update_state(**values):
-    data = load_state()
-    data.update(values)
-    save_state(data)
+    from system import locked
+    with locked(STATE_FILE):        # read, change and save as one step
+        data = load_state()
+        data.update(values)
+        save_state(data)
 
 
 def record_check(count, security):

@@ -83,7 +83,8 @@ ACTIONS = [
 CSS = """
 window.zeta-search { background: @scrim_strong; }
 .zeta-search * { font-family: "Roboto", sans-serif; color: @ink; }
-.sp-search { min-height: 54px; min-width: 620px; padding: 0 20px; font-size: 18px;
+window.zeta-search .sp-search, window.zeta-search .sp-search:focus-within {
+  min-height: 54px; min-width: 620px; padding: 0 20px; font-size: 18px;
   border-radius: 18px; background: @hover;
   border: 1px solid @accent_line; box-shadow: 0 0 0 4px @accent_soft; outline: none; }
 .sp-search image { color: @ink_dim; -gtk-icon-size: 22px; }
@@ -102,8 +103,13 @@ window.zeta-search { background: @scrim_strong; }
 .sp-chip { min-height: 26px; padding: 0 12px; border-radius: 13px; font-size: 12px;
   background: @hover; border: 1px solid @line; box-shadow: none; }
 .sp-chip:checked { background: @accent_soft; border-color: @accent_line; }
-scrolledwindow, viewport { background: none; }
+window.zeta-search scrolledwindow, window.zeta-search viewport { background: none; }
+/* the line between the type and the date chips: the color of every panel's
+   lines (with the GTK default it vanished in the light theme) */
+window.zeta-search separator { background: @line; min-width: 1px; }
 """
+# Every rule above names the search panel's own classes or starts at its
+# window: the bar panels can share one process (zeta-panels).
 DEFAULT_COLORS = """
 @define-color accent #3A8DFF;
 @define-color accent_ink #FFFFFF;
@@ -916,10 +922,14 @@ class App(Gtk.Application):
 
     def do_activate(self):
         if self.hidden:              # started by the session: ready, not visible
-            self.hidden = False
-            self.win = SearchWindow(self)
+            self.start_hidden()
             return
         self.toggle()
+
+    def start_hidden(self):
+        """Ready in memory, not shown (also called by zeta-panels)."""
+        self.hidden = False
+        self.win = SearchWindow(self)
 
     def restore(self):
         if self.win is None:

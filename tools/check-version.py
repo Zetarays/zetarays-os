@@ -50,6 +50,14 @@ SKIP_PATHS = {"site-zetarays/index-original.html"}
 SKIP_PREFIXES = ("seo-zetarays/original-live/", "seo-zetarays/seo-optimized/",
                  "seo-zetarays/SEO_AUDIT/")
 MAX_SIZE = 4 * 1024 * 1024
+# The site copies made for an earlier release (seo-zetarays/original-5.0/,
+# seo-optimized-5.0/): what was published then, kept as it was
+_RELEASE_COPY = re.compile(r"^seo-zetarays/(?:original|seo-optimized)-([0-9.]+)/")
+
+
+def old_release_copy(rel, current):
+    m = _RELEASE_COPY.match(rel)
+    return bool(m) and m.group(1) != current
 
 # (path relative to the repository, text contained in the line): reason
 ALLOWED = {
@@ -105,7 +113,7 @@ def read_version():
     return text, None
 
 
-def text_files():
+def text_files(current=""):
     for base, dirs, files in os.walk(ROOT):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
         for name in sorted(files):
@@ -121,7 +129,7 @@ def text_files():
             if b"\0" in data:
                 continue
             rel = os.path.relpath(path, ROOT)
-            if rel not in SKIP_PATHS and not rel.startswith(SKIP_PREFIXES):
+            if rel not in SKIP_PATHS and not rel.startswith(SKIP_PREFIXES) and not old_release_copy(rel, current):
                 yield rel, data.decode("utf-8", "replace")
 
 
@@ -145,7 +153,7 @@ def main(argv):
         print("version: FAILED (1 problem(s))", file=sys.stderr)
         return 1
     problems, warnings = [], []
-    for rel, text in text_files():
+    for rel, text in text_files(version):
         if rel == "CHANGELOG.md":
             text = current_changelog(text)
             first = re.search(r"^## .*$", text, re.M)
@@ -170,15 +178,21 @@ def main(argv):
                            r"zetarays-%s-\1\.\2$" % (v, v))
         upgrade = re.compile(r"https://download\.zetarays\.org/releases/%s/(amd64|arm64)/upgrade/"
                              r"zetarays-%s-upgrade-\1\.run$" % (v, v))
+        manual = re.compile(r"https://download\.zetarays\.org/releases/%s/manual/"
+                            r"zetarays-%s-(manuale-it|manual-en)\.pdf$" % (v, v))
         images = [link for link in links if image.match(link)]
         upgrades = [link for link in links if upgrade.match(link)]
+        manuals = [link for link in links if manual.match(link)]
+        if len(set(manuals)) != 2:
+            problems.append("site-zetarays/index.html: expected 2 manual download links, found %d"
+                            % len(set(manuals)))
         if len(set(images)) != 4:
             problems.append("site-zetarays/index.html: expected 4 image download links, found %d" % len(images))
         if len(set(upgrades)) != 2:
             problems.append("site-zetarays/index.html: expected 2 upgrade download links, found %d"
                             % len(upgrades))
         for link in links:
-            if link not in images and link not in upgrades:
+            if link not in images and link not in upgrades and link not in manuals:
                 problems.append("site-zetarays/index.html: download link not for %s: %s" % (version, link))
 
     per_file = {}

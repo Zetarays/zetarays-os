@@ -1,0 +1,20 @@
+{
+ "_comment": "Language data of intelligence/nudges.py (ZETA speaks first: gentle moments, opt-in) and intelligence/routines.py with agent/cap_routines.py (the morning routine ZETA proposes at login). Patterns are matched as a whole on the normalized sentence (lowercase, no accents, the polite words removed). routine_name is the name of the scene a routine becomes, per language.",
+ "routine_accept": "(?:(?:si|ok|va bene|certo|yes|sure|okay)[ ,]+)?(?:(?:crea|fai|fammi|prepara|salva|crea pure|fai pure)(?:mi)? (?:pure )?(?:la |una |quella |questa )?routine(?: del mattino| della mattina| mattutina)?|(?:fanne|fammene) una parola(?: sola)?|make (?:it|that|them) (?:one|a single) word|make (?:the|a|my|that) (?:morning )?routine)|(?:si|yes)[ ,]+(?:fallo|falla|creala|fammela|do it|make it)(?: pure| please| per favore)?",
+ "routine_stop": "non (?:mi )?(?:propormi|proporre|proporre piu|proponi|suggerirmi|suggerire|suggerisci) (?:piu )?(?:le |nessuna )?routine(?: (?:mai )?piu)?|basta(?: con le| proporre| proporre le)? routine|non (?:voglio|mi servono) (?:le |piu )?routine|stop (?:suggesting|proposing|offering) routines|(?:don't|do not) (?:suggest|propose|offer) routines(?: any ?more)?|no more routines",
+ "routine_start": "(?:torna a |ricomincia a |puoi )?(?:proporre|propormi|suggerirmi|suggerire) (?:di nuovo |ancora )?(?:le )?routine|(?:start|resume) (?:suggesting|proposing) routines(?: again)?|(?:suggest|propose) routines again",
+ "routine_name": {
+  "it": "mattina",
+  "en": "morning"
+ },
+ "partial_suffixes": [
+  ".part",
+  ".crdownload",
+  ".download",
+  ".tmp",
+  ".partial",
+  ".!qb",
+  ".opdownload",
+  ".aria2"
+ ]
+}

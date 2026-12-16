@@ -1,0 +1,14 @@
+{
+ "_comment": "Scheduled shutdown (agent/cap_shutdown.py). Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. 'schedule': the shutdown words, then the group 'when' (read by intelligence/timeparse.py: «tra 10 minuti», «alle 23», «in an hour»). 'cancel': cancel the scheduled shutdown. 'status': when it is scheduled. Italian and English.",
+ "schedule": [
+  "(?:spegni|spegnimi|spegnere|arresta|chiudi|fai spegnere|programma lo spegnimento (?:del|di)) (?:il |questo |lo )?(?:computer|pc|portatile|sistema|mac)(?: da solo| automaticamente)? (?P<when>(?:tra|fra|alle|all'|a|per le|verso le|entro|in|dopo|stasera alle|stanotte alle|oggi alle) .+)",
+  "(?:spegniti|spegnetevi|spegni tutto) (?P<when>(?:tra|fra|alle|all'|per le|verso le|in|dopo|stasera alle|stanotte alle) .+)",
+  "(?:programma|imposta|pianifica|metti) (?:lo |uno )?spegnimento(?: del computer| del pc)? (?P<when>(?:tra|fra|alle|all'|per le|verso le|in|dopo|stasera alle|stanotte alle) .+)",
+  "(?:turn off|switch off|shut down|shutdown|power off|power down) (?:the |my |this )?(?:computer|pc|laptop|system|machine) (?P<when>(?:in|at|after|by|tonight at|today at) .+)",
+  "(?:turn|switch|shut|power) (?:the |my |this )?(?:computer|pc|laptop|system|machine) (?:off|down) (?P<when>(?:in|at|after|by|tonight at|today at) .+)",
+  "(?:shut down|shutdown|power off|power down) (?P<when>(?:in|at|after|tonight at) .+)",
+  "(?:schedule|set) (?:a |the )?shutdown (?:of the computer )?(?P<when>(?:in|at|for|after|tonight at) .+)"
+ ],
+ "cancel": "(?:annulla|cancella|ferma|togli|disattiva|elimina|blocca|interrompi|non fare) (?:lo |il |l')?(?:spegnimento|arresto)(?: (?:programmato|automatico|del computer|del pc|di stasera))?|non spegnere(?: piu)? (?:il computer|il pc)|non spegnerti(?: piu)?|(?:cancel|stop|abort|call off|undo) (?:the |my )?(?:scheduled |planned |automatic )?shutdown|don't (?:turn off|shut down|switch off) (?:the computer|the pc)|(?:cancel|stop) (?:turning|shutting) (?:off|down) the computer",
+ "status": "(?:quando|a che ora|tra quanto) si spegne (?:il computer|il pc)|(?:c'e|ce|e) (?:uno |lo )?spegnimento programmato|when (?:will|does) the computer (?:turn|shut|switch) (?:off|down)|is (?:a |the )?shutdown scheduled|when is the shutdown"
+}

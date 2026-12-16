@@ -268,6 +268,18 @@ _DEST = (_W["dest"])
 _URL = r"((?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:[/?#]\S*)?)"
 
 
+# words that are never (part of) the name before «folder»: «create a new
+# folder» has no name, «make a zip of the folder» is not a folder to create
+_NOT_FOLDER_NAMES = {"new", "empty", "blank", "another", "one", "some", "of", "the", "a", "an", "my", "this",
+                     "that", "in", "on", "to", "from", "with", "for", "and", "or", "into", "inside"}
+
+
+def _folder_name(text):
+    """The name of a folder to create: «per il viaggio» in Italian (and
+    «for the trip») is the folder «viaggio» («trip»), not «per il viaggio»."""
+    return re.sub(_W["folder_purpose"], "", _object_name(_strip_place(text))).strip()
+
+
 def _file(t):
     place = _place(t)
     # «open the website www.debian.org», «go to wikipedia.org», «open https://…»
@@ -314,8 +326,14 @@ def _file(t):
             if re.search(r"\b%s\b" % word, rest):
                 return "open_folder", {"folder": folder}
     m = re.fullmatch(V_CREATE + _W["create_folder"], t)
-    if m and _valid_name(_object_name(_strip_place(m.group(1)))):
-        return "create_folder", {"name": _object_name(_strip_place(m.group(1))), "location": place or "home"}
+    if m and _valid_name(_folder_name(m.group(1))):
+        return "create_folder", {"name": _folder_name(m.group(1)), "location": place or "home"}
+    # «create a travel folder on the desktop»: in English the name may come
+    # before the word «folder»
+    m = re.fullmatch(V_CREATE + r" (?:a |an |the |my )?(?:new )?((?:[\w'.-]+ ){0,2}[\w'.-]+) (?:folder|directory)",
+                     _strip_place(t))
+    if m and _valid_name(m.group(1)) and not set(m.group(1).split()) & _NOT_FOLDER_NAMES:
+        return "create_folder", {"name": m.group(1), "location": place or "home"}
     m = re.fullmatch(V_CREATE + _W["create_file"], t) or \
         re.fullmatch(V_CREATE + r" (?:a |the )?(?:new )?(?:text )?file(?: called| named)? (.+?)"
                      r"(?: (?:with the text|with text|containing|that says|saying) (.+))?", t)
@@ -673,6 +691,43 @@ def _netguard(t):
 _RULES = _RULES[:_RULES.index(_devices) + 1] + (_netguard,) + _RULES[_RULES.index(_devices) + 1:]
 
 
+def _snap_record_recent(t):
+    """«put firefox on the left and the terminal on the right», «start a
+    screen recording», «open my latest download» (agent/cap_snap.py,
+    cap_record.py, cap_recent.py; language data: snap.json, record.json,
+    recent.json)."""
+    from . import cap_recent, cap_record, cap_snap
+    return cap_snap.understand(t) or cap_record.understand(t) or cap_recent.understand(t)
+
+
+# before the 4.5 rules: «put firefox on the left» is otherwise a file to move,
+# «start a screen recording» and «open my latest download» apps to open
+_RULES = _RULES[:_RULES.index(_desktop)] + (_snap_record_recent,) + _RULES[_RULES.index(_desktop):]
+
+
+def _actions_501(t):
+    """5.1: «how much is 15 times 23?», «what song is this?», «shut down
+    the computer at 11 pm», «airplane mode», «extract photos.zip», «speak
+    more slowly», «where did I put the insurance letter?», «change the
+    wallpaper», «make it brighter» (agent/cap_answers.py, cap_media.py,
+    cap_shutdown.py, cap_airplane.py, cap_archives.py, cap_voice.py,
+    cap_docsearch.py, cap_extras.py; each module's understand())."""
+    from . import (cap_airplane, cap_answers, cap_archives, cap_docsearch, cap_extras, cap_media,
+                   cap_shutdown, cap_voice)
+    for module in (cap_shutdown, cap_airplane, cap_voice, cap_media, cap_archives, cap_docsearch,
+                   cap_extras, cap_answers):
+        got = module.understand(t)
+        if got:
+            return got
+    return None
+
+
+# before the 4.5 rules: «speak more softly» and «softer, only the music» are
+# otherwise the system volume, «change the wallpaper of the desktop» an image
+# called «of the desktop»
+_RULES = _RULES[:_RULES.index(_desktop)] + (_actions_501,) + _RULES[_RULES.index(_desktop):]
+
+
 def _two_versions(text):
     """(lowercase, original case) of the same length: positions found in the
     first one are also valid in the second."""
@@ -713,6 +768,20 @@ def _spans(lower):
         pos = k + len(p)
         out.append((k, pos))
     return out
+
+
+def _filler(piece):
+    """A piece made only of polite words or of ZETA's name («ZETA, turn on
+    the hotspot!» splits at the comma into «zeta» and the command): not a
+    step of its own."""
+    t = piece.strip(" ,;.!?")
+    return not _TRAILING.sub("", _PREAMBLE.sub("", t + " ")).strip(" ,;.!?")
+
+
+def _steps(lower):
+    """The spans of the steps (_spans) without the pieces that are only
+    polite words or ZETA's name."""
+    return [(k, e) for k, e in _spans(lower) if not _filler(lower[k:e])]
 
 
 def _one(lower, orig):
@@ -812,10 +881,23 @@ def is_definition_question(text: str) -> bool:
 
 def understanding(text: str):
     """[(capability, arguments), ...] or None if the sentence is not a known command."""
+    # 5.1 a correction right after a command («no, I meant the Work
+    # folder») and the requests learned that way, exact words only (cap_learn.py)
+    from . import cap_learn
+    free = cap_learn.understand(text or "")
+    if free:
+        return free
     # the command line first, on the sentence as written: a command keeps its
     # case and its «&&» (cap_terminal.py)
     from . import cap_terminal
     free = cap_terminal.understand(text or "")
+    if free:
+        return free
+    # 5.1 rules run by events («when I connect the headphones set the
+    # volume to 30%»: not a volume change now) and the morning routine ZETA
+    # proposed (cap_rules.py, cap_routines.py)
+    from . import cap_rules
+    free = cap_rules.understand(text or "")
     if free:
         return free
     # the mail Thunderbird downloaded: «do I have new emails?», «read Marco's
@@ -828,6 +910,13 @@ def understanding(text: str):
     # command ZETA just ran (followup.py)
     from . import followup
     free = followup.understand(_two_versions(_numbers_to_digits(text or ""))[0])
+    if free:
+        return free
+    # «press the Tab key» (not a button called «key») and «a timer for the
+    # pasta of 9 minutes» (not a label «the pasta of»): before the two
+    # free-text rules below (cap_extras.py)
+    from . import cap_extras
+    free = cap_extras.understand_first(text or "")
     if free:
         return free
     # the buttons and fields of the window in front: «press Save», «write
@@ -865,9 +954,21 @@ def understanding(text: str):
     lower, orig = _two_versions(_numbers_to_digits(text or ""))
     if not lower:
         return None
-    compound = _compound(lower, orig)
+    spans = _steps(lower)
+    compound, understood = _compound(lower, orig, spans)
     if compound:
         return compound
+    # Several steps, and only some of them understood here: half a plan is
+    # never run, and neither is one action taken from the whole sentence
+    # («create a travel folder on the desktop and then turn up the volume»
+    # only turned up the volume; «open firefox and then look up pasta
+    # recipes» opened an app called «firefox and then look up...»). The
+    # model may still understand the missing pieces (agent.plan_with_model).
+    # When no piece is understood on its own, the split was probably a
+    # mistake («is game mode active?», said in Italian, splits at its «and»):
+    # the whole sentence is read as one command.
+    if understood:
+        return None
     whole = _one(lower, orig)
     if whole:
         return [whole]
@@ -893,7 +994,7 @@ def pieces(text: str):
     lower, orig = _two_versions(_numbers_to_digits(text or ""))
     if not lower:
         return None
-    spans = _spans(lower)
+    spans = _steps(lower)
     if len(spans) < 2:
         return None
     return [(lower[k:e], orig[k:e]) for k, e in spans]
@@ -921,23 +1022,27 @@ def pronoun(chunk: str, previous):
     return _pronoun(chunk, previous)
 
 
-def _compound(lower, orig):
+def _compound(lower, orig, spans):
     """«open firefox and then close the terminal» -> two actions (only if every
-    piece is a recognized command)."""
-    spans = _spans(lower)
+    piece is a recognized command). Returns (plan or None, understood): the
+    plan when every piece was understood; `understood` is True when at least
+    one piece of a request with several steps was understood on its own."""
     if len(spans) < 2:
-        return None
-    actions, said = Plan(), []
+        return None, False
+    actions, said, missing = Plan(), [], False
     for k, e in spans:
         p = lower[k:e]
         # the pronoun first: «open it» would be taken for an app called «it»
         r = _pronoun(p, actions) or one(p, orig[k:e])
         if not r:
-            return None                  # a piece was not understood: try the whole sentence
+            missing = True               # every piece is still read: was any understood?
+            continue
         actions.append(r)
         said.append(orig[k:e].strip(" ,;"))
+    if missing:
+        return None, bool(actions)
     actions.said = said
-    return actions
+    return actions, True
 
 
 def _pronoun(chunk, previous):

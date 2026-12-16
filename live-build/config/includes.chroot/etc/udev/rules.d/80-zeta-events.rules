@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS (5.1): device events for the users' sessions, with no process
+# waiting for them. /usr/libexec/zeta-device-event (root, one fixed word
+# each, nothing of the device is passed) refreshes the battery icon of the
+# bar and rewrites a file in /run/zeta-events that the users' path units
+# watch (zeta-power-event.path, zeta-audio-event.path): ZETA's rules
+# ("when I connect the headphones, set the volume to 30%") and the battery moment.
+#
+# SYSTEMD_USER_WANTS (as 70-zeta-osk.rules does) is not enough here: systemd
+# acts on it only when a device first appears, so a battery or a charger
+# "change" would never reach the session, and every sound card present at
+# login would look plugged in.
+#
+# After 78-sound-card.rules, which sets ID_BUS and SOUND_FORM_FACTOR.
+
+# the charger or the battery changed
+SUBSYSTEM=="power_supply", ACTION=="change", RUN+="/usr/libexec/zeta-device-event power"
+
+# headphones: a USB sound card that is not a webcam's microphone, or the
+# AVRCP input device BlueZ creates for a Bluetooth headset. The mark is kept
+# in udev's database, so the removal is recognized without the device.
+ACTION=="remove", GOTO="zeta_events_remove"
+SUBSYSTEM=="sound", KERNEL=="card*", ENV{ID_BUS}=="usb", ENV{SOUND_FORM_FACTOR}!="webcam", ENV{ZETA_HEADPHONES}="1"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*(AVRCP)", ENV{ZETA_HEADPHONES}="1"
+ACTION=="add", ENV{ZETA_HEADPHONES}=="1", RUN+="/usr/libexec/zeta-device-event audio-added"
+GOTO="zeta_events_end"
+LABEL="zeta_events_remove"
+ENV{ZETA_HEADPHONES}=="1", RUN+="/usr/libexec/zeta-device-event audio-removed"
+LABEL="zeta_events_end"

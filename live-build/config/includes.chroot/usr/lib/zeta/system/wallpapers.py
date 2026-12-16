@@ -2,7 +2,7 @@
 """ZETA RAYS — the official wallpapers installed with the system.
 
 They live in /usr/share/zeta/wallpapers, with a small thumbnail in
-thumbnails/ (the Settings gallery must not load eight large images just to
+thumbnails/ (the Settings gallery must not load every large image just to
 show them at 190 pixels). This module only holds the list with the display
 names and the lookup by name, also used by ZETA ("set the red waves
 wallpaper"). The wallpaper itself is always applied by zeta-wallpaper.
@@ -46,6 +46,13 @@ CATALOG = [(f, name, tuple(_DATA["search_names"][f])) for f, name in (
     ("zeta-red.jpg", tr("Red logo")),
     ("zeta-purple.jpg", tr("Purple logo")),
     ("zeta-white.jpg", tr("White logo")),
+    # solid colors (5.1): black and the five accent colors of ui/accent.py
+    ("zeta-solid-black.jpg", tr("Solid black")),
+    ("zeta-solid-blue.jpg", tr("Solid blue")),
+    ("zeta-solid-red.jpg", tr("Solid red")),
+    ("zeta-solid-green.jpg", tr("Solid green")),
+    ("zeta-solid-purple.jpg", tr("Solid purple")),
+    ("zeta-solid-white.jpg", tr("Solid white")),
 )]
 
 

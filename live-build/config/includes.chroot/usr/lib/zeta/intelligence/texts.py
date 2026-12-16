@@ -523,10 +523,9 @@ def remember(text: str, window: dict | None, was_cut: bool, now: float | None = 
     path = _last_path()
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path, 0o600) as f:
             json.dump(data, f, ensure_ascii=False)
-        os.replace(path + ".tmp", path)
     except OSError:
         pass
 

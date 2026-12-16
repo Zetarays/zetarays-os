@@ -92,10 +92,9 @@ def load_config(path: str | None = None) -> dict:
 def save_config(cfg: dict, path: str | None = None) -> None:
     path = path or CONFIG
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f, indent=2)
-    os.replace(tmp, path)
 
 
 def pictures_folder() -> str:

@@ -200,24 +200,75 @@ def second_check(lang: str) -> bool:
     return bool(load("wake").get("second_check", {}).get(lang, False))
 
 
+def words_after(result: dict, phrase: str) -> int:
+    """How many words the grammar heard after the phrase ([unk] for any
+    word it does not know): more than none means a request followed."""
+    words = [_plain(w.get("word", "")) or w.get("word", "") for w in result.get("result") or []]
+    if not words:
+        words = (result.get("text") or "").split()
+    parts = phrase.split()
+    for i in range(len(words) - len(parts) + 1):
+        if [_plain(w) for w in words[i:i + len(parts)]] == parts:
+            return len(words) - i - len(parts)
+    return 0
+
+
+MAX_REQUEST = 200                  # characters passed on as the first request
+
+
+def after_wake(transcript: str, lang: str) -> str:
+    """The request said after the wake phrase in the same breath: "hey zeta
+    what time is it" -> "what time is it". The name is found after a calling
+    word (wake.json "names" and "leads"); when the recognizer wrote some
+    other word for the name (the small English model rarely writes "zeta"),
+    a calling word at the start and the word after it are the phrase.
+    Only letters, digits, apostrophes and spaces are kept: the text goes
+    on a command line. "" when nothing (or only one word) follows."""
+    data = load("wake")
+    names = set(data["names"].get(lang) or data["names"]["en"])
+    leads = set(data["leads"].get(lang) or data["leads"]["en"])
+    words = _plain(transcript).split()
+    rest = None
+    for i, w in enumerate(words):
+        if w in names and i > 0 and words[i - 1] in leads:
+            rest = words[i + 1:]
+            break
+    if rest is None and len(words) >= 3 and words[0] in leads:
+        rest = words[2:]
+    if not rest:
+        return ""
+    text = " ".join(re.sub(r"[^\w' ]+", " ", " ".join(rest)).replace("'", "’").split())
+    if len(text) > MAX_REQUEST:
+        text = text[:MAX_REQUEST].rsplit(" ", 1)[0]
+    return text if len(text.split()) >= 2 else ""
+
+
 class Spotter:
     """The recognizer in grammar mode behind the gate. feed(chunk) returns
     the phrase heard, or "". `recognizer` is a vosk.KaldiRecognizer-like
     object (tests give a fake). `transcribe(audio) -> text`, when given, is
     the second check: the audio of the utterance where the phrase was found
     is heard again by the full recognizer and the phrase counts only when
-    confirmed(text, lang) agrees."""
+    confirmed(text, lang) agrees.
+
+    "Hey ZETA, what time is it" in one breath (5.1): when the grammar heard
+    words after the phrase ([unk] after it), the request is what the full
+    recognizer heard after the name (`request`, after_wake()); the second
+    check's transcript is used when there is one, else `follow(audio)`."""
 
     MAX_UTTERANCE = 8 * RATE * 2       # the last 8 s are enough for the second check
     KEPT = 50                          # results kept: the listener runs all day
 
     def __init__(self, recognizer, wanted: list, gate: Gate | None = None,
-                 min_confidence: float = MIN_CONFIDENCE, transcribe=None, lang: str = "en"):
+                 min_confidence: float = MIN_CONFIDENCE, transcribe=None, lang: str = "en",
+                 follow=None):
         self.rec = recognizer
         self.wanted = wanted
         self.gate = gate
         self.min_confidence = min_confidence
         self.transcribe = transcribe
+        self.follow = follow
+        self.request = ""                          # what was said after the phrase, in one breath
         self.lang = lang
         self.utterance = bytearray()
         self.results = deque(maxlen=self.KEPT)     # the latest final results (the bench reads them)
@@ -237,12 +288,18 @@ class Spotter:
         if r.get("text"):
             self.results.append(r)
         found = heard(r, self.wanted, self.min_confidence)
+        said = None
         if found and self.transcribe is not None:
             said = self.transcribe(audio)
             r["second"] = said
             if not confirmed(said, self.lang):
                 self.rejected.append((found, said))
                 return ""
+        self.request = ""
+        if found and words_after(r, found):
+            if said is None and self.follow is not None:
+                said = self.follow(audio)
+            self.request = after_wake(said or "", self.lang)
         return found
 
     def feed(self, chunk: bytes) -> str:
@@ -398,23 +455,31 @@ def session_env(show_environment: str, base: dict | None = None) -> dict:
     return env
 
 
-def talk_commands() -> list:
+def talk_commands(first: str = "") -> list:
     """Ways to start the conversation, best first: through Hyprland, exactly
     as Super + J does (the window is the desktop's child at normal
-    priority), else as a transient user unit."""
-    return [["hyprctl", "dispatch", 'hl.dsp.exec_cmd("zeta-core --talk")'],
-            ["systemd-run", "--user", "--quiet", "--collect", "--", ZETA_CORE, "--talk"]]
+    priority), else as a transient user unit. `first`: the request said in
+    the same breath as the phrase (after_wake: words, digits, apostrophes
+    and spaces only), passed as `--first`, quoted for the shell Hyprland
+    runs the command with."""
+    first = " ".join(re.sub(r"[^\w’ ]+", " ", first or "").split())[:MAX_REQUEST]
+    if not first:
+        return [["hyprctl", "dispatch", 'hl.dsp.exec_cmd("zeta-core --talk")'],
+                ["systemd-run", "--user", "--quiet", "--collect", "--", ZETA_CORE, "--talk"]]
+    return [["hyprctl", "dispatch", 'hl.dsp.exec_cmd("zeta-core --talk --first \'%s\'")' % first],
+            ["systemd-run", "--user", "--quiet", "--collect", "--", ZETA_CORE, "--talk", "--first", first]]
 
 
-def start_talk(run=subprocess.run) -> bool:
-    """Start `zeta-core --talk`. True when one of the ways was accepted."""
+def start_talk(run=subprocess.run, first: str = "") -> bool:
+    """Start `zeta-core --talk` (with the request said in one breath, when
+    there is one). True when one of the ways was accepted."""
     try:
         shown = run(["systemctl", "--user", "show-environment"], capture_output=True,
                     text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         shown = ""
     env = session_env(shown)
-    for cmd in talk_commands():
+    for cmd in talk_commands(first):
         try:
             r = run(cmd, capture_output=True, text=True, timeout=10, env=env)
         except (OSError, subprocess.SubprocessError):
@@ -457,10 +522,9 @@ def write_state(state: str, reason: str = "") -> None:
     path = state_path()
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(path) as f:
             json.dump({"state": state, "reason": reason, "pid": os.getpid()}, f)
-        os.replace(tmp, path)
     except OSError:
         pass
 

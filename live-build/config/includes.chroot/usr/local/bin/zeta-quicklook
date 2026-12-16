@@ -317,10 +317,8 @@ THUNAR_ACCEL = '(gtk_accel_path "<Actions>/ThunarActions/uca-action-zeta-quicklo
 
 
 def _write_atomic(path, text):
-    tmp = path + ".zeta-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    from system import atomic_write
+    atomic_write(path, text)
 
 
 def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):

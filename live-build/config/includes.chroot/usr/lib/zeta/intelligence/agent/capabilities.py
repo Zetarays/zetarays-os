@@ -799,14 +799,31 @@ def search_files(args):
 
 
 def _open_and_verify(cmd, what, seconds=15):
-    before = {w["address"] for w in S.windows()}
+    def look():
+        ws = S.windows()
+        front = min(ws, key=lambda w: w.get("focusHistoryID", 1 << 30))["address"] if ws else None
+        return {w["address"]: w.get("title") or "" for w in ws}, front
+
+    before, front_before = look()
     try:
         S.launch(cmd)
     except OSError as e:
         return Outcome(False, tr("I can't open {item}: {error}").format(item=what, error=e))
     if not S.desktop_active():
         return Outcome(True, tr("I opened {item}.").format(item=what))
-    new = S.wait(lambda: {w["address"] for w in S.windows()} - before, seconds)
+
+    # A new window, or (a program that keeps one window, like the text
+    # editor with a new tab) an existing window that came to the front or
+    # changed its title: without this ZETA said "no window appeared" for a
+    # file that had opened in a new tab.
+    def opened():
+        now, front = look()
+        if set(now) - set(before):
+            return True
+        return (front != front_before and front is not None) or \
+            any(before.get(a) not in (None, t) for a, t in now.items())
+
+    new = S.wait(opened, seconds)
     return Outcome(bool(new), tr("I opened {item}.").format(item=what) if new else
                  tr("I asked to open {item} but no window appeared.").format(item=what))
 
@@ -1092,7 +1109,7 @@ def set_theme(args):
 @capabilities("set_wallpaper", "Changes the wallpaper to an image, to one of the ZETA RAYS wallpapers "
           "(Blue/purple/white/green/red pyramid, Circuit core, Goddess, Rays, "
           "Blue waves, Green circuits, Red waves, "
-          "Terminal, Blue/green/red/purple/white logo) "
+          "Terminal, Blue/green/red/purple/white logo, Solid black/blue/red/green/purple/white) "
           "or back to the ZETA RAYS default.",
           {"image": "image file, name of a ZETA RAYS wallpaper, or \"default\""}, ["image"])
 def set_wallpaper(args):
@@ -1911,5 +1928,19 @@ from . import cap_netguard  # noqa: E402,F401 - ZETA as network administrator: d
 from . import cap_terminal  # noqa: E402,F401 - the command line: ls, ping, nmap, sudo in view, updates
 from . import cap_inbox  # noqa: E402,F401 - the mail Thunderbird downloaded: what arrived, read one, reply
 from . import cap_ui  # noqa: E402,F401 - hands in the other apps: press a button, fill a field
+from . import cap_snap  # noqa: E402,F401 - windows placed by voice: left, right, corners, side by side
+from . import cap_record  # noqa: E402,F401 - screen recording by voice: start, stop
+from . import cap_recent  # noqa: E402,F401 - open the latest download
+from . import cap_answers  # noqa: E402,F401 - exact answers: sums, conversions, dates (5.1)
+from . import cap_media  # noqa: E402,F401 - what is playing, play my music, the music's own volume (5.1)
+from . import cap_shutdown  # noqa: E402,F401 - shut down at a set time, cancel it (5.1)
+from . import cap_airplane  # noqa: E402,F401 - airplane mode (5.1)
+from . import cap_archives  # noqa: E402,F401 - compress, extract, list an archive (5.1)
+from . import cap_voice  # noqa: E402,F401 - ZETA's voice: speed, volume, which voice (5.1)
+from . import cap_docsearch  # noqa: E402,F401 - «where did I put the insurance letter?» (5.1)
+from . import cap_extras  # noqa: E402,F401 - Tab key, food timers, updates, wallpaper, brighter, version (5.1)
+from . import cap_learn  # noqa: E402,F401 - learning from corrections: «no, I meant the Work folder» (5.1)
+from . import cap_rules  # noqa: E402,F401 - rules said by voice, run by events (5.1)
+from . import cap_routines  # noqa: E402,F401 - the morning routine ZETA proposes (5.1)
 
 cap_privacy.install()  # the modules imported after cap_privacy are guarded too

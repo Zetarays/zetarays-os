@@ -394,5 +394,67 @@ do
     check("check_one now: reachable", w.x == 1760)
 end
 
+---------------------------------------------------------------- size rounding
+-- one or two pixels too large (fractional scales) is not worth a resize:
+-- shrinking made some programs grow back, again and again
+do
+    check("size 1 px over: left alone (strict)", corr(win { x = 0, y = 32, w = 1921, h = 600 }, "strict") == nil)
+    check("size 2 px over: left alone (gentle)", corr(win { x = 0, y = 32, w = 1922, h = 600 }, "gentle") == nil)
+    check("height 1 px over: left alone", corr(win { x = 100, y = 32, w = 800, h = 977 }, "strict") == nil)
+    local c = corr(win { x = 0, y = 32, w = 1925, h = 600 }, "strict")
+    check("size 5 px over: shrunk", c ~= nil and c.w == 1904, c and ("w=" .. c.w) or "nil")
+end
+
+---------------------------------------------------------------- quiet passes
+-- nothing moved since a gentle pass that found nothing to do: the next
+-- passes skip the usable areas and the checks, with one full pass every
+-- QUIET_SKIPS + 1; any change runs the full pass at once
+do
+    local F = fake()
+    local calls = 0
+    local areas = F.adapter.areas
+    F.adapter.areas = function() calls = calls + 1; return areas() end
+    local w = F.add { address = "0x51", x = 100, y = 100, w = 800, h = 600 }
+    local g = G.new(F.adapter, 32)
+    F.pass(g); F.pass(g)                      -- first sight, then settled: quiet
+    eq("quiet: two full passes", calls, 2)
+    for _ = 1, G.QUIET_SKIPS do F.pass(g) end
+    eq("quiet: unchanged passes skipped", calls, 2)
+    F.pass(g)
+    eq("quiet: one full pass after the skips", calls, 3)
+    -- a window moves out of reach: seen at once, corrected once it stops
+    w.x, w.y = 2500, 300
+    F.pass(g)
+    eq("quiet: a move is seen at once", calls, 4)
+    F.pass(g)
+    check("quiet: the moved window corrected", w.x == 1760, "x=" .. w.x)
+    -- the pass after the correction sees the new place (moved: looked at
+    -- again), the next one finds nothing to do and settles; then skips
+    local before = calls
+    F.pass(g); F.pass(g); F.pass(g)
+    eq("quiet: after the correction it settles again", calls, before + 2)
+    -- a new window breaks the quiet too
+    F.add { address = "0x52", x = 200, y = 200, w = 400, h = 300 }
+    before = calls
+    F.pass(g)
+    eq("quiet: a new window runs a full pass", calls, before + 1)
+    -- the pointer holding a window that needs a correction: no quiet while waiting
+    local F2 = fake()
+    local n2 = 0
+    local a2 = F2.adapter.areas
+    F2.adapter.areas = function() n2 = n2 + 1; return a2() end
+    local h = F2.add { address = "0x53", x = 2500, y = 300, w = 800, h = 600 }
+    F2.active, F2.cursor = "0x53", { x = 2600, y = 400 }
+    local g2 = G.new(F2.adapter, 32)
+    F2.pass(g2); F2.pass(g2); F2.pass(g2)
+    eq("quiet: never while a correction waits for the pointer", n2, 3)
+    check("quiet: held window not yet moved", h.x == 2500)
+    -- reset (display change) forgets the quiet scene
+    g.reset()
+    before = calls
+    F.pass(g)
+    eq("quiet: reset runs a full pass", calls, before + 1)
+end
+
 print(string.format("window guard: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

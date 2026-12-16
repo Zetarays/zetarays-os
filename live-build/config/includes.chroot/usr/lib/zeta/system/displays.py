@@ -330,10 +330,9 @@ def save(conf: dict, primary: str | None = None) -> None:
     if primary in conf:
         mem["primary"] = conf[primary]["identity"]
     os.makedirs(CFG, exist_ok=True)
-    tmp = MEMORY_FILE + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(MEMORY_FILE) as f:
         json.dump(mem, f, indent=2)
-    os.replace(tmp, MEMORY_FILE)
     write_lua(mem)
 
 
@@ -371,10 +370,8 @@ def write_lua(mem: dict) -> None:
                      % json.dumps(mem["displays"][p]["selector"]))
     lines.append("end")
     os.makedirs(os.path.dirname(LUA), exist_ok=True)
-    tmp = LUA + ".tmp"
-    with open(tmp, "w") as f:
-        f.write("\n".join(lines) + "\n")
-    os.replace(tmp, LUA)
+    from system import atomic_write
+    atomic_write(LUA, "\n".join(lines) + "\n")
 
 
 def saved_main(displays: list[dict]) -> str | None:

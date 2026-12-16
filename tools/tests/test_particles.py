@@ -328,5 +328,30 @@ _pb._palette((0x3A / 255, 0x8D / 255, 1.0))
 check("an accent of the same hue, only darker: a new palette",
       np.allclose(_pb._hot, (0x3A / 255, 0x8D / 255, 1.0), atol=0.01))
 
+# ---- the fast channel helpers give exactly numpy's own results ----
+# (_channel_max and _per_channel replace max(axis=2) and broadcasting over
+# the 3 channels, which numpy does slowly: same values, less CPU per frame)
+_rng = np.random.default_rng(3)
+_a = _rng.random((37, 53, 3), dtype=np.float32) * 3
+_g = _rng.random((37, 53, 1), dtype=np.float32) + 0.1
+check("_channel_max equals max(axis=2, keepdims=True)",
+      np.array_equal(P._channel_max(_a), _a.max(axis=2, keepdims=True)))
+check("_channel_max on 8-bit rows too", np.array_equal(
+    P._channel_max((_a * 80).astype(np.uint8))[..., 0], (_a * 80).astype(np.uint8).max(axis=2)))
+check("_per_channel multiply equals a * g",
+      np.array_equal(P._per_channel(np.multiply, _a, _g, np.empty_like(_a)), _a * _g))
+_b = _a.copy()
+P._per_channel(np.divide, _b, _g, _b)
+check("_per_channel divide in place equals a / g", np.array_equal(_b, _a / _g))
+_row = _rng.random(53, dtype=np.float32)
+_b = _a.copy()
+P._per_channel(np.multiply, _b, _row[None, :, None], _b)
+check("_per_channel with a row of gains equals a * row", np.array_equal(_b, _a * _row[None, :, None]))
+_sub = _a[3:30, 5:40]                       # a view, as the face's region is
+check("_toned on a view: the same as the plain numpy formula", np.allclose(
+    P._toned(_sub, 1.15),
+    _sub * ((1 - np.exp(-1.15 * _sub.max(axis=2, keepdims=True)))
+            / np.maximum(_sub.max(axis=2, keepdims=True), 1e-6)), rtol=1e-6, atol=1e-7))
+
 print("%d failed" % failed)
 sys.exit(1 if failed else 0)

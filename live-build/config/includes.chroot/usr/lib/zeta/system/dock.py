@@ -44,6 +44,7 @@ DOCK_SIGNAL = 12        # SIGRTMIN+12: windows opened/closed (sent by zeta-works
 # interval for an "exec" image (without one some versions rerun it
 # continuously): once a day is a safety net, not polling.
 SAFETY_INTERVAL = 86400
+BATTERY_SIGNAL = 17     # SIGRTMIN+17: the battery changed (sent by udev, zeta-device-event)
 
 
 def running_file() -> str:
@@ -124,10 +125,9 @@ def load_dock() -> list[dict]:
 
 def save_dock(entries: list[dict]) -> None:
     CFG.mkdir(parents=True, exist_ok=True)
-    tmp = DOCK_FILE.with_suffix(".tmp")
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(DOCK_FILE) as f:
         json.dump(entries, f, indent=2, ensure_ascii=False)
-    tmp.replace(DOCK_FILE)
 
 
 def entry_from_desktop(app: dict) -> dict:
@@ -188,9 +188,8 @@ def spacing() -> int:
 def set_spacing(value: int) -> None:
     value = max(0, min(16, int(value)))
     CFG.mkdir(parents=True, exist_ok=True)
-    tmp = SPACING_FILE.with_suffix(".tmp")
-    tmp.write_text("%d\n" % value)
-    tmp.replace(SPACING_FILE)
+    from system import atomic_write
+    atomic_write(SPACING_FILE, "%d\n" % value)
 
 
 def render_style(space: int) -> str:
@@ -388,10 +387,9 @@ def write_dot_templates(icons: list) -> None:
         text = dot_template(icon)
         if text is None:
             continue
-        tmp = tpl.with_suffix(".tmp")
         try:
-            tmp.write_text(text, encoding="utf-8")
-            tmp.replace(tpl)
+            from system import atomic_write
+            atomic_write(tpl, text)
         except OSError:
             pass
     try:
@@ -536,7 +534,9 @@ def render_config(dock: list[dict]) -> dict:
         # minimize every window. Otherwise zeta-windows prints nothing and
         # Waybar hides the module.
         "custom/windowlist": {
-            "exec": "zeta-windows button", "interval": 30, "signal": 9,
+            # the title bars only come or go when Hyprland starts: the
+            # interval is a safety net, signal 9 refreshes it at once
+            "exec": "zeta-windows button", "interval": 600, "signal": 9,
             "on-click": "zeta-windows", "tooltip": False,
         },
         # Current keyboard (IT, US, GB...), only with more than one layout
@@ -590,7 +590,9 @@ def render_config(dock: list[dict]) -> dict:
         "group/minimized": {"orientation": "horizontal",
                             "modules": ["image#minimized%d" % n for n in range(8)]},
         **{"image#minimized%d" % n: {
-            "exec": "zeta-windows preview %d" % n, "signal": 9, "interval": 300,
+            # every slot is refreshed at once by signal 9; only the first
+            # one also checks now and then that the windows still exist
+            "exec": "zeta-windows preview %d" % n, "signal": 9, "interval": 300 if n == 0 else 3600,
             "size": int(size * 1.6), "tooltip": True,
             "on-click": "zeta-minimize restore-n %d" % n,
             "on-click-right": "zeta-minimize menu %d" % n,
@@ -623,17 +625,22 @@ def render_config(dock: list[dict]) -> dict:
         # the network: updated by NetworkManager when it changes (SIGRTMIN+13,
         # /etc/NetworkManager/dispatcher.d/90-zeta-bar); the long interval
         # is only a safety net
-        "image#net": {"exec": "zeta-status net", "interval": 60, "signal": 13, "size": 18,
+        "image#net": {"exec": "zeta-status net", "interval": 300, "signal": 13, "size": 18,
                       "tooltip": False, "on-click": "zeta-panel network"},
         # The volume is updated through a signal (zeta-volume sends it as soon
         # as it changes), not by rereading the state every 2 seconds: the
-        # periodic read remains only as a safety net.
-        "image#vol": {"exec": "zeta-status vol", "interval": 60, "signal": 11,
+        # periodic read remains only as a safety net (and catches a volume
+        # changed by another program, which sends no signal).
+        "image#vol": {"exec": "zeta-status vol", "interval": 120, "signal": 11,
                       "size": 18,
                       "tooltip": False, "on-click": "zeta-panel audio",
                       "on-scroll-up": "zeta-volume up",
                       "on-scroll-down": "zeta-volume down"},
-        "image#bat": {"exec": "zeta-status bat", "interval": 60, "size": 20,
+        # the battery: refreshed at once by SIGRTMIN+17, which udev sends on
+        # every power_supply change (charger in or out, a new level:
+        # 80-zeta-events.rules, /usr/libexec/zeta-device-event); the two
+        # minutes are only a safety net (zeta-status starts no other process)
+        "image#bat": {"exec": "zeta-status bat", "interval": 120, "signal": BATTERY_SIGNAL, "size": 20,
                       "tooltip": False, "on-click": "zeta-panel control"},
         "image#power": {"path": bar_icon("power.svg", "/usr/share/zeta/status/power.svg"),
                         "size": 18,
@@ -699,9 +706,8 @@ def write_style() -> bool:
         pass
     try:
         STYLE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STYLE.with_suffix(".tmp")
-        tmp.write_text(text)
-        tmp.replace(STYLE)
+        from system import atomic_write
+        atomic_write(STYLE, text)
     except OSError:
         return False
     return True
@@ -732,15 +738,14 @@ def apply(dock: list[dict] | None = None, reload: bool = True) -> bool:
                          and str(v.get("exec", "")).startswith("zeta-dock-state ")])
     write_style()
     write_clock_colors()
-    tmp = WAYBAR.with_suffix(".tmp")
     header = ("// ZETA RAYS — bottom bar with dock (generated by zeta-dock;\n"
               "// customize it in Settings › Dock, do not edit by hand)\n")
     try:
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(WAYBAR) as f:
             f.write(header)
             json.dump(cfg, f, indent=2, ensure_ascii=False)
             f.write("\n")
-        tmp.replace(WAYBAR)
     except OSError:
         return False
     if reload:

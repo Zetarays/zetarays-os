@@ -40,14 +40,28 @@ def version_of(section):
     return m.group(1) if m else ""
 
 
+def manual_lines(delivery, version):
+    """Links to the PDF manuals, when the delivery folder has them."""
+    names = (("Italian", "manuale-it"), ("English", "manual-en"))
+    found = [(lang, "zetarays-%s-%s.pdf" % (version, n)) for lang, n in names
+             if os.path.exists(os.path.join(delivery, "manual", "zetarays-%s-%s.pdf" % (version, n)))]
+    if not found:
+        return ""
+    return "\nManual (PDF): " + ", ".join(
+        "[%s](%s/%s/manual/%s)" % (lang, BASE, version, f) for lang, f in found) + ".\n"
+
+
 def main(argv):
     if len(argv) != 4:
         sys.exit(__doc__)
     changelog, delivery, output = argv[1:]
     log = open(changelog, encoding="utf-8").read()
     section = newest_section(log)
-    # the release the upgrade files start from: the changelog section below
-    previous = (re.findall(r"^## (\d+\.\d+(?:\.\d+)?)\b", log, re.M)[1:2] or ["the previous release"])[0]
+    # the .run files start from the release tools/make-upgrade.sh was given
+    # (ZETA_UPGRADE_FROM, 4.5 by default); the release just before this one
+    # gets the update through the apt channel (Settings > Software Update)
+    run_from = os.environ.get("ZETA_UPGRADE_FROM", "4.5")
+    previous = (re.findall(r"^## (\d+\.\d+(?:\.\d+)?)\b", log, re.M)[1:2] or [""])[0]
     version = read_version()
     if version_of(section) != version:
         sys.exit("the newest changelog section is %r, VERSION is %s"
@@ -74,9 +88,13 @@ def main(argv):
             + "\n".join(rows) + "\n\nVerify a download with `sha256sum -c FILE.sha256` (Linux), "
             "`shasum -a 256 -c FILE.sha256` (macOS) or `Get-FileHash FILE -Algorithm SHA256` "
             "(Windows PowerShell).\n"
-            + ("\nAlready on %s? Upgrade in place, without reinstalling: download the `.run` "
+            + ("\nAlready on %s? Open Settings › Software Update: the update arrives there, "
+               "without reinstalling.\n" % previous
+               if previous and previous != run_from and os.path.isdir(os.path.join(delivery, "apt")) else "")
+            + ("\nOn %s? Upgrade in place, without reinstalling: download the `.run` "
                "file of your architecture, then `sudo bash FILE.run --dry-run` and "
-               "`sudo bash FILE.run` (docs/UPDATES.md).\n" % previous if len(entries) > len(IMAGES) else ""))
+               "`sudo bash FILE.run` (docs/UPDATES.md).\n" % run_from if len(entries) > len(IMAGES) else "")
+            + manual_lines(delivery, version))
     with open(output, "w", encoding="utf-8") as f:
         f.write(text)
     print("release notes written: %s (%d lines)" % (output, text.count("\n")))

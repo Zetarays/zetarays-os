@@ -166,16 +166,17 @@ def services(settings: dict) -> list[str]:
 def save_choice(choice: str) -> None:
     """The answer to «Search the web?»: "always" turns the lookup on, "no"
     stops the question from coming back, "yes" is for this question only."""
-    from .registry import load_settings, save_settings
-    s = load_settings()
-    if choice == "always":
-        s[SETTING_ENABLED] = True
-        s.pop(SETTING_DECLINED, None)
-    elif choice == "no":
-        s[SETTING_DECLINED] = True
-    else:
+    if choice not in ("always", "no"):
         return
-    save_settings(s)
+    from .registry import update_settings
+
+    def change(s):
+        if choice == "always":
+            s[SETTING_ENABLED] = True
+            s.pop(SETTING_DECLINED, None)
+        else:
+            s[SETTING_DECLINED] = True
+    update_settings(change)
 
 
 # ------------------------------------------------- time-sensitive questions

@@ -119,10 +119,9 @@ def load_config(path: str | None = None) -> dict:
 def save_config(cfg: dict, path: str | None = None) -> None:
     path = path or CONFIG
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f, indent=2)
-    os.replace(tmp, path)
 
 
 # ------------------------------------------------------------------ the model
@@ -535,10 +534,9 @@ def _base() -> str:
 
 def ollama_models() -> list:
     """Names of the models Ollama holds in memory now ([] if it is down)."""
-    from intelligence.providers.base import local_urlopen
+    from intelligence.providers.base import local_json
     try:
-        with local_urlopen(_base() + "/api/ps", 2.0) as r:
-            data = json.loads(r.read(1 << 20).decode("utf-8"))
+        data = local_json(_base() + "/api/ps", 2.0, max_bytes=1 << 20)
         return [m.get("name", "") for m in data.get("models", []) if isinstance(m, dict)]
     except (OSError, ValueError):
         return []
@@ -561,13 +559,9 @@ class OllamaEmbedder:
         self.timeout = timeout
 
     def _post(self, body: dict) -> dict:
-        import urllib.request
-        from intelligence.providers.base import local_urlopen
-        req = urllib.request.Request(_base() + "/api/embed", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+        from intelligence.providers.base import local_json
         try:
-            with local_urlopen(req, self.timeout) as r:
-                return json.loads(r.read(64 << 20).decode("utf-8"))
+            return local_json(_base() + "/api/embed", self.timeout, data=body, max_bytes=64 << 20)
         except (OSError, ValueError) as e:
             raise EmbedError(str(e)) from None
 

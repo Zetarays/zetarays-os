@@ -106,7 +106,8 @@ def _zeta_app(*argv):
 
 
 def notice(title, text=""):
-    reg.spawn(["notify-send", "-a", "ZETA RAYS", "-i", "zeta-app", title, text])
+    from system import notify
+    notify(title, text, "zeta-app")
 
 
 def app_entries(app, launch, after=None, extra=()):

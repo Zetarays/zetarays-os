@@ -131,11 +131,20 @@ separator { background: @line; min-height: 1px; }
 """
 
 
-# The two providers are kept at hand: reload() loads the updated file back
-# into them instead of stacking new ones on top, which would have piled up on
+# The providers are kept at hand: reload() loads the updated file back into
+# them instead of stacking new ones on top, which would have piled up on
 # every theme change for the whole life of the panel.
+#
+# Several panels can live in one process (zeta-panels): the base style and
+# the color provider are then made once, each panel adds only its own rules,
+# and every color provider of the process (also those the launcher and the
+# search make themselves) is reloaded together when the theme changes. GTK
+# looks named colors up across all the providers of the process: one left
+# with the old colors would have repainted every panel with them.
 _colors = None
 _style = None
+_extra = []                 # one provider per panel's own rules
+_color_providers = []       # [(provider, default colors)] reloaded together
 
 
 def _read_colors(provider, default=None):
@@ -170,11 +179,20 @@ def _refresh_icons():
     settings.set_property("gtk-icon-theme-name", "zeta")
 
 
+def _known(provider):
+    return any(p is provider for p, _d in _color_providers)
+
+
 def follow_theme(provider=None, default=None):
     """Resident panels stay in memory for the whole session: before one is
     shown, its colors are reloaded if the theme or the accent color changed
-    since they were loaded (otherwise it kept the colors of the login)."""
+    since they were loaded (otherwise it kept the colors of the login).
+    A provider given here for the first time is loaded at once and from
+    then on reloaded with all the others of the process."""
     global _loaded_stamp
+    if provider is not None and not _known(provider):
+        _color_providers.append((provider, default))
+        _read_colors(provider, default)
     stamp = _theme_stamp()
     if stamp == _loaded_stamp:
         return
@@ -184,9 +202,8 @@ def follow_theme(provider=None, default=None):
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", not _is_light())
     except TypeError:
         pass
-    provider = provider or _colors
-    if provider is not None:
-        _read_colors(provider, default)
+    for p, d in _color_providers:
+        _read_colors(p, d)
     _refresh_icons()
 
 
@@ -198,7 +215,10 @@ def _is_light():
 
 
 def load_css(extra=""):
-    global _colors, _style
+    """The panel style: the theme colors and the shared rules (once per
+    process), then this panel's own rules (`extra`, after the shared ones,
+    as when they were one string)."""
+    global _colors, _style, _loaded_stamp
     from gi.repository import Gdk, Gtk
     settings = Gtk.Settings.get_default()
     # The panels are plain GTK4 (no libadwaita): here the property is needed.
@@ -209,14 +229,20 @@ def load_css(extra=""):
     settings.set_property("gtk-icon-theme-name", "zeta")
     settings.set_property("gtk-font-name", "Roboto 10")
     display = Gdk.Display.get_default()
-    _colors = Gtk.CssProvider()
-    _read_colors(_colors)
-    global _loaded_stamp
-    _loaded_stamp = _theme_stamp()
-    _style = Gtk.CssProvider()
-    _style.load_from_string(BASE_CSS + extra)
-    Gtk.StyleContext.add_provider_for_display(display, _colors, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    Gtk.StyleContext.add_provider_for_display(display, _style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    if _colors is None:
+        _colors = Gtk.CssProvider()
+        _read_colors(_colors)
+        _color_providers.append((_colors, None))
+        _loaded_stamp = _theme_stamp()
+        _style = Gtk.CssProvider()
+        _style.load_from_string(BASE_CSS)
+        Gtk.StyleContext.add_provider_for_display(display, _colors, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_display(display, _style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    if extra:
+        own = Gtk.CssProvider()
+        own.load_from_string(extra)
+        Gtk.StyleContext.add_provider_for_display(display, own, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        _extra.append(own)
 
 
 def reload():
@@ -226,7 +252,8 @@ def reload():
     without it, the whole desktop changed while the very panel the button was
     pressed in kept the old colors.
     """
-    if _colors is None:
+    global _loaded_stamp
+    if not _color_providers:
         return
     from gi.repository import Gtk
     settings = Gtk.Settings.get_default()
@@ -234,7 +261,9 @@ def reload():
         settings.set_property("gtk-application-prefer-dark-theme", not _is_light())
     except TypeError:
         pass
-    _read_colors(_colors)
+    for p, d in _color_providers:
+        _read_colors(p, d)
+    _loaded_stamp = _theme_stamp()
     _refresh_icons()
 
 

@@ -97,11 +97,9 @@ def save(place: Place, path: str | None = None) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     data = asdict(place)
     data["latitude"], data["longitude"] = round(place.latitude, 2), round(place.longitude, 2)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path, 0o600) as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
 
 
 def forget(path: str | None = None) -> None:

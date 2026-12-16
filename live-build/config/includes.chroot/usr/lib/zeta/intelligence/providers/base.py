@@ -196,6 +196,27 @@ def local_urlopen(req, timeout: float):
     return opener.open(req, timeout=timeout)
 
 
+def local_request(url: str, data, timeout: float, method: str = "POST"):
+    """A JSON request to the model's server on this computer (Ollama), no
+    proxy: the open response, to read or to stream. Raises as urlopen does
+    (OSError; urllib's URLError and HTTPError are OSErrors)."""
+    req = urllib.request.Request(url, data=json.dumps(data).encode(),
+                                 headers={"Content-Type": "application/json"}, method=method)
+    return local_urlopen(req, timeout)
+
+
+def local_json(url: str, timeout: float, data=None, max_bytes: int | None = None,
+               method: str = "POST"):
+    """The JSON answer of the model's server on this computer: a GET, or a
+    JSON request when `data` is given. At most max_bytes are read (a reply
+    cut there does not decode: ValueError). Raises OSError or ValueError:
+    the one Ollama client the ZETA modules share."""
+    resp = local_urlopen(url, timeout) if data is None else local_request(url, data, timeout, method)
+    with resp:
+        body = resp.read() if max_bytes is None else resp.read(max_bytes)
+    return json.loads(body.decode("utf-8"))
+
+
 def get_json(url: str, headers: dict, *, timeout: float, max_bytes: int,
              token: CancelToken | None = None, retries: int = 1):
     """GET a JSON document with a time limit and a size limit.

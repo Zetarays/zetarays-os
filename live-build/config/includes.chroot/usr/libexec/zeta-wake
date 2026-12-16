@@ -171,7 +171,9 @@ def main(argv):
     rec = vosk.KaldiRecognizer(voice._model, wake.RATE, wake.grammar(lang))
     rec.SetWords(True)
     transcribe = wake.transcriber(voice._model) if wake.second_check(lang) else None
-    spotter = wake.Spotter(rec, wanted, wake.Gate(), transcribe=transcribe, lang=lang)
+    # "Hey ZETA, what time is it" in one breath: the words after the phrase (5.1)
+    spotter = wake.Spotter(rec, wanted, wake.Gate(), transcribe=transcribe, lang=lang,
+                           follow=wake.transcriber(voice._model))
 
     runtime = os.path.dirname(wake.screen_flag())
     zeta_dir = wake.runtime_dir()
@@ -252,7 +254,10 @@ def main(argv):
                                                                  stderr=subprocess.DEVNULL))
                             except OSError:
                                 pass
-                        if wake.start_talk():
+                        if spotter.request:
+                            print("zeta-wake: and then %d words" % len(spotter.request.split()),
+                                  file=sys.stderr, flush=True)
+                        if wake.start_talk(first=spotter.request):
                             talk_until = time.monotonic() + wake.TALK_GRACE
                         dirty = True
                         break

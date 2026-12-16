@@ -199,11 +199,9 @@ def _store(key: str, fetched: float, raw: dict, path: str | None = None) -> None
                                                            if isinstance(kv[1], dict) else 0))
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path, 0o600) as f:
             json.dump({"version": 1, "entries": dict(newest[:CACHE_ENTRIES])}, f)
-        os.replace(tmp, path)
     except OSError:
         pass                                   # the cache is a convenience
 

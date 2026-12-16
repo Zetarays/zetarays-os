@@ -96,6 +96,11 @@ check([e.step for e in entries] == [1, 2, 3] and len({e.plan for e in entries}) 
 got = U.understanding(DATA["undo_second"])
 check(got == [("undo_step", {"number": 2})], "the Italian 'undo only the second' -> undo_step 2 (%s)" % got)
 check(U.understanding("undo step 3") == [("undo_step", {"number": 3})], "«undo step 3»")
+# 14 Dec: the English one needs no noun after the ordinal, like the Italian one
+for said in ("undo only the second", "undo just the second one", "undo the second"):
+    check(U.understanding(said) == [("undo_step", {"number": 2})], "«%s» -> undo_step 2 (%s)" % (said, U.understanding(said)))
+check(U.understanding("undo the last one") == [("undo_last", {})], "«undo the last one» is still the last action")
+check(U.understanding("undo that") == [("undo_last", {})], "«undo that» is still the last action")
 check(U.understanding(DATA["undo_only_last"]) == [("undo_step", {"number": 0})],
       "the Italian 'undo only the last one': the last step")
 r = agent.execute("undo_step", {"number": 2})
@@ -208,6 +213,21 @@ check(U.understanding(DATA["also_tomorrow"]) == [("weather", {"place": DATA["wea
       "the Italian 'and tomorrow too?': the day")
 check(U.understanding(DATA["also_place"][0]) == [("weather", {"place": DATA["also_place"][1]})],
       "the Italian 'in Milan too': the place")
+# 14 Dec: the bare «and tomorrow?» right after a forecast is the forecast of that day
+for said, day in DATA["weather_when"]:
+    agent.remember([("weather", {"place": DATA["weather_place"], "when": "today"})])
+    got = U.understanding(said)
+    check(got == [("weather", {"place": DATA["weather_place"], "when": day})], "%r after the weather (%r)" % (said, got))
+for said in DATA["weather_not_when"]:
+    agent.remember([("weather", {"place": DATA["weather_place"]})])
+    got = U.understanding(said)
+    check(not got or got[0][0] != "weather", "%r is not a day for the weather (%r)" % (said, got))
+from intelligence.agent import followup as _FU  # noqa: E402
+check(_FU.weather_when("and tomorrow") == "tomorrow" and _FU.weather_when("tomorrow") == "",
+      "weather_when: only the follow-up form")
+agent.remember([("open_application", {"app": "firefox"})])
+got = U.understanding(DATA["weather_when"][0][0])
+check(not got or got[0][0] != "weather", "«and tomorrow?» after another command is not the weather (%r)" % got)
 agent.remember([("create_folder", {"name": DATA["folder_name"], "location": "desktop"})])
 got = U.understanding(DATA["open_it"])
 check(got and got[0][0] == "open_folder" and got[0][1]["folder"].endswith(DATA["folder_name"]),

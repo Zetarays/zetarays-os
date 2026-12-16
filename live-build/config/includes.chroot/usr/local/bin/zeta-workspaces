@@ -20,6 +20,7 @@ short commands that exit on their own, and only one process is listening.
 """
 import json
 import os
+import signal
 import socket
 import subprocess
 import threading
@@ -39,22 +40,33 @@ def _hyprctl(args):
     return r.stdout if r.returncode == 0 else None
 
 
+def _read(what):
+    """`hyprctl -j WHAT`, parsed. Waybar runs "status N" for the three
+    numbers on every signal and every 30 s: straight from Hyprland's socket
+    that is no hyprctl process at all (two per call before); hyprctl is
+    only the fallback outside a session."""
+    try:
+        from system import hypr_ipc
+        data = hypr_ipc.request_json(what)
+        if data is not hypr_ipc.NO_SOCKET:
+            return data
+    except ImportError:
+        pass
+    try:
+        return json.loads(_hyprctl(["-j", what]) or "null")
+    except ValueError:
+        return None
+
+
 def state(n):
     """{'text','class','alt'} for workspace n: active, occupied or empty."""
-    out = _hyprctl(["-j", "workspaces"])
-    active = _hyprctl(["-j", "activeworkspace"])
+    out = _read("workspaces")
+    active = _read("activeworkspace")
     populated = False
-    try:
-        for w in json.loads(out or "[]"):
-            if w.get("id") == n and w.get("windows", 0) > 0:
-                populated = True
-    except ValueError:
-        pass
-    current = None
-    try:
-        current = json.loads(active or "{}").get("id")
-    except ValueError:
-        pass
+    for w in out if isinstance(out, list) else []:
+        if isinstance(w, dict) and w.get("id") == n and w.get("windows", 0) > 0:
+            populated = True
+    current = active.get("id") if isinstance(active, dict) else None
     class_name = "active" if current == n else ("occupied" if populated else "empty")
     return {"text": str(n), "class": class_name, "alt": class_name,
             "tooltip": tr("Workspace {n}").format(n=n)}
@@ -81,6 +93,42 @@ DOCK_SIGNAL = 12     # SIGRTMIN+12: dock icons that show whether the app is open
 
 
 _confirm_timer = None
+_bar_pids = []
+
+
+def _is_my_waybar(pid):
+    try:
+        with open("/proc/%d/comm" % pid) as f:
+            if f.read().strip() != "waybar":
+                return False
+        return os.stat("/proc/%d" % pid).st_uid == os.getuid()
+    except OSError:
+        return False
+
+
+def _find_bars():
+    try:
+        names = os.listdir("/proc")
+    except OSError:          # never let the bar signal end the event loop
+        return []
+    return [int(n) for n in names if n.isdigit() and _is_my_waybar(int(n))]
+
+
+def signal_bar(num):
+    """Send SIGRTMIN+num to this user's Waybar, in-process.
+
+    It was a «pkill -RTMIN+n -x waybar» each time: up to three new processes
+    for every window opened or closed. The Waybar pid is remembered and
+    checked (/proc/PID/comm) before each signal; /proc is searched again only
+    when the bar was restarted."""
+    global _bar_pids
+    if not _bar_pids or not all(_is_my_waybar(p) for p in _bar_pids):
+        _bar_pids = _find_bars()
+    for pid in _bar_pids:
+        try:
+            os.kill(pid, signal.SIGRTMIN + num)
+        except OSError:
+            pass
 
 
 def _notify_bar():
@@ -93,17 +141,22 @@ def _notify_bar():
     nothing: it only fires when there are events.
     """
     global _confirm_timer
-    subprocess.run(["pkill", "-RTMIN+%d" % SIGNAL, "-x", "waybar"],
-                   capture_output=True, check=False)
+    signal_bar(SIGNAL)
     # an in-process timer, not a detached "sh -c sleep": that one stayed a
     # zombie process until the next event (zeta-selftest flagged it)
     if _confirm_timer is None or not _confirm_timer.is_alive():
-        _confirm_timer = _after(1.5, ["pkill", "-RTMIN+%d" % SIGNAL, "-x", "waybar"])
+        _confirm_timer = _after(1.5, lambda: signal_bar(SIGNAL))
 
 
-def _after(seconds, argv):
-    """Run argv in a few seconds, without blocking and without zombies."""
-    t = threading.Timer(seconds, lambda: subprocess.run(argv, capture_output=True, check=False))
+def _after(seconds, what):
+    """Run what (an argv list or a function) in a few seconds, without
+    blocking and without zombies."""
+    if callable(what):
+        job = what
+    else:
+        def job():
+            subprocess.run(what, capture_output=True, check=False)
+    t = threading.Timer(seconds, job)
     t.daemon = True
     t.start()
     return t
@@ -193,6 +246,19 @@ def _screen_time():
         return None
 
 
+def _zeta_events():
+    """ZETA's rules and routines (5.1, intelligence/rules.py SessionHook):
+    a window class some rule names runs `zeta-rule event window CLASS`, the
+    first opening of each app of the day is noted for the routines, and the
+    login moment is asked of systemd once (a transient timer). Nothing of
+    it runs between events."""
+    try:
+        from intelligence import rules
+        return rules.SessionHook()
+    except Exception:  # noqa: BLE001 - ZETA's events never stop the bar
+        return None
+
+
 def notify_bar():
     """Listen to Hyprland and notify the bar on every change.
 
@@ -214,9 +280,9 @@ def notify_bar():
     rest = b""
     running = Running()
     recorder = _screen_time()
+    events = _zeta_events()
     if running.update():
-        subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
-                       capture_output=True, check=False)
+        signal_bar(DOCK_SIGNAL)
     try:
         while True:
             data = sock.recv(4096)
@@ -228,6 +294,8 @@ def notify_bar():
                 text = line.decode("utf-8", "replace")
                 if recorder and text.startswith("activewindow>>"):
                     _safely(recorder.event, text)
+                if events and text.startswith("openwindow>>"):
+                    _safely(events.window, text)
                 if text.startswith(INTERESTING_EVENTS):
                     _notify_bar()
                 if text.startswith(("openwindow>>", "closewindow>>")):
@@ -237,21 +305,18 @@ def notify_bar():
                     if text.startswith("closewindow>>"):
                         closed = "0x" + text.split(">>", 1)[1].strip()
                     running.update(closed)
-                    subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
-                                   capture_output=True, check=False)
+                    signal_bar(DOCK_SIGNAL)
                 # a window that sets its class only after opening (some
                 # Electron and Java apps): seen when it gets the focus
                 elif text.startswith("activewindow>>") and \
                         not running.knows(text.split(">>", 1)[1].split(",", 1)[0]):
                     if running.update():
-                        subprocess.run(["pkill", "-RTMIN+%d" % DOCK_SIGNAL, "-x", "waybar"],
-                                       capture_output=True, check=False)
+                        signal_bar(DOCK_SIGNAL)
                 if text.startswith("closewindow>>"):
                     _minimized_closed("0x" + text.split(">>", 1)[1].strip())
                 # keyboard layout changed (Alt+Shift or the indicator): update the code in the bar
                 if text.startswith("activelayout>>"):
-                    subprocess.run(["pkill", "-RTMIN+14", "-x", "waybar"],
-                                   capture_output=True, check=False)
+                    signal_bar(14)
                 # a display appears or disappears (also when it wakes up):
                 # Waybar sometimes duplicates the bar, so check shortly after
                 if text.startswith(("monitoradded", "monitorremoved")):

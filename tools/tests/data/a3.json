@@ -1,0 +1,91 @@
+{
+ "_comment": "Phrases of tools/tests/test_a3_*.py (5.1): rules said by voice, routines, birthdays, the request said with the wake phrase.",
+ "it": {
+  "headphones_volume": "quando collego le cuffie metti il volume al 30%",
+  "firefox_dnd": "quando apro Firefox attiva non disturbare",
+  "battery_saver": "quando la batteria scende sotto il 20% attiva il risparmio energetico",
+  "saver_said": "attiva il risparmio energetico",
+  "charger_off_brightness": "quando stacco il caricatore abbassa la luminosità al 40%",
+  "two_actions": "quando collego le cuffie metti il volume al 30% e attiva non disturbare",
+  "thunderbird_notify": "quando apro thunderbird ricordami di rispondere a Marco",
+  "evening_dnd": "ogni sera alle 23 attiva non disturbare",
+  "monday_thunderbird": "ogni lunedì alle 9 apri thunderbird",
+  "evening_reminder": "ogni sera alle 23 ricordami di spegnere",
+  "birthday_question": "quando è il mio compleanno?",
+  "volume_now": "metti il volume al 30%",
+  "loop": "quando apro firefox apri firefox",
+  "empty_trash": "quando collego le cuffie svuota il cestino",
+  "shell": "quando collego le cuffie esegui rm -rf ~",
+  "list": "quali regole hai?",
+  "remove": "togli la regola delle cuffie",
+  "remove_which": "delle cuffie",
+  "charger_on_saver": "quando collego il caricatore attiva il risparmio energetico",
+  "birthday_fact": "Il compleanno di Marco è il 15 dicembre",
+  "day_month": "il 5 maggio",
+  "routine_yes": "sì, crea la routine",
+  "bare_yes": "sì",
+  "routine_stop": "non propormi più routine"
+ },
+ "wake": {
+  "after_wake": [
+   [
+    "ehi zeta che ore sono",
+    "it",
+    "che ore sono"
+   ],
+   [
+    "Ehi ZETA, che ore sono?",
+    "it",
+    "che ore sono"
+   ],
+   [
+    "hey zeta what time is it",
+    "en",
+    "what time is it"
+   ],
+   [
+    "hey there what time is it",
+    "en",
+    "what time is it"
+   ],
+   [
+    "ehi zeta",
+    "it",
+    ""
+   ],
+   [
+    "ehi zeta grazie",
+    "it",
+    ""
+   ],
+   [
+    "la zeta di eulero",
+    "it",
+    ""
+   ],
+   [
+    "",
+    "it",
+    ""
+   ],
+   [
+    "ehi zeta apri l'editor",
+    "it",
+    "apri l’editor"
+   ],
+   [
+    "ehi zeta scrivi \"ciao\" $(rm -rf ~) e `ls`",
+    "it",
+    "scrivi ciao rm rf e ls"
+   ]
+  ],
+  "_comments": {
+   "after_wake": "the name heard as another word (hey there), one word after the name is no request, shell signs and quotes are dropped"
+  },
+  "phrase": "ehi zeta",
+  "long_word": "parola ",
+  "not_the_phrase": "ciao a tutti",
+  "request": "che ore sono",
+  "two_lines": "che\nore   sono"
+ }
+}

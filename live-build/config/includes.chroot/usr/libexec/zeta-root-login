@@ -113,20 +113,12 @@ def root_password_set():
 
 def write_state(enabled):
     os.makedirs(os.path.dirname(STATE), mode=0o755, exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"enabled": enabled}, f)
-        f.write("\n")
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, STATE)
+    atomic_write(STATE, json.dumps({"enabled": enabled}) + "\n")
 
 
 def atomic_write(path, text):
-    tmp = path + ".zeta-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
+    from system import atomic_write as write
+    write(path, text, 0o644)
 
 
 def status():

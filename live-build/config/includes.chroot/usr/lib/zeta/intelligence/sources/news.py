@@ -25,7 +25,6 @@ import os
 import re
 import threading
 import time
-import unicodedata
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -36,6 +35,7 @@ from i18n import ntr, tr
 from i18n_data import load
 
 from .. import websearch
+from ..agent.state import fold as _fold
 from ..providers.base import CancelToken, Canceled
 from . import net
 from .webpage import as_data, plain
@@ -370,11 +370,9 @@ def _store(fresh: dict, path: str | None = None) -> None:
         feeds[url] = {"read": read, "items": [asdict(i) for i in items]}
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path, 0o600) as f:
             json.dump({"version": 1, "feeds": feeds}, f, ensure_ascii=False)
-        os.replace(tmp, path)
     except (OSError, ValueError):
         pass                                   # the cache is a convenience
 
@@ -448,11 +446,6 @@ def read_feeds(feeds: list, token: CancelToken | None = None, cache_file: str | 
 
 
 # ------------------------------------------------------------- the headlines
-def _fold(text: str) -> str:
-    t = unicodedata.normalize("NFD", (text or "").lower())
-    return "".join(c for c in t if unicodedata.category(c) != "Mn")
-
-
 def newest(items: list, limit: int = HEADLINES, now: float | None = None) -> list:
     """The newest headlines across the feeds: no title twice, at most
     PER_SOURCE of one source when there are several, undated ones last."""

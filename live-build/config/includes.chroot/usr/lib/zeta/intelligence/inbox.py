@@ -21,13 +21,13 @@ import html
 import os
 import re
 import time
-import unicodedata
 from dataclasses import dataclass
 from email.utils import getaddresses, parsedate_to_datetime
 
 from i18n_data import load
 
 from . import maildraft as M
+from .agent.state import fold as _plain
 
 TAIL = 6 * 1024 * 1024           # bytes read from the end of each inbox
 READ, DELETED = 0x0001, 0x0008
@@ -150,11 +150,6 @@ def recent(limit: int = 50, profile: str | None = None) -> list:
         mails += read_box(box, os.path.basename(os.path.dirname(box)))
     mails.sort(key=lambda m: m.date, reverse=True)
     return mails[:limit]
-
-
-def _plain(text: str) -> str:
-    t = unicodedata.normalize("NFD", (text or "").lower())
-    return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
 
 def find(who: str, mails: list) -> Mail | None:

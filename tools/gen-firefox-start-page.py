@@ -100,6 +100,11 @@ BODY_EXTRA = """
 
 def main(site, out):
     page = open(os.path.join(site, "index.html"), encoding="utf-8").read()
+    # Sizes and checksums are written into the website after the build
+    # (tools/site-downloads.py); the image is built before that, so its copy
+    # shows none rather than a {{SIZE_...}} placeholder or an old value
+    page = re.sub(r" · \{\{SIZE_[A-Za-z0-9_]+\}\}", "", page)
+    page = re.sub(r"\{\{(SIZE|SHA)_[A-Za-z0-9_]+\}\}", "", page)
 
     # no external resources: Google Fonts out (JetBrains Mono is installed)
     page = re.sub(r'\s*<link[^>]+(?:fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>', "", page)
@@ -107,6 +112,7 @@ def main(site, out):
     # links off: plain anchors and the ones stored for the language switch
     page = re.sub(r'(<a\b[^>]*?)\s+href="[^"]*"', r"\1", page)
     page = re.sub(r'(<a\b[^>]*?)\s+target="[^"]*"', r"\1", page)
+    page = re.sub(r'\s+data-en-href="[^"]*"', "", page)      # the manual: English file
     page = re.sub(r'\s+href=&quot;[^&]*&quot;', "", page)
     page = re.sub(r'\s+target=&quot;[^&]*&quot;', "", page)
 
@@ -153,6 +159,12 @@ def main(site, out):
         os.makedirs(os.path.join(out, "screenshots"))
         for name in shots:
             shutil.copy2(os.path.join(site, "screenshots", name), os.path.join(out, "screenshots"))
+    # pictures of the manual's covers (the download card)
+    covers = sorted(set(re.findall(r'manual/([\w.-]+\.webp)', page)))
+    if covers:
+        os.makedirs(os.path.join(out, "manual"))
+        for name in covers:
+            shutil.copy2(os.path.join(site, "manual", name), os.path.join(out, "manual"))
     print("Firefox start page: %s" % out)
 
 

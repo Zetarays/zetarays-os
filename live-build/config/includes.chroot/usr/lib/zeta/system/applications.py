@@ -204,7 +204,12 @@ def _signature():
     """Modification times of the app folders: if they do not change, the
     list read earlier is still valid."""
     f = []
-    for d in app_folders() + [CFG]:
+    # Not the whole ~/.config/zeta folder: its time changes whenever any
+    # setting is saved there (theme, Dock, accent...), and each change made
+    # the search panel re-read every .desktop file at the next key typed.
+    # The only file of that folder the list depends on is hidden-apps.json,
+    # checked on its own below (also when it appears or disappears).
+    for d in app_folders():
         try:
             f.append((d, os.stat(d).st_mtime_ns))
         except OSError:
@@ -228,10 +233,9 @@ def _read_hidden():
 
 def _write_hidden(item_set):
     os.makedirs(CFG, exist_ok=True)
-    tmp = HIDDEN_APPS_FILE + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(HIDDEN_APPS_FILE) as f:
         json.dump(sorted(item_set), f, indent=1)
-    os.replace(tmp, HIDDEN_APPS_FILE)
 
 
 # ------------------------------------------------------------- reading
@@ -921,11 +925,8 @@ def add_to_desktop(app):
         if nearby_icon:
             kf.set_string("Desktop Entry", "Icon", nearby_icon)
     dest = os.path.join(d, app.id)
-    tmp = dest + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(kf.to_data()[0])
-    os.chmod(tmp, 0o755)
-    os.replace(tmp, dest)
+    from system import atomic_write
+    atomic_write(dest, kf.to_data()[0], 0o755)
     try:
         Gio.File.new_for_path(dest).set_attribute_string(
             "metadata::trusted", "true", Gio.FileQueryInfoFlags.NONE, None)
@@ -984,14 +985,11 @@ def _fingerprint(path):
 
 
 def _write_kf(kf, dest):
-    tmp = dest + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(kf.to_data()[0])
-    # keep the permissions: a Desktop shortcut rewritten here lost its
-    # executable bit, and the Desktop then asked whether to trust it
-    if os.path.exists(dest):
-        shutil.copymode(dest, tmp)
-    os.replace(tmp, dest)
+    # atomic_write keeps the permissions of the file it replaces: a Desktop
+    # shortcut rewritten here lost its executable bit, and the Desktop then
+    # asked whether to trust it
+    from system import atomic_write
+    atomic_write(dest, kf.to_data()[0])
 
 
 def _icon_everywhere(app, icon):
@@ -1607,11 +1605,8 @@ def resolved_entry(source):
 
 def _write_shortcut(kf, dest):
     """Write the shortcut (executable and "trusted", like the menu ones)."""
-    tmp = dest + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(kf.to_data()[0])
-    os.chmod(tmp, 0o755)
-    os.replace(tmp, dest)
+    from system import atomic_write
+    atomic_write(dest, kf.to_data()[0], 0o755)
     try:
         Gio.File.new_for_path(dest).set_attribute_string(
             "metadata::trusted", "true", Gio.FileQueryInfoFlags.NONE, None)
@@ -1888,10 +1883,8 @@ def _integrate_opt():
                 pass
         else:
             added.append(_kf_str(kf, "Name"))
-        tmp = dest + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, dest)
+        from system import atomic_write
+        atomic_write(dest, text)
     # programs removed from /opt: their entry goes too (Desktop and Dock are
     # cleaned up by maintenance(), as for uninstalled apps)
     for p in current_ones.values():
@@ -1982,9 +1975,9 @@ def _read_json(path, empty):
 
 def _write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(path + ".tmp", path)
 
 
 def integrate_appimages():
@@ -2160,8 +2153,9 @@ def _appimage_entry(kf, icon, p, ident, key, signature, custom):
         ext = ".svg" if svg else ".png"
         dest_icon = os.path.join(APPIMAGE_ICONS_FOLDER, ident + ext)
         other_icon = os.path.join(APPIMAGE_ICONS_FOLDER, ident + (".png" if svg else ".svg"))
-        shutil.copyfile(icon, dest_icon + ".tmp")
-        os.replace(dest_icon + ".tmp", dest_icon)
+        from system import atomic_file
+        with open(icon, "rb") as fi, atomic_file(dest_icon, binary=True) as fo:
+            shutil.copyfileobj(fi, fo)
         if os.path.exists(other_icon):
             os.unlink(other_icon)
     out.set_string(g, "Icon", dest_icon or "application-x-executable")

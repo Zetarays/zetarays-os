@@ -378,8 +378,12 @@ if hl.plugin.hyprbars then
             hyprbars = {
                 enabled                    = true,
                 bar_height                 = 32,
-                -- the title bar follows the theme chosen in Settings
-                bar_color                  = light_theme and "rgba(F2F2F4F2)" or "rgba(1C1C1EF2)",
+                -- the title bar follows the theme chosen in Settings. Fully
+                -- opaque: at 95% whatever lies behind showed through, and a
+                -- moving picture there (ZETA's animated face, a video, a page
+                -- that scrolls) made the title bars shimmer as if they were
+                -- flickering
+                bar_color                  = light_theme and "rgba(F2F2F4FF)" or "rgba(1C1C1EFF)",
                 col                        = { text = light_theme and "rgb(1C1C1E)" or "rgb(EDEDEA)" },
                 bar_text_size              = 11,
                 bar_text_font              = "Roboto",
@@ -389,7 +393,7 @@ if hl.plugin.hyprbars then
                 bar_button_padding         = 8,
                 bar_part_of_window         = true,
                 bar_precedence_over_border = true,
-                -- the bar is 95% opaque: the blur behind it was not visible,
+                -- the bar is opaque: a blur behind it would not be visible,
                 -- but it was computed for every window on every frame
                 bar_blur                   = false,
                 icon_on_hover              = true,

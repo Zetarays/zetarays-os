@@ -1,9 +1,45 @@
 {
- "_comment": "Follow-ups of the last command (agent/followup.py): what the user says next about what ZETA just did. Matched in full on the normalized sentence (lowercase, no accents, no final punctuation), only within a few minutes of that command. 'close' closes the apps it opened, 'again' repeats it, 'also' does the same with something else (the words of 'drop' are taken off the front of that something: «anche a Milano»). For the weather, a time in 'when_words' («e domani?», «anche stasera») is the day, not a place.",
+ "_comment": "Follow-ups of the last command (agent/followup.py): what the user says next about what ZETA just did. Matched in full on the normalized sentence (lowercase, no accents, no final punctuation), only within a few minutes of that command. 'close' closes the apps it opened, 'again' repeats it, 'also' does the same with something else (the words of 'drop' are taken off the front of that something: «anche a Milano»). For the weather, a time in 'when_words' («e domani?», «anche stasera») is the day, not a place; 'weather_when' is the bare form right after a forecast («e domani?», «and on Saturday?», «what about the weekend?»).",
  "close": "(?:e )?(?:chiudilo|chiudila|chiudili|chiudile|chiudimelo|chiudimela)(?: (?:pure|ora|adesso|subito))?|(?:e )?chiudi(?: anche)? (?:quello|quella|quelli|quelle|tutto)(?: che hai aperto)?|chiudi quello che hai aperto|(?:and )?close (?:it|them|that(?: one)?|what you (?:just )?opened)(?: (?:now|again))?",
  "again": "rifallo|rifalla|rifalli|rifai(?: tutto| la stessa cosa| l'ultimo comando)?|fallo (?:di nuovo|ancora|un'altra volta)|(?:do|run) (?:it|that|the same) (?:again|once more)|redo (?:it|that)|one more time",
  "also": "(?:e )?(?:anche|pure) (?P<x>.+)|(?:e )?(?P<x2>.+?) (?:anche|pure)|(?:e )?lo stesso (?:per|con) (?P<x3>.+)|(?:and )?(?P<x4>.+?) (?:too|as well)|(?:and )?also (?P<x5>.+)|(?:and )?(?:the )?same (?:for|with) (?P<x6>.+)",
  "drop": "(?:a|ad|in|per|con|di|da|il|lo|la|l'|i|gli|le|to|for|with|in|the|on) ",
  "not_a_thing": "io|me|a me|te|tu|a te|noi|voi|lui|lei|loro|questo|quello|cosi|si|no|grazie|bene|i|you|me too|it|that|this|so|yes|no|thanks|ti voglio bene|io ti voglio bene|i love you",
- "when_words": "oggi|domani|dopodomani|stasera|stanotte|stamattina|questo weekend|nel weekend|il weekend|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|today|tomorrow|tonight|this weekend|the weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+ "when_words": "oggi|domani|dopodomani|stasera|stanotte|stamattina|questo weekend|nel weekend|il weekend|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|today|tomorrow|tonight|this weekend|the weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend",
+ "weather_when": "(?:e|ed|e invece|e per|e per quanto riguarda|ma|and|and for|and on|and what about|what about|how about|and how about)(?: (?:per|il|la|di|on|for|the|this))? (?P<x>.+)",
+ "_comment_correction": "Corrections (agent/cap_learn.py): 'correction' is matched in full on the sentence in lowercase without accents, right after a command; group x is what the user meant («no, intendevo la cartella Lavoro», «no, I meant the Work folder»). 'correction_kinds': when x names a folder, a file or an app, the action to open it and its argument (group x, the name only). 'correction_not': a group x that is not a thing («I mean it», «intendevo proprio cosi»): no correction.",
+ "correction": "(?:(?:no|nope|ma no|macche|scusa|scusami|sorry|oops|ops)[,.!]*\\s+)*(?:(?:non quello|non quella|non questo|non questa|not that(?: one)?|not this(?: one)?|wrong one|sbagliato|hai sbagliato)[,.!]*\\s+)?(?:io )?(?:intendevo|volevo dire|dicevo|intendevo dire|i meant|i mean|i said|what i meant was)\\s+(?P<x>.+?)\\s*[.!]*",
+ "correction_not": "(?:it|that|this|so|well|seriously|every word|what i say|questo|quello|cosi|sul serio|davvero|proprio cosi|tutto|niente)",
+ "correction_kinds": [
+  {
+   "capability": "open_folder",
+   "argument": "folder",
+   "re": "(?:la |nella |alla |in |the |my |to the |in the )?(?:cartella|folder|directory)(?: (?:di|dei|del|della|delle|chiamata|che si chiama|called|named))? (?P<x>.+)"
+  },
+  {
+   "capability": "open_folder",
+   "argument": "folder",
+   "re": "(?:the |my |in the |in my |to the )?(?P<x>.+?) (?:folder|directory)"
+  },
+  {
+   "capability": "open_file",
+   "argument": "item",
+   "re": "(?:il |l'|un |the |my |a )?(?:file|documento|document)(?: (?:chiamato|che si chiama|called|named))? (?P<x>.+)"
+  },
+  {
+   "capability": "open_file",
+   "argument": "item",
+   "re": "(?:the |my )?(?P<x>.+?) (?:file|document)"
+  },
+  {
+   "capability": "open_application",
+   "argument": "app",
+   "re": "(?:l'|la |il |lo |un'|the |an? )?(?:app|applicazione|programma|application|program)(?: (?:di|chiamat[oa]|che si chiama|called|named))? (?P<x>.+)"
+  },
+  {
+   "capability": "open_application",
+   "argument": "app",
+   "re": "(?:the )?(?P<x>.+?) (?:app|application|program)"
+  }
+ ]
 }

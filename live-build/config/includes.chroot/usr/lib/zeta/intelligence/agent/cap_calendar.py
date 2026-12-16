@@ -48,8 +48,7 @@ NOW = datetime.now                  # the tests put a fixed clock here
 PENDING_SECONDS = 180
 MIN_MINUTES, MAX_MINUTES = 5, 24 * 60
 LISTED = 12
-RUN = S.run                         # the tests replace the commands
-LAUNCH = S.launch
+LAUNCH = S.launch                   # the tests replace it
 
 _PREAMBLE = re.compile(_R["preamble"])
 _TRAILING = re.compile(_R["trailing"])

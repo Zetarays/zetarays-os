@@ -40,9 +40,9 @@ def set_enabled(on):
     data["geolocation"] = bool(on)
     try:
         os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
-        with open(SETTINGS + ".tmp", "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(SETTINGS) as f:
             json.dump(data, f)
-        os.replace(SETTINGS + ".tmp", SETTINGS)
     except OSError:
         pass
 
@@ -61,9 +61,9 @@ def _load():
 def _save():
     try:
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        with open(CACHE + ".tmp", "w") as f:
+        from system import atomic_file
+        with atomic_file(CACHE) as f:
             json.dump(_mem, f)
-        os.replace(CACHE + ".tmp", CACHE)
     except OSError:
         pass
 

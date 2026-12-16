@@ -17,7 +17,7 @@ import urllib.request
 
 from i18n import tr
 
-from .providers.base import local_urlopen
+from .providers.base import local_json, local_request
 from .providers.ollama import DEFAULT_ENDPOINT, is_loopback
 
 # OLLAMA_HOST may name another port on this computer; another machine is
@@ -30,14 +30,11 @@ if not is_loopback(BASE):
 
 
 def _get(path: str, timeout: float = 3.0):
-    with local_urlopen(BASE + path, timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+    return local_json(BASE + path, timeout)
 
 
 def _request(method: str, path: str, data: dict, timeout: float = 30.0):
-    req = urllib.request.Request(BASE + path, data=json.dumps(data).encode(),
-                                 headers={"Content-Type": "application/json"}, method=method)
-    return local_urlopen(req, timeout)
+    return local_request(BASE + path, data, timeout, method)
 
 
 def installed() -> bool:

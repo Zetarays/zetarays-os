@@ -740,11 +740,13 @@ def _backfill_pages(db, writer, known, present, ocr_left) -> int:
     return done
 
 
-def reindex(full: bool = False) -> dict:
+def reindex(full: bool = False, report: dict = None) -> dict:
     """One pass over every indexed folder: new and changed files are read,
     vanished ones removed. The first pass of a user (no index yet, a full
     rebuild, or a first build that was interrupted) also reports its
-    progress in the state file and commits in small batches."""
+    progress in the state file and commits in small batches.
+    report, when given, receives "pending": True when work was left for a
+    later pass (images over the OCR allowance, PDFs still to read again)."""
     if full:
         _drop_database()
     first = not DB.exists() or progress.unfinished(progress.read(str(STATE)))
@@ -756,6 +758,7 @@ def reindex(full: bool = False) -> dict:
     stats = {"added": 0, "updated": 0, "removed": 0}
     present = set()
     changed = []
+    pending = False
     for rank, (root, top_only) in enumerate(ordered_roots()):
         for path, st in _walk(root, top_only, exclusions):
             present.add(path)
@@ -775,6 +778,8 @@ def reindex(full: bool = False) -> dict:
         result = _index_one(writer, known.get(path), path, st, ocr_left)
         if result in stats:
             stats[result] += 1
+        elif result == "later":
+            pending = True
         if tracker is not None and result != "later":
             tracker.advance()
     # remove files that disappeared (or are now excluded): by rowid
@@ -782,12 +787,14 @@ def reindex(full: bool = False) -> dict:
         if path not in present:
             writer.remove(row[0])
             stats["removed"] += 1
-    if not first:
-        _backfill_pages(db, writer, known, present, ocr_left)
+    if not first and _backfill_pages(db, writer, known, present, ocr_left) >= PAGE_BACKFILL:
+        pending = True                            # more old PDFs wait for the next pass
     writer.commit()
     db.close()
     if tracker is not None:
         tracker.finish()
+    if report is not None:
+        report["pending"] = pending or first
     return stats
 
 

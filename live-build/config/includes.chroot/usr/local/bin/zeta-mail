@@ -68,9 +68,9 @@ def _windows():
 
 
 def _notify(title, text, operation=None):
-    cmd = ["notify-send", "-a", "ZETA RAYS", "-i", "zeta-mail", title, text]
-    if operation:
-        cmd[1:1] = ["-A", "install=%s" % operation, "-w"]
+    from system import notify_command
+    cmd = notify_command(title, text, "zeta-mail",
+                         extra=["-A", "install=%s" % operation, "-w"] if operation else ())
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120 if operation else 5)
         return r.stdout.strip()

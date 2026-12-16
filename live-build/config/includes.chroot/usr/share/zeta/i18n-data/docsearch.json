@@ -1,0 +1,17 @@
+{
+ "_comment": "Bare document questions (agent/cap_docsearch.py): «dove ho salvato il preventivo?», \"where did I put the insurance letter?\" look for the file by name and inside the files. Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed; the group 'q' is what to look for. 'noise': words of 'q' that say nothing about the file (articles, «file», «documento»...). Italian and English.",
+ "where": [
+  "dove (?:ho|avevo|abbiamo) (?:messo|salvato|lasciato|archiviato|tenuto|conservato|scaricato|registrato|spostato|mettevo|messo a posto|infilato|nascosto) (?P<q>.+)",
+  "dove (?:l'ho|li ho|le ho) (?:messo|messa|messi|messe|salvato|salvata|salvati|salvate) (?P<q>.+)",
+  "in (?:che|quale) cartella (?:ho|avevo) (?:messo|salvato|lasciato|archiviato|spostato) (?P<q>.+)",
+  "dove (?:si trova|sta|e finito|e finita|sono finiti|sono finite|trovo) (?:il mio |la mia |i miei |le mie |il file |il documento |la lettera |il pdf )(?P<q>.+)",
+  "dov'e (?:finito |finita )?(?:il mio |la mia |il file |il documento |la lettera |il pdf )(?P<q>.+)",
+  "non (?:trovo|riesco a trovare) (?:piu )?(?:il file |il documento |la lettera |il pdf |il mio |la mia |i miei |le mie )(?P<q>.+)",
+  "where (?:did|do|have|had) (?:i|we) (?:put|save|saved|leave|left|store|stored|file|filed|keep|kept|download|downloaded|move|moved|place|placed|stick|hide) (?P<q>.+)",
+  "where (?:is|are|'s) (?:my|the|that) (?P<q>.+?) (?:file|files|document|documents|pdf|letter|spreadsheet|scan)(?: i (?:saved|downloaded|wrote))?",
+  "in (?:which|what) folder (?:did|have) i (?:put|save|saved|leave|left|store|stored|file|move|moved) (?P<q>.+)",
+  "i (?:can't|cannot|can not|don't|do not) (?:find|remember where i put|remember where i saved) (?:my |the |that )(?P<q>.+?) (?:file|document|pdf|letter|spreadsheet|scan)",
+  "i (?:can't|cannot|can not) remember where i (?:put|saved|left) (?P<q>.+)"
+ ],
+ "noise": ["il", "lo", "la", "l", "i", "gli", "le", "un", "una", "uno", "mio", "mia", "miei", "mie", "di", "del", "della", "dello", "dei", "delle", "degli", "per", "con", "su", "sul", "sulla", "da", "dal", "che", "quel", "quella", "quello", "file", "documento", "documenti", "pdf", "the", "my", "a", "an", "of", "for", "with", "on", "from", "to", "that", "this", "file", "files", "document", "documents", "it", "them", "those", "these"]
+}

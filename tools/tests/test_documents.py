@@ -118,11 +118,10 @@ check("the model may pick find_in_files only for such sentences",
       and A._plausible("find_in_files", "look inside the pdfs for the warranty")
       and not A._plausible("find_in_files", "write a poem about the sea")
       and not A._plausible("find_in_files", "open the documents folder")
-      and not A._plausible("ask_documents", "in my documents, what did I write")
       and not A._plausible("open_found", "open the second one"))
-check("the three capabilities are registered",
-      {"find_in_files", "ask_documents", "open_found"} <= set(C.REGISTRY)
-      and C.REGISTRY["find_in_files"].risk == "read" and C.REGISTRY["ask_documents"].risk == "read")
+check("the two capabilities are registered",
+      {"find_in_files", "open_found"} <= set(C.REGISTRY) and C.REGISTRY["find_in_files"].risk == "read"
+      and "ask_documents" not in C.REGISTRY)
 
 # the sentences the system already understood are not taken over
 OLD = []
@@ -391,15 +390,6 @@ class Provider:
         return reply
 
 
-prov = Provider()
-said = D.model_asker(prov)(ASKED["windows"], D.retrieve(ASKED["windows"]))
-sent = prov.asked[0][0].content
-check("model_asker: one message, the question and the Sources",
-      said == "It is 4,800 euro [1]." and len(prov.asked[0]) == 1 and sent.startswith(ASKED["windows"] + "\n\n[Today: ")
-      and D.RULE in sent and "[1] %s, page 2" % NAMES["quote"] in sent and sent.endswith("]"), sent)
-check("model_asker: no model, no words", D.model_asker(Provider(up=False))("q", []) == ""
-      and D.model_asker(Provider(error="network"))(ASKED["windows"], D.retrieve(ASKED["windows"])) == "")
-
 # ---- the capabilities, and «open the second one» ---------------------------------
 out = C.REGISTRY["find_in_files"].execute({"text": "euro"})
 check("find_in_files: the list", out.ok and len(out.data["found"]) == 2
@@ -443,16 +433,12 @@ check("find_in_files: one file", out.ok and out.message.split("\n")[0] == "Found
 out = C.REGISTRY["find_in_files"].execute({"text": "xylophone"})
 check("find_in_files: nothing", out.ok and out.message == "No file contains “xylophone”." and out.data["found"] == [])
 check("find_in_files: no words", not C.REGISTRY["find_in_files"].execute({"text": " "}).ok)
-real_asker = D.model_asker
-D.model_asker = lambda: (lambda q, p: "It is 4,800 euro [1].")
-out = A.execute("ask_documents", {"question": ASKED["windows"]})
-check("ask_documents: the answer, the origin and the files",
-      out.ok and out.message.startswith("It is 4,800 euro [1].\n\n" + tr("From your files:"))
-      and out.data["state"] == "answered" and out.data["files"][0]["page"] == 2, out.message)
-check("ask_documents: then «open it» opens that file",
+result = D.answer(ASKED["windows"], lambda q, p: "It is 4,800 euro [1].")
+check("answer: the answer, the origin and the files",
+      result.ok and result.text.startswith("It is 4,800 euro [1].\n\n" + tr("From your files:"))
+      and result.state == "answered" and result.files[0]["page"] == 2, result.text)
+check("answer: then «open it» opens that file",
       A.execute("open_found", {}).ok and opened[-1].endswith(NAMES["quote"]))
-check("ask_documents: no question", not A.execute("ask_documents", {}).ok)
-D.model_asker = real_asker
 C.open_file = real_open
 
 # ---- a whole turn of the Assistant, with a fake model ------------------------------

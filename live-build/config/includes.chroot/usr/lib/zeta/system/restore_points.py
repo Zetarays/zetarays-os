@@ -329,11 +329,9 @@ def read_state(path=None):
 def write_state(data, path=None):
     path = path or STATE
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path, 0o644) as f:
         json.dump(data, f)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
 
 
 def for_day(listing, day, now=None):
@@ -405,11 +403,9 @@ def write_choice(name, now=None):
     import time
     path = _choice_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path, 0o600) as f:
         json.dump({"name": str(name), "time": now or time.time()}, f)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
 
 
 def take_choice(now=None, max_age=CHOICE_MAX_AGE):

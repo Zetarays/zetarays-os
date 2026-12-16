@@ -123,10 +123,8 @@ def set_default(cat: str, app_id: str) -> tuple:
     if cat == "terminal":
         try:
             os.makedirs(os.path.dirname(TERMINALS_LIST), exist_ok=True)
-            tmp = TERMINALS_LIST + ".tmp"
-            with open(tmp, "w") as f:
-                f.write("# chosen in Settings › Default Apps\n%s\n" % app_id)
-            os.replace(tmp, TERMINALS_LIST)
+            from system import atomic_write
+            atomic_write(TERMINALS_LIST, "# chosen in Settings › Default Apps\n%s\n" % app_id)
         except OSError as e:
             return False, tr("Could not save the choice: {error}").format(error=e.strerror or e)
         ok = _chosen_terminal() == app_id

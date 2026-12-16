@@ -275,7 +275,9 @@ One SQLite file, `~/.local/share/zeta/memory.db` (permissions 600, folder
 | Table | What | Retention |
 |---|---|---|
 | `turns` | the conversation | 30 days by default (1, 7, 30, 90 or 365 in Settings › AI › Memory), at most 4000 messages |
-| `facts` | long-term memories: what the user asked ("remember that…", or added in Settings) and, since 5.0, the durable facts the user stated about themselves (see "Character and automatic memory") | until deleted, at most 500 |
+| `facts` | long-term memories: what the user asked ("remember that…", or added in Settings) and, since 5.0, the durable facts the user stated about themselves (see "Character and automatic memory") | until deleted, at most 500 (since 5.1 the automatic fact used least makes room, see "Memory in 5.1") |
+| `turns_fts` (5.1) | full-text index of `turns` (FTS5, trigram), for "what did we talk about yesterday?" | follows `turns`: the same retention |
+| `corrections` (5.1) | what ZETA learned from a correction: the request said before (normalized) and the action meant | until deleted ("forget this correction", Settings, "Forget everything") |
 | `knowledge` | reference material with provenance: the verified facts shipped in `/usr/share/zeta/knowledge/reference.json` (date checked, source), web sources of earlier answers (address, retrieval date; reused for 30 days), documents the user gave with `zeta --learn FILE` | reference: replaced at every release; web: last 300 |
 
 Search is SQLite full-text search with the **trigram** tokenizer: it matches
@@ -349,6 +351,62 @@ them in under a millisecond. Encryption of the file is left to the disk
 (the installer offers full-disk encryption): the file is private to the
 user like the rest of the home folder.
 
+### Memory in 5.1
+
+What the 5.1 update adds (`memory.py`, `store.py`, `agent/cap_memory.py`,
+`agent/cap_learn.py`; words in `i18n-data/character.json`, `memory.json`,
+`followup.json`). Everything is local rules and SQLite: no model.
+
+- **More facts learned by herself**: diet ("I'm vegan"), food not eaten
+  ("I don't eat meat"), likes ("I love jazz"), the team supported ("I
+  support Arsenal"), languages spoken ("I speak English and Spanish") and
+  the **reply style** ("I prefer short answers", "I prefer detailed
+  answers"). Passing remarks are not facts: "I'm in a hurry", "I like the
+  idea", "I love you", "I don't eat meat tonight" are never kept.
+- **Reply style**: a fact with the slot "style" is never recalled as a
+  memory; `memory.reply_style()` turns it into one English line of the
+  system prompt. No line while memory is off, paused or in guest mode.
+- **Better recall**: facts with a slot are ranked by relation ("my
+  daughter" never answers with the son), and a recalled fact counts as used
+  (`uses`), which the cap below needs.
+- **The cap of 500 facts**: when the memory is full, the automatic fact used
+  least (then the oldest) is dropped to make room. A fact the user asked to
+  keep ("remember that…", Settings) is never dropped: when only those are
+  left, a new "remember that…" is refused with "The memory is full". Settings
+  › AI › What I know about you shows "learned by ZETA on DATE" under each
+  automatic fact.
+- **Episodic memory** (`turns_fts`, schema 2): "what did we talk about
+  yesterday?", "what did I tell you about the mortgage last week?", "what
+  did I ask you this morning?", "did we talk about the mortgage?"
+  (`recall_conversation`) answer from the saved conversation, with day and
+  time, without the model. Only what the retention of the conversation still
+  keeps can be found. A memory file of 5.0 gets the index the first time it
+  is opened (facts and turns untouched); "clear the conversation" rebuilds
+  it and `secure_delete` stays on, so the words leave the file.
+- **Learning from corrections** (`agent/cap_learn.py`): "no, I meant the
+  Work folder", "sorry, I meant Firefox", said within three minutes of a
+  command, redoes it the right way (`apply_correction`); when that worked,
+  the pair (the earlier request, normalized, and the action meant) goes into
+  `corrections`, and the very same words then run that action at once (an
+  exact match only, never a similar sentence). Never learned: actions that
+  ask for a confirmation, the private ones (reminders, notes, mail), the
+  memory's own and Undo. "Forget this correction" removes the newest;
+  Settings › AI › What I know about you lists them with a delete button;
+  "Forget everything" empties the table, and the export includes it.
+- **Contacts through memory**: "write to my wife that I'll be late" looks up
+  the wife's name in the facts and opens a mail draft (`draft_mail`, never
+  sent). "Call my daughter" (`call_contact`, always confirmed) takes the
+  number from Thunderbird's address book (read only, never stored by ZETA)
+  and opens the dialer of the paired phone through KDE Connect: the user
+  presses Call. An unknown name, two names or nothing to say: ZETA asks.
+- **Yearly birthdays**: "my daughter's birthday is May 5", said on its own,
+  is kept, then once per person ZETA asks "Shall I remind you every year?";
+  yes gives a reminder every year on that day at 09:00
+  (`remember_birthday`, `timeparse` "yearly"; February 29 rings on the 28th
+  in other years). Any other sentence, or three minutes, drops the question.
+
+What stops each of them is in "Privacy limits of 5.1" below.
+
 ### Guest mode (5.0)
 
 For when someone else uses the computer (`intelligence/guest.py`). It is
@@ -363,6 +421,9 @@ but nothing of the owner's is read or written:
 | Long-term memories, the name | not recalled, nothing learned, the owner's name not used (`memory.paused()`); "remember that…", "what do you know about me?" are refused |
 | Reminders, timers, alarms, notes, answers from the documents index, Undo and "what did you do today?" | every capability of `cap_memory`, `cap_reminders`, `cap_documents` and `cap_undo` refuses (`agent/cap_privacy.py` puts a check in front of each, before any confirmation); document questions are refused before the agent |
 | The journal of what ZETA did | not written (`agent._log_call`); `actions.log`, the audit log, is still written |
+| The command line and the network administrator | `run_command`, `terminal_command`, `update_system` refuse, and so do the owner's security events, the lists of devices on the network, open ports and connections, a device scan and every firewall change (block, unblock, unblock all): `GUARDED_NAMES` in `agent/cap_privacy.py`. The overall check "am I safe?" (`security_check`) still answers with its summary of the firewall, SSH and updates |
+| Mail and calendar | the owner's mail (`check_mail`, `read_mail`, `ask_reply`) and calendar are refused, and `draft_mail` refuses (it would use the owner's name and address) |
+| What came with 5.1 | episodic memory, birthdays, "call my daughter" (all of `cap_memory`), the latest download and "where did I put…" are refused; corrections are redone but not learned; no rule runs, no moment is told, nothing is noted for routines (see "Privacy limits of 5.1") |
 
 It is a courtesy, not a lock and not a user account: whoever is at the
 computer can turn it off with the switch. By voice it can be turned on but
@@ -678,9 +739,9 @@ while it checks a phrase twice (the model, Python and Vosk).
 
 Limits: Kokoro voices are not people, rooms and microphones; how often it
 wakes by mistake with a television on, with other people talking, or with
-a far voice is for a real computer to show. A question said in the same
-breath as the phrase ("Ehi ZETA, che ore sono?") is not passed on: wait for
-the sound, then ask. The microphone button in ZETA's window does not pause
+a far voice is for a real computer to show. Since 5.1 a request said in
+the same breath as the phrase ("Hey ZETA, what time is it") is passed on:
+see "The 5.1 update". The microphone button in ZETA's window does not pause
 the spotter (it holds no lock).
 
 ### Live captions (5.0)
@@ -819,7 +880,7 @@ she answers without the voice.
 
 The picture covers the whole view (`core/face_view.py`: one RGB texture per
 frame, scaled by GTK with a linear filter): in ZETA mode the face is the
-background of the whole stage, centered on the place of the pyramid, so
+background of the whole stage, centered on it, so
 forms in motion and the oscilloscope across the width are never cut by a
 square; the light fades out softly at the edges. Only the part with light
 is computed and handed over (about 5-10 ms per frame at 1920x1080).
@@ -828,16 +889,17 @@ software rendering, `GSK_RENDERER=cairo` in virtual machines), at 20 (10)
 at rest, where the particles still breathe and change form every few
 seconds, and at 10 (6) after three quiet minutes; a hidden or minimized
 window, or one on another workspace, draws nothing. It replaces the glass pyramid of the first 5.0 build and the particle sphere
-of 4.x. Under the engine's name a small network chip says
+of 4.x; `core/presence.py` still draws the pyramid, but only when numpy or
+the forms file is missing. Under the engine's name a small network chip says
 "On your computer, no internet".
 
 **ZETA mode** is the same window full screen (`core/zeta_mode.py`): the
-button in the corner of the pyramid, F11, `Super + Shift + J` or
+button in the corner of her face, F11, `Super + Shift + J` or
 `zeta-core --mode`. Escape, F11, the key again or "Classic desktop" go back
 (Escape first silences a voice that is speaking; it never closes ZETA from
 here). What it shows:
 
-- her face over the whole stage (centered where the pyramid was), "ZETA"
+- her face over the whole stage, "ZETA"
   and what she is doing ("I'm listening", "Thinking", "Replying"), the
   person's last sentence in a pill, her answer in large type (what the
   model writes in bold takes the accent color), and at the bottom the field
@@ -870,18 +932,29 @@ here). What it shows:
 
 The decisions that need no widget (states, chips, sizes, the journal read
 with its fallback) are in `core/screen.py`, tested by
-`tools/tests/test_zeta_screen.py`; the pyramid by `tools/tests/test_presence.py`.
+`tools/tests/test_zeta_screen.py`; the particles by `tools/tests/test_particles.py`,
+the fallback pyramid by `tools/tests/test_presence.py`.
 
-**Cost.** At rest nothing is drawn: the pyramid's timer stops as soon as the
-light has faded (`Presence.animated()`), and a hidden or minimized window
-draws nothing. The picture is scaled once per size, not at every frame.
-ZETA mode is a view of the same process: nothing more runs. Measured in
-December 2026 in a container with 4 processors (Apple silicon host), the
-window on a 1920x1080 virtual display with software rendering
+**Cost.** The particles never stop while she is in view: at rest they keep
+drawing at a calm pace, 20 frames a second (10 with software rendering), and
+10 (6) after three quiet minutes (`zeta-core` `_fps`, `QUIET_AFTER`); only a
+hidden or minimized window, or one on another workspace, draws nothing. The
+fallback pyramid stops its timer as soon as its light has faded
+(`Presence.animated()`). The picture is scaled once per size, not at every
+frame, and in 5.1 the per-channel steps of the glow were rewritten as
+plain element-wise numpy calls (about 10 times faster for the brightest
+channel, 2.8 times for the gains). ZETA mode is a view of the same process:
+nothing more runs.
+
+The table below was measured in December 2026 **with the glass pyramid of
+the first 5.0 build**, in a container with 4 processors (Apple silicon
+host), the window on a 1920x1080 virtual display with software rendering
 (`GSK_RENDERER=cairo`, the case of a virtual machine without acceleration,
-15 frames a second), CPU of one core used by `zeta-core`:
+15 frames a second), CPU of one core used by `zeta-core`. The particle face
+has not been measured the same way yet; at rest it costs more than the
+pyramid, because it keeps drawing.
 
-| | Compact window | ZETA mode, full screen |
+| Pyramid (first 5.0 build) | Compact window | ZETA mode, full screen |
 |---|---|---|
 | At rest (after the field's cursor stops blinking) | 0.0% | 0.0% |
 | At rest, first 15 s (blinking cursor) | 1.3 to 1.4% | 1.4 to 1.8% |
@@ -1360,10 +1433,17 @@ the model. They survive a restart and cost nothing while they wait.
 - **Terminal**: `zeta --reminders` lists what is waiting, with a mark on
   what has no timer yet; `zeta --notes` lists the notes.
   `systemctl --user list-timers 'zeta-remind-*'` shows the timers.
-- **Limits**: a suspended or switched-off computer is not woken up (the
-  item is shown as missed at the next login, or fires at resume); a timer
-  counts the time the computer is on; dates written as numbers ("15/12")
-  and "in a month" are not understood yet and are asked again.
+- **Since 5.1**: dates written as numbers (day/month in Italian, so
+  "3/2" is 3 February; month/day in English, so "2/3" is March 2; an
+  impossible date such as 31/2 is asked again, and "1/2 litre of milk" is
+  not a date), "in a month", "in 2 months", "at the end of the month", and
+  yearly repeats ("every year on May 5 at 9"). An alarm wakes a suspended
+  computer about 25 seconds before it rings (see "The 5.1 update").
+- **Limits**: a switched-off computer is not woken up, and neither is a
+  suspended one for a reminder or a timer (the item is shown as missed at
+  the next login, or fires at resume); waking for an alarm needs hardware
+  that can wake from suspend on a timer; a timer counts the time the
+  computer is on.
 
 ## Your own text: correct, rewrite, translate, dictate, read aloud (5.0)
 
@@ -1478,7 +1558,7 @@ The AI never runs arbitrary shell commands. A request goes through one chain:
    answer is the result of that check, never a courtesy "done".
 
 The catalog (`agent/capabilities.py` and the `agent/cap_*.py` files it
-imports) has 182 actions (December 2026) on apps, windows, files and folders, settings,
+imports) has 212 actions (5.1, December 2026; 182 in 5.0) on apps, windows, files and folders, settings,
 volume, brightness, Wi-Fi, Bluetooth, the Dock, processes, software and the
 location of installed programs; 5.0 adds searching inside files, asking the
 documents, weather, news, reading a web page, reminders, timers, alarms and
@@ -2027,6 +2107,139 @@ Code: `system/photos.py`, `usr/local/bin/zeta-photos`,
 `usr/libexec/zeta-calendar-feed`, the user unit
 `zeta-photos-describe.timer`, words in `i18n-data/apps.json`. Tests:
 `tools/tests/test_apps.py`.
+
+## The 5.1 update (December 2026)
+
+The system version stays 5.0: the ZETA RAYS components arrive as Debian
+packages numbered 5.1 through Settings › Software Update (see
+docs/UPDATES.md). Everything below runs on this computer. Nothing new stays
+in memory or polls: each new piece is started by an event (a sentence, a
+udev event, a file that changes, a timer) and exits. Words of both languages
+are language data in `usr/share/zeta/i18n-data/`; the tests are
+`tools/tests/test_a1_*.py`, `test_a2_*.py`, `test_a3_*.py` and
+`test_half_plans.py`.
+
+### New abilities
+
+| Say | Action | How |
+|---|---|---|
+| "how much is 15 times 23?", "15% of 80", "convert 10 miles to km", "how many days until Christmas?" | `exact_answer` | `search/answers.py`, the same answers as the search panel, with its own parser (never `eval`): a small model can no longer get a sum wrong |
+| "what song is this?", "what's playing?" | `now_playing` | the player's MPRIS metadata, or ZETA's own mpv |
+| "play some music", "play some relaxing music" | `play_music` | the Music folder, shuffled, in mpv; a mood word is matched only against folder and file names, never the audio |
+| "turn down just the music", "set the music volume to 30%" | `media_volume` | the player's own volume, not the system's; Undo |
+| "pause", "resume" | `media_control` | as before, and also ZETA's mpv (it listens on `$XDG_RUNTIME_DIR/zeta/music.sock`: Debian's mpv has no MPRIS without a plugin) |
+| "shut down the computer in 30 minutes", "turn off the computer at 11 pm", "cancel the shutdown", "when will the computer turn off?" | `schedule_shutdown` (always confirmed), `cancel_shutdown`, `shutdown_status` | two transient user timers, `zeta-shutdown` and `zeta-shutdown-warn` (a warning one minute before); at most 24 hours ahead; Undo cancels |
+| "turn on airplane mode", "is airplane mode on?" | `airplane_mode` | `rfkill`, else `nmcli radio all`; Undo turns back on exactly the radios that were on |
+| "zip the photos folder", "compress the projects folder", "extract photos.zip", "what's in photos.zip?" | `compress_item`, `extract_archive`, `list_archive` | `bsdtar` first, then `zip`/`unzip`, then `7z`; never over an existing file; an archive is extracted into a new folder; only the home folder and external drives; Undo moves the result to the Trash |
+| "speak more slowly", "speak louder", "change your voice", "use a male voice" | `voice_settings` | the same values as Settings › AI › Voice (`speech.py`), from the next reply; Undo |
+| "where did I put the insurance letter?" | `find_document` | files by name and by content in one numbered list ("open the second one" works) |
+| "put Firefox on the left and the terminal on the right", "snap the editor to the top right" | `snap_window` | the zones of `zeta-snap`, computed inside Hyprland |
+| "start a screen recording", "stop the recording" | `start_screen_recording`, `stop_screen_recording` | `zeta-screenshot record`; the recording indicator and the privacy pill show it |
+| "open my latest download" | `open_latest_download` | the newest file in Downloads; partial downloads and hidden files are skipped |
+| "press the Tab key", "set a pasta timer for 9 minutes", "is there an update?", "make it brighter", "which version do I have?", "change the wallpaper" | `press_key`, `add_timer` (with the label), `update_system`, `set_brightness`, `os_version`, `next_wallpaper` | the wallpaper follows the order of the Settings gallery; Undo goes back |
+
+**Requests with several steps.** A plan still runs up to six steps in
+order ("create a travel folder on the desktop and then turn up the
+volume"). When one step is understood and another is not ("write a poem
+and then turn up the volume"), ZETA does nothing and names the step it did
+not understand: she never does only part of a request
+(`agent.half_plan`). More than six steps: she asks for the first ones. A
+single command that the word "and" splits by mistake is still read as one
+command when none of its pieces is understood on its own.
+
+**Follow-ups.** After the weather, "and tomorrow?", "what about Saturday?"
+give the weather of the same place for that day (`agent/followup.py`,
+`weather_when`).
+
+**"Hey ZETA" in one breath.** "Hey ZETA, what time is it" opens the
+conversation and answers at once, without asking again. In Italian the
+words come from the second check's transcript, in English from one full
+transcription; only letters, digits, apostrophes and spaces are kept, at
+most 200 characters (`wake.after_wake`), and `zeta-core --talk --first
+TEXT` starts the conversation with them. "Hey ZETA" alone works as before.
+
+**Alarms wake the computer.** "Wake me up at 7" now also wakes a suspended
+computer about 25 seconds before the alarm. A user timer cannot wake the
+system, so `zeta-alarm-sync.service` (as the user, `/usr/libexec/zeta-alarm-wake`)
+writes the time of the next alarm, as one number, to
+`/var/lib/zeta/wake/<uid>`, and the root units
+`zeta-alarm-wake.path`/`.service` set one transient timer with
+`WakeSystem=yes` that runs `/bin/true`. Root accepts only a regular file
+named after its owner's uid (1000 or more), one link, no symbolic link, at
+most 32 bytes of digits, a time between 30 seconds and 8 days ahead: no
+text, path or command of the user reaches root. A switched-off computer is
+not woken.
+
+### Rules, moments and routines
+
+**Rules said by voice** (`intelligence/rules.py`, `agent/cap_rules.py`):
+
+- "when I connect the headphones, set the volume to 30%", "turn on do not
+  disturb when I open Firefox", "when the battery drops below 20% turn on
+  power saving", "when I unplug the charger, set the brightness to 40%",
+  "when I open Thunderbird remind me to answer Marco" (a notification),
+  "every evening at 11 pm turn on do not disturb", "on weekdays at 8 open
+  Thunderbird". "What rules do you have?", "remove the headphones rule",
+  "remove rule 2", "remove all the rules"; "undo" after adding or removing.
+  "Remind me every day at 8 to drink water" stays a repeating reminder.
+- **Events**: headphones (a USB sound card that is not a webcam microphone,
+  or a Bluetooth headset; not the 3.5 mm jack, which sends no udev event),
+  charger in or out, battery below a level (armed once per discharge; the
+  batteries of mice and keyboards are ignored), an app that opens (the
+  existing `zeta-workspaces` listener), a time (one user timer per rule).
+  udev starts `/usr/libexec/zeta-device-event`, which writes one fixed word
+  to `/run/zeta-events/`; nothing of the device is passed on.
+- **Actions**: only a fixed list of read and normal actions (settings, apps,
+  media, windows, scenes, information) and a notification. Never an action
+  that asks for a confirmation, never commands, the terminal, the language,
+  the keyboard, guest mode, updates or the rules themselves. A rule whose
+  action opens or closes the app that starts it is refused. At run time:
+  a cooldown per kind of event, at most 40 runs a day, and a 15-second
+  chain guard for window events. Each action runs through the agent with
+  the origin "rule": it is in `actions.log` and the journal, and can be
+  undone.
+- **Stored** in `~/.local/share/zeta/rules.json` (0600), readable; the timer
+  of a time rule is written and removed with the rule. Settings › AI › ZETA
+  speaks first shows how many rules there are.
+
+**Moments: ZETA speaks first** (`intelligence/nudges.py`,
+`/usr/libexec/zeta-nudge`). **Off by default**: Settings › AI › ZETA speaks
+first › "ZETA can speak first", and "Say it aloud" for the voice besides the
+notification. Then, and only then: a download that finished (a path unit on
+the Downloads folder, written only while the switch is on), the battery at
+15% ("shall I turn on power saving?"), a break after two hours at the
+computer (one transient timer armed by the screen time marks, stopped by
+idle, lock and sleep), a birthday tomorrow (the birthday facts of the
+memory, once a day). Never during Do Not Disturb, in guest mode, over a
+full-screen window or in the quiet hours (22 to 8); at most three a day,
+and each thing is told once.
+
+**Routines** (`intelligence/routines.py`, `agent/cap_routines.py`): ZETA
+notes the first opening of each app per day (`~/.local/share/zeta/routines.json`,
+0600, at most 21 days; terminals and password managers are never noted)
+and reads `open_application` in `actions.log`. When the same 2 to 5 apps
+were opened within two hours before noon on 3 mornings in 14 days, she
+proposes once, 90 seconds after login and at most once a week: "Every
+morning you open ... Shall I make it a single word?". "Yes, make the
+routine" (or a click) makes one scene (`create_scene`: journal and Undo).
+The switch "Suggest routines" is **on by default**; "stop suggesting
+routines" or the switch turns it off and also forgets the data.
+
+### Privacy limits of 5.1
+
+| | Guest mode | Memory off (Settings › AI › Memory) |
+|---|---|---|
+| Episodic memory ("what did we talk about yesterday?") | refused | ZETA says the memory is off |
+| Learning from corrections | redone, never learned | redone, never learned (also with "Remember by herself" off) |
+| Reply style, likes, diet and the other new facts | not learned, not used | not learned, not used |
+| Yearly birthdays, "call my daughter" | refused (`cap_memory` is guarded); "write to my wife" ends in `draft_mail`, which refuses | "the memory is off" |
+| Rules | none runs, none can be added | not affected |
+| Moments | silent | not affected; the birthday moment reads the facts already kept (`store.slot_facts`) without looking at the memory switches: the moments switch turns it off |
+| Routines | nothing noted, nothing proposed | not affected ("Suggest routines" turns them off) |
+| "Where did I put…", the latest download | refused (the owner's files) | not affected |
+
+Nothing of this leaves the computer: no new action uses the network, except
+what already did (the weather of a follow-up, an update check).
 
 ## Command line
 

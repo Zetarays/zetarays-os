@@ -1,0 +1,12 @@
+[Unit]
+Description=ZETA RAYS: the time rule %i
+# Started by ~/.config/systemd/user/zeta-rule-%i.timer, which ZETA writes
+# when a time rule is said ("every evening at 11 pm turn on Do Not Disturb") and
+# removes with the rule (intelligence/rules.py).
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-rule run %i
+Nice=5
+TimeoutStartSec=3min

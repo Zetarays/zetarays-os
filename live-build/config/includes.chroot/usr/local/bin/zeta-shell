@@ -65,10 +65,9 @@ def read():
 
 def save(d):
     os.makedirs(os.path.dirname(CFG), exist_ok=True)
-    tmp = CFG + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(CFG) as f:
         json.dump(d, f, indent=2)
-    os.replace(tmp, CFG)
 
 
 def _output(argv, timeout=10):
@@ -81,10 +80,8 @@ def _output(argv, timeout=10):
 
 def _write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    from system import atomic_write
+    atomic_write(path, text)
 
 
 def system_accent():

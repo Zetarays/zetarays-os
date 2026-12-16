@@ -64,10 +64,9 @@ def save_setting(key, value, path=None):
     data = load_settings(path)
     data[key] = bool(value)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump(data, f)
-    os.replace(tmp, path)
 
 
 # ----------------------------------------------------------- once a day

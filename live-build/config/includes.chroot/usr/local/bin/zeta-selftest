@@ -2558,7 +2558,7 @@ def safe_downloads():
 
 @test("system")
 def zeta_rays_wallpapers():
-    """The official wallpapers (20) with thumbnails, found by name, really applied
+    """The official wallpapers (24) with thumbnails, found by name, really applied
     to the desktop (the lock screen stays black); then the previous wallpaper is restored."""
     from system import wallpapers
     from intelligence.agent.understanding import understanding

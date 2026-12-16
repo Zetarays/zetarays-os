@@ -1527,6 +1527,12 @@ check("context: a question about the news gets the headlines that match, each wi
 check("context: no headline about it, nothing is added",
       SRC.context(zeta, "what's in the news today about %s?" % WORDS["topic_none"], settings) is None)
 check("context: an ordinary sentence gets nothing", SRC.context(zeta, "tell me a short story about a lighthouse", settings) is None)
+W.remember(fc)
+got = SRC.context(zeta, "and tomorrow?", settings)
+check("context: «and tomorrow?» right after a forecast gets the forecast",
+      got is not None and got[0] == "sources" and got[1][0].site == SERVICE["site"], got)
+W._last.clear()
+check("context: «and tomorrow?» with no forecast told gets nothing", SRC.context(zeta, "and tomorrow?", settings) is None)
 lookups = []
 
 

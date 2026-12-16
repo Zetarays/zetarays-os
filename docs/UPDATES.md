@@ -310,25 +310,36 @@ system commands are only printed).
   upgrade file. `zeta-apt-sources` (installer step) runs the check too.
 - **`zeta-rays-desktop`** (built by `tools/make-zeta-debs.py`): the same
   files as the image (`tools/upgrade/zeta_files.py`, the same list the
-  upgrade file uses). Files with ZETA in their name and `/etc/skel` belong to
-  the package (`/etc` ones as conffiles); files that a Debian package may
-  also ship (`/etc/nftables.conf`, `/etc/default/earlyoom`...) are stored in
-  `/usr/share/zeta-rays-desktop/files/` and copied by `postinst` with the same
-  rule as the upgrade file (replaced if unchanged, otherwise `.dpkg-dist`).
-  `postinst` also rebuilds schemas, icon caches, the menu database and the
-  precompiled Python.
-- **The 3.0 image does not install `zeta-rays-desktop`**: its files come from
-  `includes.chroot` as before. Making the whole image a package would change
-  how every file reaches the image a few days before the release; the
-  package is built and published, and becomes the path for 3.0.x/3.1:
-  Software Update shows updates only for installed packages, so the next
-  release ships `zeta-rays-release` with `Depends: zeta-rays-desktop (>= X)`.
-  That update appears in Software Update on every 3.0 system and pulls in
-  the desktop package, which from then on updates like any other package.
-  dpkg overwrites the files `includes.chroot` put there (they belong to no
-  package). Before doing that, test `dpkg -i zeta-rays-desktop_*.deb` on a
-  3.0 VM: `dpkg-deb -c FILE | awk '{print $6}' | sed 's#^\./#/#' | xargs -r dpkg -S 2>/dev/null`
-  must list no file of another package.
+  upgrade file uses). Files outside `/etc` that are ZETA's own belong to the
+  package. Every `/etc` file (and the few files a Debian package may also
+  ship) is stored in `/usr/share/zeta-rays-desktop/files/` and copied by
+  `postinst`: `/etc/skel` is replaced, any other `/etc` file only when it is
+  still exactly as a release shipped it (otherwise the new version goes next
+  to it as `.dpkg-dist`). There are no dpkg conffiles: the first time the
+  package arrives on an installed system every `/etc` file is already there,
+  and dpkg would stop to ask about each one the owner changed.
+  `/etc` files unchanged since the last release are not shipped at all: the
+  image build completes some of them (the ufw rules,
+  `52zeta-security-updates`), so writing the source copy back would undo
+  that. The release is `.cache/published-5.0-config` (the published
+  source) plus `tools/apt/known-etc.json` (sha256 of the `/etc` files of an
+  untouched installed 5.0, measured in a VM).
+  `postinst` also raises the system version to the package's (a 5.0
+  computer becomes 5.1: os-release, `/etc/issue`, `/etc/issue.net`, the
+  motd, `/usr/share/zeta/version`), only upwards, as the `.run` upgrades
+  did. It also rebuilds schemas, icon caches, the menu database and the
+  precompiled Python, reloads systemd and udev.
+- **From 5.1 the release package pulls in the desktop package**
+  (`make-zeta-debs.py --desktop-dep`: `Depends: zeta-rays-desktop (>= V)`).
+  5.0 images install only `zeta-rays-release`, and Software Update shows
+  updates only for installed packages: the 5.1 release package appears in
+  Software Update and brings the desktop package, which from then on updates
+  like any other package. dpkg overwrites the files `includes.chroot` put
+  there (they belong to no package). Checked on an untouched 5.0 VM:
+  `dpkg-deb -c FILE | awk '{print $6}' | sed 's#^\./#/#' | xargs -r dpkg -S`
+  lists no file of another package, no question is asked, the ufw rules stay.
+  Settings in the users' homes change through `zeta-migrate-user` at the next
+  login (a new `usr/share/zeta/migration/update-5.0-N-*.json`).
 - Software Update (PackageKit) needs no change: it lists updates from every
   configured source.
 

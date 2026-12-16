@@ -83,8 +83,8 @@ def copy(text):
 
 
 def notify(text):
-    subprocess.Popen(["notify-send", "-a", "ZETA RAYS", "-t", "4000", tr("Text"), text],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    from system import notify as show
+    show(tr("Text"), text, timeout_ms=4000)
 
 
 # ------------------------------------------------------------------ command line

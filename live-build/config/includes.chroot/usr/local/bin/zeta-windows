@@ -39,14 +39,8 @@ FORCE_MODE = False
 
 
 def _show_notice(text, wait=False):
-    command = ["notify-send", "-a", "ZETA RAYS", "-t", "5000", tr("Force Quit Applications"), text]
-    try:
-        if wait:
-            subprocess.run(command, capture_output=True, timeout=5)
-        else:
-            subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    from system import notify
+    notify(tr("Force Quit Applications"), text, timeout_ms=5000, wait=wait)
 
 
 def _minimize(*args):
@@ -203,14 +197,15 @@ def cli():
     return None
 
 
+OLLAMA = "http://127.0.0.1:11434"
+
+
 def _ollama_post(path, data, timeout=8):
-    import json
-    import urllib.request
+    # the shared client: never through a proxy (with http_proxy set, the
+    # Ollama row used to fail)
+    from intelligence.providers.base import local_request
     try:
-        req = urllib.request.Request("http://127.0.0.1:11434" + path,
-                                     data=json.dumps(data).encode(),
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with local_request(OLLAMA + path, data, timeout) as r:
             r.read()
         return True
     except OSError:
@@ -219,11 +214,9 @@ def _ollama_post(path, data, timeout=8):
 
 def _ollama_models():
     """(name, MB) of the models Ollama currently holds in memory."""
-    import json
-    import urllib.request
+    from intelligence.providers.base import local_json
     try:
-        with urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=1.5) as r:
-            data = json.loads(r.read())
+        data = local_json(OLLAMA + "/api/ps", 1.5)
     except (OSError, ValueError):
         return []
     return [(m.get("name", "?"), (m.get("size") or 0) / 1048576)
@@ -624,11 +617,8 @@ class WindowList(Gtk.ApplicationWindow):
 
     def _outcome(self, text):
         """Show the outcome and close the panel."""
-        try:
-            subprocess.run(["notify-send", "-a", "ZETA RAYS", tr("Force Quit Applications"), text],
-                           capture_output=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
-            pass
+        from system import notify
+        notify(tr("Force Quit Applications"), text, wait=True)
         self.close_app()
 
     def act(self, fn, addr):

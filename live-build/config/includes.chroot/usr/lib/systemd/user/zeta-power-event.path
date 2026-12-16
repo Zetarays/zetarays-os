@@ -1,0 +1,12 @@
+# ZETA RAYS: the charger was plugged in or out, or the battery changed
+# (udev rewrites /run/zeta-events/power: /etc/udev/rules.d/80-zeta-events.rules).
+# systemd watches the file (inotify): no process of ours waits.
+[Unit]
+Description=ZETA RAYS: power events for ZETA's rules and moments
+
+[Path]
+PathChanged=/run/zeta-events/power
+Unit=zeta-event@power.service
+
+[Install]
+WantedBy=default.target

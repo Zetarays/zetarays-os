@@ -36,7 +36,6 @@ AUTO, CORE, OLLAMA, COLIBRI = "auto", "core", "ollama", "colibri"
 CHOICES = (AUTO, CORE, OLLAMA, COLIBRI)
 
 LLAMA_SERVER = "/usr/lib/ollama/llama-server"
-LLAMA_LIBS = "/usr/lib/ollama"
 COLIBRI_DIR = "/usr/lib/zeta-colibri"
 COLIBRI_ENGINE = COLIBRI_DIR + "/qwen36"
 MODELS_DIR = "/usr/share/ollama/.ollama/models"

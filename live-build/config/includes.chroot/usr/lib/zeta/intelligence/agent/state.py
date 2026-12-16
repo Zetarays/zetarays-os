@@ -24,11 +24,17 @@ HOME = os.path.expanduser("~")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
 
 
+def fold(text: str) -> str:
+    """Lowercase, no accents ("Zürich" -> "zurich"); spaces and punctuation
+    are left as they are. The one copy of this rule: several modules
+    compare words this way (lower(), NFD, marks dropped)."""
+    t = unicodedata.normalize("NFD", (text or "").lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+
+
 def norm(text: str) -> str:
     """lowercase, no accents, single spaces"""
-    t = unicodedata.normalize("NFD", (text or "").lower())
-    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
-    return re.sub(r"\s+", " ", t).strip()
+    return re.sub(r"\s+", " ", fold(text)).strip()
 
 
 def run(cmd, timeout=10, input_=None, c_locale=False):

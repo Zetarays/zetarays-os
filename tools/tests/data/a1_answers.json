@@ -1,0 +1,36 @@
+{
+ "comment": "Test data of tools/tests/test_a1_answers.py: 'question_of': [said (as understanding.py gives it), the question left]; 'answers_en': [question, the exact answer text]; 'answers_it': [question, the value] read with the Italian decimal comma; 'none': sentences with no exact answer.",
+ "question_of": [
+  ["quanto fa 15 per 23", "15 per 23"],
+  ["quant'e 7 per 8", "7 per 8"],
+  ["what's 2 plus 2", "2 plus 2"],
+  ["what is 12*45", "12*45"],
+  ["how much is 3 times 4 exactly", "3 times 4"],
+  ["calcola il 15% di 80", "15% di 80"],
+  ["converti 10 miglia in km", "10 miglia in km"],
+  ["quanti giorni mancano a natale", "quanti giorni mancano a natale"]
+ ],
+ "answers_en": [
+  ["15 per 23", "15 per 23 = 345"],
+  ["2 plus 2", "2 plus 2 = 4"],
+  ["15% of 80", "15% of 80 = 12"],
+  ["radice quadrata di 144", "radice quadrata di 144 = 12"],
+  ["10 miglia in km", "10 mi = 16.0934 km"],
+  ["100 f in c", "100 °F = 37.7778 °C"],
+  ["1 gb in mb", "1 GB = 1024 MB"]
+ ],
+ "answers_it": [
+  ["3,5 per 2", "7"],
+  ["10 diviso 4", "2,5"]
+ ],
+ "none": [
+  "che tempo fa",
+  "what is love",
+  "apri firefox",
+  "50%",
+  "2026",
+  "quanto fa caldo",
+  "che giorno e oggi",
+  "what day is today"
+ ]
+}

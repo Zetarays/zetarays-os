@@ -72,10 +72,9 @@ def load():
 
 def save(d):
     os.makedirs(CFG, exist_ok=True)
-    tmp = CONF + ".tmp"
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(CONF) as f:
         json.dump(d, f, indent=2)
-    os.replace(tmp, CONF)
 
 
 def current():

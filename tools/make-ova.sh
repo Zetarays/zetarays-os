@@ -264,10 +264,14 @@ rm -f "$OVA"
 # reads its own section and ignores those additions.
 VBoxManage export "$BUILD_VM" --output "$OVA" --ovf10 --manifest \
   --vsys 0 --vmname "$VM_NAME" --product "ZETA RAYS OS" --version "$VERSION" --description "ZETA RAYS OS $VERSION ($ARCH)"
-python3 "$ROOT/tools/ova-vmware-compat.py" "$OVA" "$ARCH"
+# The VMDK is inside the OVA now: it goes before the VMware step, which
+# writes a whole second copy of the OVA (on 14 Dec 2026 the disk filled up
+# with the VMDK, the OVA and that copy all there at once)
 VBoxManage unregistervm "$BUILD_VM" >/dev/null 2>&1 || true
 VBoxManage closemedium disk "$VMDK" >/dev/null 2>&1 || true
 rm -rf "$TMPVM" "$VMDK"
+command -v colima >/dev/null && colima ssh -- sudo fstrim -a >/dev/null 2>&1 || true
+python3 "$ROOT/tools/ova-vmware-compat.py" "$OVA" "$ARCH"
 chmod 644 "$OVA"
 
 echo "OVA ready: $OVA"

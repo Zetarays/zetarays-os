@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: ZETA speaks first, on real events only (5.1).
+#
+#   zeta-nudge mark idle|active|lock|unlock|sleep|wake   from zeta-screentime-mark
+#   zeta-nudge break | download | battery | birthday      one moment
+#   zeta-nudge login                                      the login moment
+#
+# Off by default (Settings › AI › "ZETA can speak first",
+# ~/.config/zeta/nudges.json): then only "login" goes on, for the routine
+# proposal, which has its own opt-out. The logic is
+# /usr/lib/zeta/intelligence/nudges.py; this shell only checks the switch
+# first, so a mark of the screen time costs one grep when it is off.
+case "$1" in
+    mark)
+        case "$2" in idle|active|lock|unlock|sleep|wake) ;; *) exit 2 ;; esac ;;
+    break|download|battery|birthday|login) ;;
+    *) exit 2 ;;
+esac
+[ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/guest" ] && exit 0
+if [ "$1" != login ]; then
+    grep -qs '"enabled": true' "${XDG_CONFIG_HOME:-$HOME/.config}/zeta/nudges.json" || exit 0
+fi
+umask 077
+exec /usr/bin/python3 -c '
+import sys
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import nudges
+sys.exit(nudges.main(sys.argv[1:]))
+' "$@"

@@ -15,6 +15,10 @@ case "$1" in
     *) exit 2 ;;
 esac
 [ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/guest" ] && exit 0
+# ZETA's break reminder (5.1, "ZETA can speak first"): zeta-nudge arms or
+# stops its one timer (in the foreground: nothing is left behind), and exits
+# at once when the switch is off
+[ -x /usr/libexec/zeta-nudge ] && /usr/libexec/zeta-nudge mark "$1" >/dev/null 2>&1
 [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/zeta/screentime-off" ] && exit 0
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/zeta/screentime"
 [ -d "$dir" ] || exit 0

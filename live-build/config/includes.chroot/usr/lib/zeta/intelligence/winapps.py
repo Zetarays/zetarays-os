@@ -259,19 +259,11 @@ def read_meta(name, root=None):
 def write_meta(name, meta, root=None):
     p = prefix_path(name, root)
     os.makedirs(p, mode=0o700, exist_ok=True)
-    tmp = os.path.join(p, META + ".tmp")
-    try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            # ASCII escapes: a file name that is not UTF-8 (an old zip) is
-            # kept as it is and read back the same
-            json.dump(meta, f, ensure_ascii=True, indent=1)
-        os.replace(tmp, os.path.join(p, META))
-    except BaseException:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
+    from system import atomic_file
+    with atomic_file(os.path.join(p, META)) as f:
+        # ASCII escapes: a file name that is not UTF-8 (an old zip) is
+        # kept as it is and read back the same
+        json.dump(meta, f, ensure_ascii=True, indent=1)
 
 
 def new_meta(name, installer, info):
@@ -804,10 +796,8 @@ def sync_entries(name, apps_dir=None, root=None, portable_file=""):
                     continue
         except OSError:
             pass
-        tmp = dest + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, dest)
+        from system import atomic_write
+        atomic_write(dest, text)
     for q in our_entries(name, apps_dir):
         if q not in wanted:
             try:

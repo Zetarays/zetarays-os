@@ -221,6 +221,13 @@ class App(Gtk.Application):
                        ".zeta-card { padding: 6px; }")
         self.hold()
         self._listen()
+        # the text editor follows the desktop's light/dark mode (a GSettings
+        # signal here, instead of a resident process of its own)
+        try:
+            from system import editor_mode
+            self._editor = editor_mode.watch()
+        except Exception as e:  # noqa: BLE001 - never stops minimizing
+            print("zeta-minimize: editor mode: %s" % e, file=sys.stderr)
         # After a crash (or a restart of the session's watchdog) the
         # windows minimized before are still hidden: find them again, also
         # those the state file no longer knows, and put them back in the bar.

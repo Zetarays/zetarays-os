@@ -1,0 +1,5 @@
+{
+ "_comment": "Screen recording by voice (agent/cap_record.py, zeta-screenshot record / record-stop). Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. Italian and English.",
+ "start": "(?:(?:avvia|avviami|inizia|comincia|fai partire|fammi partire|attiva|start|begin)(?: a)? (?:la |una |un )?(?:registrazione|video|registrare) (?:dello|del|lo|lo schermo|dello schermo|di schermo)(?: schermo)?|(?:registra|registrami|riprendi) (?:lo |il |tutto lo )?schermo|(?:start|begin|make) (?:a |the |an )?(?:screen recording|screen capture video|video of (?:the |my )?screen|recording of (?:the |my )?screen)|(?:start |begin )?recording (?:the |my )?screen|record (?:the |my )?screen|screen record(?:ing)?)",
+ "stop": "(?:(?:ferma|fermami|interrompi|termina|stoppa|chiudi|finisci|concludi) (?:la )?registrazione(?: (?:dello|del|di) schermo)?|smetti di registrare(?: lo schermo)?|basta registrare|(?:stop|end|finish) (?:the |my )?(?:screen )?recording(?: of the screen)?|stop recording(?: the screen)?)"
+}

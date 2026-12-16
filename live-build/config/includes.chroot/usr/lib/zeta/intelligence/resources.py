@@ -215,10 +215,9 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
         data["models"] = dict(list(per.items())[-12:])
     try:
         os.makedirs(os.path.dirname(SPEED_FILE), exist_ok=True)
-        tmp = SPEED_FILE + ".tmp"
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(SPEED_FILE) as f:
             json.dump(data, f)
-        os.replace(tmp, SPEED_FILE)
     except OSError:
         pass
 

@@ -148,12 +148,10 @@ def _compact_if_needed() -> None:
     if count <= MAX_ENTRIES + SLACK:
         return
     entries = _fold(_lines())
-    tmp = PATH + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(PATH, 0o600) as f:
         for e in entries:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
-    os.replace(tmp, PATH)
 
 
 def forget(drop) -> int:
@@ -165,13 +163,11 @@ def forget(drop) -> int:
         gone = {r["id"] for r in lines if r.get("mark") is None and drop(r)}
         if not gone:
             return 0
-        tmp = PATH + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(PATH, 0o600) as f:
             for r in lines:
                 if r["id"] not in gone:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
-        os.replace(tmp, PATH)
         return len(gone)
     return _locked(rewrite)
 

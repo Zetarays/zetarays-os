@@ -280,10 +280,9 @@ class CoreProvider(OllamaProvider):
             except Exception:  # noqa: BLE001 - Ollama stopped: nothing to free
                 pass
             private_dirs(STATE_DIR, PARK_DIR)
-            tmp = RUN_FILE + ".tmp"
-            with open(tmp, "w") as f:
+            from system import atomic_file
+            with atomic_file(RUN_FILE) as f:
                 json.dump(want, f)
-            os.replace(tmp, RUN_FILE)
             try:
                 os.unlink(STATUS_FILE)
             except OSError:

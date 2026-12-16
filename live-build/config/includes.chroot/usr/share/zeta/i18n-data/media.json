@@ -1,0 +1,227 @@
+{
+ "_comment": "Music and media like a companion (agent/cap_media.py). Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. 'pause' and 'resume': bare requests without a named object (the ones with an object are in understanding.json, media.*). 'now_playing': what is playing. 'play_music': play the user's Music folder; the group 'mood' is a word matched only against folder and file names. 'my_music': mood words that only mean «my own music» (no filter). 'not_mood': words that make the rest a volume or pause request, not a mood. 'moods': a mood word -> the name fragments it looks for. 'music_volume': the volume of the music player only; 'down'/'up' tell the direction, the group 'level' a percentage. Italian and English.",
+ "pause": "(?:metti in pausa|mettila in pausa|mettilo in pausa|metti pausa|pausa|fai pausa|pausa musica|metti in pausa (?:tutto|la musica|il video|la canzone|il podcast|spotify|youtube)|pause|pause it|pause that|pause (?:everything|it all|spotify|youtube))",
+ "resume": "(?:riprendi|riprendi a suonare|togli la pausa|togli pausa|fai ripartire|fai ripartire la musica|rimetti la musica|rimetti play|metti play|play|resume|unpause|keep playing|resume playing|play again|resume it|continue playing)",
+ "now_playing": "(?:cosa (?:sta|stai|sto) (?:suonando|ascoltando|riproducendo)|che cosa (?:sta|sto) (?:suonando|ascoltando)|cosa (?:c'e|ce) in riproduzione|che (?:canzone|brano|musica|pezzo) (?:e|e questa|e questo|sta suonando|sto ascoltando|suona)|(?:come si chiama|qual e il titolo di) (?:questa|questo) (?:canzone|brano|pezzo)|cos'e questa canzone|cos'e questo brano|chi (?:canta|e il cantante|e l'artista)(?: questa canzone| questo brano)?|what(?:'s| is) (?:playing|this song|this track|the song|the song playing|on)|what song is (?:this|playing|that)|which song is (?:this|playing)|what am i listening to|what are we listening to|who(?:'s| is) singing(?: this)?|who sings (?:this|this song)|name (?:of )?this song)",
+ "play_music": [
+  "(?:metti|mettimi|fammi sentire|fammi ascoltare|suona|suonami|riproduci|avvia|parti con) (?:un po' di |un po di |della |qualche |la |un'altra |dell')?(?:mia )?musica(?: (?P<mood>[a-z' ]{3,30}?))?",
+  "(?:metti|mettimi|fammi sentire|suona|riproduci) (?:un po' di |un po di |della |qualche |delle )?(?:canzoni|brani)(?: (?P<mood>[a-z' ]{3,30}?))?",
+  "musica (?P<mood>rilassante|tranquilla|calma|soft|allegra|energica|carica|triste|romantica|classica|jazz|rock|pop|lofi|lo-fi|chill|per studiare|per dormire|per concentrarmi|di sottofondo)",
+  "(?:play|put on|start|play me) (?:some |my |a bit of |the )?music",
+  "(?:play|put on|start|play me) (?:some |my |a bit of )?(?P<mood>[a-z' ]{3,30}?) music",
+  "(?:play|put on) (?:some |my )?(?:songs|tunes)",
+  "(?P<mood>relaxing|calm|chill|soft|happy|upbeat|sad|romantic|classical|jazz|rock|pop|lofi|lo-fi|background|study|sleep) music"
+ ],
+ "my_music": [
+  "mia",
+  "my",
+  "di sottofondo",
+  "background",
+  "qualsiasi",
+  "any",
+  "a caso",
+  "random"
+ ],
+ "not_mood": "\\b(?:piu|volume|forte|alta|alto|bassa|basso|piano|louder|quieter|softer|up|down|loud|on|off|pausa|pause)\\b",
+ "moods": {
+  "rilassante": [
+   "relax",
+   "rilass",
+   "chill",
+   "calm",
+   "ambient",
+   "lounge",
+   "tranquill",
+   "soft",
+   "acoustic",
+   "acustic"
+  ],
+  "relaxing": [
+   "relax",
+   "rilass",
+   "chill",
+   "calm",
+   "ambient",
+   "lounge",
+   "tranquill",
+   "soft",
+   "acoustic",
+   "acustic"
+  ],
+  "tranquilla": [
+   "relax",
+   "rilass",
+   "chill",
+   "calm",
+   "ambient",
+   "lounge",
+   "tranquill",
+   "soft"
+  ],
+  "calma": [
+   "relax",
+   "rilass",
+   "chill",
+   "calm",
+   "ambient",
+   "lounge",
+   "tranquill",
+   "soft"
+  ],
+  "calm": [
+   "relax",
+   "rilass",
+   "chill",
+   "calm",
+   "ambient",
+   "lounge",
+   "tranquill",
+   "soft"
+  ],
+  "chill": [
+   "chill",
+   "relax",
+   "lofi",
+   "lo-fi",
+   "lounge"
+  ],
+  "soft": [
+   "soft",
+   "acoustic",
+   "acustic",
+   "calm",
+   "relax"
+  ],
+  "allegra": [
+   "happy",
+   "allegr",
+   "party",
+   "festa",
+   "dance",
+   "upbeat"
+  ],
+  "happy": [
+   "happy",
+   "allegr",
+   "party",
+   "festa",
+   "dance",
+   "upbeat"
+  ],
+  "upbeat": [
+   "happy",
+   "allegr",
+   "party",
+   "festa",
+   "dance",
+   "upbeat"
+  ],
+  "energica": [
+   "energ",
+   "workout",
+   "allenamento",
+   "gym",
+   "palestra",
+   "dance",
+   "rock"
+  ],
+  "carica": [
+   "energ",
+   "workout",
+   "allenamento",
+   "gym",
+   "palestra",
+   "dance",
+   "rock"
+  ],
+  "triste": [
+   "sad",
+   "trist",
+   "malincon",
+   "melanchol"
+  ],
+  "sad": [
+   "sad",
+   "trist",
+   "malincon",
+   "melanchol"
+  ],
+  "romantica": [
+   "roman",
+   "love",
+   "amore"
+  ],
+  "romantic": [
+   "roman",
+   "love",
+   "amore"
+  ],
+  "classica": [
+   "classic",
+   "classica",
+   "bach",
+   "mozart",
+   "beethoven",
+   "chopin",
+   "vivaldi"
+  ],
+  "classical": [
+   "classic",
+   "classica",
+   "bach",
+   "mozart",
+   "beethoven",
+   "chopin",
+   "vivaldi"
+  ],
+  "per studiare": [
+   "study",
+   "studio",
+   "focus",
+   "concentra",
+   "lofi",
+   "lo-fi",
+   "piano"
+  ],
+  "study": [
+   "study",
+   "studio",
+   "focus",
+   "concentra",
+   "lofi",
+   "lo-fi",
+   "piano"
+  ],
+  "per concentrarmi": [
+   "study",
+   "studio",
+   "focus",
+   "concentra",
+   "lofi",
+   "lo-fi"
+  ],
+  "per dormire": [
+   "sleep",
+   "dorm",
+   "ninna",
+   "relax",
+   "ambient"
+  ],
+  "sleep": [
+   "sleep",
+   "dorm",
+   "ninna",
+   "relax",
+   "ambient"
+  ],
+  "lofi": [
+   "lofi",
+   "lo-fi"
+  ],
+  "lo-fi": [
+   "lofi",
+   "lo-fi"
+  ]
+ },
+ "music_volume": "(?:(?P<down>(?:piu piano|abbassa|abbassami|diminuisci|riduci)) (?:solo|soltanto|solamente) (?:la musica|il video|la canzone|il player|il lettore)|(?:abbassa|abbassami|diminuisci|riduci) (?:il volume )?(?:solo|soltanto|solamente) (?:della |la )?(?:musica|canzone|video)|(?:solo|soltanto) (?:la musica|il video) (?P<down2>piu piano|piu bassa|piu basso)|(?:solo|soltanto) (?:la musica|il video) (?P<up2>piu forte|piu alta|piu alto)|(?P<up>(?:piu forte|alza|alzami|aumenta)) (?:solo|soltanto|solamente) (?:la musica|il video|la canzone|il player|il lettore)|(?:alza|alzami|aumenta) (?:il volume )?(?:solo|soltanto|solamente) (?:della |la )?(?:musica|canzone|video)|(?:metti|imposta) (?:il )?volume (?:della musica|del player|del lettore) (?:al|a) (?P<level>\\d{1,3})(?: ?%| per ?cento)?|(?P<down3>turn down|lower|quieter) (?:only |just )(?:the )?(?:music|song|video|player)|(?:turn|make) (?:only |just )(?:the )?(?:music|song|video) (?P<down4>down|quieter|lower|softer)|(?P<up3>turn up|raise|louder) (?:only |just )(?:the )?(?:music|song|video|player)|(?:turn|make) (?:only |just )(?:the )?(?:music|song|video) (?P<up4>up|louder)|(?:set )?(?:the )?music volume (?:to )?(?P<level2>\\d{1,3})(?: ?%| percent)?)"
+}

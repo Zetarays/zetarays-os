@@ -1,0 +1,22 @@
+{
+ "version": "5.1",
+ "_comment": "5.1: the battery icon of the bar is refreshed by a signal (SIGRTMIN+17) that udev sends when the charger or the battery changes (80-zeta-events.rules); the two-minute read stays as a safety net. The bar of a user is in ~/.config/waybar/config.jsonc, written by zeta-dock (indented JSON) or still the copy of /etc/skel (one line per module): the signal is added to either. A file without that exact text (the user changed the module) is left alone; zeta-dock writes the signal the next time the Dock is changed.",
+ "steps": [
+  {
+   "kind": "text",
+   "old": "\"exec\": \"zeta-status bat\",\n    \"interval\": 120,\n",
+   "new": "\"exec\": \"zeta-status bat\",\n    \"interval\": 120,\n    \"signal\": 17,\n",
+   "where": [
+    "~/.config/waybar/config.jsonc"
+   ]
+  },
+  {
+   "kind": "text",
+   "old": "\"exec\": \"zeta-status bat\", \"interval\": 120, \"size\": 20,",
+   "new": "\"exec\": \"zeta-status bat\", \"interval\": 120, \"signal\": 17, \"size\": 20,",
+   "where": [
+    "~/.config/waybar/config.jsonc"
+   ]
+  }
+ ]
+}

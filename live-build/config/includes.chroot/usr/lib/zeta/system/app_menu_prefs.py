@@ -94,10 +94,8 @@ def save(prefs, path=None):
     except OSError:
         pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    from system import atomic_write
+    atomic_write(path, text)
     return True
 
 

@@ -49,9 +49,9 @@ def notify_prefs():
 
 def save_notify(p):
     os.makedirs(os.path.dirname(NOTIFY), exist_ok=True)
-    with open(NOTIFY + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(NOTIFY) as f:
         json.dump(p, f)
-    os.replace(NOTIFY + ".tmp", NOTIFY)
 
 
 def history():

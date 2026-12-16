@@ -29,6 +29,11 @@ from search import indexer  # noqa: E402
 from i18n import tr  # noqa: E402
 
 WATCH_UNIT = "zeta-index-watch.service"
+# While the watcher runs it sees every change as it happens, so the hourly
+# pass only walks the folders again after this long (a safety net for
+# changes inotify cannot see, like a full event queue).
+WALK_EVERY_WITH_WATCHER = 6 * 3600
+WALK_STAMP = indexer.CACHE / "index-walk"     # written after a pass that left nothing for later
 
 
 def _start_watcher():
@@ -40,6 +45,46 @@ def _start_watcher():
         subprocess.run(["systemctl", "--user", "start", "--no-block", WATCH_UNIT],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
     except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _watcher_active() -> bool:
+    try:
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", WATCH_UNIT],
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _from_hourly_unit() -> bool:
+    """Run by zeta-index.service itself (the hourly timer). INVOCATION_ID is
+    not enough: systemd sets it for every service, and a command started
+    from another one (VMware Tools, a user unit) inherits it."""
+    try:
+        with open("/proc/self/cgroup", encoding="utf-8") as f:
+            return any(line.rstrip().endswith("/zeta-index.service") for line in f)
+    except OSError:
+        return False
+
+
+def _walk_is_recent() -> bool:
+    """True when the last complete pass is younger than
+    WALK_EVERY_WITH_WATCHER (and not in the future: a clock moved back)."""
+    import time
+    try:
+        age = time.time() - WALK_STAMP.stat().st_mtime
+    except OSError:
+        return False
+    return 0 <= age < WALK_EVERY_WITH_WATCHER
+
+
+def _stamp_walk(complete: bool):
+    try:
+        if complete:
+            WALK_STAMP.touch()
+        else:
+            WALK_STAMP.unlink(missing_ok=True)    # work left: the next hour walks again
+    except OSError:
         pass
 
 
@@ -59,11 +104,17 @@ def main(argv):
         # the hourly pass met the first build still at work (it was started
         # at login): nothing to add, the next hour comes soon enough
         return 0
-    with indexer.run_lock():
-        stats = indexer.reindex(full=full)
-    print(tr("Index updated: {added} new, {updated} updated, {removed} removed.").format(
-        added=stats["added"], updated=stats["updated"], removed=stats["removed"]))
-    _start_watcher()
+    hourly = not full and _from_hourly_unit()
+    # While the watcher keeps the index fresh, the hourly pass skips the walk
+    # over every folder (it read every file name of the home folder each time).
+    if not (hourly and _walk_is_recent() and _watcher_active()):
+        report = {}
+        with indexer.run_lock():
+            stats = indexer.reindex(full=full, report=report)
+        _stamp_walk(not report.get("pending"))
+        print(tr("Index updated: {added} new, {updated} updated, {removed} removed.").format(
+            added=stats["added"], updated=stats["updated"], removed=stats["removed"]))
+        _start_watcher()
     try:
         from search import semantic          # 5.0: documents waiting for search by meaning
         semantic.update_todo_flag()

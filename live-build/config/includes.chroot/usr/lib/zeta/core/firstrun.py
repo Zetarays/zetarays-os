@@ -51,10 +51,9 @@ def mark_done(how, path=None, now=None):
     """Write the marker: how it ended ("finished", "skipped", "closed")."""
     path = path or MARKER
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({"how": how, "time": int(now if now is not None else time.time())}, f)
-    os.replace(tmp, path)
 
 
 def live_session():

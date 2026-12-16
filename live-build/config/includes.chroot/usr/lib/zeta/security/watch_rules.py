@@ -20,8 +20,6 @@ password is a failed password, not "an attack".
 import ipaddress
 import re
 
-SEVERITIES = ("info", "notice", "warning", "critical")
-
 # ---------------------------------------------------------------- journal
 
 # Anchored at the END of the line, user name greedy: sshd logs an invalid

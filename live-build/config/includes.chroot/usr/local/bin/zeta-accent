@@ -348,10 +348,11 @@ if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
   # doing so, remove the title bar from every window already open: the user
   # would be left without the close/minimize/maximize buttons until every
   # program was reopened. With «eval» the windows stay intact.
+  # The title bar is fully opaque, as in hyprland.lua (why: see there).
   if [ "$THEME" = light ]; then
-    INACTIVE_BORDER="rgba(00000018)"; TITLEBAR="rgba(F2F2F4F2)"; TITLEBAR_TEXT="rgb(1C1C1E)"
+    INACTIVE_BORDER="rgba(00000018)"; TITLEBAR="rgba(F2F2F4FF)"; TITLEBAR_TEXT="rgb(1C1C1E)"
   else
-    INACTIVE_BORDER="rgba(ffffff14)"; TITLEBAR="rgba(1C1C1EF2)"; TITLEBAR_TEXT="rgb(EDEDEA)"
+    INACTIVE_BORDER="rgba(ffffff14)"; TITLEBAR="rgba(1C1C1EFF)"; TITLEBAR_TEXT="rgb(EDEDEA)"
   fi
   CORNERS=$(cat "$CFG/corners" 2>/dev/null || echo 14)
   case "$CORNERS" in ''|*[!0-9]*) CORNERS=14 ;; esac

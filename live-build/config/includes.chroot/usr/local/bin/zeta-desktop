@@ -150,10 +150,9 @@ def load_state():
 def save_state(d):
     try:
         os.makedirs(CFG, exist_ok=True)
-        tmp = STATE + ".tmp"
-        with open(tmp, "w") as f:
+        from system import atomic_file
+        with atomic_file(STATE) as f:
             json.dump(d, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, STATE)
     except OSError:
         pass
 
@@ -248,11 +247,8 @@ def _desktop_write_icon(path, icon):
         i = next((k for k, r in enumerate(new_items)
                   if r.strip() == "[Desktop Entry]"), -1)
         new_items.insert(i + 1, "%s=%s" % (ORIGINAL_KEY, original))
-    tmp = path + ".zeta-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("\n".join(new_items))
-    shutil.copymode(path, tmp)
-    os.replace(tmp, path)
+    from system import atomic_write         # keeps the permissions of the file
+    atomic_write(path, "\n".join(new_items))
     return True
 
 
@@ -1045,6 +1041,12 @@ class DesktopWindow(Gtk.ApplicationWindow):
             self.fixed.remove(self._stack)
             self._stack = None
         everything = self.read_dir()
+        # Picture previews are kept per (path, modification time): drop
+        # those of files that changed or left the Desktop, so a long session
+        # (downloads, screenshots saved here and replaced) does not keep
+        # textures nobody can see.
+        live = {(i.path, i.mtime) for i in everything}
+        self._previews = {k: v for k, v in self._previews.items() if k in live}
         present = [i for i in everything if desktop_look.shown(self.look, i.name, i.kind)]
         self.items = self._sort_items(present)
         self._assign_slots(self.items, just_moved)

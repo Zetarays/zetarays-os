@@ -1,0 +1,151 @@
+{
+ "comment": "Test data of tools/tests/test_voice_actions.py: what the person says (Italian and English). 'snap': [said, arguments of snap_window]; 'record': [said, capability]; 'latest_download': sentences for open_latest_download; 'not_ours': [said, the capability it must NOT be] (look-alikes that are files or folders); 'apps': the names the fake find_app knows.",
+ "apps": [
+  "firefox",
+  "terminale",
+  "terminal",
+  "editor"
+ ],
+ "snap": [
+  [
+   "put firefox on the left and the terminal on the right",
+   {
+    "app": "firefox",
+    "zone": "left",
+    "app2": "the terminal",
+    "zone2": "right"
+   }
+  ],
+  [
+   "metti firefox a sinistra e il terminale a destra",
+   {
+    "app": "firefox",
+    "zone": "left",
+    "app2": "il terminale",
+    "zone2": "right"
+   }
+  ],
+  [
+   "put firefox on the left",
+   {
+    "app": "firefox",
+    "zone": "left"
+   }
+  ],
+  [
+   "sposta firefox a destra",
+   {
+    "app": "firefox",
+    "zone": "right"
+   }
+  ],
+  [
+   "snap the editor to the top right",
+   {
+    "app": "the editor",
+    "zone": "top-right"
+   }
+  ],
+  [
+   "metti l'editor in basso a sinistra",
+   {
+    "app": "l'editor",
+    "zone": "bottom-left"
+   }
+  ],
+  [
+   "metti la finestra a destra",
+   {
+    "app": "",
+    "zone": "right"
+   }
+  ],
+  [
+   "mettila al centro",
+   {
+    "app": "",
+    "zone": "center"
+   }
+  ],
+  [
+   "put it on the left",
+   {
+    "app": "",
+    "zone": "left"
+   }
+  ],
+  [
+   "affianca firefox e il terminale",
+   {
+    "app": "firefox",
+    "zone": "left",
+    "app2": "il terminale",
+    "zone2": "right"
+   }
+  ],
+  [
+   "put firefox and the terminal side by side",
+   {
+    "app": "firefox",
+    "zone": "left",
+    "app2": "the terminal",
+    "zone2": "right"
+   }
+  ]
+ ],
+ "record": [
+  [
+   "start a screen recording",
+   "start_screen_recording"
+  ],
+  [
+   "record the screen",
+   "start_screen_recording"
+  ],
+  [
+   "avvia la registrazione dello schermo",
+   "start_screen_recording"
+  ],
+  [
+   "registra lo schermo",
+   "start_screen_recording"
+  ],
+  [
+   "stop the recording",
+   "stop_screen_recording"
+  ],
+  [
+   "ferma la registrazione",
+   "stop_screen_recording"
+  ]
+ ],
+ "latest_download": [
+  "open my latest download",
+  "open the file I just downloaded",
+  "apri l'ultimo download",
+  "apri l'ultimo file che ho scaricato",
+  "aprimi quello che ho appena scaricato"
+ ],
+ "not_ours": [
+  [
+   "sposta il file report.pdf a sinistra",
+   "snap_window"
+  ],
+  [
+   "move report.pdf to the left",
+   "snap_window"
+  ],
+  [
+   "open downloads",
+   "open_latest_download"
+  ],
+  [
+   "apri la cartella download",
+   "open_latest_download"
+  ],
+  [
+   "open firefox",
+   "snap_window"
+  ]
+ ]
+}

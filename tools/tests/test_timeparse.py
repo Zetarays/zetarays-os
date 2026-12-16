@@ -24,6 +24,7 @@ for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
 os.environ["LANG"] = "C"                      # the sentences below are checked in English
 
 from intelligence import timeparse as T  # noqa: E402
+from i18n import speaking  # noqa: E402
 
 passed = failed = 0
 
@@ -87,6 +88,20 @@ check("another now, another answer", T.parse(SAY["tomorrow at 17"], LATE).when =
       and T.parse(SAY["tomorrow at 17"], datetime(2027, 3, 1, 8, 0)).when == datetime(2027, 3, 2, 17, 0))
 check("microseconds of now are dropped", T.parse(SAY["in 1 minute"], NOW.replace(microsecond=999)).when ==
       datetime(2026, 12, 7, 14, 1, 0))
+
+# --- numeric dates: the order of day and month ----------------------------------------
+check("numeric dates are day first by default", T.date_order() == "dm", T.date_order())
+os.environ["LC_TIME"] = "en_US.UTF-8"
+check("en_US dates are month first", T.date_order() == "md", T.date_order())
+check("en_US: on 2/3 is February 3", T.parse("on 2/3 at 9am", NOW).when == datetime(2027, 2, 3, 9, 0),
+      str(T.parse("on 2/3 at 9am", NOW).when))
+check("en_US: a day-first lead word keeps day first",
+      T.parse(SAY["the 3/2 at 9"], NOW).when == datetime(2027, 2, 3, 9, 0), str(T.parse(SAY["the 3/2 at 9"], NOW).when))
+with speaking("it"):
+    check("en_US but answering in Italian: day first", T.date_order() == "dm", T.date_order())
+os.environ["LC_TIME"] = "en_GB.UTF-8"
+check("en_GB dates are day first", T.date_order() == "dm", T.date_order())
+os.environ.pop("LC_TIME")
 
 # --- what the result carries --------------------------------------------------------
 r = T.parse(SAY["to call Marco tomorrow at 17"], NOW)

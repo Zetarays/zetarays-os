@@ -1,0 +1,10 @@
+{
+ "comment": "Test data of tools/tests/test_a1_docs_extras.py: 'keywords': [what the person said after «dove ho salvato» / \"where did I put\", the words that name the file].",
+ "keywords": [
+  ["the insurance letter", ["insurance", "letter"]],
+  ["il preventivo", ["preventivo"]],
+  ["la lettera dell'assicurazione", ["lettera", "dell", "assicurazione"]],
+  ["my tax return 2025", ["tax", "return", "2025"]],
+  ["il file del contratto", ["contratto"]]
+ ]
+}

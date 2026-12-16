@@ -165,11 +165,9 @@ def _private_path(path: str) -> bool:
 def _write_private(path: str, data) -> bool:
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path, 0o600) as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
         return True
     except OSError:
         return False

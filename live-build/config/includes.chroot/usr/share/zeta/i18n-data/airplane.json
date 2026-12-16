@@ -1,0 +1,30 @@
+{
+ "_comment": "Airplane mode (agent/cap_airplane.py). Matched in full on the sentence as understanding.py gives it: lowercase, no accents, polite words and final punctuation removed. 'mode': the words of the mode itself; 'on', 'off' and 'status' are full patterns where {mode} stands for 'mode'. Italian and English.",
+ "mode": "(?:la |in )?(?:modalita (?:aereo|aereoplano|aeroplano|volo)|modo aereo|aereo|airplane mode|aeroplane mode|flight mode|plane mode)",
+ "on": [
+  "(?:attiva|attivami|accendi|metti|mettimi|abilita|passa a|passa in|vai in|imposta) {mode}",
+  "(?:metti|mettimi) (?:il computer|il pc) {mode}",
+  "(?:turn on|switch on|enable|activate|start|go into|go to|put me in|put it in|set) (?:the )?{mode}",
+  "(?:turn|switch) (?:the )?{mode} on",
+  "{mode} on",
+  "{mode} attiva",
+  "spegni (?:tutte le |le )?(?:radio|connessioni senza fili)",
+  "(?:turn|switch) off (?:all )?(?:the )?(?:radios|wireless)"
+ ],
+ "off": [
+  "(?:disattiva|disattivami|spegni|togli|toglimi|disabilita|esci da(?:lla)?|leva) (?:la |dalla )?{mode}",
+  "(?:turn off|switch off|disable|deactivate|stop|exit|leave|get out of|end) (?:the )?{mode}",
+  "(?:turn|switch) (?:the )?{mode} off",
+  "{mode} off",
+  "{mode} disattiva",
+  "riaccendi (?:tutte le |le )?(?:radio|connessioni senza fili)",
+  "(?:turn|switch) (?:all )?(?:the )?(?:radios|wireless) back on"
+ ],
+ "status": [
+  "{mode} e (?:attiva|accesa|inserita)",
+  "(?:sono|siamo) in {mode}",
+  "is (?:the )?{mode} (?:on|enabled|active)",
+  "am i in {mode}",
+  "are we in {mode}"
+ ]
+}

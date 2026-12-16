@@ -3,12 +3,14 @@
 
 Every long-term memory ZETA has about the user, each one editable and
 deletable; the name ZETA calls the user; the switch "Remember by herself"
-(the automatic memory of 5.0, intelligence/memory.py); export; "Forget
-everything" with a confirmation. Everything is read from and written to the
+(the automatic memory of 5.0, intelligence/memory.py); since 5.1 the
+corrections ZETA learned ("no, I meant the Work folder",
+agent/cap_learn.py), each one deletable; export; "Forget everything" with a
+confirmation. Everything is read from and written to the
 local store (intelligence/store.py) in a thread: the window never waits.
 
-The pure part (what each row says) is rows(), tested without GTK by
-tools/tests/test_character.py.
+The pure part (what each row says) is rows() and correction_rows(), tested
+without GTK by tools/tests/test_character.py and test_a2_corrections.py.
 """
 import os
 import threading
@@ -30,12 +32,24 @@ def summary(facts, name: str) -> str:
 
 def rows(facts) -> list:
     """(fact id, title, text) of each memory, newest first: the title says
-    when it was saved and whether ZETA saved it by herself."""
+    when it was saved and whether ZETA learned it by herself."""
     out = []
     for f in facts:
         day = time.strftime("%Y-%m-%d", time.localtime(f.created))
-        title = tr("{date} · saved by ZETA").format(date=day) if f.auto else day
+        title = tr("learned by ZETA on {date}").format(date=day) if f.auto else day
         out.append((f.id, title, f.text))
+    return out
+
+
+def correction_rows(corrections) -> list:
+    """(correction id, title, subtitle) of each correction ZETA learned:
+    the words as said, and what they do now."""
+    from intelligence.agent import cap_learn
+    out = []
+    for c in corrections:
+        day = time.strftime("%Y-%m-%d", time.localtime(c.created))
+        out.append((c.id, "“%s”" % c.said, tr("{action} · learned on {date}").format(
+            action=cap_learn.describe(c.capability, c.arguments), date=day)))
     return out
 
 
@@ -74,6 +88,12 @@ class KnowPage:
         add.connect("apply", self._add)
         self.add_row = add
         page.add(self.facts_group)
+        self.corrections_group = Adw.PreferencesGroup(
+            title=tr("Corrections"),
+            description=tr("When you correct ZETA right after a command (“no, I meant the Work folder”), "
+                           "she does it the right way next time."))
+        self._correction_rows = []
+        page.add(self.corrections_group)
         page.add(self._actions_group())
         self.dialog.add(page)
         self.dialog.connect("closed", lambda _d: self.on_close() if self.on_close else None)
@@ -94,9 +114,9 @@ class KnowPage:
                            "Each question gets only the memories that match it."))
         auto = Adw.SwitchRow(
             title=tr("Remember by herself"),
-            subtitle=tr("What you tell ZETA about yourself (where you live, your work, the names of "
-                        "your family, your allergies) is kept without asking, and she says so. "
-                        "Never passwords, codes, numbers, contact details or health details."))
+            subtitle=tr("What you tell ZETA about yourself (where you live, your work, your family and "
+                        "their birthdays, your allergies, what you like) is kept without asking, and she "
+                        "says so. Never passwords, codes, numbers, contact details or health details."))
         auto.set_active(mem.auto)
         auto.connect("notify::active", lambda w, _p: M.Memory().set_auto(w.get_active()))
         g.add(auto)
@@ -122,12 +142,35 @@ class KnowPage:
 
     # --- the memories -----------------------------------------------------
     def refresh(self):
-        def done(facts):
-            if isinstance(facts, Exception):
-                self.toast(tr("Error: {error}").format(error=facts))
+        def done(found):
+            if isinstance(found, Exception):
+                self.toast(tr("Error: {error}").format(error=found))
                 return
+            facts, corrections = found
             self._show(facts)
-        _in_thread(store.list_facts, done)
+            self._show_corrections(corrections)
+        _in_thread(lambda: (store.list_facts(), store.list_corrections()), done)
+
+    def _show_corrections(self, corrections):
+        Adw, Gtk = self.Adw, self.Gtk
+        for row in self._correction_rows:
+            self.corrections_group.remove(row)
+        self._correction_rows = []
+        items = correction_rows(corrections)
+        if not items:
+            row = Adw.ActionRow(title=tr("None yet"))
+            self.corrections_group.add(row)
+            self._correction_rows.append(row)
+            return
+        for cid, title, subtitle in items:
+            row = Adw.ActionRow(title=title, subtitle=subtitle)
+            rm = Gtk.Button(icon_name="edit-delete-symbolic", valign=Gtk.Align.CENTER,
+                            css_classes=["flat"], tooltip_text=tr("Forget this correction"))
+            rm.connect("clicked", lambda _b, cid=cid: _in_thread(
+                lambda: store.delete_correction(cid), lambda _r: (self.toast(tr("Forgotten")), self.refresh())))
+            row.add_suffix(rm)
+            self.corrections_group.add(row)
+            self._correction_rows.append(row)
 
     def _show(self, facts):
         Adw, Gtk = self.Adw, self.Gtk
@@ -217,9 +260,9 @@ class KnowPage:
     def _forget_everything(self, _b):
         Adw = self.Adw
         d = Adw.AlertDialog(heading=tr("Forget everything ZETA knows about you?"),
-                            body=tr("All the memories and the name ZETA calls you are deleted from "
-                                    "this computer. It cannot be undone. The conversation is "
-                                    "kept: you can clear it in Settings › AI › Memory."))
+                            body=tr("All the memories, the corrections ZETA learned and the name ZETA "
+                                    "calls you are deleted from this computer. It cannot be undone. The "
+                                    "conversation is kept: you can clear it in Settings › AI › Memory."))
         d.add_response("no", tr("Cancel"))
         d.add_response("forget", tr("Forget Everything"))
         d.set_response_appearance("forget", Adw.ResponseAppearance.DESTRUCTIVE)

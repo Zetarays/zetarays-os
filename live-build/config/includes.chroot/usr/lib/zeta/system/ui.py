@@ -40,10 +40,6 @@ NODES = 6000                     # a web page can have tens of thousands of node
 TEXT_CHARS = 20000
 
 
-class UIError(Exception):
-    pass
-
-
 def call(command: str, window: dict | None, **arguments) -> dict:
     """Runs one job in a separate process; a dict with "ok" (and "error" in
     plain words when it failed)."""

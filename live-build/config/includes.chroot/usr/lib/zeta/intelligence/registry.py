@@ -111,8 +111,12 @@ def current_system_prompt(settings: dict | None = None) -> str:
     base = settings.get("system") or DEFAULT_SYSTEM
     try:
         name = memory.user_name()
+        # 5.1 "I prefer short answers": a line for the whole conversation
+        style = memory.reply_style()
     except Exception:  # noqa: BLE001 - a name is a courtesy, never a reason to fail
-        name = ""
+        name, style = "", ""
+    if style:
+        base = base.strip() + "\n\n" + style
     return context.system_prompt(base, always_language=always_language(settings), user_name=name)
 
 
@@ -133,10 +137,21 @@ def load_settings() -> dict:
 
 def save_settings(settings: dict) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_FILE.with_suffix(".tmp")
-    with open(tmp, "w") as f:
+    from system import atomic_file
+    with atomic_file(CONFIG_FILE) as f:
         json.dump(settings, f, indent=2, ensure_ascii=False)
-    tmp.replace(CONFIG_FILE)
+
+
+def update_settings(change) -> dict:
+    """Read the settings, change(settings) them and save them as one step:
+    Settings and zeta-core saving at the same moment never lose one of the
+    two changes (a lock next to the file). Returns the saved settings."""
+    from system import locked
+    with locked(CONFIG_FILE):
+        settings = load_settings()
+        change(settings)
+        save_settings(settings)
+    return settings
 
 
 class Registry:
@@ -187,27 +202,27 @@ class Registry:
 
     def set_engine(self, engine: str) -> None:
         """Settings › AI › Engine: "auto", "core", "ollama" or "colibri"."""
-        s = dict(self.settings)
-        if engine in (None, "", engines.AUTO):
-            s.pop(engines.ENGINE_KEY, None)
-        elif engine in engines.CHOICES:
-            s[engines.ENGINE_KEY] = engine
-        save_settings(s)
-        self.settings = s
+        def change(s):
+            if engine in (None, "", engines.AUTO):
+                s.pop(engines.ENGINE_KEY, None)
+            elif engine in engines.CHOICES:
+                s[engines.ENGINE_KEY] = engine
+        # the file as it is now, not as this process read it: another
+        # program may have saved a setting meanwhile
+        self.settings = update_settings(change)
 
     def set_option(self, provider_id: str, key: str, value) -> None:
         """Saves an option of the local model (model, temperature...)."""
-        s = dict(self.settings)
-        prov = dict(s.get("providers", {}))
-        conf = dict(prov.get(provider_id, {}))
-        if value in (None, ""):
-            conf.pop(key, None)
-        else:
-            conf[key] = value
-        prov[provider_id] = conf
-        s["providers"] = prov
-        save_settings(s)
-        self.settings = s
+        def change(s):
+            prov = dict(s.get("providers", {}))
+            conf = dict(prov.get(provider_id, {}))
+            if value in (None, ""):
+                conf.pop(key, None)
+            else:
+                conf[key] = value
+            prov[provider_id] = conf
+            s["providers"] = prov
+        self.settings = update_settings(change)
 
     def test(self, provider_id: str = LOCAL) -> tuple[bool, str]:
         """Tests the local model and returns (success, message)."""

@@ -142,41 +142,20 @@ def apply_editor():
     zeta-paper and zeta-night (usr/share/gtksourceview-5/styles) are a light
     and a dark scheme that the editor never swaps.
     """
-    schema = dict(EDITOR_SCHEMES, system="Adwaita")[get("editor-theme")]
+    from system import editor_mode
+    schema = dict(editor_mode.SCHEMES, system="Adwaita")[get("editor-theme")]
     _gsettings("org.gnome.TextEditor", "style-variant", "follow")
     _gsettings("org.gnome.TextEditor", "style-scheme", schema)
 
 
-EDITOR_SCHEMES = {"light": "zeta-paper", "dark": "zeta-night"}
-
-
 def follow_editor():
-    """Resident (started by the session): keep the text editor in the
-    desktop's light or dark mode.
-
-    The light and dark buttons in GNOME Text Editor's own menu force the
-    whole app into a mode (org.gnome.TextEditor style-variant) different
-    from the desktop's. GTK then has to juggle two modes, and at every
-    transition, also when the window closes, the app redraws itself in the
-    other mode: the desktop flickers. A choice made there becomes the page
-    color instead, exactly like Settings › Appearance › Text Editor: a white
-    or black page (zeta-paper, zeta-night) with the app following the desktop.
-    """
-    from gi.repository import Gio, GLib
-    source = Gio.SettingsSchemaSource.get_default()
-    if source is None or source.lookup("org.gnome.TextEditor", True) is None:
+    """Kept for an older session file still starting it: the follower now
+    lives inside zeta-minimize (system/editor_mode.py), so this only runs
+    it on its own when zeta-minimize is not there to do it."""
+    from gi.repository import GLib
+    from system import editor_mode
+    if editor_mode.watch() is None:
         return 0                      # editor not installed: nothing to do
-    settings = Gio.Settings.new("org.gnome.TextEditor")
-
-    def changed(s, _key):
-        variant = s.get_string("style-variant")
-        if variant in EDITOR_SCHEMES:
-            put("editor-theme", variant)
-            s.set_string("style-scheme", EDITOR_SCHEMES[variant])
-            s.set_string("style-variant", "follow")
-
-    settings.connect("changed::style-variant", changed)
-    changed(settings, "style-variant")    # a forced mode left by an earlier session
     GLib.MainLoop().run()
     return 0
 
@@ -478,8 +457,8 @@ def main(argv):
         else:
             title = tr("Dark theme")
             text = tr("Press SUPER + T again to switch back to the light theme.")
-        _run(["notify-send", "-a", "ZETA RAYS", "-i", "zeta-settings",
-              title, text])
+        from system import notify
+        notify(title, text, "zeta-settings", wait=True)
         return rc
     if cmd == "follow-editor":
         return follow_editor()

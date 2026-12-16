@@ -67,6 +67,7 @@ class AIPage:
         self._language_group()
         self._behavior_group()
         self._voice_group()
+        self._moments_group()
         self._history_group()
 
     def _history_group(self):
@@ -108,6 +109,14 @@ class AIPage:
             self.page.add(voice_settings.build_wake_group(self.toast))
         except Exception as e:  # noqa: BLE001 - the voice section must not bring the page down
             print("ai_page: voice section: %s" % e)
+
+    def _moments_group(self):
+        """Settings › AI › ZETA speaks first (ui/moments_settings.py, 5.1)."""
+        try:
+            from ui import moments_settings
+            self.page.add(moments_settings.build_group(self.toast))
+        except Exception as e:  # noqa: BLE001 - this section must not bring the page down
+            print("ai_page: moments section: %s" % e)
 
     def _vision_group(self):
         """Settings › AI › Let ZETA see (ui/vision_settings.py, 5.0)."""

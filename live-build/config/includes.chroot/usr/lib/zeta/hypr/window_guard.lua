@@ -28,6 +28,7 @@ M.GRIP      = 24     -- without title bars: top strip of the window kept visible
 M.BOTTOM    = 48     -- gentle pass: this much of the window stays above the bottom
 M.MAX_FIXES = 4      -- corrections in a row before leaving the window alone
 M.MAX_DEFER = 4      -- passes a correction waits while the pointer holds the window
+M.QUIET_SKIPS = 9    -- gentle passes skipped in a row while nothing changes (then one full pass)
 M.TOLERANCE = 2      -- pixels a window may stick out without being moved
 M.MIN_W     = 200    -- untitled X11 windows smaller than this are menus and
 M.MIN_H     = 120    -- tooltips: they place themselves and are never touched
@@ -196,9 +197,12 @@ function M.correction(w, a, opts)
     -- below the size the program refused to go under.
     local nW, nH = W, H
     local spans = (not strict) and M.areas_touched(w, areas, bar) > 1
+    -- A window one or two pixels too large (rounding at fractional scales)
+    -- is left as it is: shrinking it by 2 * MARGIN made some programs grow
+    -- back to their size, and the window was resized again and again.
     if not spans then
-        if W > aw then nW = math.floor(aw - 2 * M.MARGIN) end
-        if H + bar > ah then nH = math.floor(ah - bar - 2 * M.MARGIN) end
+        if W > aw + M.TOLERANCE then nW = math.floor(aw - 2 * M.MARGIN) end
+        if H + bar > ah + M.TOLERANCE then nH = math.floor(ah - bar - 2 * M.MARGIN) end
     end
     local mn = opts.minimum
     if mn then
@@ -266,6 +270,8 @@ function M.new(adapter, bar)
         deferred = {},    -- address -> passes waited while the pointer held it
         requested = {},   -- address -> size requested at the last correction
         minimum = {},     -- address -> size the program refused to go below
+        quiet = nil,      -- the scene of the last gentle pass that found nothing to do
+        skipped = 0,      -- gentle passes skipped since then
     }
 
     local function sig(w)
@@ -353,25 +359,57 @@ function M.new(adapter, bar)
         return true
     end
 
+    -- Every window, its place and its state, in one string.
+    local function scene(wins)
+        local parts = {}
+        for _, w in ipairs(wins) do
+            parts[#parts + 1] = string.format("%s=%s,%s,%s,%s", tostring(w.address), sig(w),
+                tostring(w.fullscreen), tostring(w.monitor), tostring(w.special))
+        end
+        return table.concat(parts, ";")
+    end
+
     -- Check every window. In the gentle pass only a window that has not
     -- moved since the previous pass is touched: a window being dragged
     -- right now is moving, and we do not fight the user.
+    --
+    -- A gentle pass that looked at every window, corrected nothing and
+    -- waited for nothing leaves the scene as "quiet". While the windows stay
+    -- exactly as they were then, the next gentle passes are skipped: no
+    -- usable areas computed (a layer query per monitor) and nothing checked,
+    -- every 1.5 seconds, on an idle desktop. Every QUIET_SKIPS + 1 passes
+    -- one full pass runs anyway (a bar that changed size moves no window).
     function g.check_all(mode)
+        local wins = g.ad.windows()
+        local now = scene(wins)
+        if mode == "gentle" and g.quiet == now and g.skipped < M.QUIET_SKIPS then
+            g.skipped = g.skipped + 1
+            return
+        end
+        g.skipped = 0
         local areas = g.ad.areas()
         local seen = {}
-        for _, w in ipairs(g.ad.windows()) do
+        local busy = false
+        for _, w in ipairs(wins) do
             local addr = w.address
             seen[addr] = true
             if M.kind(w) then
                 local s = sig(w)
                 if mode ~= "gentle" or g.last[addr] == s then
-                    g.fix(w, mode, areas)
+                    if g.fix(w, mode, areas) then busy = true end
+                else
+                    busy = true          -- moved since the last pass: look again next time
                 end
                 g.last[addr] = s
             end
         end
         for addr in pairs(g.last) do
             if not seen[addr] then forget(addr) end
+        end
+        if mode == "gentle" and not busy and next(g.deferred) == nil then
+            g.quiet = now
+        else
+            g.quiet = nil
         end
     end
 
@@ -385,6 +423,7 @@ function M.new(adapter, bar)
     -- after a display change everything gets a fresh start
     function g.reset()
         g.counts, g.gave_up, g.deferred = {}, {}, {}
+        g.quiet = nil
     end
 
     -- Manual recovery (Super + Shift + W, "zeta-windows recover", Settings

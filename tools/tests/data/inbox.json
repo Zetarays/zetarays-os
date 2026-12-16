@@ -1,5 +1,5 @@
 {
-  "_comment": "Test data of tools/tests/test_inbox.py: the Italian mail and what the person says are language data (the test itself is English only). 'mails': the sender, subject and body of three messages in the fake inbox ('meeting' has an Italian quoted history, 'photos' is HTML, 'reply' quotes the meeting); 'meeting_text', 'photos_text', 'reply_text': their bodies as plain text without the history; 'photos_start': the start of the photos text; 'reply_after_reading': a reply request after a message was read; 'reply_request': the request given to draft_mail; 'requests': [what is said, the capability understood]; 'reply_nothing_read': a reply request with nothing read.",
+  "_comment": "Test data of tools/tests/test_inbox.py: the Italian mail and what the person says are language data (the test itself is English only). 'mails': the sender, subject and body of three messages in the fake inbox ('meeting' has an Italian quoted history, 'photos' is HTML, 'reply' quotes the meeting); 'meeting_text', 'photos_text', 'reply_text': their bodies as plain text without the history; 'photos_start': the start of the photos text; 'reply_after_reading': a reply request after a message was read; 'reply_request': the request given to draft_mail; 'requests': [what is said, the capability understood]; 'reply_bare': a bare reply after a message was read (ZETA asks what to answer); 'reply_answers': answers to that question; 'reply_nothing_read': a reply request with nothing read.",
   "mails": {
     "meeting": {
       "sender": "Marco Rossi <marco@example.org>",
@@ -61,5 +61,7 @@
       "read_aloud"
     ]
   ],
+  "reply_bare": ["rispondi", "rispondigli", "Rispondi.", "reply", "reply to him"],
+  "reply_answers": ["digli che va bene giovedì", "that Thursday is fine"],
   "reply_nothing_read": "rispondi che arrivo alle 10"
 }

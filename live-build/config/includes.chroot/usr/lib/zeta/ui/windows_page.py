@@ -62,9 +62,9 @@ def lua_text(prefs):
 
 def save(prefs):
     os.makedirs(os.path.dirname(PREFS), exist_ok=True)
-    with open(PREFS + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(PREFS) as f:
         json.dump(prefs, f)
-    os.replace(PREFS + ".tmp", PREFS)
     write_if_changed(LUA, lua_text(prefs))
 
 

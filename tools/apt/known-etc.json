@@ -1,0 +1,293 @@
+{
+ "/etc/NetworkManager/dispatcher.d/90-zeta-bar": [
+  "1821677c9df6957eb8876ec3757df2bc0cf8f575746f51b14241539b476ad693"
+ ],
+ "/etc/NetworkManager/dispatcher.d/91-zeta-hotspot": [
+  "6e4a693908ec4062119bd1792e17b587bff6de2ceb5b404af38eb59b0372c437"
+ ],
+ "/etc/apt/apt.conf.d/52zeta-security-updates": [
+  "c5a84500b1b01e924cc9b548afa8ad1755174de4f4b450e6f01499dc8e2c3505"
+ ],
+ "/etc/apt/apt.conf.d/80zeta-restore-point": [
+  "48c3a319fb9f4663a9c7659c81985f22817d152743ff194855a14a0cb5f4a231"
+ ],
+ "/etc/apt/apt.conf.d/90zeta-synaptic": [
+  "172b9c09e4cfab1a45c03a94dac967de7131cfa32b747f5a9352d548d0d26d49"
+ ],
+ "/etc/apt/preferences.d/zeta-artwork": [
+  "188df7fc02785342631c4ddb953da70cbcaf61f7b5a3f22b6849a7a999598225"
+ ],
+ "/etc/audit/rules.d/50-zeta-watch.rules": [
+  "21fb2ebce16cb0c5d59e3d21edcbe86d1b68c2a2f8797bec32040ec82594534e"
+ ],
+ "/etc/default/earlyoom": [
+  "fe5468bf483c3866aa5e70f12504e7fad86039351b2c7a2273a60c125d341097"
+ ],
+ "/etc/default/grub.d/zeta-boot.cfg": [
+  "faf651fe13d51511fb715d70460d30e2ee9f16f2e2b6d31fbbcf9f45054c8297"
+ ],
+ "/etc/default/zramswap": [
+  "2aa2d5cc2c6401175beb4f4092b627a9ebff981030b433be0557990b4cddc28a"
+ ],
+ "/etc/fastfetch/compact.jsonc": [
+  "513c3002cb7a486149f1b0e5e58b49151c2ee137a3d0b0879c85254132c58606"
+ ],
+ "/etc/fastfetch/config.jsonc": [
+  "e51ce39f3bf4a144c74519b9a27f230df3a443eb98f97fbe1adfa40f9740e322"
+ ],
+ "/etc/fastfetch/tiny.jsonc": [
+  "763029b443237b4de13073e6cc960c94d70750962f903d05ba2321d1bf8d2d72"
+ ],
+ "/etc/firefox-esr/zeta-rays.js": [
+  "1f890053c5847aa422b324a981ab51fa9e3336d49be0e307875f8d4bdd89e9ac"
+ ],
+ "/etc/fish/conf.d/zeta.fish": [
+  "b7b8cb9c3c69227261805b47fbbe0b705fadb3986e88d78912aaa0e647792e1a"
+ ],
+ "/etc/fonts/local.conf": [
+  "800e2e94b2707ca952f88360d56207d32d95b958c810676e3d39dc134024ef51"
+ ],
+ "/etc/gamemode.ini": [
+  "e39c3b67eb6c72e170643e488b48d187ec6721a3558da36f8b360bfd95225e62"
+ ],
+ "/etc/gtk-3.0/settings.ini": [
+  "f617089a2a6400af0b8d0f03731732459ecde8d632aec0ffe2cf21a624682acf"
+ ],
+ "/etc/initramfs-tools/hooks/zeta-slim": [
+  "9a1461742d57321ea6b97534b23556a831ca8d427811c0c2e4bbc9629f4d69cf"
+ ],
+ "/etc/nftables.conf": [
+  "ced4299d85c6ecee22b767bc3bb2f27a255e4d56033b28a4eec6d82d590c8dea"
+ ],
+ "/etc/nftables.d/README": [
+  "ecd3599cf5671bc55f54adbda48ddb425df18916ba980cd98b80f1b295efe66f"
+ ],
+ "/etc/pam.d/zeta-ssh-internet": [
+  "60a940a49e66e5288e4371d976f8c9d1b3d1193ec53f36a70fb592336708cbe6"
+ ],
+ "/etc/profile.d/zeta-path.sh": [
+  "f9138dd48222d4f97a3d3d639ad278273df1b4428c39a7ae42e3dbdd7247f6b6"
+ ],
+ "/etc/sddm.conf.d/zeta.conf": [
+  "462bf36adaf4275acf7c2db351dfcc3963cc1fed49bf7ec289a71495a66cfbac"
+ ],
+ "/etc/skel/.config/Thunar/accels.scm": [
+  "467f2d8589a82a6b5db5a717432fe32ac4b592af845355a715f0736f0da388cd"
+ ],
+ "/etc/skel/.config/Thunar/uca.xml": [
+  "f26100506f7aeba38a360e862c991de24e2d6fe06390784be33722995c623e1f"
+ ],
+ "/etc/skel/.config/atuin/config.toml": [
+  "42ea784a975504df0f0cd468a3be11d3a2ad29f8c7f43e51bc88b888de0821b3"
+ ],
+ "/etc/skel/.config/foot/foot.ini": [
+  "f434c9e65f4772876fbaf842f18f90ecff0c3a568ceab1de32fa353ef050ba87"
+ ],
+ "/etc/skel/.config/foot/theme.ini": [
+  "1895f488823703aed92cadf595bd8d38b12f6a93d24959cc89e010ad2ba01208"
+ ],
+ "/etc/skel/.config/gtk-3.0/settings.ini": [
+  "a36103c7b752b9aa9b5af88a61ae09212a41c5de8381ba373dd5f5fce296ac9f"
+ ],
+ "/etc/skel/.config/gtk-4.0/settings.ini": [
+  "d6dece1c1efcbc4455629cf808c5ec71307675441b2d6bf87561a34c19d10b6d"
+ ],
+ "/etc/skel/.config/hypr/hypridle.conf": [
+  "d4d4e17751e082b2e1816b8ee43c08b38b7b546375e357cc7f77afe022fb90ba"
+ ],
+ "/etc/skel/.config/hypr/hyprland.lua": [
+  "5ea2ab53597d8b9d2aec6487e94b2169f0e7f82c044c4441d006ef8353a2db67"
+ ],
+ "/etc/skel/.config/hypr/hyprlock.conf": [
+  "14ee79221aa2b91eb922cef40da429d84405151133d67a732124a6da90c2bc9b"
+ ],
+ "/etc/skel/.config/hypr/zeta_accessibility.lua": [
+  "f2f3ebd92fe1d0e217f08f9192588c2360e4efb84030ca25fad809ac6db0752b"
+ ],
+ "/etc/skel/.config/hypr/zeta_appearance.lua": [
+  "0801bc13530bd709bc354b8bbc520d60207bb9dab31d4a57ba2b9b58fb346c70"
+ ],
+ "/etc/skel/.config/hypr/zeta_colors.lua": [
+  "bbbbe3f30f10cf075fe6ac83871caa28559dcd886a0e609d647417f9d0ef705f"
+ ],
+ "/etc/skel/.config/hypr/zeta_input.lua": [
+  "a9f98c7ccc9b82ca75bd34511dc72bc511541a696d3d002129c6cb6f7d4e88b3"
+ ],
+ "/etc/skel/.config/hypr/zeta_keyboard.lua": [
+  "03c65d9ad05d42e8026348ca74034998b530b0c40aa68e138ae000d61ca33d33"
+ ],
+ "/etc/skel/.config/hypr/zeta_monitor.lua": [
+  "84b52984c07ac9ccc552bc011575125761b625f5c45efaaf3121e64ffcaa95e5"
+ ],
+ "/etc/skel/.config/hypr/zeta_vm.lua": [
+  "25712167ce722b4ee26628e97f0cb8f344b8449288a27bf9a131a9f59f5183b7"
+ ],
+ "/etc/skel/.config/mako/config": [
+  "e67ad5dbabe3757372cef78ba76faa43ffa442f635d8fc67b5709db56167991c"
+ ],
+ "/etc/skel/.config/systemd/user/zeta-appimage.path": [
+  "c7211138b0aa2a1be7c7c4edd82e220e5bd70bd3b3de9f35856e2456209928dd"
+ ],
+ "/etc/skel/.config/systemd/user/zeta-appimage.service": [
+  "4ab210887cc99f1e11f892d8a02995f6a59848504ddfb6c73fdf6199ec67e1b2"
+ ],
+ "/etc/skel/.config/systemd/user/zeta-index.service": [
+  "96e3b149e567c6eca0aef5847d262e80466821c8d5ff0ca75dc2aaf9e59860dd"
+ ],
+ "/etc/skel/.config/systemd/user/zeta-index.timer": [
+  "4afeff3291f4096e666f279ca54a759c15ccca55ca1359aaae18ac8b55ee66d1"
+ ],
+ "/etc/skel/.config/waybar/config.jsonc": [
+  "3bafc1d88906ab5c9f54b306156cddce4340e4b5ef958684210f9ab211ffeb1f"
+ ],
+ "/etc/skel/.config/waybar/dock.css": [
+  "4c53e1b59dd5ec3054678d5cc8ee7b214e6901f06162c5437f64d334ac2a739e"
+ ],
+ "/etc/skel/.config/waybar/style.css": [
+  "fc8364122387ca823218f65f74492201050afafa774710ed12b03778b282465b"
+ ],
+ "/etc/skel/.config/zeta/accent": [
+  "bae9d647fef4643f4f15306a8a6e020d48991a8a744872db95efa3f03ee10446"
+ ],
+ "/etc/skel/.inputrc": [
+  "7401b3bb0be47c136b586e0a002e9cb4fc4de319a59f58a81d2324791ca48028"
+ ],
+ "/etc/skel/.zshrc": [
+  "226ae7740e0db9107d4b69e94328090904ad061cad2194021c5bea0f5128cc75"
+ ],
+ "/etc/ssh/sshd_config.d/zeta.conf": [
+  "41cd5941f57b1df0cecf798ded312e87cdce632e431ebbf14f1ae5e79175fbb3"
+ ],
+ "/etc/sudoers.d/zeta-monitor": [
+  "e656acf1d2e4695ed7811db098ef0a15a978f9954026ba3e547148b3a0a088b2"
+ ],
+ "/etc/sysctl.d/99-zeta-memory.conf": [
+  "905823c421b4fb5c4d875ffecd8bb3d3d549bdb302b8c9ca7a8f78fa75a18ec2"
+ ],
+ "/etc/systemd/journald.conf.d/zeta-journal.conf": [
+  "da45b4d975292f58cd550ba7d31f5c0b664b23ac048885242bb7ae69c1a3035c"
+ ],
+ "/etc/systemd/system/NetworkManager-wait-online.service.d/zeta.conf": [
+  "826f26151266cd3d0b1f2d8c2b0fe16b6eaca411733775ed474bf77e6f768bff"
+ ],
+ "/etc/systemd/system/apt-daily-upgrade.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/apt-daily-upgrade.service.d/zeta-priority.conf": [
+  "af31a50d73474095ebe2c03c3246c94b03b3d93af1ae35d76d2e931516d98289"
+ ],
+ "/etc/systemd/system/apt-daily.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/apt-daily.service.d/zeta-priority.conf": [
+  "87d51676644503f3a1f0aa16c9ae549d37aaf38269910da5563fb80f8a3b3eae"
+ ],
+ "/etc/systemd/system/auditd.service.d/zeta-live.conf": [
+  "410a1b98a1b9911dd05698b2c24aa260222dd0450c4674c36503755c6210e121"
+ ],
+ "/etc/systemd/system/chkrootkit.service.d/zeta-baseline.conf": [
+  "0740805e4a96ace58a24a550ac97c2ed42f9b77d66a13775122c98bdc3b830db"
+ ],
+ "/etc/systemd/system/chkrootkit.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/chkrootkit.service.d/zeta-priority.conf": [
+  "afb7bb144e29d7c09952eada08827639e1623be5192ec889e7c97294ee732696"
+ ],
+ "/etc/systemd/system/chkrootkit.timer.d/zeta-delay.conf": [
+  "ebc48d06cc59923195c79d10e5bccb998328cae14f9a635e4edf3a22a8f11464"
+ ],
+ "/etc/systemd/system/clamav-freshclam-once.service.d/zeta.conf": [
+  "abf7a208bdab9427305333ac4a933125cb0c30a81f2a052d176448f3c447a4d3"
+ ],
+ "/etc/systemd/system/dpkg-db-backup.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/dpkg-db-backup.service.d/zeta-priority.conf": [
+  "d5fa1a291d8a6e427bff74a11484fde0662368370fe4ab3eacc5adb077d75cc3"
+ ],
+ "/etc/systemd/system/dpkg-db-backup.timer.d/zeta-delay.conf": [
+  "5f742fcaa75a869ac132b2c022fa0ffc417a2888955a69b0f0ab204bb692e9d3"
+ ],
+ "/etc/systemd/system/lynis.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/lynis.service.d/zeta-priority.conf": [
+  "f499b83ed8f313e08891e151abeae2f6f6a7c88e4e4f32d153861b34e3f35b3f"
+ ],
+ "/etc/systemd/system/man-db.service.d/zeta-live.conf": [
+  "5aa52fd7b41789ce61a5eb2f6dd434ffe6e76e7ebb4dc2fcfa59c107dd08c838"
+ ],
+ "/etc/systemd/system/plocate-updatedb.service.d/zeta-priority.conf": [
+  "afb7bb144e29d7c09952eada08827639e1623be5192ec889e7c97294ee732696"
+ ],
+ "/etc/systemd/system/sddm.service.d/zeta-vt.conf": [
+  "70b45a19261e7a3f68f2b0b50810c84a56ef3ea330be9509c9ea6e44c33ad9cc"
+ ],
+ "/etc/systemd/system/ssh.service.d/zeta-host-keys.conf": [
+  "248b0786392d5f319b007d741f40bd42d5c7b701ccc18059c1c193a3c44ffde7"
+ ],
+ "/etc/systemd/system/zeta-admin-trash-purge.service": [
+  "9f3f44374d6131963b0b6f1d7ba7a11dc90b77a9f3b586ecb0cb27bca39cb794"
+ ],
+ "/etc/systemd/system/zeta-admin-trash-purge.timer": [
+  "ad19d5907260c7601c8917db5ac79541daef1efc4bacbb2e0e07a94469c09f73"
+ ],
+ "/etc/systemd/system/zeta-battery-limit.service": [
+  "f455b696d6f6f2d9f5bda5fc3ea094cc72d1a01801ddcc3305c619f8467376c3"
+ ],
+ "/etc/systemd/system/zeta-health.service": [
+  "28f2ee3e104deadb4362fd81efa2689df1bff23978b7bfa924070aadf65c8542"
+ ],
+ "/etc/systemd/system/zeta-health.timer": [
+  "610a9d7121eee3ff6d2ff25eca899e2ac33092b92d2c740c16e3f856b446e6a4"
+ ],
+ "/etc/systemd/system/zeta-live-journal.service": [
+  "1956a839ca65334ecc60ec33937d4f5b58937275a6c903c10b2fbbb4d21c750c"
+ ],
+ "/etc/systemd/system/zeta-live-password.service": [
+  "f853f9f43ff34fe634c3d648f2dafdaec2ce7a51e74845aca145285eeafeda5e"
+ ],
+ "/etc/systemd/system/zeta-ssh-sync.service": [
+  "3231ded8ae3df5d61de8f05d6659fdf15b3d50837301154b306c3dde530c9a14"
+ ],
+ "/etc/systemd/system/zeta-vm-sleep.service": [
+  "4f88911ef8bc345681fc8a42151b2475eb8f5b1141efd9be12001879af9f328f"
+ ],
+ "/etc/systemd/system/zeta-watch-scan.service": [
+  "62a0b3490f37dc9003864cb2291b14adb585af560f3f968920d77fc8e2149698"
+ ],
+ "/etc/systemd/system/zeta-watch-scan.timer": [
+  "e8f3e7369af3494bd26c3b01061f4a6e782c513ea53f545d77eff4a58a1a1cc6"
+ ],
+ "/etc/systemd/system/zeta-watch.service": [
+  "dee1140c13ffafdeb1410356e4b92a78ca32eb6f8222911b49d78540b2f0b0b7"
+ ],
+ "/etc/tmpfiles.d/zeta-mglru.conf": [
+  "c2b70cc660e94de2a0c58cd016ae4643aefd35fc52413d8f097096f557d9224a"
+ ],
+ "/etc/udev/rules.d/60-zeta-radio-region.rules": [
+  "f89b0c1ce6c4127e9582abcab6b6569d085f091452209ec669c4c7a7ddd8b427"
+ ],
+ "/etc/udev/rules.d/70-zeta-osk.rules": [
+  "1eef00106e1bf8b22d8c7da72eb211ee6117cf17040b648c231634298b5d047e"
+ ],
+ "/etc/udev/rules.d/71-zeta-fb-seat.rules": [
+  "b012e898f6ccad06a2c776f93c354b9e814c6e2ae8c987d1880c76a122964927"
+ ],
+ "/etc/udev/rules.d/90-zeta-battery-limit.rules": [
+  "d7caf07d60012f7d497e7a6e9fc5af8344d0914c739bbb48e38307c566e51af9"
+ ],
+ "/etc/ufw/user.rules": [
+  "4db6982dba6e20232ae1cf8b8ab6a3aec15d1c12e89b2ba9efec5db82b75c031"
+ ],
+ "/etc/ufw/user6.rules": [
+  "6baa2bb589447e55fe2bfb87389835f0f789365f61a15a461e66b69335f5a8ab"
+ ],
+ "/etc/xdg/mimeapps.list": [
+  "8200e10dd376e11e9584c9ac20765486e43a074be7d2a0ce67f0349096011d0b"
+ ],
+ "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/thunar.xml": [
+  "b62825492936fbae7ff714883847155cf1f84869b22cd4ca7eb189cc4bc43dd4"
+ ]
+}

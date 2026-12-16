@@ -48,14 +48,15 @@ ZETA RAYS/
 | Part | Component | Role |
 |---|---|---|
 | Windows | Hyprland (Wayland) | window manager, effects, animations |
-| Bar and Dock | Waybar | bottom bar with the Dock and status |
+| Bar and Dock | Waybar | bottom bar with the Dock and status; the modules refresh on signals (windows, workspaces, volume, network, battery since 5.1), and their timed reads (every 2 minutes to once a day) are only a safety net |
 | Launcher | ZETA RAYS app (GTK4) | full-screen app search and launch |
 | Login | SDDM (ZETA RAYS theme) | login screen |
 | Boot | Plymouth (ZETA RAYS theme) | animated logo at startup |
 | Settings | ZETA RAYS app (GTK4/Adwaita) | account, users, appearance, desktop, windows, Dock, notifications, lock screen, fonts, Wi-Fi and network (with the hotspot), firewall and SSH, Bluetooth, phone, printers, displays, sound, keyboard and mouse, power and battery, date and time, language and region, storage, backup (restore points), default apps, photos and calendar, startup applications, software update, about, AI, privacy, screen time, accessibility, ZETA WATCH (pages built on first view; `zeta-settings --help` lists them) |
 | Assistant | ZETA RAYS Intelligence | system assistant (text and voice) |
 | ZETA | GTK4 + Cairo | AI interface with her particle face; ZETA mode is the same window full screen (`Super + Shift + J`, F11) |
-| Title bars | hyprbars (compiled at build time) | close, minimize, maximize on every window |
+| Title bars | hyprbars (compiled at build time) | close, minimize, maximize on every window; fully opaque in the theme's color, so a moving picture behind a window (ZETA's face, a video) cannot make them shimmer |
+| Window guard | `/usr/lib/zeta/hypr/window_guard.lua` | keeps every window inside the screen with its title bar in reach; a window only a pixel or two too large (rounding at fractional scales) is left as it is, so it is never resized again and again |
 | Minimized windows | `zeta-windows` | list of open and minimized windows |
 | Snap layouts | `zeta-snap` + `window_snap.lua` | halves, thirds, quarters, centered, maximize, restore |
 | Quick Look | `zeta-quicklook` | instant preview of a file (Space in Files and on the Desktop) |
@@ -72,6 +73,14 @@ ZETA RAYS/
 
 ## Search
 
+The five bar panels (launcher, control center, power menu, search, and
+clipboard/emoji/notifications) stay resident and hidden in one process,
+`zeta-panels`: each keeps its own GApplication, bus name and actions, so
+`zeta-panel` shows any of them at once. Their styles only name their own
+classes or start at their own window, and `ui/popup.py` reloads every color
+provider of the process together. If `zeta-panels` ends, the session starts
+each panel on its own.
+
 `Super + S` opens `zeta-search`, a resident panel (`zeta-panel search`). One
 field finds apps, settings and actions, files by name (`find` on the home and
 external disks, `plocate` elsewhere) and files by the words inside them. The
@@ -87,8 +96,10 @@ logic is in `usr/lib/zeta/search/` and is tested without GTK
   (`zeta-index-first.service`, enabled for every user in
   `/etc/systemd/user/default.target.wants`); every hour
   (`zeta-index.timer` in the user's `~/.config/systemd/user`); as files change
-  on AC power (`zeta-index-watch.service`). Always at idle CPU and disk
-  priority, OCR capped per run.
+  on AC power (`zeta-index-watch.service`). While the watcher runs, the hourly
+  pass skips the walk over every folder for up to 6 hours (`~/.cache/zeta/index-walk`
+  marks the last complete pass; a pass that left work for later never skips).
+  Always at idle CPU and disk priority, OCR capped per run.
 - **First build**: Documents, Desktop and Downloads first, then the other
   folders, images last. Changes are committed every two seconds, so a search
   already finds what has been read. The progress is in
@@ -150,11 +161,44 @@ is tested in `tools/tests/test_<area>.py`.
 | `cap_safety.py` | `system/restore_points.py`, `system/battery_limit.py` | restore points, battery charge limit |
 | `cap_family.py` | `system/family.py`, `system/screentime.py` | screen time and parental controls (read only) |
 | `cap_devices.py` | `system/osk.py`, `system/hotspot.py`, `system/game_mode.py` | on-screen keyboard, hotspot, game mode |
+| `cap_netguard.py` | `system/netguard.py` | the network administrator: "am I safe?", devices on the network, open ports, connections, security events, block and unblock an address |
+| `cap_terminal.py` | `system/terminal.py`, `system/netguard.py` | the command line: read-only commands answered in the chat, any other command in a terminal window in view after a confirmation, system updates |
+| `cap_inbox.py` | `inbox.py`, `maildraft.py` | the mail Thunderbird downloaded: what arrived, read one message, reply (a draft) |
+| `cap_ui.py` | `system/ui.py`, `reading.py` | hands in the other apps over the accessibility bus: press a button, fill a field, list what can be pressed, press a key |
+
+Added by the 5.1 update (the system version stays 5.0; the Debian packages are 5.1):
+
+| Actions | Logic | What it does |
+|---|---|---|
+| `cap_answers.py` | `search/answers.py` | exact answers without the model: sums, percentages, conversions, days until a date |
+| `cap_media.py` | MPRIS over `busctl`, ZETA's own `mpv` | what is playing, play my music (optionally by mood, from folder and file names), the player's own volume; pause and resume also reach ZETA's mpv |
+| `cap_shutdown.py` | `timeparse.py`, transient user timers (`systemd-run --user`) | shut down at a set time or after a delay (confirmed, warning one minute before), cancel it, when it will happen |
+| `cap_airplane.py` | `rfkill`, `nmcli` | airplane mode on and off (Undo turns back on exactly the radios that were on), its state |
+| `cap_archives.py` | `bsdtar`, `zip`/`unzip`, `7z` | compress a file or folder, extract an archive into a new folder, list what an archive holds |
+| `cap_voice.py` | `speech.py` | ZETA's own voice by voice: speed, volume, which voice (the same values as Settings › AI › Voice) |
+| `cap_docsearch.py` | `search_files` (`capabilities.py`), `documents.py` and the content index | "where did I put the insurance letter?": files by name and by content in one list |
+| `cap_extras.py` | `system/release.py`, `system/wallpapers.py`, `timeparse.py` | small everyday requests: press the Tab key, a pasta timer, is there an update, brighter, which version, the next wallpaper |
+| `cap_learn.py` | `memory.py`, `store.py` (table `corrections`) | learning from a correction said right after a command ("no, I meant the Work folder") |
+| `cap_rules.py` | `rules.py` | rules said by voice and run by events ("when I connect the headphones, set the volume to 30%") |
+| `cap_routines.py` | `routines.py` | the morning routine ZETA proposes at login, made into a scene |
+| `cap_snap.py` | `zeta-snap`, `/usr/lib/zeta/hypr/window_snap.lua` | windows placed by voice: left, right, corners, center, two apps side by side |
+| `cap_record.py` | `zeta-screenshot` | screen recording by voice: start, stop |
+| `cap_recent.py` | (none) | open the latest download |
+
+`cap_memory.py` gained in 5.1 what we talked about (episodic memory over
+`store.py`'s `turns_fts`), yearly birthdays, and writing to or calling a
+relative through the memory. `nudges.py` holds the moments in which ZETA may
+speak first (Settings › AI › ZETA speaks first, off by default:
+`ui/moments_settings.py`); it has no action of its own and runs only through
+`/usr/libexec/zeta-nudge`.
 
 Voice: `conversation.py` (`Super + J`, `zeta --talk`), `wake.py` ("Hey ZETA",
 off by default), `kitten.py` and `kokoro.py` (the natural voices). The ZETA
-window: `core/presence.py` (the pyramid), `core/screen.py`,
-`core/zeta_mode.py`, `core/opened.py`; first start and good morning:
+window: `core/particles.py` (her face: 4096 particles, forms in
+`/usr/share/zeta/avatar/forms.npz`), `core/face_view.py` (draws it over the
+whole view), `core/presence.py` (the glass pyramid, used only when numpy or
+the forms are missing), `core/screen.py`, `core/zeta_mode.py`,
+`core/opened.py`; first start and good morning:
 `core/firstrun.py`, `core/welcome_ui.py`, `core/greeting.py`.
 
 Helpers in `/usr/libexec` (each one does one thing and exits, unless said):
@@ -177,13 +221,34 @@ Helpers in `/usr/libexec` (each one does one thing and exits, unless said):
 | `zeta-phone-firewall` | Settings › Phone, pkexec | opens or closes the phone link ports (LAN only) |
 | `zeta-wine` | a double click on a `.exe` or `.msi` | Windows programs |
 | `zeta-semantic` | `zeta-semantic.timer`, only when the optional model is there | search by meaning |
+| `zeta-rule` | `zeta-rule@.service`, `zeta-event@.service`, `zeta-workspaces` (a window that opens) | runs the rules that match one event (5.1) |
+| `zeta-device-event` | the udev rule `80-zeta-events.rules` (root) | writes one fixed word for a power or headphones change to `/run/zeta-events/` and refreshes the battery icon; nothing of the device is passed on (5.1) |
+| `zeta-event-wanted` | `ExecCondition` of `zeta-event@.service` | lets the event through only when a rule or a moment listens for it (5.1) |
+| `zeta-nudge` | `zeta-nudge@.service`, `zeta-screentime-mark`, a timer 90 s after login | the moments in which ZETA speaks first and the routine proposal; exits at once when the switch is off (5.1) |
+| `zeta-alarm-wake` | `zeta-alarm-sync.path`/`.service` (as the user), `zeta-alarm-wake.path`/`.service` (root) | wakes a suspended computer about 25 s before an alarm (5.1) |
 
 New units: `zeta-index-first.service` (first content index at the first
 login), `zeta-photos-describe.timer`/`.service` (photos described only while
 locked and on AC power, with the optional vision model),
 `zeta-semantic.timer`/`.service`, `zeta-wake.service` (never enabled by
 default), `zeta-osk-hotplug@.service` (started by udev), and the system unit
-`zeta-battery-limit.service`. The commands `zeta-photos`, `zeta-osk` and
+`zeta-battery-limit.service`.
+
+Units of 5.1, all started by events, none resident: the udev rule
+`/etc/udev/rules.d/80-zeta-events.rules`; the user units
+`zeta-power-event.path`, `zeta-audio-event.path` (enabled for every user in
+`/etc/systemd/user/default.target.wants`), `zeta-event@.service`,
+`zeta-rule@.service`, `zeta-nudge@.service`, and one timer per time rule in
+`~/.config/systemd/user`, written and removed with the rule. Alarm wake-up:
+`zeta-alarm-sync.path`/`.service` (user) write the time of the next alarm to
+`/var/lib/zeta/wake/<uid>` (`/etc/tmpfiles.d/zeta-alarm-wake.conf`), and the
+hardened system units `zeta-alarm-wake.path`/`.service` turn it into one
+transient timer with `WakeSystem=yes`; root reads only a number from that
+file, never a command or a path.
+
+`system/hypr_ipc.py` (5.1) talks to Hyprland's command socket directly
+instead of starting a `hyprctl` process each time; the bar, the window list
+and the workspaces use it and fall back to `hyprctl` outside a session. The commands `zeta-photos`, `zeta-osk` and
 `zeta-game-mode` are in `/usr/local/bin`.
 
 Settings pages of 5.0 (`usr/lib/zeta/ui/`): `privacy_page.py` (microphone,
@@ -191,7 +256,7 @@ camera and screen use, guest mode, what leaves this computer),
 `phone_page.py`, `screentime_page.py` with `family_dialog.py`,
 `photos_page.py`, `memory_page.py` (Settings › AI › What I know about you),
 `today_facts.py` (Settings › AI › Today's facts), `vision_settings.py`,
-`voice_settings.py`, and the groups `restore_points_group.py` (Backup),
+`voice_settings.py`, `moments_settings.py` (Settings › AI › ZETA speaks first, 5.1), and the groups `restore_points_group.py` (Backup),
 `battery_limit_row.py` and `game_mode_group.py` (Power & Battery),
 `fingerprint_group.py` (Account), `osk_group.py` (Accessibility),
 `hotspot_group.py` (Wi-Fi & Network).

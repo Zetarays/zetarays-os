@@ -1,0 +1,39 @@
+[Unit]
+Description=ZETA RAYS: wake the computer up for the users' alarms
+# Reads the times users wrote in /var/lib/zeta/wake (one number each, checked
+# strictly) and sets the one transient timer zeta-alarm-wakeup.timer with
+# WakeSystem=yes. Started at boot (transient timers do not survive a restart)
+# and by zeta-alarm-wake.path when a user's next alarm changes. Nothing a
+# user writes is run or passed on: see /usr/libexec/zeta-alarm-wake.
+After=local-fs.target systemd-tmpfiles-setup.service
+ConditionPathIsDirectory=/var/lib/zeta/wake
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/libexec/zeta-alarm-wake apply
+# it only reads one folder and talks to systemd
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+TimeoutStartSec=30s
+
+[Install]
+WantedBy=multi-user.target

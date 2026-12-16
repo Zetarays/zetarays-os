@@ -1,0 +1,14 @@
+{
+ "version": "5.0",
+ "_comment": "5.0 update: the window title bar becomes fully opaque. At 95% whatever lay behind a window showed through its title bar, so a moving picture there (ZETA's animated face, a video) made title bars shimmer. Only the line shipped by ZETA RAYS is changed; a color the user picked stays.",
+ "steps": [
+  {
+   "kind": "text",
+   "old": "bar_color                  = light_theme and \"rgba(F2F2F4F2)\" or \"rgba(1C1C1EF2)\",",
+   "new": "bar_color                  = light_theme and \"rgba(F2F2F4FF)\" or \"rgba(1C1C1EFF)\",",
+   "where": [
+    "~/.config/hypr/hyprland.lua"
+   ]
+  }
+ ]
+}

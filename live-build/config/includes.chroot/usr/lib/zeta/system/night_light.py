@@ -89,15 +89,20 @@ def load():
 
 def save(conf):
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    tmp = CONFIG + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(CONFIG) as f:
         json.dump(conf, f, indent=2)
         f.write("\n")
-    os.replace(tmp, CONFIG)
 
 
 def update(**values):
     """Change some settings (checked) and save; returns the new settings."""
+    from system import locked
+    with locked(CONFIG):            # read, change and save as one step
+        return _update(values)
+
+
+def _update(values):
     conf = load()
     for key, value in values.items():
         if key == "enabled":

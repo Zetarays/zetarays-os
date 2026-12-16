@@ -402,6 +402,51 @@
           "Giulia"
         ]
       ]
+    ],
+    [
+      "faccio il medico",
+      [
+        [
+          "job",
+          "medico"
+        ]
+      ]
+    ],
+    [
+      "Faccio l'infermiera",
+      [
+        [
+          "job",
+          "infermiera"
+        ]
+      ]
+    ],
+    [
+      "sono un ingegnere",
+      [
+        [
+          "job",
+          "ingegnere"
+        ]
+      ]
+    ],
+    [
+      "sono di Napoli",
+      [
+        [
+          "origin",
+          "Napoli"
+        ]
+      ]
+    ],
+    [
+      "Provengo da Reggio Emilia",
+      [
+        [
+          "origin",
+          "Reggio Emilia"
+        ]
+      ]
     ]
   ],
   "not_learned_it": [
@@ -447,7 +492,14 @@
     "apri il terminale",
     "Mi ricordi come si apre il terminale?",
     "\"abito a Torino\" è una bella frase",
-    "leggi https://example.com/abito-a-torino"
+    "leggi https://example.com/abito-a-torino",
+    "sono un disastro",
+    "sono di buon umore",
+    "sono di fretta",
+    "faccio la spesa",
+    "non sono un medico",
+    "sono un medico?",
+    "vengo da Marco stasera"
   ],
   "learn_en": [
     [
@@ -668,6 +720,42 @@
           "peanuts"
         ]
       ]
+    ],
+    [
+      "I'm a nurse",
+      [
+        [
+          "job",
+          "nurse"
+        ]
+      ]
+    ],
+    [
+      "I am a teacher",
+      [
+        [
+          "job",
+          "teacher"
+        ]
+      ]
+    ],
+    [
+      "I'm from Naples",
+      [
+        [
+          "origin",
+          "Naples"
+        ]
+      ]
+    ],
+    [
+      "I'm a fan of jazz",
+      [
+        [
+          "like:jazz",
+          "jazz"
+        ]
+      ]
     ]
   ],
   "not_learned_en": [
@@ -686,7 +774,9 @@
     "my email is anna@example.com",
     "Marco lives in Rome",
     "I work like a dog",
-    "write a story where my name is Bob"
+    "write a story where my name is Bob",
+    "I'm from the office",
+    "I'm a mess"
   ],
   "commands": [
     [
@@ -1177,6 +1267,18 @@
       "Sushi is what I order on Fridays",
       "I learnt to swim at forty",
       "My desk faces a window"
-    ]
+    ],
+    "family_facts": [
+      "mia figlia si chiama Giulia",
+      "mio figlio si chiama Luca",
+      "il mio gatto si chiama Tom",
+      "mia moglie si chiama Anna"
+    ],
+    "birthday_fact": "il mio compleanno è il 5 maggio",
+    "birthday_question": "quando è il mio compleanno?",
+    "daughter_question": "quando è il compleanno di mia figlia?",
+    "forget_daughter": "dimentica il nome di mia figlia",
+    "forget_daughter_en": "forget my daughter's name",
+    "daughter_en": "my daughter is called Giulia"
   }
 }

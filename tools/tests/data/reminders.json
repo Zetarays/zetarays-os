@@ -104,7 +104,15 @@
   ["cancella la nota sul cancello", "delete_note", {"which": "cancello"}, "it"],
   ["elimina l'ultima nota", "delete_note", {"which": "l'ultima nota"}, "it"],
   ["delete the note about the gate", "delete_note", {"which": "gate"}, "en"],
-  ["delete the last note", "delete_note", {"which": "the last note"}, "en"]
+  ["delete the last note", "delete_note", {"which": "the last note"}, "en"],
+  ["ricordami il 3/2 alle 9 di pagare la bolletta", "add_reminder", {"text": "pagare la bolletta", "when": "il 3/2 alle 9"}, "it"],
+  ["remind me on 2/3 at 9am to pay the bill", "add_reminder", {"text": "pay the bill", "when": "on 2/3 at 9am"}, "en"],
+  ["ricordami tra un mese di pagare il bollo", "add_reminder", {"text": "pagare il bollo", "when": "tra un mese"}, "it"],
+  ["ricordami a fine mese alle 18 di pagare l'affitto", "add_reminder", {"text": "pagare l'affitto", "when": "a fine mese alle 18"}, "it"],
+  ["tra 20 minuti ricordami di girare la pasta", "add_reminder", {"text": "girare la pasta", "when": "tra 20 minuti"}, "it"],
+  ["domani alle 9 ricordami di chiamare Anna", "add_reminder", {"text": "chiamare Anna", "when": "domani alle 9"}, "it"],
+  ["in 20 minutes remind me to check the pasta", "add_reminder", {"text": "check the pasta", "when": "in 20 minutes"}, "en"],
+  ["tomorrow at 9, remind me to call Anna", "add_reminder", {"text": "call Anna", "when": "tomorrow at 9"}, "en"]
  ],
  "others": [
   ["apri firefox e chiudi il terminale", ["open_application", "close_application"]],

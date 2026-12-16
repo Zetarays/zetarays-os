@@ -1,0 +1,400 @@
+{
+  "_comment": "5.1 package, agent A2: the sentences of test_a2_*.py, in both languages. learn: sentence -> [slot, value]; not_learned: nothing may be kept; recall: sentence -> [day words, about]; not_recall: never a question about the conversation.",
+  "learn": [
+    [
+      "sono vegetariano",
+      "diet",
+      "vegetarian"
+    ],
+    [
+      "Sono vegana",
+      "diet",
+      "vegan"
+    ],
+    [
+      "non mangio carne",
+      "diet:no-carne",
+      "carne"
+    ],
+    [
+      "I'm vegetarian",
+      "diet",
+      "vegetarian"
+    ],
+    [
+      "I don't eat meat",
+      "diet:no-meat",
+      "meat"
+    ],
+    [
+      "mi piace il jazz",
+      "like:jazz",
+      "jazz"
+    ],
+    [
+      "adoro la pizza",
+      "like:pizza",
+      "pizza"
+    ],
+    [
+      "I love jazz",
+      "like:jazz",
+      "jazz"
+    ],
+    [
+      "I like hiking",
+      "like:hiking",
+      "hiking"
+    ],
+    [
+      "tifo Juventus",
+      "team",
+      "Juventus"
+    ],
+    [
+      "tifo per il Napoli",
+      "team",
+      "Napoli"
+    ],
+    [
+      "I support Arsenal",
+      "team",
+      "Arsenal"
+    ],
+    [
+      "parlo inglese e spagnolo",
+      "languages",
+      "inglese e spagnolo"
+    ],
+    [
+      "I speak English and Spanish",
+      "languages",
+      "English and Spanish"
+    ],
+    [
+      "preferisco risposte brevi",
+      "style",
+      "short"
+    ],
+    [
+      "I prefer short answers",
+      "style",
+      "short"
+    ],
+    [
+      "preferisco risposte dettagliate",
+      "style",
+      "detailed"
+    ],
+    [
+      "il compleanno di mia figlia è il 5 maggio",
+      "birthday:daughter",
+      "5 maggio"
+    ],
+    [
+      "my wife's birthday is on March 3",
+      "birthday:wife",
+      "March 3"
+    ]
+  ],
+  "not_learned": [
+    "sono un disastro",
+    "sono di fretta",
+    "mi piace quando funziona",
+    "mi piace l'idea",
+    "mi piace questa canzone",
+    "mi piace il tuo modo di scrivere",
+    "non mangio carne stasera",
+    "non mangio da ieri",
+    "tifo per te",
+    "parlo con mia madre",
+    "parlo troppo",
+    "ti amo",
+    "amo la mia famiglia",
+    "I like it",
+    "I love you",
+    "I like when it works",
+    "I'd like a coffee"
+  ],
+  "still_learned": [
+    [
+      "sono di Napoli",
+      "Napoli"
+    ],
+    [
+      "faccio il medico",
+      "medico"
+    ],
+    [
+      "my daughter is called Giulia",
+      "Giulia"
+    ]
+  ],
+  "recall": [
+    [
+      "di cosa abbiamo parlato ieri?",
+      "ieri",
+      ""
+    ],
+    [
+      "cosa ti avevo detto sul mutuo la settimana scorsa?",
+      "la settimana scorsa",
+      "mutuo"
+    ],
+    [
+      "what did I ask you this morning?",
+      "this morning",
+      ""
+    ],
+    [
+      "what did we talk about yesterday?",
+      "yesterday",
+      ""
+    ],
+    [
+      "what did I tell you about the mortgage last week?",
+      "last week",
+      "the mortgage"
+    ],
+    [
+      "cosa ti ho chiesto ieri sera?",
+      "ieri sera",
+      ""
+    ],
+    [
+      "di cosa abbiamo parlato?",
+      "",
+      ""
+    ],
+    [
+      "abbiamo parlato del mutuo?",
+      "",
+      "mutuo"
+    ],
+    [
+      "Zeta, che cosa ti ho detto lunedì scorso?",
+      "lunedi scorso",
+      ""
+    ]
+  ],
+  "not_recall": [
+    "di cosa parla questo libro?",
+    "cosa hai detto?",
+    "parliamo del mutuo",
+    "what is the mortgage rate?",
+    "what did you say?",
+    "ricordami di chiamare la banca",
+    "cosa ricordi di me?"
+  ],
+  "turns": [
+    [
+      "2026-12-13 09:00",
+      "come apro il terminale?",
+      "Premi Ctrl+Alt+T."
+    ],
+    [
+      "2026-12-13 20:00",
+      "quanto costa il mutuo per la casa?",
+      "Dipende dal tasso."
+    ],
+    [
+      "2026-12-08 18:00",
+      "ho parlato con la banca del mutuo",
+      "Bene, com'è andata?"
+    ],
+    [
+      "2026-12-14 08:30",
+      "che tempo fa a Roma",
+      "Sole."
+    ],
+    [
+      "2026-10-01 10:00",
+      "una domanda molto vecchia sul mutuo",
+      "Vecchia risposta."
+    ]
+  ],
+  "corrections": [
+    [
+      "no, intendevo la cartella Lavoro",
+      "la cartella Lavoro"
+    ],
+    [
+      "No, volevo dire la cartella Lavoro!",
+      "la cartella Lavoro"
+    ],
+    [
+      "macché, intendevo il file preventivo.pdf",
+      "il file preventivo.pdf"
+    ],
+    [
+      "no, I meant the Work folder",
+      "the Work folder"
+    ],
+    [
+      "sorry, I meant Firefox",
+      "Firefox"
+    ],
+    [
+      "not that one, I meant the Taxes folder",
+      "the Taxes folder"
+    ]
+  ],
+  "not_corrections": [
+    "intendo dire che va bene",
+    "no grazie",
+    "apri la cartella Lavoro",
+    "what do you mean?",
+    "I mean it"
+  ],
+  "contacts_write": [
+    [
+      "scrivi a mia moglie che arrivo tardi",
+      "wife",
+      "che arrivo tardi",
+      "it"
+    ],
+    [
+      "manda una mail a mia figlia per dirle che passo alle 6",
+      "daughter",
+      "per dirle che passo alle 6",
+      "it"
+    ],
+    [
+      "write to my wife that I'll be late",
+      "wife",
+      "that I'll be late",
+      "en"
+    ],
+    [
+      "send an email to my son saying dinner is at 8",
+      "son",
+      "saying dinner is at 8",
+      "en"
+    ]
+  ],
+  "contacts_call": [
+    [
+      "chiama mia figlia",
+      "daughter"
+    ],
+    [
+      "telefona a mia moglie",
+      "wife"
+    ],
+    [
+      "call my daughter",
+      "daughter"
+    ],
+    [
+      "please phone my wife",
+      "wife"
+    ]
+  ],
+  "not_contacts": [
+    "chiama il 112",
+    "scrivi una mail a Marco",
+    "call Marco",
+    "chiama mio cane",
+    "scrivi la lista della spesa"
+  ],
+  "yearly": [
+    [
+      "ogni anno il 5 maggio alle 9",
+      "yearly:5-5",
+      "2027-05-05 09:00"
+    ],
+    [
+      "5 maggio every year at 09:00",
+      "yearly:5-5",
+      "2027-05-05 09:00"
+    ],
+    [
+      "every year on December 14 at 11",
+      "yearly:12-14",
+      "2026-12-14 11:00"
+    ],
+    [
+      "il 29 febbraio di ogni anno alle 10",
+      "yearly:2-29",
+      "2027-02-28 10:00"
+    ],
+    [
+      "tutti gli anni il 3 marzo alle 8",
+      "yearly:3-3",
+      "2027-03-03 08:00"
+    ],
+    [
+      "annually on July 1 at 7am",
+      "yearly:7-1",
+      "2027-07-01 07:00"
+    ]
+  ],
+  "recall_questions": {
+    "daughter": "come si chiama mia figlia?",
+    "son": "come si chiama mio figlio?",
+    "diet": "cosa mangio?"
+  },
+  "cap_facts": {
+    "jazz": "Mi piace il jazz",
+    "team": "Tifo Juventus",
+    "languages": "Parlo inglese",
+    "diet": "Sono vegetariano"
+  },
+  "memory_phrases": {
+    "style_short": "Preferisco risposte brevi",
+    "style_words": "risposte brevi",
+    "style_word": "brevi",
+    "son_name": "mio figlio si chiama Marco",
+    "daughter_name": "mia figlia si chiama Giulia",
+    "vegetarian": "sono vegetariano",
+    "pizza": "Adoro la pizza",
+    "blues": "Mi piace il blues"
+  },
+  "corrections_phrases": {
+    "request": "apri lavori",
+    "request_loud": "Apri lavori!",
+    "request_spaced": "  Apri   Lavori! ",
+    "app": "lavori",
+    "folder": "Lavoro",
+    "correction": "no, intendevo la cartella Lavoro",
+    "near": "apri i lavori",
+    "forget": "dimentica questa correzione",
+    "trash": "svuota",
+    "new_folder": "Nuova",
+    "sentence": "frase {n}"
+  },
+  "episodic_phrases": {
+    "yesterday": "di cosa abbiamo parlato ieri?",
+    "mortgage_last_week": "cosa ti avevo detto sul mutuo la settimana scorsa?",
+    "yesterday_evening": "cosa ti ho chiesto ieri sera?",
+    "no_day": "di cosa abbiamo parlato?",
+    "last_monday": "cosa ti ho detto lunedì scorso?",
+    "never_said": "abbiamo parlato del giardino?",
+    "topic": "mutuo",
+    "old_word": "vecchia",
+    "city": "Roma",
+    "terminal_word": "terminale"
+  },
+  "family_phrases": {
+    "no_date": "ogni anno alle 9",
+    "daughter_name": "mia figlia si chiama Giulia",
+    "wife_name": "mia moglie si chiama Anna",
+    "birthday": "il compleanno di mia figlia è il 5 maggio",
+    "son_birthday": "il compleanno di mio figlio è il 3 giugno",
+    "sister_birthday_long": "il compleanno di mia sorella è il 9 aprile e lei vive a Roma",
+    "grandmother_birthday": "il compleanno di mia nonna è il 1 luglio",
+    "aunt_birthday": "il compleanno di mia zia è il 2 agosto",
+    "yes": "sì",
+    "no": "no grazie",
+    "other": "che ore sono?",
+    "write_wife": "scrivi a mia moglie che arrivo tardi",
+    "draft_wife": "scrivi una mail a Anna che arrivo tardi",
+    "write_father": "scrivi a mio padre che arrivo",
+    "your_father": "tuo padre",
+    "write_wife_empty": "scrivi a mia moglie",
+    "call_daughter": "chiama mia figlia",
+    "call_wife": "chiama mia moglie",
+    "call_grandfather": "chiama mio nonno",
+    "your_grandfather": "tuo nonno"
+  }
+}

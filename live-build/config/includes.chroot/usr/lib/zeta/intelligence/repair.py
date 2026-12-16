@@ -1214,11 +1214,9 @@ def remember_fixes(fixes, now=None):
     """Keep the list for «do the first one» (private, 0600)."""
     try:
         os.makedirs(os.path.dirname(FIXES_FILE), mode=0o700, exist_ok=True)
-        tmp = FIXES_FILE + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(FIXES_FILE, 0o600) as f:
             json.dump({"t": time.time() if now is None else now, "fixes": [x.as_dict() for x in fixes]}, f)
-        os.replace(tmp, FIXES_FILE)
     except OSError:
         pass
 
@@ -1453,10 +1451,9 @@ def notice(now=None):
     told = {k: t for k, t in told.items() if isinstance(t, (int, float)) and now - t < 30 * 86400}
     try:
         os.makedirs(os.path.dirname(NOTICE_FILE), mode=0o700, exist_ok=True)
-        fd = os.open(NOTICE_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(NOTICE_FILE, 0o600) as f:
             json.dump(told, f)
-        os.replace(NOTICE_FILE + ".tmp", NOTICE_FILE)
     except OSError:
         pass
     return sent

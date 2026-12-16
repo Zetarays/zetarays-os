@@ -335,11 +335,9 @@ def load_user_list(now=None):
 
 def save_user_list(entries):
     os.makedirs(os.path.dirname(USER_LIST), exist_ok=True)
-    tmp = USER_LIST + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(USER_LIST, 0o600) as f:
         json.dump(entries, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, USER_LIST)
 
 
 def trash_device():
@@ -700,10 +698,8 @@ def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):
                 text = text[:anchor.end()] + blocks + text[anchor.end():]
             elif "</actions>" in text:
                 text = text.replace("</actions>", blocks + "</actions>", 1)
-            tmp = uca + ".zeta-tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(text)
-            os.replace(tmp, uca)
+            from system import atomic_write
+            atomic_write(uca, text)
             print("zeta-admin-paste: administrator actions added to %s" % uca)
     os.makedirs(os.path.dirname(stamp), exist_ok=True)
     with open(stamp, "w") as f:

@@ -215,9 +215,9 @@ def save_config(mode, path=None):
         raise ValueError(mode)
     path = path or CONFIG
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
+    from system import atomic_file
+    with atomic_file(path) as f:
         json.dump({"mode": mode}, f)
-    os.replace(path + ".tmp", path)
 
 
 def plan(mode, found):
@@ -308,9 +308,9 @@ def write_visible(visible):
     path = runtime_state_path()
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
+        from system import atomic_file
+        with atomic_file(path) as f:
             json.dump({"visible": bool(visible)}, f)
-        os.replace(path + ".tmp", path)
     except OSError:
         pass
 

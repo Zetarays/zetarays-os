@@ -274,6 +274,34 @@ check("learn: never a password", mem.learn(P["learn_secret"]) == [])
 mem.learn(P["allergy"])
 check("recall: an allergy goes with a question about food",
       M.extract(P["allergy"])[0].text in M.Memory().recall(P["food_question"]), M.Memory().recall(P["food_question"]))
+def CM_which(text):
+    """What forget_memory is given for a «forget …» sentence."""
+    from intelligence.agent import cap_memory
+    return cap_memory.understand(text)[0][1]["which"]
+
+
+# 14 Dec: a birthday question brings the birthday, not every family member and pet;
+# «forget my daughter's name» deletes that fact (its words are not in the description)
+mem.learn(P["birthday_fact"])
+birthday_text = M.extract(P["birthday_fact"])[0].text
+family = [M.extract(t)[0].text for t in P["family_facts"]]
+for t in P["family_facts"]:
+    mem.learn(t)
+got = M.Memory().recall(P["birthday_question"])
+check("recall: a birthday question brings the birthday, no family fact",
+      birthday_text in got and not any(f in got for f in family), got)
+got = M.Memory().recall(P["daughter_question"])
+check("recall: the birthday of a daughter still brings the daughter", family[0] in got, got)
+check("names_slot: a relation only by its own words", M.names_slot("rel:daughter", P["forget_daughter"])
+      and not M.names_slot("rel:son", P["forget_daughter"]) and not M.names_slot("rel:daughter", P["birthday_question"]))
+gone = store.forget_matching(CM_which(P["forget_daughter"]))
+left = [f.text for f in store.list_facts()]
+check("forget by description: the daughter's name", gone == [family[0]] and family[0] not in left
+      and all(f in left for f in family[1:]), (gone, left))
+mem.learn(P["daughter_en"])
+gone = store.forget_matching(CM_which(P["forget_daughter_en"]))
+check("forget by description, in English", gone == [M.extract(P["daughter_en"])[0].text], gone)
+check("the birthday is still there", birthday_text in [f.text for f in store.list_facts()])
 mem.set_auto(False)
 check("learn: off with «Remember by herself»", M.Memory().learn(P["learn_daughter"]) == [])
 mem.set_auto(True)
@@ -436,8 +464,8 @@ from ui import memory_page  # noqa: E402
 
 facts = [store.Fact(1, "I live in Turin", time.time(), 0, "home", True), store.Fact(2, "I like tea", time.time(), 0)]
 r = memory_page.rows(facts)
-check("page rows", [x[0] for x in r] == [1, 2] and r[0][1].endswith("· saved by ZETA")
-      and "saved by ZETA" not in r[1][1] and r[1][2] == "I like tea")
+check("page rows", [x[0] for x in r] == [1, 2] and r[0][1].startswith("learned by ZETA on ")
+      and "ZETA" not in r[1][1] and r[1][2] == "I like tea")
 check("page summary", memory_page.summary(facts, "Fra") == "2 memories · I call you Fra"
       and memory_page.summary([], "") == "nothing yet")
 

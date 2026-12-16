@@ -140,9 +140,9 @@ def read_favorites():
 
 def write_favorites(listing):
     os.makedirs(os.path.dirname(FAVORITES), exist_ok=True)
-    with open(FAVORITES + ".tmp", "w") as f:
+    from system import atomic_file
+    with atomic_file(FAVORITES) as f:
         json.dump(listing, f, indent=1, ensure_ascii=False)
-    os.replace(FAVORITES + ".tmp", FAVORITES)
 
 
 def bookmark(uri, name, add=True):
@@ -158,9 +158,8 @@ def bookmark(uri, name, add=True):
     os.makedirs(os.path.dirname(BOOKMARKS), exist_ok=True)
     # temporary file and replace: an interruption halfway does not wipe the
     # user's bookmarks
-    with open(BOOKMARKS + ".zeta-tmp", "w") as f:
-        f.write("\n".join(lines) + ("\n" if lines else ""))
-    os.replace(BOOKMARKS + ".zeta-tmp", BOOKMARKS)
+    from system import atomic_write
+    atomic_write(BOOKMARKS, "\n".join(lines) + ("\n" if lines else ""))
 
 
 def display_name_for(uri):
