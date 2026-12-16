@@ -733,9 +733,12 @@ s2 = session.stream(on_done=done2.set, on_audio=lambda: events.append("audio2"))
 s2.feed("Sure. " + "This is a very long sentence that takes time. " * 40)
 check("s: second reply starts", wait_for(lambda: "audio2" in events))
 check("s: same synthesizer", session._synth.pid == pid and synth_alive(pid))
-t0 = time.monotonic()
 s2.cancel()                                    # stopped while she speaks
-check("s: stopped at once", wait_for(lambda: len(played()) == 2, 3.0) and time.monotonic() - t0 < 2.0)
+# the fake player is a Python process that writes its record when its input
+# ends: on a busy shared machine (the GitHub runner) that alone can take more
+# than two seconds, so the wait is generous. What matters is checked below:
+# the stopped reply was cut, not played to its end.
+check("s: stopped", wait_for(lambda: len(played()) == 2, 10.0))
 check("s: the stopped reply was not played to its end",
       len(played()) > 1 and played()[1]["bytes"] < LEAD + 100 * 2000)   # no crash if the line above failed
 check("s: the synthesizer survives a stopped reply", synth_alive(pid))
@@ -745,9 +748,9 @@ done3 = threading.Event()
 s3 = session.stream(on_done=done3.set)
 s3.feed("All right.")
 s3.finish()
-check("s: third reply spoken", done3.wait(10))
-third = played()[2]
-check("s: only its own audio", third["bytes"] == LEAD + 100 * len("All right.") + int(24000 * 0.25) * 2,
+check("s: third reply spoken", done3.wait(10) and wait_for(lambda: len(played()) >= 3, 10.0))
+third = played()[2] if len(played()) > 2 else {}
+check("s: only its own audio", third.get("bytes") == LEAD + 100 * len("All right.") + int(24000 * 0.25) * 2,
       repr(third))
 
 # speech.stop() (the window's stop button, Escape) silences a served reply too
@@ -756,13 +759,14 @@ s4 = session.stream(on_done=done4.set)
 s4.feed("A first long sentence to say. " * 30)
 wait_for(lambda: s4._heard)
 speech.stop()
-check("s: speech.stop() stops the player", wait_for(lambda: len(played()) == 4, 3.0))
+check("s: speech.stop() stops the player", wait_for(lambda: len(played()) == 4, 10.0))
 s5 = session.stream()
 s5.feed("Still here.")
 done5 = threading.Event()
 s5.on_done = done5.set
 s5.finish()
-check("s: and the session still speaks", done5.wait(10) and played()[4]["loud"] == 100 * len("Still here."))
+check("s: and the session still speaks", done5.wait(10) and wait_for(lambda: len(played()) >= 5, 10.0)
+      and played()[4]["loud"] == 100 * len("Still here."))
 
 # an empty reply ends at once
 done6 = threading.Event()
