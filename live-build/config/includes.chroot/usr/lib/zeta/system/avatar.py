@@ -18,7 +18,6 @@ The choice is stored in ~/.config/zeta/avatar: «accent», «#RRGGBB» or «phot
 """
 import math
 import os
-import tempfile
 
 import gi
 gi.require_version("GdkPixbuf", "2.0")
@@ -79,6 +78,15 @@ def current_color():
     return s if s.startswith("#") else accent.chosen_hex()
 
 
+def _save_png(surface):
+    """The drawn picture saved as a temporary PNG in the home folder; its path."""
+    import tempfile          # only when a picture is made, not in the resident panels
+    fd, tmp = tempfile.mkstemp(prefix=".face-", suffix=".png", dir=HOME)
+    os.close(fd)
+    surface.write_to_png(tmp)
+    return tmp
+
+
 def _circle(color):
     """PNG 512x512: solid circle of the color, transparent background. White
     gets a barely visible gray outline so it does not vanish on a light
@@ -96,10 +104,7 @@ def _circle(color):
         cr.set_source_rgba(0, 0, 0, 0.16)
         cr.set_line_width(8)
         cr.stroke()
-    fd, tmp = tempfile.mkstemp(prefix=".face-", suffix=".png", dir=HOME)
-    os.close(fd)
-    surface.write_to_png(tmp)
-    return tmp
+    return _save_png(surface)
 
 
 def _round(pixbuf):
@@ -115,10 +120,7 @@ def _round(pixbuf):
     cr.clip()
     cr.set_source_surface(photo, 0, 0)
     cr.paint()
-    fd, tmp = tempfile.mkstemp(prefix=".face-", suffix=".png", dir=HOME)
-    os.close(fd)
-    surface.write_to_png(tmp)
-    return tmp
+    return _save_png(surface)
 
 
 def _write(tmp, accounts=True):

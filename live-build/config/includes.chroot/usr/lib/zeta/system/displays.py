@@ -25,6 +25,8 @@ import re
 import subprocess
 import time
 
+from system import load_json, save_json
+
 CFG = os.path.expanduser("~/.config/zeta")
 MEMORY_FILE = os.path.join(CFG, "displays.json")
 LUA = os.path.expanduser("~/.config/hypr/zeta_displays.lua")
@@ -41,12 +43,8 @@ _SAFE = re.compile(r"^[A-Za-z0-9 _.,:()/+-]*$")
 
 # ------------------------------------------------------------------ reading
 def _hyprctl_json(*arguments):
-    try:
-        r = subprocess.run(["hyprctl", "-j", *arguments], capture_output=True,
-                           text=True, timeout=5)
-        return json.loads(r.stdout or "null")
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return None
+    from system import hypr_ipc
+    return hypr_ipc.query_json(" ".join(arguments), timeout=5)
 
 
 def _description(m: dict) -> str:
@@ -305,14 +303,10 @@ def _differences(conf: dict, actual: dict) -> list[str]:
 
 # ------------------------------------------------------------------- memory
 def load_memory() -> dict:
-    try:
-        with open(MEMORY_FILE) as f:
-            d = json.load(f)
-        if isinstance(d, dict):
-            d.setdefault("displays", {})
-            return d
-    except (OSError, ValueError):
-        pass
+    d = load_json(MEMORY_FILE)
+    if isinstance(d, dict):
+        d.setdefault("displays", {})
+        return d
     return {"displays": {}, "primary": None}
 
 
@@ -329,10 +323,7 @@ def save(conf: dict, primary: str | None = None) -> None:
         mem["displays"][c["identity"]] = entry
     if primary in conf:
         mem["primary"] = conf[primary]["identity"]
-    os.makedirs(CFG, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(MEMORY_FILE) as f:
-        json.dump(mem, f, indent=2)
+    save_json(MEMORY_FILE, mem, indent=2)
     write_lua(mem)
 
 

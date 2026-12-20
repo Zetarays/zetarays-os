@@ -36,7 +36,7 @@ from __future__ import annotations
 import json
 import re
 
-from i18n import ntr, tr
+from i18n import minutes_label, tr
 from i18n_data import load
 
 from . import state as S
@@ -223,9 +223,9 @@ def _undo_label(name: str, a: dict) -> str:
     if name == "set_pointer_size":
         return tr("Pointer size back to {value}").format(value=a.get("size"))
     if name == "set_lock_delay":
-        return tr("Screen lock delay back to {time}").format(time=_minutes_label(int(a.get("minutes") or 0)))
+        return tr("Screen lock delay back to {time}").format(time=minutes_label(int(a.get("minutes") or 0)))
     if name == "set_screen_off_delay":
-        return tr("Screen turn-off delay back to {time}").format(time=_minutes_label(int(a.get("minutes") or 0)))
+        return tr("Screen turn-off delay back to {time}").format(time=minutes_label(int(a.get("minutes") or 0)))
     if name == "set_display_scale":
         return tr("Interface scale back to {scale}").format(scale=_scale_label(str(a.get("scale"))))
     if name == "set_dock_position":
@@ -327,14 +327,6 @@ def _not_changed(error: str) -> Outcome:
         error=(error or "").strip()[:160] or tr("the value didn't change")))
 
 
-def _minutes_label(n: int) -> str:
-    if n == 0:
-        return tr("Never")
-    if n >= 60 and n % 60 == 0:
-        return ntr("{n} hour", "{n} hours", n // 60).format(n=n // 60)
-    return ntr("{n} minute", "{n} minutes", n).format(n=n)
-
-
 # ================================================================ appearance values
 def _appearance_number(name, key, args, lo, hi, step, default, arg, say, say_same, say_now):
     """A number kept by zeta-appearance (text size, pointer size, idle times):
@@ -398,14 +390,14 @@ def set_lock_delay(args):
     def say(new, old):
         if new == 0:
             return tr("The screen no longer locks by itself (before: after {old}).").format(
-                old=_minutes_label(old))
+                old=minutes_label(old))
         return tr("The screen now locks after {time} without use (before: {old}).").format(
-            time=_minutes_label(new), old=_minutes_label(old) if old else tr("never"))
+            time=minutes_label(new), old=minutes_label(old) if old else tr("never"))
     return _appearance_number(
         "set_lock_delay", "auto-lock", args, 0, 120, 5, 10, "minutes", say,
-        lambda v: (tr("The screen already locks after {time} without use.").format(time=_minutes_label(v))
+        lambda v: (tr("The screen already locks after {time} without use.").format(time=minutes_label(v))
                    if v else tr("The screen already never locks by itself.")),
-        lambda v: (tr("The screen locks after {time} without use.").format(time=_minutes_label(v))
+        lambda v: (tr("The screen locks after {time} without use.").format(time=minutes_label(v))
                    if v else tr("The screen never locks by itself.")))
 
 
@@ -415,14 +407,14 @@ def set_screen_off_delay(args):
     def say(new, old):
         if new == 0:
             return tr("The screen no longer turns off by itself (before: after {old}).").format(
-                old=_minutes_label(old))
+                old=minutes_label(old))
         return tr("The screen now turns off after {time} without use (before: {old}).").format(
-            time=_minutes_label(new), old=_minutes_label(old) if old else tr("never"))
+            time=minutes_label(new), old=minutes_label(old) if old else tr("never"))
     return _appearance_number(
         "set_screen_off_delay", "screen-off", args, 0, 120, 5, 10, "minutes", say,
         lambda v: (tr("The screen already turns off after {time} without use.").format(
-            time=_minutes_label(v)) if v else tr("The screen already never turns off by itself.")),
-        lambda v: (tr("The screen turns off after {time} without use.").format(time=_minutes_label(v))
+            time=minutes_label(v)) if v else tr("The screen already never turns off by itself.")),
+        lambda v: (tr("The screen turns off after {time} without use.").format(time=minutes_label(v))
                    if v else tr("The screen never turns off by itself.")))
 
 
@@ -1166,6 +1158,9 @@ def _bar(t):
         return "set_dock_position", {"position": "top"}
     if _R["bottom"].search(t) and not _R["top"].search(t):
         return "set_dock_position", {"position": "bottom"}
+    side = _R["side"].search(t)
+    if side:                 # the bar is only at the top or the bottom: the action says so
+        return "set_dock_position", {"position": side.group(0)}
     return None
 
 

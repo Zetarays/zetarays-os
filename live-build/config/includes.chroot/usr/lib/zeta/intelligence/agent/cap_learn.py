@@ -41,7 +41,7 @@ from i18n_data import load
 from .. import memory as M
 from .. import store
 from . import state as S
-from .capabilities import REGISTRY, Outcome, capabilities
+from .capabilities import REGISTRY, Outcome, capabilities, guest_check
 
 _W = load("followup")
 _KINDS = [dict(k, rx=re.compile(k["re"])) for k in _W.get("correction_kinds", ())]
@@ -228,17 +228,10 @@ def correct(thing: str):
 
 
 # ================================================================ capabilities
-def _guest_check(_args):
-    from .. import guest
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
-    return None
-
-
 @capabilities("apply_correction", "Does what the user meant after a correction, and learns it once it worked.",
               {"capability": "the action meant", "arguments": "its arguments",
                "request": "the request that was misunderstood, as said"},
-              ["capability"], risk="read", check=_guest_check)
+              ["capability"], risk="read", check=guest_check)
 def apply_correction(args):
     name = str(args.get("capability") or "")
     inner = _clean_args(args.get("arguments") if isinstance(args.get("arguments"), dict) else {})
@@ -260,7 +253,7 @@ def apply_correction(args):
     return Outcome(True, ((es.message or "").rstrip() + "\n\n" + note).strip(), data)
 
 
-@capabilities("forget_correction", "Forgets the last correction ZETA learned.", {}, [], check=_guest_check)
+@capabilities("forget_correction", "Forgets the last correction ZETA learned.", {}, [], check=guest_check)
 def forget_correction(_args):
     if not _can_read():
         return Outcome(False, tr("Long-term memory is off. You can turn it on in Settings › AI › Memory."))

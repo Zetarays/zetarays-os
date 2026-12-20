@@ -111,7 +111,3 @@ def set_mute(muted, target=DEFAULT_SINK):
 
 def set_default(node_id):
     run(_WPCTL + ["set-default", str(node_id)], timeout=3)
-
-
-def available():
-    return volume()[0] is not None

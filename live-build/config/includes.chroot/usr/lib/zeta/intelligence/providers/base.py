@@ -9,6 +9,8 @@ No external dependencies: only urllib from the standard library.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import errno
 import functools
 import http.client
@@ -130,6 +132,28 @@ def _shutdown(sock) -> None:
         pass
 
 
+# The token of the conversation turn running in this thread (Assistant.respond).
+# A part of the turn that asks the model with a provider of its own (a text
+# action, an area of the screen: texts.turn_provider) takes it, so ZETA's Stop
+# button stops that request too.
+_turn = contextvars.ContextVar("zeta_turn_token", default=None)
+
+
+@contextlib.contextmanager
+def turn(token: CancelToken):
+    """Inside the block, turn_token() is `token` (in this thread only)."""
+    mark = _turn.set(token)
+    try:
+        yield
+    finally:
+        _turn.reset(mark)
+
+
+def turn_token() -> CancelToken | None:
+    """The token of the turn in progress in this thread, or None."""
+    return _turn.get()
+
+
 class _TimedHTTPConnection(http.client.HTTPConnection):
     """Connects within CONNECT_TIMEOUT, then waits for data with its own
     (longer) read timeout; the socket is handed to the cancel token."""
@@ -181,10 +205,13 @@ class _TimedHTTPSHandler(urllib.request.HTTPSHandler):
 def open_url(req: urllib.request.Request, *, read_timeout: float,
              token: CancelToken | None = None, local: bool = False):
     """urlopen with a connect timeout, a read timeout and cancellation.
-    No cookie handler: nothing is stored between requests. `local`: a
+    No cookie handler: nothing is stored between requests. A redirect never
+    goes from https to plain http (system/https_only.py). `local`: a
     request to the model on this computer never goes through a proxy set in
     the environment (http_proxy would otherwise receive the conversation)."""
-    handlers = [_TimedHTTPHandler(read_timeout, token), _TimedHTTPSHandler(read_timeout, token)]
+    from system.https_only import HttpsRedirects
+    handlers = [_TimedHTTPHandler(read_timeout, token), _TimedHTTPSHandler(read_timeout, token),
+                HttpsRedirects()]
     if local:
         handlers.insert(0, urllib.request.ProxyHandler({}))
     return urllib.request.build_opener(*handlers).open(req, timeout=CONNECT_TIMEOUT)
@@ -260,6 +287,10 @@ def get_json(url: str, headers: dict, *, timeout: float, max_bytes: int,
             if attempt < retries and not own.canceled:
                 continue
             raise OSError("remote disconnected") from None
+        except http.client.HTTPException as e:      # IncompleteRead: a reply cut short
+            if own.canceled:
+                raise (Canceled() if own.reason == "canceled" else TimeoutError("deadline")) from None
+            raise OSError("broken reply: %s" % type(e).__name__) from None
         finally:
             timer.cancel()
             own.close()

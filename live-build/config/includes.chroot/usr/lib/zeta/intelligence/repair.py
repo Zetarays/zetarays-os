@@ -54,7 +54,7 @@ FRESH_SECONDS = 600            # «do the first one» works this long after the 
 MAX_FIXES = 3
 ERROR_CHARS = 1200             # of an error text, what the model reads
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 SIZE_WALK_LIMIT = 200_000      # entries counted at most per folder (a huge cache stays quick)
 
 # Thresholds (one place: the facts and the fixes use the same ones)
@@ -332,32 +332,12 @@ def parse_busctl_bool(text):
 def parse_notifications(texts):
     """The replies of mako's ListNotifications and ListHistory (busctl
     --json=short) -> the newest notification {app, summary, body}, or None."""
-    best = None
-    for text in texts:
-        try:
-            items = json.loads(text)["data"][0]
-        except (ValueError, KeyError, IndexError, TypeError):
-            continue
-        for n in items if isinstance(items, list) else []:
-            if not isinstance(n, dict):
-                continue
-
-            def val(key, n=n):
-                v = n.get(key)
-                return v.get("data") if isinstance(v, dict) else v
-            try:
-                ident = int(val("id") or 0)
-            except (TypeError, ValueError):
-                ident = 0
-            if best is None or ident > best[0]:
-                best = (ident, {"app": _markup_free(val("app-name")), "summary": _markup_free(val("summary")),
-                                "body": _markup_free(val("body"))})
-    return best[1] if best else None
-
-
-def _markup_free(value):
-    from system.notifications import plain
-    return plain(value)
+    from system import notifications as N
+    items = N.busctl_items(texts)
+    if not items:
+        return None
+    n = max(items, key=N._id)
+    return {"app": N.plain(n.get("app-name")), "summary": N.plain(n.get("summary")), "body": N.plain(n.get("body"))}
 
 
 def rfkill_state(root=RFKILL):
@@ -793,10 +773,18 @@ def clean_text(text, limit=ERROR_CHARS):
     return t[:limit].rstrip() + ("…" if len(t) > limit else "")
 
 
-def find_error(text, selection=None, notification=None):
+def terminal_error():
+    """The last failed command of the terminal in front (agent/cap_terminal.py)."""
+    from .agent import cap_terminal
+    return cap_terminal.terminal_error()
+
+
+def find_error(text, selection=None, notification=None, terminal=None):
     """The error to explain: written in the request («explain this error:
-    ...»), the selection, or the last notification (only the notification
-    when the request names it). {text, origin, app} or None."""
+    ...»), the selection, the last failed command of the terminal in front,
+    or the last notification (only the notification when the request names
+    it). {text, origin, app} or None. `terminal`: what terminal_error()
+    returns (tests)."""
     m = re.search(_W["error_from_request"], text or "", re.I | re.S)
     if m and m.group(1).strip():
         return {"text": clean_text(m.group(1)), "origin": "request", "app": ""}
@@ -805,6 +793,9 @@ def find_error(text, selection=None, notification=None):
         sel = selection_text() if selection is None else selection
         if sel and sel.strip():
             return {"text": clean_text(sel), "origin": "selection", "app": ""}
+        term = terminal_error() if terminal is None else terminal
+        if term and term.get("text"):
+            return {"text": clean_text(term["text"]), "origin": "terminal", "app": ""}
     n = last_notification() if notification is None else notification
     if n:
         body = "\n".join(x for x in (n.get("summary"), n.get("body")) if x)
@@ -844,7 +835,7 @@ def _closable(name):
     try:
         from .agent import state as S
         return S.find_app(name) is not None
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no window list: not an app to close
         return False
 
 
@@ -876,7 +867,8 @@ def facts(data):
     err = data.get("error")
     if err:
         where = {"selection": tr("the selected text"), "request": tr("your message"),
-                 "notification": tr("the last notification")}.get(err["origin"], err["origin"])
+                 "notification": tr("the last notification"),
+                 "terminal": tr("the last command in the terminal")}.get(err["origin"], err["origin"])
         if err.get("app"):
             where = tr("the last notification, from {app}").format(app=err["app"])
         add(Fact(tr("The error to explain, from {where}:").format(where=where) + "\n" + err["text"], True, "error"))
@@ -1251,7 +1243,7 @@ def fixes_text(fixes):
 # ------------------------------------------------------------------ the question
 def norm(text):
     from .agent import state as S
-    return S.norm((text or "").replace("’", "'")).strip(" .,:;!?¿¡")
+    return S.norm_request(text, " .,:;!?¿¡")
 
 
 def _compiled():
@@ -1359,13 +1351,14 @@ class Report:
     missing: str = ""          # a reply instead of a diagnosis (no error to explain)
 
 
-def diagnose(topic, text="", selection=None, notification=None):
+def diagnose(topic, text="", selection=None, notification=None, terminal=None):
     """The checks of a topic, their facts and the fixes (read-only)."""
     error = None
     if topic == "error":
-        error = find_error(text, selection, notification)
+        error = find_error(text, selection, notification, terminal)
         if error is None:
-            return Report(topic, {}, [], [], tr(
+            hint = (terminal_error() if terminal is None else terminal) or {}
+            return Report(topic, {}, [], [], hint.get("missing") or tr(
                 "Which error? Select its text and ask me again, or ask me right after the notification "
                 "appears."))
     data = collect(topic, error)
@@ -1418,7 +1411,8 @@ def respond(assistant, text, on_text=None):
 
 # ------------------------------------------------------------------ the notice
 def _notify(title, body):
-    run(["notify-send", "-a", "ZETA", "-i", "dialog-warning", title, body], timeout=5)
+    from system import notify
+    notify(title, body, "dialog-warning", wait=True, app="ZETA")
 
 
 notifier = _notify                     # tests replace it

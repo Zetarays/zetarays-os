@@ -1,5 +1,5 @@
 {
- "_comment": "Language data of intelligence/sources/weather.py and places.py. 'codes' maps the WMO weather codes of the forecast to a condition; the words for each condition are translated like every other text ZETA says. The other entries are what the user may say, in Italian and in English, matched on the normalized sentence (lowercase, no accents, straight apostrophes, no final punctuation): 'ask' = it is a question about the weather; 'not_weather' = it only mentions the weather (a command, a definition, another topic); 'aspect' = what the question is about; 'when' and 'weekdays' (Monday first) = the day asked for; 'place_prep', 'place_stop', 'place_article', 'not_place' and 'bare' find the town in the sentence; 'set_place' = the user tells ZETA which town to use; 'city_answer' and 'city_cancel' read the message that follows «For which city?». 'followup' = a question that goes on from the forecast just told (what to wear, whether to go out). 'imperial' and 'miles' list the countries (of the locale) that read Fahrenheit, inches and miles an hour, or only miles an hour. 'service' = the forecast and place-name service: its name as it must be credited, its site and its addresses.",
+ "_comment": "Language data of intelligence/sources/weather.py and places.py. 'codes' maps the WMO weather codes of the forecast to a condition; the words for each condition are translated like every other text ZETA says. The other entries are what the user may say, in Italian and in English, matched on the normalized sentence (lowercase, no accents, straight apostrophes, no final punctuation): 'ask' = it is a question about the weather; 'not_weather' = it only mentions the weather (a command, a definition, another topic); 'aspect' = what the question is about; 'when' and 'weekdays' (Monday first) = the day asked for; 'place_prep', 'place_stop', 'place_article', 'not_place' and 'bare' find the town in the sentence ('place_prep' with the articled prepositions too: «al Cairo», «all'Aquila», «alla Spezia»; 'articled_preps' those prepositions, 'prep_article' the article such a preposition stands for, put back in front of the name because it is part of it: «alla Spezia» is La Spezia; after an articled preposition the first word of the name must not be in 'not_place' either: «nella mia zona», «alla fine»); 'set_place' = the user tells ZETA which town to use; 'city_answer' and 'city_cancel' read the message that follows «For which city?». 'followup' = a question that goes on from the forecast just told (what to wear, whether to go out). 'imperial' and 'miles' list the countries (of the locale) that read Fahrenheit, inches and miles an hour, or only miles an hour. 'service' = the forecast and place-name service: its name as it must be credited, its site and its addresses.",
  "codes": {
   "0": "clear",
   "1": "mainly_clear",
@@ -43,7 +43,7 @@
   "\\b(?:a che ora|quando) (?:sorge|tramonta|cala|scende|sale)\\b|\\b(?:alba|tramonto) (?:oggi|domani|a che ora|di oggi|di domani)\\b|\\ba che ora (?:e |c'e |ce |fa )?(?:l'alba|il tramonto|buio|giorno)\\b|\\b(?:sunrise|sunset)\\b|\\b(?:when|what time) (?:does|will|is) the sun (?:rise|set|come up|go down|going down)\\b|\\bwhen does it get dark\\b",
   "\\b(?:will it|is it going to|is it gonna|does it|might it|could it) (?:rain|snow|hail|storm)\\b|\\bis it (?:raining|snowing|hailing|storming|pouring)\\b|\\b(?:chance|risk|probability|likelihood) of (?:rain|snow|showers|storms|thunderstorms|hail)\\b|\\b(?:any|more|much) (?:rain|snow) (?:today|tomorrow|tonight|this week|expected|coming)\\b|\\b(?:rain|snow) (?:today|tomorrow|tonight|this week|this weekend)\\b"
  ],
- "not_weather": "^(?:apri|avvia|lancia|chiudi|installa|disinstalla|rimuovi|cerca|trova|scarica|aggiungi|togli|ricorda(?:mi|melo)?|promemoria|sveglia|svegliami|timer|annota|appunta|segna(?:mi)?|scrivi|crea|open|launch|start|close|install|uninstall|remove|search|find|download|add|remind|remember|reminder|alarm|wake|note|write|create)\\b|\\b(?:app|applicazione|programma|impostazioni|settings|widget|sito|siti|website|websites|cpu|processore|gpu|scheda|disco|computer|pc|portatile|laptop|notizie|news|canzone|song|film|movie|libro|book|file|documento|documenti|document|documents|pdf|cartella|folder|nota|appunto|promemoria|reminder)\\b|^(?:che )?cos'? ?e\\b|^(?:che )?cosa (?:e|significa|vuol dire)\\b|^what (?:is|are) (?:a |an )?(?:weather forecast|weather|forecast|meteo|wmo)(?: code)?$|^what does .{1,40} mean$|^(?:define|definisci|spiega(?:mi)?|explain)\\b",
+ "not_weather": "^(?:apri|avvia|lancia|chiudi|installa|disinstalla|rimuovi|cerca|trova|scarica|aggiungi|togli|ricorda(?:mi|melo)?|promemoria|sveglia|svegliami|timer|annota|appunta|segna(?:mi)?|scrivi|crea|open|launch|start|close|install|uninstall|remove|search|find|download|add|remind|remember|reminder|alarm|wake|note|write|create)\\b|\\b(?:app|applicazione|programma|impostazioni|settings|widget|sito|siti|website|websites|cpu|processore|gpu|scheda|disco|computer|pc|portatile|laptop|notizie|news|canzone|song|film|movie|libro|book|file|documento|documenti|document|documents|pdf|cartella|folder|nota|appunto|promemoria|reminder)\\b|^(?:che )?cos'? ?e\\b|^(?:che )?cosa (?:e|significa|vuol dire)\\b|^what (?:is|are) (?:a |an )?(?:weather forecast|weather|forecast|meteo|wmo)(?: code)?$|^what does .{1,40} mean$|^(?:define|definisci|spiega(?:mi)?|explain|traduci|translate|riscrivi|rewrite)\\b|\\b(?:cuoc\\w*|cuocer\\w*|forno|oven|bak\\w*|roast\\w*|arrost\\w*|boll\\w*|ebollizione|boil\\w*|fond\\w*|melt\\w*|congel\\w*|freez\\w*|corpo|body|febbre|fever)\\b",
  "aspect": {
   "sun": "\\b(?:sorge|tramonta|cala il sole|alba|tramonto|buio|sunrise|sunset|sun (?:rise|set|come up|go down)|get dark)\\b",
   "rain": "\\b(?:piove|piovera|pioviggina|piovendo|pioggia|piogge|rovesci|ombrello|nevica|nevichera|nevicando|neve|nevicate|grandin\\w+|temporal[ei]|rain\\w*|snow\\w*|umbrella|showers|storms?|thunderstorms?|hail\\w*|pouring)\\b",
@@ -67,7 +67,34 @@
   "sabato|saturday",
   "domenica|sunday"
  ],
- "place_prep": "\\b(?:a|ad|in|su|vicino a|dalle parti di|at|near|around)\\s+",
+ "place_prep": "\\b(?:(?P<elided>all'|nell'|dall')|(?P<prep>a|ad|in|su|al|allo|alla|ai|agli|alle|nel|nello|nella|nei|negli|nelle|vicino a|vicino al|vicino alla|dalle parti di|at|near|around)\\s+)",
+ "prep_article": {
+  "alla": "la ",
+  "nella": "la ",
+  "vicino alla": "la ",
+  "all'": "l'",
+  "nell'": "l'",
+  "dall'": "l'"
+ },
+ "articled_preps": [
+  "al",
+  "allo",
+  "alla",
+  "ai",
+  "agli",
+  "alle",
+  "nel",
+  "nello",
+  "nella",
+  "nei",
+  "negli",
+  "nelle",
+  "vicino al",
+  "vicino alla",
+  "all'",
+  "nell'",
+  "dall'"
+ ],
  "place_stop": "\\b(?:oggi|domani|domattina|dopodomani|adesso|ora|stasera|stanotte|stamattina|stamani|pomeriggio|questa|questo|quest[ei]|nel|nei|nella|nelle|per|in|tra|fra|fino|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|weekend|week-end|fine settimana|settimana|prossim[oaie]|che|e|o|ma|se|ci|c'e|sono|fa|fara|dice|dicono|danno|da|today|tomorrow|tonight|now|right|currently|this|next|on|over|during|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|and|or|but|if|please|grazie|thanks|per favore|piove|piovera|nevica|will|is|are|does|there|like|look|looks|say|says)\\b",
  "place_article": "^(?:(?:la |il )?citta di |the city of |the town of |downtown |centro di |the )",
  "not_place": [
@@ -179,7 +206,32 @@
   "next",
   "day after",
   "dopo",
-  "after"
+  "after",
+  "mie",
+  "miei",
+  "nostra",
+  "nostro",
+  "tua",
+  "tuo",
+  "fine",
+  "resto",
+  "inizio",
+  "mattino",
+  "centro",
+  "nord",
+  "sud",
+  "est",
+  "ovest",
+  "lago",
+  "monti",
+  "ore",
+  "prossimi",
+  "prossime",
+  "giorni",
+  "primo",
+  "prima",
+  "seconda",
+  "secondo"
  ],
  "bare": "\\b(?:meteo|previsioni(?: meteo| del tempo)?|weather(?: forecast)?|forecast)\\s+(?:(?:di|a|ad|per|su|for|in|at|of)\\s+)?(?P<place>.+)$",
  "set_place": [

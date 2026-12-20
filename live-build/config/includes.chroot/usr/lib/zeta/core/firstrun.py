@@ -3,12 +3,15 @@
 
 Once per user, at the first login of an installed system (not in the live
 session, which keeps zeta-welcome), ZETA mode opens and ZETA introduces
-herself, by voice and in writing, in the system language, in at most six
+herself, by voice and in writing, in the system language, in at most seven
 short steps:
 
   intro    her name and what she is: a program on this computer
   name     "What's your name?" (stored with memory.Memory.set_name)
   wifi     only without a connection: opens the network page
+  brain    only on a lite system without a chat model (6.0): downloads
+           ZETA's brain (intelligence/brain.py), with its size; not when
+           the computer is offline and the Wi-Fi step was declined
   town     only when looking online is on: the town for the weather
   memory   automatic memory on or off, explained in one sentence
   keys     Super + J talk, Super + D dictate, Super + C captions, Super + S search
@@ -36,9 +39,9 @@ from i18n import tr
 from i18n_data import load
 
 MARKER = os.path.expanduser("~/.config/zeta/welcome-done")
-STEPS = ("intro", "name", "wifi", "town", "memory", "keys")
+STEPS = ("intro", "name", "wifi", "brain", "town", "memory", "keys")
 TEXT_STEPS = ("name", "town")             # the answer is free text (a field)
-YES_NO_STEPS = ("wifi", "memory")
+YES_NO_STEPS = ("wifi", "brain", "memory")
 
 
 # ------------------------------------------------------------------ marker
@@ -76,20 +79,16 @@ def language_pending(now=None, marker="~/.config/zeta/language-choice",
     return 0 <= age < window
 
 
-def should_run(path=None, live=None):
-    """The first start: not in the live session, once per user."""
-    if live is None:
-        live = live_session()
-    return not live and not done(path)
-
-
 # ------------------------------------------------------------------- steps
-def plan(connected, online, place_saved=False):
+def plan(connected, online, place_saved=False, brain=False):
     """The steps for this computer: Wi-Fi only without a connection, the
-    town only when looking online is on and no town is saved yet."""
+    brain only when it has to be downloaded, the town only when looking
+    online is on and no town is saved yet."""
     steps = []
     for step in STEPS:
         if step == "wifi" and connected:
+            continue
+        if step == "brain" and not brain:
             continue
         if step == "town" and (not online or place_saved):
             continue
@@ -170,6 +169,7 @@ class Welcome:
 
       ("name", "Alex")   save the name
       ("wifi",)               open Settings › Wi-Fi & Network
+      ("brain",)              start downloading ZETA's brain
       ("town", "Torino")      look up the town; then call town_found()
       ("memory", True)        automatic memory on (False: off)
       ("show",)               show and say the current step again
@@ -179,11 +179,13 @@ class Welcome:
     why the answer was not understood); `step` is "" once it is over.
     """
 
-    def __init__(self, steps, lang="en", microphone=False, account_name=""):
+    def __init__(self, steps, lang="en", microphone=False, account_name="", brain_size=""):
         self.steps = list(steps) or ["intro"]
+        self.planned = list(self.steps)      # steps may leave and come back (brain)
         self.lang = lang
         self.microphone = microphone
         self.account_name = account_name
+        self.brain_size = brain_size         # "2.5": GB to download for the brain step
         self.index = 0
         self.note = ""
         self.over = ""                       # "", "finished", "skipped"
@@ -212,12 +214,12 @@ class Welcome:
     # ----- what is shown and said
     def text(self):
         """The step as written (the note first, when there is one)."""
-        body = _step_text(self.step, self.microphone)
+        body = _step_text(self.step, self.microphone, brain_size=self.brain_size)
         return (self.note + " " + body).strip() if self.note else body
 
     def spoken(self):
         """The step as said: the same words, the keys read as words."""
-        body = _step_text(self.step, self.microphone, spoken=True)
+        body = _step_text(self.step, self.microphone, spoken=True, brain_size=self.brain_size)
         return (self.note + " " + body).strip() if self.note else body
 
     def buttons(self):
@@ -225,6 +227,9 @@ class Welcome:
         step = self.step
         if step == "wifi":
             return [("yes", tr("Open Wi-Fi Settings")), ("no", tr("Not Now"))]
+        if step == "brain":
+            return [("yes", tr("Download ({size} GB)").format(size=self.brain_size)),
+                    ("no", tr("Later"))]
         if step == "memory":
             return [("yes", tr("Yes, Remember")), ("no", tr("No"))]
         if step == "keys":
@@ -330,7 +335,16 @@ class Welcome:
         step = self.step
         self.answers[step] = yes
         if step == "wifi":
-            return ([("wifi",)] if yes else []) + self.next()
+            # offline and no Wi-Fi now: the brain can't be downloaded either
+            self.steps = [s for s in self.planned if yes or s != "brain"]
+            note = "" if yes or "brain" not in self.planned else tr(
+                "All right. My brain needs the internet: you can download it any time in Settings › AI.")
+            return ([("wifi",)] if yes else []) + self.next(note)
+        if step == "brain":
+            if yes:
+                return [("brain",)] + self.next(tr("Downloading: I'll tell you when it's ready. "
+                                                   "You can follow it in Settings › AI."))
+            return self.next(tr("All right: you can download it any time in Settings › AI."))
         if step == "memory":
             note = (tr("Good: I'll remember them.") if yes else
                     tr("All right: I'll remember only what you ask me to."))
@@ -373,7 +387,7 @@ class Welcome:
         return [("show",)]
 
 
-def _step_text(step, microphone, spoken=False):
+def _step_text(step, microphone, spoken=False, brain_size=""):
     if step == "intro":
         text = tr("Hi, I'm ZETA. I'm a program that runs here, on your computer: "
                   "what you tell me stays here. Let's get to know each other in a few short steps.")
@@ -384,6 +398,11 @@ def _step_text(step, microphone, spoken=False):
         return tr("What's your name?")
     if step == "wifi":
         return tr("You aren't connected to the internet. Do you want to connect to a Wi-Fi network now?")
+    if step == "brain":
+        return tr("My brain isn't on this computer yet: it's {size} GB to download, and you can "
+                  "use the computer in the meantime. Until then I can open apps, change settings "
+                  "and give exact answers, but I can't chat. Shall I download it now?").format(
+                      size=brain_size)
     if step == "town":
         return tr("Which town do you live in? I'll use it for the weather: only the name of "
                   "the town is sent to look it up.")

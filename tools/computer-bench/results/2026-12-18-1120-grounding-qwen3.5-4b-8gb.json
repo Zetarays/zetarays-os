@@ -1,0 +1,965 @@
+{
+ "meta": {
+  "when": "2026-12-18 11:20",
+  "model": "qwen3.5:4b",
+  "code": {
+   "intelligence/agent/computer.py": {
+    "md5": "5bd9f5e3e8584f8c92f5cdec4727c000",
+    "lines": 1054,
+    "mtime": 1797587014
+   },
+   "intelligence/agent/cap_computer.py": {
+    "md5": "80ca30b5a6415c977bc54077a15e8fd1",
+    "lines": 340,
+    "mtime": 1797587406
+   },
+   "intelligence/agent/computer_memory.py": null,
+   "system/computer_io.py": {
+    "md5": "f421779e9b476d089075b4da6e4943bb",
+    "lines": 950,
+    "mtime": 1797586936
+   }
+  },
+  "lib": "(copy)/snap-w4/zeta"
+ },
+ "total": {
+  "all": {
+   "hits": 48,
+   "n": 54
+  },
+  "it": {
+   "hits": 33,
+   "n": 34
+  },
+  "en": {
+   "hits": 15,
+   "n": 20
+  },
+  "small": {
+   "hits": 15,
+   "n": 18
+  },
+  "median_s": 2.97,
+  "picture": "8gb budget, 576 tokens"
+ },
+ "rows": [
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the 'Backup adesso' button",
+   "box": [
+    789,
+    280,
+    901,
+    314
+   ],
+   "hit": true,
+   "x": 844,
+   "y": 297,
+   "s": 4.76,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [768, 395, 874, 431], \"label\": \"The 'Backup adesso' button is located within the main content area of the settings window. It is positioned below the 'Esegui il backup adesso' l"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the 'Crea ora' button",
+   "box": [
+    817,
+    652,
+    901,
+    686
+   ],
+   "hit": true,
+   "x": 862,
+   "y": 675,
+   "s": 3.11,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [804, 915, 873, 960], \"label\": \"Crea ora\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the search field in the sidebar",
+   "box": [
+    33,
+    71,
+    261,
+    105
+   ],
+   "hit": true,
+   "x": 146,
+   "y": 92,
+   "s": 3.04,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [31, 107, 254, 148], \"label\": \"search field\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the switch of 'Backup automatico'",
+   "box": [
+    854,
+    228,
+    901,
+    256
+   ],
+   "hit": true,
+   "x": 876,
+   "y": 243,
+   "s": 1.99,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 319, 874, 356], \"label\": \"switch of 'Backup automatico'\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "'Bluetooth' in the sidebar",
+   "box": [
+    36,
+    597,
+    261,
+    623
+   ],
+   "hit": true,
+   "x": 107,
+   "y": 607,
+   "s": 3.16,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [43, 827, 165, 860], \"label\": \"UI component with text\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the close button of the window (red circle)",
+   "box": [
+    35,
+    3,
+    49,
+    16
+   ],
+   "hit": true,
+   "x": 44,
+   "y": 9,
+   "s": 1.9,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [31, 0, 54, 26], \"label\": \"close button of the window (red circle)\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the menu item 'Sposta nel cestino'",
+   "box": [
+    726,
+    455,
+    1003,
+    479
+   ],
+   "hit": true,
+   "x": 804,
+   "y": 464,
+   "s": 3.28,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [587, 569, 670, 591], \"label\": \"menu item 'Sposta nel cestino'\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the file 'Lista della spesa.txt'",
+   "box": [
+    376,
+    290,
+    500,
+    376
+   ],
+   "hit": true,
+   "x": 433,
+   "y": 349,
+   "s": 3.22,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [301, 364, 375, 508], \"label\": \"file 'Lista della spesa.txt'\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the search button (magnifying glass) in the file manager toolbar",
+   "box": [
+    1040,
+    124,
+    1074,
+    158
+   ],
+   "hit": true,
+   "x": 1057,
+   "y": 138,
+   "s": 2.22,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [817, 156, 834, 189], \"label\": \"search button (magnifying glass) in the file manager toolbar.\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the home button in the file manager toolbar",
+   "box": [
+    317,
+    124,
+    349,
+    158
+   ],
+   "hit": true,
+   "x": 335,
+   "y": 141,
+   "s": 1.97,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [250, 163, 274, 189], \"label\": \"home button in the file manager toolbar\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the microphone button",
+   "box": [
+    665,
+    651,
+    723,
+    701
+   ],
+   "hit": true,
+   "x": 694,
+   "y": 679,
+   "s": 1.84,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [534, 830, 551, 867], \"label\": \"microphone button\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "'Scrivania' in the file manager sidebar",
+   "box": [
+    214,
+    243,
+    360,
+    265
+   ],
+   "hit": true,
+   "x": 253,
+   "y": 256,
+   "s": 3.39,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [159, 304, 236, 337], \"label\": \"Scrivania\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the Trash icon on the desktop",
+   "box": [
+    44,
+    130,
+    88,
+    190
+   ],
+   "hit": true,
+   "x": 72,
+   "y": 161,
+   "s": 2.03,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [40, 165, 73, 238], \"label\": \"Trash icon on the desktop.\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the menu item 'Chiedi a ZETA di riassumere'",
+   "box": [
+    726,
+    557,
+    1003,
+    580
+   ],
+   "hit": true,
+   "x": 851,
+   "y": 580,
+   "s": 2.19,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [580, 713, 749, 736], \"label\": \"Menu item 'Chiedi a ZETA di riassumere'\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'Luce notturna' tile",
+   "box": [
+    923,
+    410,
+    1083,
+    460
+   ],
+   "hit": true,
+   "x": 992,
+   "y": 441,
+   "s": 3.48,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [704, 513, 846, 590], \"label\": \"Luce notturna\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'Registra' button",
+   "box": [
+    1036,
+    588,
+    1141,
+    654
+   ],
+   "hit": true,
+   "x": 1100,
+   "y": 626,
+   "s": 3.72,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [804, 739, 915, 826], \"label\": \"'Registra' button\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "'Impostazioni' at the bottom of the panel",
+   "box": [
+    926,
+    670,
+    1030,
+    694
+   ],
+   "hit": true,
+   "x": 998,
+   "y": 682,
+   "s": 3.09,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [719, 835, 840, 869], \"label\": \"Impostazioni\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the power button at the bottom right of the panel",
+   "box": [
+    1217,
+    666,
+    1253,
+    702
+   ],
+   "hit": true,
+   "x": 1235,
+   "y": 682,
+   "s": 2.24,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [954, 837, 976, 869], \"label\": \"power button at the bottom right of the panel\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "workspace 2 in the bar",
+   "box": [
+    128,
+    745,
+    158,
+    771
+   ],
+   "hit": true,
+   "x": 154,
+   "y": 762,
+   "s": 1.9,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [104, 935, 136, 970], \"label\": \"workspace 2\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the web browser icon (globe) in the dock",
+   "box": [
+    437,
+    737,
+    479,
+    779
+   ],
+   "hit": true,
+   "x": 458,
+   "y": 755,
+   "s": 1.95,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [340, 918, 375, 969], \"label\": \"web browser icon (globe)\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the file 'Ricevuta affitto novembre.pdf'",
+   "box": [
+    530,
+    286,
+    632,
+    392
+   ],
+   "hit": true,
+   "x": 584,
+   "y": 343,
+   "s": 2.05,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [405, 361, 508, 497], \"label\": \"Ricevuta affitto novembre.pdf\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'VPN' tile",
+   "box": [
+    1092,
+    352,
+    1253,
+    402
+   ],
+   "hit": true,
+   "x": 1173,
+   "y": 376,
+   "s": 1.78,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [857, 439, 976, 501], \"label\": \"VPN\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the switch of 'Modalità ospite'",
+   "box": [
+    854,
+    332,
+    901,
+    360
+   ],
+   "hit": true,
+   "x": 860,
+   "y": 345,
+   "s": 3.42,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [784, 456, 889, 503], \"label\": \"switch of 'Modalità ospite'\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the switch of 'Chiedi anche a DuckDuckGo'",
+   "box": [
+    854,
+    654,
+    901,
+    682
+   ],
+   "hit": true,
+   "x": 876,
+   "y": 670,
+   "s": 3.51,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 914, 875, 946], \"label\": \"switch of 'Chiedi anche a DuckDuckGo'\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the refresh button next to 'Microfono, fotocamera e schermo'",
+   "box": [
+    882,
+    108,
+    910,
+    134
+   ],
+   "hit": true,
+   "x": 892,
+   "y": 123,
+   "s": 3.43,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [856, 157, 880, 184], \"label\": \"refresh button next to 'Microfono, fotocamera e schermo'\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "'Firewall e SSH' in the sidebar",
+   "box": [
+    36,
+    559,
+    261,
+    585
+   ],
+   "hit": true,
+   "x": 123,
+   "y": 574,
+   "s": 3.35,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [43, 780, 196, 815], \"label\": \"Text label, visually identified as 'Firewall e SSH'.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the radio button of 'Power Saver'",
+   "box": [
+    372,
+    160,
+    395,
+    183
+   ],
+   "hit": true,
+   "x": 378,
+   "y": 171,
+   "s": 3.43,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [359, 224, 376, 250], \"label\": \"radio button of 'Power Saver'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the dropdown of 'Turn off the screen after'",
+   "box": [
+    805,
+    340,
+    905,
+    368
+   ],
+   "hit": true,
+   "x": 853,
+   "y": 352,
+   "s": 3.39,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [784, 469, 875, 510], \"label\": \"dropdown of 'Turn off the screen after'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the switch of 'With games'",
+   "box": [
+    854,
+    668,
+    901,
+    696
+   ],
+   "hit": true,
+   "x": 870,
+   "y": 682,
+   "s": 2.08,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [819, 930, 874, 965], \"label\": \"switch of 'With games'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "'Lock Screen' in the sidebar",
+   "box": [
+    36,
+    418,
+    261,
+    444
+   ],
+   "hit": true,
+   "x": 97,
+   "y": 431,
+   "s": 3.54,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [49, 587, 140, 609], \"label\": \"Text label\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the red accent color",
+   "box": [
+    403,
+    152,
+    438,
+    187
+   ],
+   "hit": false,
+   "x": 395,
+   "y": 168,
+   "s": 2.9,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [364, 210, 405, 257], \"label\": \"red accent color\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the purple accent color",
+   "box": [
+    500,
+    152,
+    535,
+    187
+   ],
+   "hit": false,
+   "x": 486,
+   "y": 165,
+   "s": 3.1,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [459, 213, 487, 246], \"label\": \"purple accent color\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the '+' button to add a custom accent color",
+   "box": [
+    597,
+    152,
+    632,
+    187
+   ],
+   "hit": true,
+   "x": 621,
+   "y": 168,
+   "s": 2.06,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [590, 214, 618, 253], \"label\": \"The '+' button to add a custom accent color.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Choose…' button",
+   "box": [
+    737,
+    295,
+    825,
+    327
+   ],
+   "hit": true,
+   "x": 774,
+   "y": 311,
+   "s": 2.32,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [719, 410, 786, 453], \"label\": \"The 'Choose…' button's location description is: 'Choose…' button\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Reset' button",
+   "box": [
+    832,
+    295,
+    900,
+    327
+   ],
+   "hit": true,
+   "x": 866,
+   "y": 313,
+   "s": 1.99,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [810, 413, 875, 456], \"label\": \"The 'Reset' button.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Red pyramid' wallpaper",
+   "box": [
+    502,
+    510,
+    629,
+    598
+   ],
+   "hit": true,
+   "x": 566,
+   "y": 542,
+   "s": 1.99,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [489, 675, 613, 830], \"label\": \"Red pyramid\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Placement' dropdown",
+   "box": [
+    850,
+    352,
+    905,
+    380
+   ],
+   "hit": false,
+   "x": 849,
+   "y": 369,
+   "s": 1.9,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [798, 496, 853, 530], \"label\": \"'Placement' dropdown\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the switch of 'Hotspot'",
+   "box": [
+    854,
+    303,
+    901,
+    331
+   ],
+   "hit": true,
+   "x": 878,
+   "y": 319,
+   "s": 3.53,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 425, 879, 461], \"label\": \"switch of 'Hotspot'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the 'New password' button",
+   "box": [
+    779,
+    410,
+    900,
+    443
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 3.5,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [759, 568, 874, 613], \"label\": \"The 'New password' button's location description is: 'New password'}\"\n}\n```"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the 'Connect…' button",
+   "box": [
+    807,
+    118,
+    900,
+    150
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 2.3,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [789, 174, 865, 209], \"label\": \"The 'Connect…' button's location description is: 'Connect…'}]\n```"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the 'Check for Updates' button",
+   "box": [
+    770,
+    95,
+    914,
+    127
+   ],
+   "hit": true,
+   "x": 840,
+   "y": 113,
+   "s": 3.94,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [750, 136, 884, 179], \"label\": \"The 'Check for Updates' button is located at the top right corner of the interface, positioned above the 'Software Update' section.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the switch of 'Weekly reminder'",
+   "box": [
+    854,
+    612,
+    901,
+    639
+   ],
+   "hit": true,
+   "x": 878,
+   "y": 625,
+   "s": 3.11,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 851, 879, 886], \"label\": \"switch of 'Weekly reminder'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the row 'Advanced: Synaptic Package Manager'",
+   "box": [
+    358,
+    655,
+    914,
+    695
+   ],
+   "hit": true,
+   "x": 624,
+   "y": 679,
+   "s": 2.54,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [350, 917, 864, 970], \"label\": \"row 'Advanced: Synaptic Package Manager'\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the 'Installa Wine' button",
+   "box": [
+    404,
+    354,
+    502,
+    387
+   ],
+   "hit": false,
+   "x": 337,
+   "y": 373,
+   "s": 2.66,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [540, 837, 691, 904], \"label\": \"Installa Wine button\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the 'Annulla' button",
+   "box": [
+    330,
+    354,
+    396,
+    387
+   ],
+   "hit": true,
+   "x": 357,
+   "y": 376,
+   "s": 2.3,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [590, 846, 713, 911], \"label\": \"Annulla button\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the red close button of the window",
+   "box": [
+    34,
+    1,
+    50,
+    17
+   ],
+   "hit": true,
+   "x": 38,
+   "y": 12,
+   "s": 2.24,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [57, 10, 83, 46], \"label\": \"red close button of the window\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "'PROCESSES' in the sidebar",
+   "box": [
+    36,
+    458,
+    204,
+    498
+   ],
+   "hit": true,
+   "x": 81,
+   "y": 489,
+   "s": 3.97,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [40, 651, 93, 708], \"label\": \"PROCESSES\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "the 'Firewall on' badge",
+   "box": [
+    236,
+    435,
+    391,
+    460
+   ],
+   "hit": true,
+   "x": 354,
+   "y": 449,
+   "s": 3.62,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [230, 597, 348, 651], \"label\": \"Firewall on badge\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "'FIREWALL' in the sidebar",
+   "box": [
+    36,
+    290,
+    204,
+    330
+   ],
+   "hit": true,
+   "x": 84,
+   "y": 314,
+   "s": 1.83,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [40, 418, 97, 453], \"label\": \"FIREWALL\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Calcolatrice' app",
+   "box": [
+    660,
+    222,
+    745,
+    305
+   ],
+   "hit": true,
+   "x": 700,
+   "y": 270,
+   "s": 3.49,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [514, 279, 580, 396], \"label\": \"Calcolatrice\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Firefox' app",
+   "box": [
+    536,
+    347,
+    618,
+    430
+   ],
+   "hit": true,
+   "x": 587,
+   "y": 399,
+   "s": 3.26,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [409, 431, 508, 567], \"label\": \"Firefox\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Ufficio' category",
+   "box": [
+    654,
+    153,
+    720,
+    185
+   ],
+   "hit": true,
+   "x": 686,
+   "y": 169,
+   "s": 1.89,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [508, 193, 564, 230], \"label\": \"'Ufficio' category\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the search field 'Cerca app'",
+   "box": [
+    380,
+    80,
+    900,
+    127
+   ],
+   "hit": true,
+   "x": 643,
+   "y": 106,
+   "s": 3.42,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [301, 107, 704, 158], \"label\": \"search field 'Cerca app'\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Terminale' app",
+   "box": [
+    660,
+    472,
+    745,
+    555
+   ],
+   "hit": true,
+   "x": 708,
+   "y": 520,
+   "s": 1.81,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [509, 586, 597, 714], \"label\": \"Terminale\"}\n]\n```"
+  }
+ ]
+}

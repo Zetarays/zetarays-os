@@ -4,17 +4,54 @@ Two ways, for two moments:
 
 | | A. Upgrade file | B. Software Update (APT repository) |
 |---|---|---|
-| For | the previous release moving to the current one (4.5 to 5.0; 3.5 to 4.0 and earlier before) | ZETA RAYS 3.0 and later, for every update after it |
+| For | 4.5, 5.0 or 5.1 moving to the current release (6.0; 4.5 only for 5.0 and 5.1; 3.5 to 4.0 and earlier before) | ZETA RAYS 3.0 and later, for every update after it (5.0 and 5.1 to 6.0) |
 | What the user does | runs one file, once | nothing special: Settings › Software Update |
 | Built by | `tools/make-upgrade.sh` | `tools/make-zeta-debs.py` + `tools/make-apt-repo.py` |
 | Published at | next to the images (`download.zetarays.org/releases/VERSION/`) | `https://zetarays.org/apt/` |
+| AI engine (Ollama) | updated to the release's version (6.0: 0.40.24) | stays as it is (a 5.x computer keeps 0.40.21) |
+| Restore point first | yes, from 4.5 on (the file fixes the old helper first) | from 6.0 on; the 5.x to 6.0 step itself gets none (the 5.x helper runs before the package arrives and Timeshift refuses its `--tags O`) |
 
 Debian packages keep updating from the Debian servers on every version, as
 before; both paths are about the ZETA RAYS components themselves.
 
 ---
 
-## A. The upgrade file (4.5 to 5.0; 3.5 to 4.0, 3.0 to 3.5 and 2.5 to 3.0 before)
+## A. The upgrade file (4.5, 5.0 and 5.1 to 6.0; 4.5 to 5.0 and 5.1, 3.5 to 4.0, 3.0 to 3.5 and 2.5 to 3.0 before)
+
+**6.0.** The file starts from 4.5 and also upgrades 5.0 and 5.1 computers:
+`ZETA_UPGRADE_FROM` keeps its default (`FROM="${ZETA_UPGRADE_FROM:-4.5}"` in
+`tools/make-upgrade.sh`), the bundle compares `.cache/src-4.5-release-config`
+with the 6.0 tree (new packages, services, Hyprland), and `ALSO_FROM` in
+`tools/make-upgrade.sh` passes the released 5.0 and 5.1 configurations
+(`--also-from 5.0=.cache/published-5.0-config`,
+`--also-from 5.1=.cache/v60/src-5.1/live-build/config`, read-only; the 5.1
+copy matches the manifest of the delivered 5.1 `.run` file by file). With
+them the manifest records, for every `/etc` file, the copy each release
+shipped (`shipped`), so a computer is judged by its own release: a file the
+release did not change against it stays as the owner has it, one its owner
+deleted stays deleted, one its owner changed gets a `.dpkg-dist`. Files only
+5.0 or 5.1 shipped and 6.0 dropped (`cap_answers.py`, the six solid
+wallpapers) are removed from the computers that have them. The packages a
+release listed and 6.0 no longer does (`retired`, 5.1: `switcheroo-control`)
+are removed when nothing else needs them. `tools/apt/known-etc.json` adds
+the `/etc` copies installed images had. The title bars plugin and
+`zeta-pointer` built by the 6.0 image travel as ready files
+(`--hyprbars-so`, `--pointer-bin`, both required): 5.0 and 5.1 already have
+the 6.0 Hyprland (+zeta3), so nothing would rebuild their plugin. On a 5.0 or
+later computer the upgrade first asks the restore point helper for a restore
+point (the same rules as before any apt change) and leaves the Settings ›
+Backup switch as it is. The names are `zetarays-6.0-upgrade-amd64.run` and
+`-arm64.run`; path B (Settings › Software Update) still brings 6.0 to 5.0 and
+5.1 too. The users' settings move at the next login through every migration
+file newer than their release, in order (`update-5.0-*`, `update-5.1-*`, then
+`update-6.0-0-defaults.json`, `update-6.0-nvidia.json`,
+`update-6.0-snap-drag.json`, `update-6.0-z-shortcuts.json`);
+`update-6.0-0-defaults.json` is generated with
+`gen_migration.py 6.0 --from 5.1 --config .cache/v60/src-5.1/live-build/config
+--also-config 5.0=.cache/published-5.0-config --also-config
+5.0=.cache/v50plus/src-5.0-delivered/live-build/config`, so the untouched
+files of 5.0 users are replaced too. The VM procedure is in
+`.cache/v60/vm/upgrade-test.md` (build computer only).
 
 **5.0.** `tools/make-upgrade.sh` builds from the released 4.5 configuration
 (`.cache/src-4.5-release-config`, a copy of the untouched 4.5 tree). Everything
@@ -312,7 +349,7 @@ system commands are only printed).
   files as the image (`tools/upgrade/zeta_files.py`, the same list the
   upgrade file uses). Files outside `/etc` that are ZETA's own belong to the
   package. Every `/etc` file (and the few files a Debian package may also
-  ship) is stored in `/usr/share/zeta-rays-desktop/files/` and copied by
+  ship) is stored in `/usr/share/zeta-rays-desktop/` and copied by
   `postinst`: `/etc/skel` is replaced, any other `/etc` file only when it is
   still exactly as a release shipped it (otherwise the new version goes next
   to it as `.dpkg-dist`). There are no dpkg conffiles: the first time the
@@ -321,16 +358,32 @@ system commands are only printed).
   `/etc` files unchanged since the last release are not shipped at all: the
   image build completes some of them (the ufw rules,
   `52zeta-security-updates`), so writing the source copy back would undo
-  that. The release is `.cache/published-5.0-config` (the published
-  source) plus `tools/apt/known-etc.json` (sha256 of the `/etc` files of an
-  untouched installed 5.0, measured in a VM).
+  that.
   `postinst` also raises the system version to the package's (a 5.0
   computer becomes 5.1: os-release, `/etc/issue`, `/etc/issue.net`, the
   motd, `/usr/share/zeta/version`), only upwards, as the `.run` upgrades
   did. It also rebuilds schemas, icon caches, the menu database and the
   precompiled Python, reloads systemd and udev.
+  **From 6.0** it is built per architecture (`zeta-rays-desktop_V_ARCH.deb`)
+  and decides like the upgrade file, with its engine: `make_bundle.compute`
+  against `make_bundle.RELEASED_CONFIGS` (5.0, 5.1); it ships
+  `/usr/share/zeta-rays-desktop/{zeta_upgrade.py,deb_apply.py,manifest.json,files.tar.gz}`
+  and `postinst` runs `deb_apply.py configure` (`/etc` judged by the
+  computer's own release, 5.x-only files removed, retired packages removed
+  after apt by the one-off unit `zeta-rays-retire`). `Depends`: python3, the
+  packages new since 5.0 or 5.1, `hyprland (>= ...+zeta3)`: 4.5 (+zeta2)
+  keeps it back and `preinst` refuses releases before 5.0. The title bars
+  plugin and `zeta-pointer` come from `out/` (`--built`; missing = no
+  build); `tools/build-all.sh` makes the packages in `out/debs-VERSION`
+  and copies them to the delivery folder. The desktop package is
+  `Protected: yes`: it arrives as an automatic dependency, and without that
+  removing `zeta-rays-release` would let `apt autoremove` delete every
+  ZETA RAYS file.
 - **From 5.1 the release package pulls in the desktop package**
-  (`make-zeta-debs.py --desktop-dep`: `Depends: zeta-rays-desktop (>= V)`).
+  (`make-zeta-debs.py --desktop-dep`: `Depends: zeta-rays-desktop (>= V)`,
+  version `V~update`: the image and the upgrade file install `V` without the
+  dependency, a different package that must not share its version, and
+  `V~update` sorts below `V`, so a computer with the image's `V` keeps it).
   5.0 images install only `zeta-rays-release`, and Software Update shows
   updates only for installed packages: the 5.1 release package appears in
   Software Update and brings the desktop package, which from then on updates
@@ -340,6 +393,18 @@ system commands are only printed).
   lists no file of another package, no question is asked, the ufw rules stay.
   Settings in the users' homes change through `zeta-migrate-user` at the next
   login (a new `usr/share/zeta/migration/update-5.0-N-*.json`).
+- **5.0 and 5.1 to 6.0.** The same path: build the 6.0 packages with
+  `python3 tools/make-zeta-debs.py --desktop-dep` (so that a 5.0 computer,
+  which has only `zeta-rays-release`, also gets `zeta-rays-desktop`), publish
+  them with `tools/make-apt-repo.py --keep-old`, and Settings › Software
+  Update shows them. From a terminal: `sudo pkcon refresh && sudo pkcon
+  update` (or `sudo apt update && sudo apt upgrade`). `postinst` raises the
+  version to 6.0 (os-release `VERSION`, `/etc/issue`, the motd,
+  `/usr/share/zeta/version`); `VERSION_CODENAME` stays `trixie`, the Debian
+  release, and the name "Obsidian" appears only in the release notes and on
+  the website. The users' settings move at the next login through the
+  `update-6.0-*.json` files. The VM test is in
+  `.cache/v60/vm/upgrade-test.md` (section 7, build computer only).
 - Software Update (PackageKit) needs no change: it lists updates from every
   configured source.
 
@@ -364,7 +429,7 @@ tools/apt/gen-repo-key.py          # once; prints the fingerprint
 ### Publishing a release of the packages
 
 ```
-python3 tools/make-zeta-debs.py                      # out/debs/zeta-rays-{release,desktop}_VERSION_all.deb
+python3 tools/make-zeta-debs.py --desktop-dep        # out/debs-VERSION: zeta-rays-release_VERSION~update_all.deb, zeta-rays-desktop_VERSION_{amd64,arm64}.deb
 python3 tools/make-apt-repo.py --keep-old SITE_COPY  # out/apt/, signed
 ```
 
@@ -389,3 +454,57 @@ sudo apt-get update                      # no error for zetarays.org
 apt-cache policy zeta-rays-release       # candidate from https://zetarays.org/apt trixie/main
 pkcon get-updates                        # a newer zeta-rays-* appears here and in Settings › Software Update
 ```
+
+---
+
+## C. Reinstalling keeping your files (6.0)
+
+For a system that no longer starts or is broken beyond a restore point. The
+rules are in `usr/lib/zeta/system/reinstall.py` (its docstring lists what is
+replaced and what is kept); the tool is `zeta-reinstall` (root, live system
+only); tests: `tools/tests/test_reinstall.py`.
+
+- **From the USB stick**: the boot menu entry «Repair an installed ZETA RAYS»
+  (kernel word `zeta-repair`) runs `zeta-repair-console.service`, which opens
+  the tool on its own console before the desktop (it works without 3D):
+  reinstall keeping the files, go back to a restore point
+  (`restore_points.restore_onto`), repair the boot loader (`zeta-repair-boot`),
+  or simulate. On the live desktop, Settings › Recovery opens the same tool.
+- **What it does**: rsync of the USB stick's squashfs over the installed root,
+  `--delete` for `/usr`, `/etc`, `/boot`, `/opt`, the top-level links and the
+  package database; `/var` only gets the files it lacks; everything else at
+  the top level is untouched. Kept: `/etc/zeta/protected-paths`,
+  `/etc/zeta/upgrade-keep` (its `/etc` lines), `PROTECTED_SYSTEM` (same list as
+  the upgrade file), every fstab mount point, and the identity of the computer
+  in `/etc` (`KEEP_ETC`). Accounts are merged (people, passwords, groups, the
+  system accounts added later; numbers that change are followed by the kept
+  files). Services turned on by hand come back. Then, inside the system: the
+  live-only packages are purged (only if apt would remove nothing else),
+  `locale-gen`, `zeta-apt-sources`, `update-initramfs -u -k all`, and
+  `zeta-repair-boot --mounted`. A copy of the old `/etc` and the list of
+  programs to install again go to `/var/lib/zeta/recovery/`.
+- **Safety**: dry run first (`rsync --dry-run`, the list in
+  `/run/zeta-reinstall/dry-run.txt`), the plan, then the computer's name typed
+  as confirmation. Refused: another OS, a newer release, another architecture,
+  a hibernated system, ext4 errors, `/usr` `/var` `/etc` `/opt` on their own
+  partitions, an encrypted or LVM system the USB stick cannot open at start,
+  a protected path that holds system files, a person's account number taken by
+  the release, anything mounted inside the system during the copy, too little
+  space. A rule self-check (`reinstall.fate`) proves every kept path is
+  excluded before rsync runs. Interrupted? Run it again: it finishes.
+- **From the internet**: Settings › System › Recovery checks
+  `https://download.zetarays.org/releases/VERSION/SHA256SUMS`, its signature
+  `SHA256SUMS.gpg` (gpgv against `/usr/share/keyrings/zeta-rays-archive-keyring.gpg`,
+  the key of the APT source: unsigned or badly signed, nothing is downloaded;
+  every redirect must stay on https) and the image
+  size; `/usr/libexec/zeta-reinstall-image prepare` (pkexec) downloads the lite
+  image (full with «Include the AI models») to `/var/lib/zeta/recovery`,
+  verifies SHA-256, writes the GRUB entry (`/etc/grub.d/42_zeta_reinstall`
+  prints `/var/lib/zeta/recovery/grub-entry.cfg`: loopback + `findiso=` +
+  `zeta-reinstall`), `update-grub`, `grub-reboot zeta-reinstall`. The image
+  boots straight into the reinstall of the system that holds it, which removes
+  the image afterwards. Not offered when GRUB cannot read the disk (encrypted).
+  **Release step**: publish `SHA256SUMS` and `SHA256SUMS.gpg` (with the lite
+  images) in `releases/VERSION/`, next to the `amd64/iso/` and `arm64/iso/`
+  folders; `tools/sync-site.sh` signs it (`tools/apt/sign-sums.py`, the
+  repository key read in place, never copied).

@@ -28,7 +28,6 @@ the runtime folder that Settings reads.
 """
 from __future__ import annotations
 
-import array
 import json
 import os
 import re
@@ -39,9 +38,9 @@ from collections import deque
 from i18n import tr
 from i18n_data import load
 
+from .pcm import CHUNK, RATE, level, pw_record, spa_props  # noqa: F401 - CHUNK: zeta-wake
+
 UNIT = "zeta-wake.service"
-RATE = 16000
-CHUNK = 3200                    # 0.1 s of 16-bit mono audio
 LOW_BATTERY = 20                # percent: below it, on battery, the spotter pauses
 MIN_CONFIDENCE = 0.70           # first check: every word of the phrase at least this sure (docs/AI.md)
 TALK_GRACE = 20.0               # seconds to wait for the conversation to take the microphone
@@ -127,15 +126,6 @@ def heard(result: dict, wanted: list, min_confidence: float = MIN_CONFIDENCE) ->
 
 
 # --------------------------------------------------------------------- gate
-def level(data: bytes) -> int:
-    """Average absolute level of 16-bit audio (0 = silence)."""
-    samples = array.array("h")
-    samples.frombytes(data[: len(data) // 2 * 2])
-    if not samples:
-        return 0
-    return sum(map(abs, samples)) // len(samples)
-
-
 class Gate:
     """Passes audio to the recognizer only while someone may be speaking.
 
@@ -424,11 +414,7 @@ def current_reason(base: str = POWER_SUPPLY, talk_pending: bool = False) -> str:
 # ------------------------------------------------------------------ commands
 def recorder_command(target: str | None = None) -> list | None:
     """pw-record: raw 16 kHz mono, with the stream properties of ZETA."""
-    if not shutil.which("pw-record"):
-        return None
-    props = "{ %s }" % " ".join('%s = "%s"' % kv for kv in STREAM.items())
-    return (["pw-record", "--raw", "--rate=%d" % RATE, "--channels=1", "--format=s16", "-P", props]
-            + (["--target", target] if target else []) + ["-"])
+    return pw_record(spa_props(STREAM), target)
 
 
 def chime_command() -> list | None:

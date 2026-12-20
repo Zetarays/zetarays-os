@@ -9,17 +9,24 @@
 # to today's file and exits: nothing keeps running. The focused app is
 # written by zeta-workspaces (system/screentime.py), which also makes the
 # folder; without the folder nothing is written. Nothing in guest mode or
-# when screen time is turned off.
+# when screen time is turned off, unless the account has app time limits
+# (parental controls): then zeta-workspaces leaves screentime-required in
+# the runtime folder and every line counts.
 case "$1" in
     idle|active|lock|unlock|sleep|wake) ;;
     *) exit 2 ;;
 esac
-[ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/guest" ] && exit 0
-# ZETA's break reminder (5.1, "ZETA can speak first"): zeta-nudge arms or
-# stops its one timer (in the foreground: nothing is left behind), and exits
-# at once when the switch is off
-[ -x /usr/libexec/zeta-nudge ] && /usr/libexec/zeta-nudge mark "$1" >/dev/null 2>&1
-[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/zeta/screentime-off" ] && exit 0
+required=0
+[ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/screentime-required" ] && required=1
+if [ -n "$XDG_RUNTIME_DIR" ] && [ -e "$XDG_RUNTIME_DIR/zeta/guest" ]; then
+    [ "$required" = 1 ] || exit 0
+else
+    # ZETA's break reminder (5.1, "ZETA can speak first"): zeta-nudge arms or
+    # stops its one timer (in the foreground: nothing is left behind), and exits
+    # at once when the switch is off
+    [ -x /usr/libexec/zeta-nudge ] && /usr/libexec/zeta-nudge mark "$1" >/dev/null 2>&1
+fi
+[ "$required" = 0 ] && [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/zeta/screentime-off" ] && exit 0
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/zeta/screentime"
 [ -d "$dir" ] || exit 0
 value=$(printf '%s' "$2" | tr -cd '0-9')

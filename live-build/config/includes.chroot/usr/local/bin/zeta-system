@@ -14,12 +14,12 @@
 import json
 import os
 import socket
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, "/usr/lib/zeta")
 import psutil  # noqa: E402
+import system  # noqa: E402
 from i18n import ntr, tr  # noqa: E402
 
 USAGE = tr("""zeta — system commands (read-only: they change nothing).
@@ -59,11 +59,7 @@ def level(pct, warn=80, crit=92):
 
 def run(cmd, timeout=5, c_locale=False):
     # c_locale: the output is parsed, so it must not depend on the user's language
-    env = dict(os.environ, LC_ALL="C") if c_locale else None
-    try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    return system.run(cmd, timeout, c_locale=c_locale)
 
 
 def psi(resource):
@@ -235,7 +231,7 @@ def cmd_system():
         line("Ollama", ((tr("running · {models} in memory").format(models=", ".join(m["name"] for m in loaded))
                          if loaded else tr("running · no models in memory"))
                         if og.service_active() else tr("stopped")))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no Ollama: the line is left out
         pass
     # desktop responsiveness: how long the window manager takes to answer
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")

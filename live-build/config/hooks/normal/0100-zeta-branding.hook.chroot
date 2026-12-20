@@ -107,7 +107,7 @@ for f in hyprland.desktop hyprland-uwsm.desktop; do
         --add /usr/share/wayland-sessions/$f >/dev/null
   fi
 done
-chmod 0440 /etc/sudoers.d/zeta-monitor
+chmod 0440 /etc/sudoers.d/zeta-monitor /etc/sudoers.d/zeta-disk-encryption
 chmod 0755 /usr/libexec/zeta-monitor-helper
 # NetworkManager only runs root scripts that others cannot write to
 chown root:root /etc/NetworkManager/dispatcher.d/90-zeta-bar
@@ -132,6 +132,23 @@ chmod 755 /usr/local/libexec/zeta-bootloader-config
 [ "$(readlink -f "$H")" = /usr/local/libexec/zeta-bootloader-config ] || {
   echo "ZETA RAYS: ERROR - installer boot loader step not replaced" >&2; exit 1; }
 echo "ZETA RAYS: installer boot loader step uses the installation medium only"
+
+# The installer's memory warning by edition. welcome.conf asks for 7 GiB:
+# the local AI needs 8 GB (README.md). The lite image carries no chat model
+# and is meant for small computers too: README.md "4 GB without the local
+# AI". A 4 GB computer reports 3.6 to 3.9 GiB (firmware and graphics keep a
+# part), so the lite installer asks for 3.5. /usr/share/zeta/edition is
+# written by build.sh ("full" or "lite"); the full image keeps 7.
+WELCOME=/etc/calamares/modules/welcome.conf
+LITE_RAM_GIB=3.5
+if [ "$(cat /usr/share/zeta/edition 2>/dev/null || echo full)" = lite ]; then
+  sed "s/^\(    requiredRam: *\)7\.0\$/\1$LITE_RAM_GIB/" "$WELCOME" > "$WELCOME.lite"
+  mv "$WELCOME.lite" "$WELCOME"
+  grep -q "^    requiredRam: *$LITE_RAM_GIB\$" "$WELCOME" || {
+    echo "ZETA RAYS: ERROR - the lite installer's memory requirement was not set" >&2; exit 1; }
+  # build.sh greps for this line in a lite build: do not change its text
+  echo "ZETA RAYS: lite installer asks for $LITE_RAM_GIB GiB of RAM"
+fi
 
 # package sources of the installed system (Calamares step)
 chown root:root /usr/local/libexec/zeta-apt-sources /etc/calamares/modules/shellprocess-aptsources.conf
@@ -317,22 +334,20 @@ if [ -n "$VER" ] && [ -f /usr/share/sddm/themes/zeta/Main.qml ]; then
   sed -i "s/text: \"[0-9]\+\.[0-9]\+\"/text: \"$VER\"/" /usr/share/sddm/themes/zeta/Main.qml
 fi
 
-# --- Icon theme ---
-gtk-update-icon-cache -f /usr/share/icons/zeta 2>/dev/null || true
-
 # --- Firmware no desktop computer uses ----------------------------------------
 # live-build installs every firmware package of the archive. These two are for
 # data-center hardware only (Netronome SmartNICs, Marvell Prestera switch
 # chips): about 200 MB of the image that no PC, Mini PC or laptop can load.
-# Nothing depends on them. Done before the initramfs is generated below.
+# Nothing depends on them. Done before hook 9990 generates the initramfs.
 dpkg --purge firmware-netronome firmware-marvell-prestera >/dev/null 2>&1 || true
 # raspi-firmware (arm64): ZETA RAYS does not boot on a Raspberry Pi, and on any
 # other computer /boot/firmware is not a mounted partition: its initramfs hook
 # then fails and blocks every kernel update of the installed system.
 dpkg --purge raspi-firmware >/dev/null 2>&1 || true
 
-# Regenerate the initramfs with the boot theme
-update-initramfs -u -k all || true
+# The initramfs (with the boot theme) and the icon caches are generated once,
+# at the end: hook 9990 (after the package upgrade, size checked) and hook
+# 9996 (live-build's own 9000-remove-gnome-icon-cache deletes earlier ones).
 
 # --- Stability: no freezes when memory runs out ----------------------------
 # earlyoom stops the hungriest program before the system grinds to a halt;

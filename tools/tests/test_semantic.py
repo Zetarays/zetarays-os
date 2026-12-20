@@ -12,7 +12,9 @@ the nearest-piece search (Debian: python3-numpy, already in the image).
 
     python3 tools/tests/test_semantic.py
 """
+import array
 import json
+import math
 import os
 import re
 import shutil
@@ -137,18 +139,29 @@ check("eligible: code and spreadsheets are not", not S.eligible("py", 5000) and 
       and not S.eligible("xlsx", 5000) and not S.eligible("json", 5000))
 
 # ------------------------------------------------------------------ int8 vectors
+def dequantize(blob, scale):
+    return [b * scale for b in array.array("b", blob)]
+
+
+def cosine(a, b):
+    dot = sum(float(x) * float(y) for x, y in zip(a, b))
+    na = math.sqrt(sum(float(x) * float(x) for x in a)) or 1.0
+    nb = math.sqrt(sum(float(y) * float(y) for y in b)) or 1.0
+    return dot / (na * nb)
+
+
 v = [0.3, -1.2, 0.0, 2.5, 0.01, -0.7]
 blob, scale = S.quantize(v)
 check("int8: one byte per dimension", isinstance(blob, bytes) and len(blob) == len(v))
-back = S.dequantize(blob, scale)
-check("int8: direction kept", S.cosine(v, back) > 0.999, S.cosine(v, back))
+back = dequantize(blob, scale)
+check("int8: direction kept", cosine(v, back) > 0.999, cosine(v, back))
 check("int8: unit length", abs(sum(x * x for x in back) - 1.0) < 0.02)
 check("int8: zero vector", S.quantize([0.0, 0.0])[0] == b"\x00\x00")
 fm = FakeModel()
 a, b, c = (fm.vec(t) for t in DATA["int8"])
-qa, qb, qc = (S.dequantize(*S.quantize(x)) for x in (a, b, c))
+qa, qb, qc = (dequantize(*S.quantize(x)) for x in (a, b, c))
 check("int8: order of similarities kept",
-      (S.cosine(a, b) > S.cosine(a, c)) == (S.cosine(qa, qb) > S.cosine(qa, qc)))
+      (cosine(a, b) > cosine(a, c)) == (cosine(qa, qb) > cosine(qa, qc)))
 
 # ------------------------------------------------------------------ storage
 store_path = os.path.join(ROOT, "t", "semantic.db")

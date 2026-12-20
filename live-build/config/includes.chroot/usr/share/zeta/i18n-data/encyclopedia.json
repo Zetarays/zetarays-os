@@ -1,0 +1,8 @@
+{
+ "_comment": "Language data of intelligence/sources/encyclopedia.py: the HTML class names of the Wikipedia articles in the offline encyclopedia (Kiwix ZIM files). 'infobox_classes': the table of key facts beside the introduction (English and Italian Wikipedia name it differently); its rows become one line «label: value; ...». 'skip_classes': parts of an article that are not its text (notes, navigation boxes, notices, captions).",
+ "infobox_classes": ["infobox", "sinottico"],
+ "skip_classes": ["navbox", "vertical-navbox", "hatnote", "dablink", "reference", "references", "reflist",
+                  "mw-editsection", "noprint", "metadata", "thumb", "gallery", "mw-empty-elt", "toc",
+                  "ambox", "mbox", "sistersitebox", "catlinks", "mw-cite-backlink", "avviso", "navbox-styles",
+                  "mw-references-wrap", "coordinates", "geo-nondefault", "geo-multi-punct"]
+}

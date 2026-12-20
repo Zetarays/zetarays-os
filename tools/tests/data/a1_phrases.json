@@ -3,59 +3,59 @@
  "understood": [
   [
    "quanto fa 15 per 23?",
-   "exact_answer",
+   "compute",
    {
     "question": "15 per 23"
    }
   ],
   [
    "what's 2 plus 2",
-   "exact_answer",
+   "compute",
    {
     "question": "2 plus 2"
    }
   ],
   [
    "how much is 3 times 4?",
-   "exact_answer",
+   "compute",
    {
     "question": "3 times 4"
    }
   ],
   [
    "converti 10 miglia in km",
-   "exact_answer",
+   "compute",
    {
     "question": "10 miglia in km"
    }
   ],
   [
    "convert 100 f to c",
-   "exact_answer",
+   "compute",
    {
     "question": "100 f to c"
    }
   ],
   [
    "calcola il 15% di 80",
-   "exact_answer",
+   "compute",
    {
     "question": "15% di 80"
    }
   ],
   [
    "how many days until Christmas?",
-   "exact_answer",
+   "compute",
    null
   ],
   [
    "quanti giorni mancano a Natale?",
-   "exact_answer",
+   "compute",
    null
   ],
   [
    "che giorno sarà il 3 marzo?",
-   "exact_answer",
+   "compute",
    null
   ],
   [
@@ -599,15 +599,15 @@
   ],
   [
    "50%",
-   "exact_answer"
+   "compute"
   ],
   [
    "2026",
-   "exact_answer"
+   "compute"
   ],
   [
    "che giorno è oggi",
-   "exact_answer"
+   "compute"
   ],
   [
    "cosa c'è nella cartella documenti",

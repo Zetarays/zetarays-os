@@ -55,6 +55,22 @@ LEARN_MAX_CHARS = 300
 MAX_NAME_CHARS = 30
 PAUSE_FLAG = "memory-paused"      # in $XDG_RUNTIME_DIR/zeta (also pauses; guest mode: guest.py)
 _turn_error_logged = False        # save_turn says it failed once per process, not per turn
+_SHOWN_ONCE: list = []            # secrets ZETA made for the user (a new password): never kept
+SHOWN_ONCE_MAX = 8
+
+
+def shown_once(secret: str) -> None:
+    """A secret ZETA shows only once (a password it generated): whatever
+    reply carries it is written to the conversation history as ***."""
+    if secret and secret not in _SHOWN_ONCE:
+        _SHOWN_ONCE.append(secret)
+        del _SHOWN_ONCE[:-SHOWN_ONCE_MAX]
+
+
+def without_shown_once(text: str) -> str:
+    for secret in _SHOWN_ONCE:
+        text = text.replace(secret, "***")
+    return text
 
 # History sent with each question: the most recent turns that fit in an
 # approximate token budget (and never more than the turn limit). A small local
@@ -202,7 +218,7 @@ class Memory:
         if not self.enabled or paused():          # guest mode: nothing is kept
             return
         try:
-            store.save_turn(self._without_secrets(user_text), assistant_text, operation)
+            store.save_turn(self._without_secrets(user_text), without_shown_once(assistant_text), operation)
         except Exception as e:  # noqa: BLE001 - an answer is not lost because the disk is full
             # but it is logged (once): else the history stops being saved
             # and nothing tells why
@@ -678,7 +694,7 @@ def set_town(name: str, lang: str = "") -> None:
         from .sources import online, places
         if places.load() is not None or not online():
             return
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no place service: the weather asks later
         return
 
     def job():

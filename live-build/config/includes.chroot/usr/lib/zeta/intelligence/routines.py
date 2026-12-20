@@ -28,8 +28,11 @@ import re
 import time
 from datetime import date, datetime, timedelta
 
-from i18n import language, tr
+from i18n import and_list, language, tr
 from i18n_data import load
+from system import load_json, save_json
+
+from .guest import active as _guest
 
 HOME = os.path.expanduser("~")
 PATH = os.path.join(HOME, ".local", "share", "zeta", "routines.json")
@@ -54,25 +57,15 @@ _W = load("nudges")
 
 # ---------------------------------------------------------------- the file
 def load_data(path: str | None = None) -> dict:
-    try:
-        with open(path or PATH, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = load_json(path or PATH, {})
     if not isinstance(data.get("days"), dict):
         data["days"] = {}
     return data
 
 
 def save_data(data: dict, path: str | None = None) -> bool:
-    path = path or PATH
     try:
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        from system import atomic_file
-        with atomic_file(path, 0o600) as f:
-            json.dump(data, f, ensure_ascii=False)
+        save_json(path or PATH, data, 0o600, 0o700, ensure_ascii=False)
         return True
     except OSError:
         return False
@@ -90,11 +83,6 @@ def set_off(off: bool, path: str | None = None) -> bool:
         data["days"] = {}
         data.pop("pending", None)
     return save_data(data, path)
-
-
-def _guest() -> bool:
-    runtime = os.environ.get("XDG_RUNTIME_DIR") or ""
-    return bool(runtime) and os.path.exists(os.path.join(runtime, "zeta", "guest"))
 
 
 def skip_class(cls: str) -> bool:
@@ -229,12 +217,6 @@ def app_names(keys: list[str], app_of=None) -> list[str]:
     return names
 
 
-def _join(names: list[str]) -> str:
-    if len(names) <= 1:
-        return "".join(names)
-    return tr("{first} and {last}").format(first=", ".join(names[:-1]), last=names[-1])
-
-
 def routine_name(existing=()) -> str:
     names = _W["routine_name"]
     base = names.get(language()) or names["en"]
@@ -278,7 +260,7 @@ def proposal(now: float | None = None, data: dict | None = None, opened=None, ap
     name = routine_name(scene_names)
     text = tr("Every morning you open {apps}. Shall I make it one word? Click here, or tell me "
               "“yes, make the routine”: then “activate the scene {name}” opens them all.").format(
-        apps=_join(names), name=name)
+        apps=and_list(names), name=name)
     return {"apps": names, "name": name, "text": text}
 
 

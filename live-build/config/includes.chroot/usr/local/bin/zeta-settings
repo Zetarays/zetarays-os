@@ -25,7 +25,7 @@ from system import dock as dockmod  # noqa: E402
 from system import notifications as notif  # noqa: E402
 from system import wallpapers  # noqa: E402
 from ui import accent, theme  # noqa: E402
-from ui.page_tools import full_value  # noqa: E402
+from ui.page_tools import busy_texts, confirm, full_value  # noqa: E402
 
 TITLES = {"account": tr("Account"), "users": tr("Users"), "appearance": tr("Appearance"), "desktop": tr("Desktop & Icons"),
           "windows": tr("Windows & Multitasking"),
@@ -38,6 +38,7 @@ TITLES = {"account": tr("Account"), "users": tr("Users"), "appearance": tr("Appe
           "power": tr("Power & Battery"),
           "keyboard": tr("Keyboard & Mouse"), "datetime": tr("Date & Time"),
           "accessibility": tr("Accessibility"), "storage": tr("Storage"), "backup": tr("Backup"),
+          "recovery": tr("Recovery"),
           "security": tr("Security"), "watch": "ZETA WATCH",
           "firewall": tr("Firewall & SSH"), "startup": tr("Startup Applications"),
           "privacy": tr("Privacy"), "phone": tr("Phone"), "screen-time": tr("Screen Time"),
@@ -69,6 +70,7 @@ PAGE_CLASSES = {"account": ("ui.account_page", "AccountPage"),
                 "accessibility": ("ui.accessibility_page", "AccessibilityPage"),
                 "storage": ("ui.storage_page", "StoragePage"),
                 "backup": ("ui.backup_page", "BackupPage"),
+                "recovery": ("ui.recovery_page", "RecoveryPage"),
                 "watch": ("ui.watch_page", "WatchPage"),
                 "firewall": ("ui.firewall_page", "FirewallPage"),
                 "startup": ("ui.startup_page", "StartupPage"),
@@ -86,6 +88,7 @@ ICONS = {"account": "zeta-account", "users": "zeta-switch-user", "appearance": "
          "displays": "zeta-displays", "audio": "zeta-volume", "keyboard": "zeta-keyboard",
          "power": "zeta-power", "datetime": "zeta-clock", "language": "zeta-language",
          "storage": "zeta-storage", "backup": "zeta-backup", "default-apps": "zeta-apps-glyph",
+         "recovery": "zeta-install-system",
          "software-update": "zeta-update", "info": "zeta-info", "accessibility": "zeta-accessibility",
          "ai": "zeta-ai", "security": "zeta-shield", "watch": "zeta-watch", "firewall": "zeta-firewall-glyph", "startup": "zeta-restart",
          "privacy": "zeta-mic", "phone": "zeta-phone", "screen-time": "zeta-hourglass",
@@ -98,7 +101,7 @@ SECTIONS = [("", ["account", "users"]),
             (tr("Connections"), ["network", "firewall", "bluetooth", "phone", "printers"]),
             (tr("Devices"), ["displays", "audio", "keyboard", "power"]),
             (tr("System"), ["datetime", "language", "storage", "backup", "default-apps", "apps",
-                            "startup", "software-update", "info"]),
+                            "startup", "software-update", "recovery", "info"]),
             ("", ["accessibility", "ai", "privacy", "screen-time", "watch", "security"])]
 
 
@@ -130,6 +133,9 @@ CSS = """
 .wallpaper-thumb { padding: 4px; border-radius: 10px; background: transparent; }
 .wallpaper-thumb picture { border-radius: 7px; }
 .wallpaper-thumb.selected { outline: 2px solid @accent_bg_color; outline-offset: 1px; }
+.wallpaper-solid { border-radius: 7px; }
+.wallpaper-solid-any { background: linear-gradient(135deg, #3A8DFF, #7C3AED, #C8102E, #F97316, #FACC15, #4CC94A); }
+.wallpaper-solid-any image { color: #FFFFFF; }
 .zeta-title { font-size: 24px; font-weight: 500; }
 """ + "".join(".swatch-%d { background: %s; }\n" % (i, c) for i, (c, _) in enumerate(SWATCHES))
 
@@ -228,8 +234,23 @@ class Window(Adw.ApplicationWindow):
         split.set_content(self.content)
         self.toasts = Adw.ToastOverlay(child=split)
         self.set_content(self.toasts)
+        self.closing = False
+        self.connect("close-request", self._close_request)
         # the page opened by default is Appearance (not the first row, Account),
         # unless the command line asks for another one (App._open)
+
+    def _close_request(self, _window):
+        """Work that goes on without Settings (the NVIDIA driver) is told
+        before the window closes; True keeps it open while the user decides."""
+        texts = busy_texts()
+        if self.closing or not texts:
+            return False
+
+        def close_anyway():
+            self.closing = True
+            self.close()
+        confirm(self, tr("Close Settings?"), "\n\n".join(texts), tr("Close"), close_anyway)
+        return True
 
     def _sidebar_header(self, row, _before):
         # no headings while searching: the results are one short list
@@ -440,8 +461,8 @@ class Window(Adw.ApplicationWindow):
 
         # --- Desktop wallpaper ---
         background = Adw.PreferencesGroup(
-            title=tr("Wallpaper"), description=tr("One of the ZETA RAYS wallpapers, an image of your own, "
-                                                  "or the one that follows the accent color (Reset)."))
+            title=tr("Wallpaper"), description=tr("One of the ZETA RAYS wallpapers or an image of your own. "
+                                                  "Reset brings back the wallpaper of this release."))
         self.wallpaper_row = Adw.ActionRow(title=tr("Image"), subtitle=self._wallpaper_label())
         choose = Gtk.Button(label=tr("Choose…"), valign=Gtk.Align.CENTER)
         choose.connect("clicked", lambda *_: self.on_pick_wallpaper())
@@ -451,6 +472,10 @@ class Window(Adw.ApplicationWindow):
         self.wallpaper_row.add_suffix(restore)
         background.add(self.wallpaper_row)
 
+        # solid colors and gradients (6.0): made first, its "Solid color" tile
+        # ends the gallery
+        from ui.wallpaper_colors import WallpaperColorsGroup
+        self.wallpaper_colors = WallpaperColorsGroup(on_change=self._after_wallpaper)
         # gallery of the official wallpapers: one click applies it. The
         # thumbnails are small pre-made files (the large images are not loaded).
         self.wallpaper_buttons = []
@@ -472,6 +497,8 @@ class Window(Adw.ApplicationWindow):
             self.wallpaper_buttons.append(b)
             gallery.attach(b, i % 4, i // 4, 1, 1)
         if self.wallpaper_buttons:
+            n = len(self.wallpaper_buttons)
+            gallery.attach(self.wallpaper_colors.tile, n % 4, n // 4, 1, 1)
             background.add(gallery)
             self._mark_wallpaper()
 
@@ -485,6 +512,7 @@ class Window(Adw.ApplicationWindow):
         combo.connect("notify::selected", self.on_wallpaper_mode)
         background.add(combo)
         page.add(self._anchor("appearance", "wallpaper", background))
+        page.add(self._anchor("appearance", "colors", self.wallpaper_colors))
 
         # --- Theme, text, icons, pointer, scale ---
         theme_group = Adw.PreferencesGroup(
@@ -543,8 +571,11 @@ class Window(Adw.ApplicationWindow):
             description=tr("Turning them off makes the desktop snappier on slow computers."))
         effects.add(self._switch(tr("Animations"), tr("Movement of windows and panels"),
                                  "animations"))
-        effects.add(self._switch(tr("Transparency and blur"),
-                                 tr("Panels, terminal and shadows"), "transparency"))
+        glass = self._switch(tr("Transparency and blur"),
+                             tr("Bar, dock, menus, notifications, terminal and shadows"),
+                             "transparency")
+        effects.add(glass)
+        effects.add(self._transparency_level(glass))
         effects.add(self._spin(tr("Rounded corners"), tr("Radius of window corners"),
                                "corners", 0, 24))
         page.add(self._anchor("appearance", "effects", effects))
@@ -706,6 +737,23 @@ class Window(Adw.ApplicationWindow):
                     lambda r, _p, k=key: self.set_appearance(k, "1" if r.get_active() else "0"))
         return row
 
+    def _transparency_level(self, switch):
+        """How see-through the glass is (system/transparency.py): one level for
+        every surface, used while the switch is on."""
+        from system import transparency
+        from ui.page_tools import scale_row
+        value = self._pref("transparency-level")
+        level = int(value) if transparency.valid_level(value) else transparency.DEFAULT_LEVEL
+        row = scale_row(
+            tr("Transparency"),
+            tr("From solid to see-through. The notch in the middle is the standard look."),
+            0, 100, 5, level,
+            lambda v: self.set_appearance("transparency-level", str(round(v / 5) * 5), delay=600),
+            marks=((transparency.DEFAULT_LEVEL, None),))
+        row.set_sensitive(switch.get_active())
+        switch.connect("notify::active", lambda s, _p: row.set_sensitive(s.get_active()))
+        return row
+
     # --- Theme and sizes (zeta-appearance) ---
     def _pref(self, key):
         """Current value of a preference.
@@ -837,8 +885,8 @@ class Window(Adw.ApplicationWindow):
             theme.reload()
         # The command may have corrected an out-of-range value: read it back.
         self._pref_cache = self._read_appearance()
-        if key in ("cursor-size", "animations"):
-            # Accessibility shows the same two values
+        if key in ("cursor-size", "animations", "transparency"):
+            # Accessibility shows the same values
             self.forget_page("accessibility")
         return False
 
@@ -866,6 +914,9 @@ class Window(Adw.ApplicationWindow):
             return tr("ZETA RAYS wallpaper")
         if path.endswith("wallpaper.png"):
             return tr("ZETA RAYS wallpaper (generated from the color)")
+        colored = wallpapers.describe(path)
+        if colored:
+            return colored
         official = wallpapers.name_of(path)
         if official:
             return tr("{name} (ZETA RAYS wallpaper)").format(name=official)
@@ -890,6 +941,7 @@ class Window(Adw.ApplicationWindow):
         self._wallpaper_cache = None
         self.wallpaper_row.set_subtitle(self._wallpaper_label())
         self._mark_wallpaper()
+        self.wallpaper_colors.refresh()
 
     def on_official_wallpaper(self, path):
         self._slow_command(["zeta-wallpaper", "set", path, self._wallpaper_mode()],
@@ -1025,7 +1077,11 @@ class Window(Adw.ApplicationWindow):
 
         position = Adw.PreferencesGroup(title=tr("Bar"))
         self._dock_pos_ids = ["bottom", "top"]
+        # no left or right: dock.position() says why
         line = Adw.ComboRow(title=tr("Bar position"),
+                            subtitle=tr("Top or bottom: the bar holds the clock, the status icons "
+                                        "and the minimized windows in one row, so it does not "
+                                        "go on the sides."),
                             model=Gtk.StringList.new([tr("Bottom"), tr("Top")]))
         current_pos = self._pref("dock-position")
         line.set_selected(self._dock_pos_ids.index(current_pos)

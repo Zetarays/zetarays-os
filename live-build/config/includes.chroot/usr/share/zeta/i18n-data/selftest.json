@@ -622,29 +622,40 @@
  },
  "zeta_rays_wallpapers": {
   "names": {
-   "onde rosse": "zeta-red-waves.jpg",
+   "ossidiana blu": "zeta-obsidian-blue.jpg",
    "circuiti": "zeta-green-circuits.jpg",
-   "Terminale": "zeta-terminal.jpg",
+   "Ossidiana nera": "zeta-obsidian-black.jpg",
    "logo bianco": "zeta-white.jpg",
-   "blu": "zeta-solid-blue.jpg",
-   "red waves": "zeta-red-waves.jpg",
+   "blu": null,
+   "obsidian blue": "zeta-obsidian-blue.jpg",
    "circuits": "zeta-green-circuits.jpg",
-   "Terminal": "zeta-terminal.jpg",
+   "Obsidian black": "zeta-obsidian-black.jpg",
    "white logo": "zeta-white.jpg",
-   "blue": "zeta-solid-blue.jpg",
+   "blue": null,
    "piramide blu": "zeta-pyramid-blue.jpg",
    "piramide nera": "zeta-pyramid-black.jpg",
    "black pyramid": "zeta-pyramid-black.jpg",
    "white pyramid": "zeta-pyramid-white.jpg",
    "piramide": null,
    "pyramid": null,
-   "tinta unita verde": "zeta-solid-green.jpg",
-   "solid black": "zeta-solid-black.jpg",
-   "nero": "zeta-solid-black.jpg"
+   "tinta unita verde": null,
+   "solid black": null,
+   "nero": null
+  },
+  "colors": {
+   "verde salvia": "color:8A9A5B",
+   "blu": "color:3A8DFF",
+   "tinta unita verde": "color:4CC94A",
+   "sfumato blu e viola": "gradient:3A8DFF:7C3AED:linear:135",
+   "sage green": "color:8A9A5B",
+   "radial gradient from black to navy": "gradient:000000:101935:radial",
+   "del colore dell'accento": "accent",
+   "piramide blu": null,
+   "obsidian blue": null
   },
   "phrases": [
-   "metti lo sfondo onde rosse",
-   "set the wallpaper to red waves"
+   "metti lo sfondo ossidiana blu",
+   "set the wallpaper to obsidian blue"
   ],
   "chosen": "onde blu"
  },

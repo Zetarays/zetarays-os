@@ -18,7 +18,11 @@
    "inglese": "en", "italiano": "it", "francese": "fr", "tedesco": "de", "spagnolo": "es",
    "portoghese": "pt", "olandese": "nl", "polacco": "pl", "russo": "ru", "ucraino": "uk",
    "cinese": "zh", "giapponese": "ja", "arabo": "ar", "greco": "el", "rumeno": "ro",
-   "romeno": "ro", "turco": "tr", "svedese": "sv"
+   "romeno": "ro", "turco": "tr", "svedese": "sv", "ceco": "cs", "slovacco": "sk",
+   "ungherese": "hu", "bulgaro": "bg", "norvegese": "nb", "danese": "da", "finlandese": "fi",
+   "croato": "hr", "sloveno": "sl", "serbo": "sr", "ebraico": "he", "persiano": "fa",
+   "farsi": "fa", "hindi": "hi", "bengalese": "bn", "coreano": "ko",
+   "cinese tradizionale": "zh-TW", "cinese semplificato": "zh"
   },
   "rules": {
    "replace": [
@@ -97,7 +101,11 @@
    "english": "en", "italian": "it", "french": "fr", "german": "de", "spanish": "es",
    "portuguese": "pt", "dutch": "nl", "polish": "pl", "russian": "ru", "ukrainian": "uk",
    "chinese": "zh", "japanese": "ja", "arabic": "ar", "greek": "el", "romanian": "ro",
-   "turkish": "tr", "swedish": "sv"
+   "turkish": "tr", "swedish": "sv", "czech": "cs", "slovak": "sk", "hungarian": "hu",
+   "bulgarian": "bg", "norwegian": "nb", "danish": "da", "finnish": "fi", "croatian": "hr",
+   "slovenian": "sl", "serbian": "sr", "hebrew": "he", "persian": "fa", "farsi": "fa",
+   "hindi": "hi", "bengali": "bn", "korean": "ko", "traditional chinese": "zh-TW",
+   "simplified chinese": "zh"
   },
   "rules": {
    "replace": [

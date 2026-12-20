@@ -15,6 +15,10 @@ much larger model. This module looks at the machine once and decides:
   32gb        28 to 55 GB                    PROFILES["32gb"]
   64gb        56 GB and more                 PROFILES["64gb"]
 
+Since 6.0 the models come from model_tier(): the graphics card's memory may
+raise the tier when ZETA runs on the card, and after five real answers the
+speed measured here may lower it by one, once (review).
+
 Each profile also sets the context (num_ctx), the longest reply (num_predict)
 and, through the systemd generator zeta-ai-tier, the memory limits and the KV
 cache type of the Ollama service (service_limits). The models of the 32 and
@@ -159,6 +163,12 @@ LOADED_GB = {
     # screenshot being read (ZETA CORE, context 4096, measured 3.98 GB loaded,
     # 4.16-4.34 GB peak; docs/AI.md "ZETA sees")
     "qwen3.5:4b": 4.3,
+    # 6.0 the larger models that see (ZETA uses the computer): ESTIMATES, the
+    # pinned files with their image part, the KV cache at the tier's context
+    # and the 1 GB the 4B model measured on top of its files
+    "qwen3.5:9b": 7.7,
+    "qwen3.5:27b": 19.5,
+    "qwen3.5:35b-a3b": 23.5,
     MODEL_32GB: 18.5,
     MODEL_64GB: 26.5,
 }
@@ -221,8 +231,135 @@ def machine() -> Machine:
     return Machine(ram_gb=ram, cpu=cpu, cores=cores, profile=profile_for(ram, cpu, cores))
 
 
+# --- the tier whose models answer: hardware, then what was measured here -----
+# The profiles from the lightest. The memory of the graphics card can raise
+# the tier when ZETA runs on the card; the speed measured on this computer
+# can lower it by one, once (review).
+TIER_ORDER = ("low-power", "8gb", "16gb", "32gb", "64gb")
+# Below this a reply feels slow (words per second, the planner's "usable" and
+# "smooth" lie on either side): a granite4.1:8b on a processor writes about 5.
+SLOW_WORDS_S = 6.0
+# Real answers of the recommended model measured before the review decides.
+REVIEW_AFTER = 5
+
+
+@functools.lru_cache(maxsize=1)
+def card_tier() -> str:
+    """The tier the graphics card's own memory allows while ZETA runs on the
+    card (system/gpu.py vram_tier), or "" (no card, card not used, no gpu.py).
+    Asked once per process: the card does not change while ZETA runs."""
+    try:
+        from system import gpu
+        tier = gpu.vram_tier()
+    except Exception:  # noqa: BLE001 - the card must never break the model choice
+        return ""
+    return tier if tier in PROFILES else ""
+
+
+def hardware_tier() -> str:
+    """The tier from the hardware alone: RAM and processor (machine), or the
+    graphics card's tier when that is higher."""
+    ram, card = machine().profile, card_tier()
+    return card if card and TIER_ORDER.index(card) > TIER_ORDER.index(ram) else ram
+
+
+def _lighter(tier: str) -> str:
+    """The next tier down whose first model is a different one, or `tier`
+    when there is nothing lighter (the 8 GB model is the lightest)."""
+    first = PROFILES[tier]["models"][0]
+    for lower in reversed(TIER_ORDER[:TIER_ORDER.index(tier)]):
+        if PROFILES[lower]["models"][0] != first:
+            return lower
+    return tier
+
+
+def review(state, model: str, tok_s: float) -> dict:
+    """The speed review after one measured answer of `model` writing `tok_s`
+    tokens per second on average (resources.record_speed calls it when an
+    answer ends: no timer, nothing in the background). Only the answers of
+    the hardware tier's first model count; at the REVIEW_AFTER-th one the
+    review decides once: below SLOW_WORDS_S the tier moves one down. New
+    hardware (more RAM, the graphics card switched on or off) starts a new
+    review. The state is kept in the speed file (resources.speed_review)."""
+    hw = [machine().profile, card_tier()]
+    if not isinstance(state, dict) or state.get("hardware") != hw:
+        state = {"hardware": hw, "answers": 0}
+    base = hardware_tier()
+    if state.get("tier") in PROFILES or not installed_as(PROFILES[base]["models"][0], [model]):
+        return state
+    try:
+        state["answers"] = int(state.get("answers", 0)) + 1
+    except (TypeError, ValueError):
+        state["answers"] = 1
+    if state["answers"] >= REVIEW_AFTER:
+        words = round(tok_s * resources.WORDS_PER_TOKEN, 1)
+        state.update(model=model, words_s=words,
+                     tier=_lighter(base) if words < SLOW_WORDS_S else base)
+    return state
+
+
+def model_tier() -> str:
+    """The tier whose models answer when the user has not picked one: the
+    hardware tier, or the lighter one the speed review chose for it."""
+    base = hardware_tier()
+    state = resources.speed_review()
+    tier = state.get("tier")
+    if state.get("hardware") == [machine().profile, card_tier()] and tier in PROFILES:
+        return tier
+    return base
+
+
+def measured_words(name: str) -> float:
+    """Words per second `name` writes on this computer (0.0 = not measured)."""
+    for have, tok_s in resources.model_speeds().items():
+        if installed_as(name, [have]):
+            return round(tok_s * resources.WORDS_PER_TOKEN, 1)
+    return 0.0
+
+
+def _words(n: float) -> str:
+    from i18n import fmt_number
+    return fmt_number(n, 1 if n < 10 else 0)
+
+
+# The four levels the user reads for the tiers (Settings › AI): Base up to
+# 12 GB of RAM or a low-power processor, Medium from 12 GB, High from 28 GB,
+# Top from 56 GB (or the graphics card's memory, hardware_tier).
+LEVELS = {"low-power": "base", "8gb": "base", "16gb": "medium", "32gb": "high", "64gb": "top"}
+
+
+def level_name(tier: str) -> str:
+    """The level of `tier` in the user's language: Base, Medium, High, Top."""
+    from i18n import trc
+    return {"base": trc("ai level", "Base"), "medium": trc("ai level", "Medium"),
+            "high": trc("ai level", "High"), "top": trc("ai level", "Top")}.get(LEVELS.get(tier, ""), "")
+
+
+def recommendation() -> dict:
+    """Settings › AI › Recommended for this computer: {"model", "why" (one
+    sentence, no final stop), "measured" ("Measured here: ..." or ""),
+    "level" (the tier's level: base, medium, high, top) and "level_name"}."""
+    from i18n import tr
+    tier, base = model_tier(), hardware_tier()
+    best = PROFILES[tier]["models"][0]
+    if tier != base:
+        state = resources.speed_review()
+        why = tr("{model} wrote only {n} words per second on this computer, so a lighter "
+                 "model answers sooner").format(model=state.get("model", ""),
+                                                n=_words(float(state.get("words_s", 0) or 0)))
+    elif base == card_tier() != machine().profile:
+        why = tr("it fits in the memory of the graphics card, where it answers much faster")
+    else:
+        why = reason(tier)
+    words = measured_words(best)
+    return {"model": best, "why": why, "level": LEVELS.get(tier, ""), "level_name": level_name(tier),
+            "measured": tr("Measured here: {n} words per second").format(n=_words(words))
+            if words else ""}
+
+
 def preferred(profile: str | None = None) -> list[str]:
-    return list(PROFILES[profile or machine().profile]["models"])
+    """The models of `profile` best first; by default those of model_tier()."""
+    return list(PROFILES[profile or model_tier()]["models"])
 
 
 def context_size(profile: str | None = None) -> int:
@@ -340,11 +477,6 @@ def thinks(model: str, fetch=None) -> bool:
     if any(model.startswith(f) for f in THINKING_FAMILIES):
         return _thinks_by_name(model)
     return bool(model_info(model, fetch)["thinking"])
-
-
-def supports_tools(model: str, fetch=None) -> bool:
-    """The model handles tools (function calling), as Ollama reports it."""
-    return bool(model and model_info(model, fetch)["tools"])
 
 
 def context_limit(model: str, fetch=None) -> int:

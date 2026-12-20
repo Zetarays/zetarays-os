@@ -161,9 +161,6 @@ def _capture(geometry: str | None, dest: str) -> bool:
 def _ocr_languages() -> str:
     """The system language and English, plus Italian when installed (the
     languages ZETA speaks), among the installed Tesseract models."""
-    import sys
-    if "/usr/lib/zeta" not in sys.path:
-        sys.path.insert(0, "/usr/lib/zeta")
     try:
         from system import ocr
         langs = ocr.languages().split("+")
@@ -291,9 +288,9 @@ def _zip_text(path: str, members) -> str:
         return "\n".join(pieces)
 
 
-def _pdf_text(path: str) -> str:
+def _pdf_text(path: str, pages: int = MAX_PDF_PAGES) -> str:
     try:
-        r = subprocess.run(["pdftotext", "-enc", "UTF-8", "-l", str(MAX_PDF_PAGES), path, "-"],
+        r = subprocess.run(["pdftotext", "-enc", "UTF-8", "-l", str(pages), path, "-"],
                            capture_output=True, timeout=60)
     except FileNotFoundError:
         raise ReadError(tr("PDF reading (pdftotext) is not installed.")) from None
@@ -304,11 +301,12 @@ def _pdf_text(path: str) -> str:
     return r.stdout[:MAX_FILE_BYTES].decode("utf-8", "replace")
 
 
-def file_text(path: str) -> Document:
+def file_text(path: str, pages: int = MAX_PDF_PAGES) -> Document:
+    """The text of a file; of a PDF, its first `pages` pages."""
     name = os.path.basename(path)
     suffix = os.path.splitext(path)[1].lower()
     if suffix == ".pdf":
-        return Document("file", name, clean(_pdf_text(path)))
+        return Document("file", name, clean(_pdf_text(path, pages)))
     if suffix in ZIP_DOCUMENTS:
         return Document("file", name, clean(_zip_text(path, ZIP_DOCUMENTS[suffix])))
     try:

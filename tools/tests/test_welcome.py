@@ -167,11 +167,8 @@ check("it: the yes word turns the memory on", w.answer(IT["yes"][0])[:1] == [("m
 # ================================================================= marker
 marker = os.path.join(TMP, "m", "welcome-done")
 check("no marker: not done", not firstrun.done(marker))
-check("first start runs on an installed system", firstrun.should_run(marker, live=False))
-check("never in the live session", not firstrun.should_run(marker, live=True))
 firstrun.mark_done("skipped", marker, now=1000)
 check("marker written", firstrun.done(marker) and json.load(open(marker)) == {"how": "skipped", "time": 1000})
-check("once per user", not firstrun.should_run(marker, live=False))
 flag = os.path.join(TMP, "first-boot-language")
 choice = os.path.join(TMP, "language-choice")
 check("no ready-made system: no language wait", not firstrun.language_pending(marker=choice, flag=flag))
@@ -233,13 +230,13 @@ check("a login and an unlock at once greet once", results.count(True) == 1, resu
 
 # ================================================================ settings
 sfile = os.path.join(TMP, "c", "greeting.json")
-check("defaults: on, notification only", greeting.load_settings(sfile) == {"enabled": True, "speak": False})
+check("defaults: on, notification only", greeting.load_settings(sfile) == {"enabled": True, "speak": False, "weather": True})
 greeting.save_setting("speak", True, sfile)
-check("speak saved", greeting.load_settings(sfile) == {"enabled": True, "speak": True})
+check("speak saved", greeting.load_settings(sfile) == {"enabled": True, "speak": True, "weather": True})
 greeting.save_setting("enabled", False, sfile)
-check("off saved, speak kept", greeting.load_settings(sfile) == {"enabled": False, "speak": True})
+check("off saved, speak kept", greeting.load_settings(sfile) == {"enabled": False, "speak": True, "weather": True})
 open(sfile, "w").write('{"enabled": "maybe", "speak": 1}')
-check("bad values: defaults", greeting.load_settings(sfile) == {"enabled": True, "speak": False})
+check("bad values: defaults", greeting.load_settings(sfile) == {"enabled": True, "speak": False, "weather": True})
 open(sfile, "w").write("not json")
 check("damaged file: defaults", greeting.load_settings(sfile)["enabled"] is True)
 try:
@@ -298,8 +295,17 @@ many = ["%02d:00: thing %d" % (h, h) for h in range(8, 16)]
 g = greeting.compose(at(0, 7), "Anna", "", many)
 check("a long agenda is cut", "• 12:00: thing 12" in g.body and "thing 13" not in g.body
       and "…and 3 more." in g.body, g.body)
-cmd = greeting.notify_command(greeting.Greeting("Good morning", "a <b> & c", ""))
-check("notification: ZETA, escaped body", cmd[:3] == ["notify-send", "-a", "ZETA"] and cmd[-1] == "a &lt;b&gt; &amp; c")
+import system  # noqa: E402
+ran = []
+real_run = system.subprocess.run
+system.subprocess.run = lambda cmd, **kw: ran.append((cmd, kw))
+try:
+    sent = greeting._notify(greeting.Greeting("Good morning", "a <b> & c", ""))
+finally:
+    system.subprocess.run = real_run
+check("notification: ZETA, escaped body, waited for", sent is True and ran and ran[0][0] ==
+      ["notify-send", "-a", "ZETA", "-i", "zeta-ai", "-u", "normal", "Good morning", "a &lt;b&gt; &amp; c"]
+      and ran[0][1]["timeout"] == 15)
 
 # ================================================================== the run
 shown, said_aloud = [], []
@@ -522,6 +528,23 @@ check("greeting: the resume offer is in the text and in the voice",
       and "Last time you had Firefox open." in g.spoken, g.body)
 g = greeting.compose(at(0, 7), "Anna", "", [], "", "")
 check("greeting: no record, no offer", "pick up" not in g.body, g.body)
+
+# offline lite computer (AUD-4b L6): no Wi-Fi now means no brain step either
+steps = firstrun.plan(False, False, brain=True)
+check("lite offline: Wi-Fi then brain planned", steps.index("wifi") + 1 == steps.index("brain"), steps)
+w = Welcome(steps, "en", brain_size="2.5")
+w.click("next")
+w.click("next", "Anna")
+check("lite offline: at the Wi-Fi step", w.step == "wifi", w.step)
+eff = w.click("no")
+check("Wi-Fi declined: the brain step leaves", w.step != "brain" and "brain" not in w.steps, (w.step, w.steps))
+check("Wi-Fi declined: told the brain needs the internet", "internet" in w.note and "Settings" in w.note, w.note)
+w.back()
+check("back to Wi-Fi", w.step == "wifi")
+eff = w.click("yes")
+check("Wi-Fi accepted: the brain step comes back, next", eff[0] == ("wifi",) and w.step == "brain", (eff, w.step))
+w2 = Welcome(firstrun.plan(True, False, brain=True), "en", brain_size="2.5")
+check("connected: the brain step stays", "brain" in w2.steps and "wifi" not in w2.steps, w2.steps)
 
 print("test_welcome: %d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

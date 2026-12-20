@@ -75,7 +75,7 @@ NOTIFY_SERVICE = "org.freedesktop.Notifications"
 NOTIFY_WAIT = 90              # seconds the missed notice waits for that service at login
 CATEGORY = "x-zeta.reminder"
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 
 # Sounds already in the system (sound-theme-freedesktop): the first that exists
 SOUNDS = {

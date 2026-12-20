@@ -233,8 +233,9 @@ def _adjustments(t):
         return "current_time", {"place": m.group(1).strip()}
     if re.search(_W["current_time"], t) or \
             re.search(r"\bwhat time is it\b|\bwhat(?:'s| is) the (?:time|date)\b|\bwhat day is (?:it|today)\b|"
-                      r"\bwhat(?:'s| is) today(?:'s date)?\b|\bwhat date is it\b|\bthe time\b$", t):
-        return "current_time", {}
+                      r"\bwhat(?:'s| is) today(?:'s date)?\b|\bwhat date is it\b|(?<!\ball )\bthe time\b$", t):
+        from . import cap_compute         # «what's the date 45 days from today»: a date to work out
+        return cap_compute.understand(t) or ("current_time", {})
     if is_definition_question(t):
         # «what is a CPU?»: knowledge, for the model, not a reading of the
         # current usage (seen in 2.1: «CPU at 0%»)
@@ -281,6 +282,8 @@ def _folder_name(text):
 
 
 def _file(t):
+    if re.search(_W["not_a_file"], t):
+        return None        # «transfer 50 euros to Marco», «find me a restaurant nearby»
     place = _place(t)
     # «open the website www.debian.org», «go to wikipedia.org», «open https://…»
     m = re.fullmatch(r"(?:" + V_OPEN + _W["open_url.1"] + _URL, t)
@@ -363,10 +366,12 @@ def _file(t):
                      r"open the (?:containing )?folder (?:of|containing|that contains|for)|"
                      r"which folder (?:is|contains))\s+(.+?)(?:\s+in)?", t) or \
         re.fullmatch(r"(?:show me|tell me) where\s+(.+?)\s+(?:is|are)", t)
-    if m:
+    if m and re.search(_W["file_like"], m.group(1)):
+        # «where is vacation.jpg», «where is my CV»; «where is Mecca» is geography
         return "show_location", {"item": _object_name(m.group(1))}
     m = re.fullmatch(V_SEARCH + _W["search_files"], t)
-    if m and m.group(1) not in ("", "file", "files"):
+    if m and m.group(1) not in ("", "file", "files") and (
+            not re.match(r"(?:dove|dov'|where)\b", t) or re.search(_W["file_like"], m.group(1))):
         return "search_files", {"text": _object_name(_strip_place(m.group(1))), "location": place}
     m = re.fullmatch(_W["download_file"], t)
     if m:
@@ -709,13 +714,13 @@ def _actions_501(t):
     """5.1: «how much is 15 times 23?», «what song is this?», «shut down
     the computer at 11 pm», «airplane mode», «extract photos.zip», «speak
     more slowly», «where did I put the insurance letter?», «change the
-    wallpaper», «make it brighter» (agent/cap_answers.py, cap_media.py,
+    wallpaper», «make it brighter» (agent/cap_compute.py, cap_media.py,
     cap_shutdown.py, cap_airplane.py, cap_archives.py, cap_voice.py,
     cap_docsearch.py, cap_extras.py; each module's understand())."""
-    from . import (cap_airplane, cap_answers, cap_archives, cap_docsearch, cap_extras, cap_media,
+    from . import (cap_airplane, cap_archives, cap_compute, cap_docsearch, cap_extras, cap_media,
                    cap_shutdown, cap_voice)
     for module in (cap_shutdown, cap_airplane, cap_voice, cap_media, cap_archives, cap_docsearch,
-                   cap_extras, cap_answers):
+                   cap_extras, cap_compute):
         got = module.understand(t)
         if got:
             return got
@@ -726,6 +731,17 @@ def _actions_501(t):
 # otherwise the system volume, «change the wallpaper of the desktop» an image
 # called «of the desktop»
 _RULES = _RULES[:_RULES.index(_desktop)] + (_actions_501,) + _RULES[_RULES.index(_desktop):]
+
+
+def _summary(t):
+    """«what did I miss today?» (agent/cap_summary.py; language data:
+    summary.json)."""
+    from . import cap_summary
+    return cap_summary.understand(t)
+
+
+# right before undo: «what did I miss today?» is not «what did you do today?»
+_RULES = _RULES[:_RULES.index(_undo)] + (_summary,) + _RULES[_RULES.index(_undo):]
 
 
 def _two_versions(text):
@@ -802,6 +818,10 @@ def _one(lower, orig):
                     pos = t.find(v)
                     if pos >= 0:
                         args[k] = c[pos:pos + len(v)]
+            if isinstance(args.get("app"), str) and re.fullmatch(_W["pronoun_object"],
+                                                                 args["app"].strip().lower()):
+                return None      # «open it» with nothing before it: not an app called «it»
+                                 # («tidy this folder» keeps «this»: the folder in view)
             return name, args
     return None
 
@@ -857,6 +877,8 @@ def _numbers_to_digits(text):
             continue
         preceding = words[k - 2].lower() if k >= 2 else ""
         after = words[k + 2].lower() if k + 2 < len(words) else ""
+        if after in ("hundred", "hundreds", "thousand", "thousands", "million", "millions"):
+            continue               # «two hundred»: one number, read whole by the rule that needs it
         if preceding in triggers or after == _W["percent_word"] or after.startswith("percent"):
             words[k] = str(v)
     return "".join(words)
@@ -879,8 +901,39 @@ def is_definition_question(text: str) -> bool:
     return bool(re.search(_W["definition_question"], t)) and not re.search(_W["usage_words"], t)
 
 
+def is_howto_question(text: str) -> bool:
+    """«how do I take a screenshot?» (and «how does a piano make sound?»):
+    a question on how to do something or how it works, in any language of
+    understanding.json, never the command itself."""
+    return bool(re.search(_W["howto_question"], S.norm(text or "")))
+
+
+def not_a_command(text: str) -> bool:
+    """A sentence the model must not turn into an action: what something is,
+    how to do something, or a statement about the user («my favourite
+    colour is green» is not «make the accent colour green»)."""
+    return (is_definition_question(text) or is_howto_question(text)
+            or bool(re.search(_W["statement_about_me"], S.norm(text or ""))))
+
+
 def understanding(text: str):
     """[(capability, arguments), ...] or None if the sentence is not a known command."""
+    from . import capabilities as C
+    found = _understanding(text)
+    if found and is_howto_question(text) and any(
+            name not in C.REGISTRY or C.REGISTRY[name].risk != "read"
+            or name in _W["howto_not_answers"] for name, _args in found):
+        # «how do I take a screenshot?» asks how, it is not the command: only
+        # answers that change nothing («how can I run Windows programs?»),
+        # not a list of what runs now («how do I kill a process?»), and the
+        # ready answers about where things are (cap_system.how_to)
+        from . import cap_system
+        ready = cap_system.understand_last(_two_versions(text)[0])
+        return [ready] if ready and ready[0] == "how_to" else None
+    return found
+
+
+def _understanding(text: str):
     # 5.1 a correction right after a command («no, I meant the Work
     # folder») and the requests learned that way, exact words only (cap_learn.py)
     from . import cap_learn
@@ -951,6 +1004,14 @@ def understanding(text: str):
     free = cap_resume.understand(text or "")
     if free:
         return free
+    # «12!»: a factorial, read before its «!» goes with the punctuation (cap_compute.py)
+    from . import cap_compute
+    if cap_compute.FACTORIAL_SIGN.search(text or ""):
+        free = cap_compute.understand(text)
+        if free:
+            return [free]
+    if re.search(_W["text_request"], S.norm(text or "")):
+        return None        # «translate into English: tomorrow it rains» is a text, not the weather
     lower, orig = _two_versions(_numbers_to_digits(text or ""))
     if not lower:
         return None
@@ -969,6 +1030,9 @@ def understanding(text: str):
     # the whole sentence is read as one command.
     if understood:
         return None
+    elliptic = _elliptic(lower, orig, spans)
+    if elliptic:
+        return elliptic
     whole = _one(lower, orig)
     if whole:
         return [whole]
@@ -1002,10 +1066,11 @@ def pieces(text: str):
 
 def _free_piece(orig: str):
     """A piece of a plan that only the free-text rules know: the hands in
-    the apps («write ... in the X field», «press enter») and the terminal
-    («ping google.com»). One action, or None."""
-    from . import cap_terminal, cap_ui
-    for module in (cap_ui, cap_terminal):
+    the apps («write ... in the X field», «press enter»), the terminal
+    («ping google.com») and timers, alarms, reminders («set a timer for 5
+    minutes»). One action, or None."""
+    from . import cap_reminders, cap_terminal, cap_ui
+    for module in (cap_ui, cap_terminal, cap_reminders):
         got = module.understand(orig)
         if got and len(got) == 1:
             return got[0]
@@ -1018,8 +1083,10 @@ def one(lower: str, orig: str):
 
 
 def pronoun(chunk: str, previous):
-    """«open it» after an action that created, copied or moved something."""
-    return _pronoun(chunk, previous)
+    """«open it» after an action that created, copied or moved something;
+    a piece that reads the step before it (_in_context). `previous`: the
+    plan so far (a Plan: its `said` are the user's words of each step)."""
+    return _pronoun(chunk, previous) or _in_context(chunk, previous)
 
 
 def _compound(lower, orig, spans):
@@ -1029,20 +1096,102 @@ def _compound(lower, orig, spans):
     one piece of a request with several steps was understood on its own."""
     if len(spans) < 2:
         return None, False
-    actions, said, missing = Plan(), [], False
+    actions, missing = Plan(), False
     for k, e in spans:
         p = lower[k:e]
         # the pronoun first: «open it» would be taken for an app called «it»
-        r = _pronoun(p, actions) or one(p, orig[k:e])
+        r = pronoun(p, actions) or one(p, orig[k:e])
         if not r:
             missing = True               # every piece is still read: was any understood?
             continue
         actions.append(r)
-        said.append(orig[k:e].strip(" ,;"))
+        actions.said.append(orig[k:e].strip(" ,;"))
     if missing:
         return None, bool(actions)
-    actions.said = said
     return actions, True
+
+
+def _elliptic(lower, orig, spans):
+    """«turn off wifi and bluetooth», «open the calculator and the
+    terminal», «lower the brightness and the volume»: the verb of the first
+    step is said once. Each further piece (three words at most) gets the
+    first one's verb (its first one to three words). Only for actions
+    without free names (switches, levels, known apps): «create a folder
+    called rock and roll» stays one folder."""
+    if len(spans) != 1:
+        return None
+    cuts = [m.span() for m in re.finditer(_W["ellipsis"], lower) if m.start() > 0]
+    if not cuts or len(cuts) >= MAX_PIECES:
+        return None
+    bounds = [0] + [x for c in cuts for x in c] + [len(lower)]
+    pieces = [(lower[a:b].strip(), orig[a:b].strip()) for a, b in zip(bounds[::2], bounds[1::2])]
+    if any(not p for p, _o in pieces):
+        return None
+    first = one(*pieces[0])
+    rest = pieces[1:]
+    if not first or any(len(p.split()) > 3 for p, _o in rest):
+        return None
+    words, said = pieces[0][0].split(), pieces[0][1].split()
+    for k in range(1, min(3, len(words) - 1) + 1):
+        verb, verb_said = " ".join(words[:k]), " ".join(said[:k])
+        steps = [one("%s %s" % (verb, p), "%s %s" % (verb_said, o)) for p, o in rest]
+        if all(steps) and all(_no_free_name(a) for _n, a in [first] + steps):
+            return Plan([first] + steps, [pieces[0][1]] + ["%s %s" % (verb_said, o) for _p, o in rest])
+    return None
+
+
+MAX_PIECES = 4
+
+
+def _no_free_name(args) -> bool:
+    """Arguments that are numbers, switches or an installed app."""
+    for k, v in args.items():
+        if isinstance(v, str) and v and not (k == "app" and S.find_app(v)):
+            return False
+    return True
+
+
+def _in_context(chunk, previous):
+    """A piece of a plan that reads the step before it: «look up pasta
+    recipes» after opening a browser is a web search; «tidy it» (or an
+    Italian verb with a clitic) acts on what the step before named («open the
+    downloads folder»)."""
+    if not previous:
+        return None
+    return _web_search_after(chunk, previous[-1]) or _on_object(chunk, previous)
+
+
+def _web_search_after(chunk, step):
+    name, args = step
+    m = re.fullmatch(_W["web_search"], chunk.strip())
+    if not (m and name == "open_application" and re.fullmatch(_W["browsers"], str(args.get("app", "")).lower())):
+        return None
+    return "search_web", {"query": m.group("q").strip(), "engine": "duckduckgo"}
+
+
+def _on_object(chunk, previous):
+    """The piece again with its «it» (or Italian clitic: «mettila») replaced
+    by the previous step's object, kept only when a rule understands it and
+    acts on that object."""
+    said = list(getattr(previous, "said", None) or [])
+    obj = said[-1].split(None, 1)[1] if said and len(said[-1].split()) > 1 else ""
+    if not obj:
+        return None
+    chunk = chunk.strip()
+    candidates = []
+    if re.search(_W["object_word"], chunk):
+        candidates.append(re.sub(_W["object_word"], lambda _m: obj, chunk, count=1))   # obj is the user's text
+    m = re.match(_W["object_clitic"], chunk)
+    if m:
+        verb, rest = m.group("verb"), m.group("rest").strip()
+        candidates += ["%s %s %s" % (verb, rest, obj), "%s %s %s" % (verb, obj, rest)]
+    key = [w for w in S.norm(obj).split() if len(w) > 2]
+    for text in candidates:
+        text = " ".join(text.split())
+        r = one(text.lower(), text)
+        if r and key and any(w in S.norm(str(v)) for v in r[1].values() if isinstance(v, str) for w in key):
+            return r
+    return None
 
 
 def _pronoun(chunk, previous):

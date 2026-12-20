@@ -261,7 +261,7 @@ class Conversation:
         if assistant is not None:
             try:
                 assistant.cancel()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - a reply already over: nothing to cancel
                 pass
         if stream is not None:
             stream.cancel()
@@ -371,6 +371,7 @@ class Conversation:
             self.voice = speech.Session()
         self.voice.open()                     # the voice loads while the person talks
         threading.Thread(target=self._warm_up, daemon=True).start()
+        threading.Thread(target=voice.preload, daemon=True).start()     # the speech model, once
         if self.echo is None:
             self.echo = voice.EchoCancel()
         self.duplex = bool(self.echo and self.echo.start())
@@ -402,6 +403,8 @@ class Conversation:
             self._interrupted = False
             stream = self._stream
         if not duplex:
+            from . import voice
+            voice.preload()           # the first turn: she says she listens once the model is in memory
             self._set_state("listening")
 
         def barge():

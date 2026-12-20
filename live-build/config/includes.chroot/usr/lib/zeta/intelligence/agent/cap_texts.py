@@ -21,10 +21,10 @@ from __future__ import annotations
 import os
 import subprocess
 
-from i18n import tr
+from i18n import language_code, tr
 
 from .. import texts as T
-from .capabilities import capabilities, Outcome
+from .capabilities import capabilities, flag, Outcome
 
 READ_ALOUD = "/usr/libexec/zeta-read-aloud"
 REPLY_READ_CHARS = 6000       # read aloud as ZETA's own reply
@@ -35,7 +35,7 @@ def _page_pending() -> bool:
     try:
         from ..sources import webpage
         return webpage.last() is not None
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no page read: not about a page
         return False
 
 
@@ -44,7 +44,7 @@ def understand(text: str):
     None (also when anything goes wrong: never in the way of other commands)."""
     try:
         req = T.parse(text or "")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - never in the way of the other commands
         return None
     if req is None:
         return None
@@ -90,12 +90,6 @@ def _heading(kind: str, language: str) -> str:
     return tr("Rewritten text:")
 
 
-def _flag(value) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in ("1", "true", "yes", "on")
-    return bool(value)
-
-
 @capabilities("rewrite_text", "Corrects, rewrites, summarizes or translates the text the user has "
               "selected (or copied), with the local model; the result is copied to the clipboard.",
               {"kind": "correct, improve, formal, casual, shorter, polite, simpler, summarize or translate",
@@ -107,8 +101,8 @@ def rewrite_text(args):
     kind = (args.get("kind") or "improve").strip().lower()
     if kind not in T.KINDS:
         kind = "improve"
-    language = (args.get("language") or "").strip().lower()[:2]
-    if kind == "translate" and language not in T.LANGUAGE_NAMES:
+    language = language_code(args.get("language"))
+    if kind == "translate" and not language:
         return Outcome(False, tr("Into which language should I translate it?"))
     source = "clipboard" if (args.get("source") or "") == "clipboard" else ""
     text, origin = T.selected_text(source)
@@ -134,7 +128,7 @@ def rewrite_text(args):
                         "Select a shorter part for the rest.)").format(shown=result.shown, total=result.total))
     ok = True
     replaceable = not result.cut and bool(window) and not T.is_terminal(window)
-    if _flag(args.get("replace")):
+    if flag(args.get("replace")):
         if result.cut:
             lines.append(tr("I didn't put it in place of the selected text: it covers only the first "
                             "part of it."))
@@ -203,7 +197,7 @@ def read_aloud(args):
 def draft_text(args):
     request = " ".join((args.get("request") or "").split())
     kind = "reply" if (args.get("kind") or "") == "reply" else "draft"
-    if _flag(args.get("vague")):
+    if flag(args.get("vague")):
         return Outcome(False, tr("Who is it for, and what should it say? For example: “write an email to "
                                  "Marco to move the meeting to Thursday”."))
     from . import cap_mail

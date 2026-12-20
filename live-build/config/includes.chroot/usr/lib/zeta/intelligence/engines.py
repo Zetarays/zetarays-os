@@ -259,35 +259,40 @@ def name_for_file(path: str, models_dir: str = MODELS_DIR) -> str:
     return ""
 
 
-# --- GGUF header: the architecture ------------------------------------------------
+# --- GGUF header: the architecture and the layer count ----------------------------
 
 _SCALAR = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
 
 
-def gguf_architecture(path: str) -> str:
-    """general.architecture of a GGUF file ("" if it can't be read). Reads
-    only the first key/value pairs of the header."""
+def gguf_info(path: str) -> dict:
+    """{"architecture": general.architecture, "block_count": the layers
+    (<architecture>.block_count)} of a GGUF file, "" and 0 for what can't be
+    read. Reads only the first key/value pairs of the header (both come
+    before the tokenizer)."""
+    found = {"architecture": "", "block_count": 0}
     try:
         with open(path, "rb") as f:
             if f.read(4) != b"GGUF":
-                return ""
+                return found
             version = struct.unpack("<I", f.read(4))[0]
             if version < 2:
-                return ""
+                return found
             _tensors, kvs = struct.unpack("<QQ", f.read(16))
             for _ in range(min(kvs, 64)):
                 klen = struct.unpack("<Q", f.read(8))[0]
                 if klen > 1024:
-                    return ""
+                    return found
                 key = f.read(klen).decode("utf-8", "replace")
                 vtype = struct.unpack("<I", f.read(4))[0]
                 if vtype == 8:                                   # string
                     slen = struct.unpack("<Q", f.read(8))[0]
                     if slen > 1 << 20:
-                        return ""
+                        return found
                     value = f.read(slen)
                     if key == "general.architecture":
-                        return value.decode("utf-8", "replace")
+                        found["architecture"] = value.decode("utf-8", "replace")
+                elif vtype == 4 and key.endswith(".block_count"):  # uint32
+                    found["block_count"] = struct.unpack("<I", f.read(4))[0]
                 elif vtype in _SCALAR:
                     f.seek(_SCALAR[vtype], 1)
                 elif vtype == 9:                                 # array
@@ -299,12 +304,19 @@ def gguf_architecture(path: str) -> str:
                             slen = struct.unpack("<Q", f.read(8))[0]
                             f.seek(slen, 1)
                     else:
-                        return ""
+                        return found
                 else:
-                    return ""
+                    return found
+                if found["architecture"] and found["block_count"]:
+                    return found
     except (OSError, struct.error):
-        return ""
-    return ""
+        pass
+    return found
+
+
+def gguf_architecture(path: str) -> str:
+    """general.architecture of a GGUF file ("" if it can't be read)."""
+    return gguf_info(path)["architecture"]
 
 
 def model_architecture(name: str, models_dir: str = MODELS_DIR) -> str:

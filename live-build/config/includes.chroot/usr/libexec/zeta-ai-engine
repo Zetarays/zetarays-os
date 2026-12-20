@@ -19,6 +19,11 @@ own defaults the weights stayed in memory twice on arm64).
   - Everything it is given is checked: the model must be one of Ollama's
     files, the numbers must be in range. On a failure it writes the reason to
     ~/.cache/zeta/engine/status.json, and ZETA answers with Ollama instead.
+  - 6.0, experimental: with "gpu=vulkan" in /etc/zeta/ai.conf (Settings › AI
+    › Graphics card) the layers that fit in the card's memory go to the card
+    (-ngl, system/gpu.py). When the server stops while it runs on the card,
+    it starts again at once on the processor, and ZETA stays there (the
+    user is told once).
 """
 import fcntl
 import json
@@ -28,6 +33,9 @@ import socket
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system import meminfo_gb  # noqa: E402
 
 LLAMA_SERVER = "/usr/lib/ollama/llama-server"
 LLAMA_LIBS = "/usr/lib/ollama"
@@ -39,6 +47,9 @@ STATUS = os.path.join(STATE, "status.json")
 PARK = os.path.join(STATE, "park")
 CHECK_EVERY = 10.0          # seconds between two idle checks while a model is loaded
 SHORT_GB = 0.6              # free memory below this: an idle model leaves after a minute
+# the server crashed (llama.cpp aborts on a failed card allocation or a lost
+# device); SIGTERM and SIGKILL are a stop asked by ZETA, systemd or the kernel
+CRASH_SIGNALS = (signal.SIGABRT, signal.SIGSEGV, signal.SIGBUS, signal.SIGILL, signal.SIGFPE)
 
 
 def runtime_dir() -> str:
@@ -126,20 +137,24 @@ def idle_limit() -> tuple[float, int]:
         st = os.stat(LAST_USE)
         with open(LAST_USE) as f:
             idle = int(f.read(32).strip() or 300)
-        return st.st_mtime, max(30, min(idle, 86400))
+        return last_use_time(st.st_mtime), max(30, min(idle, 86400))
     except (OSError, ValueError):
         return time.time(), 300
 
 
-def available_gb() -> float:
-    try:
-        with open("/proc/meminfo") as f:
-            for line in f:
-                if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) / (1024 * 1024)
-    except (OSError, ValueError):
-        pass
-    return 0.0
+def last_use_time(mtime: float) -> float:
+    """The last use, never in the future: when the clock steps back after
+    the model was loaded (network time correcting a clock kept in local
+    time, as VMware and a Windows dual boot do) the old stamp would keep
+    an idle model in memory an hour longer. Such a stamp counts as now."""
+    now = time.time()
+    if mtime > now + 5:
+        try:
+            os.utime(LAST_USE, None)
+        except OSError:
+            pass
+        return now
+    return mtime
 
 
 def busy() -> bool:
@@ -189,6 +204,34 @@ def single_runner(rdir: str):
     return lock
 
 
+def card_offload(req: dict, env: dict) -> list:
+    """The arguments that put the model on the graphics card, or [] (the
+    processor). On the processor path only /etc/zeta/ai.conf is read; the
+    card must never keep the engine from starting."""
+    try:
+        from system import gpu
+        if gpu.ai_mode() != "vulkan":
+            gpu.engine_on_processor()
+            return []
+        from intelligence.engines import gguf_info
+        args = gpu.engine_offload(str(req.get("model", "")), req["gguf"],
+                                  gguf_info(req["gguf"])["block_count"], env)
+        if not args:
+            gpu.engine_on_processor()
+        return args
+    except Exception as e:  # noqa: BLE001 - any problem: the processor, as before 6.0
+        print("zeta-ai-engine: graphics card not used: %s" % e, file=sys.stderr)
+        return []
+
+
+def card_failed() -> None:
+    try:
+        from system import gpu
+        gpu.mark_failed()
+    except Exception as e:  # noqa: BLE001 - the restart on the processor goes on
+        print("zeta-ai-engine: %s" % e, file=sys.stderr)
+
+
 def main() -> int:
     if not os.access(LLAMA_SERVER, os.X_OK):
         fail("the llama.cpp server of Ollama is missing")
@@ -220,7 +263,10 @@ def main() -> int:
     if req["mmproj"]:
         args += ["--mmproj", req["mmproj"], "--no-mmproj-offload"]
     env = dict(os.environ, LD_LIBRARY_PATH=LLAMA_LIBS)
-    child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL)
+    card_env = dict(env)
+    on_card = card_offload(req, card_env)
+    child = subprocess.Popen(args + on_card, env=card_env if on_card else env,
+                             stdin=subprocess.DEVNULL)
 
     def leave(_sig=None, _frame=None):
         if child.poll() is None:
@@ -243,6 +289,18 @@ def main() -> int:
             rc = child.wait(CHECK_EVERY)
         except subprocess.TimeoutExpired:
             rc = None
+        if on_card and rc is not None and (rc > 0 or -rc in CRASH_SIGNALS):
+            # failed on the graphics card (not stopped by ZETA or the system):
+            # the processor, at once
+            card_failed()
+            on_card = []
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL)
+            started = time.time()
+            continue
         if rc is not None:
             if not os.path.exists(path) or time.time() - started < 120:
                 write_status(error="the engine stopped while loading the model (code %d)" % rc)
@@ -253,7 +311,7 @@ def main() -> int:
             return 1 if rc else 0
         last, idle = idle_limit()
         quiet = time.time() - last
-        if available_gb() < SHORT_GB:
+        if meminfo_gb("MemAvailable") < SHORT_GB:
             idle = min(idle, 60)
         if quiet > idle and not busy():
             # a question may have arrived during the check: read the time again

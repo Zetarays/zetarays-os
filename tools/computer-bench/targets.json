@@ -1,0 +1,542 @@
+[
+[
+"it/settings-backup.png",
+"the 'Backup adesso' button",
+[
+789,
+280,
+901,
+314
+]
+],
+[
+"it/settings-backup.png",
+"the 'Crea ora' button",
+[
+817,
+652,
+901,
+686
+]
+],
+[
+"it/settings-backup.png",
+"the search field in the sidebar",
+[
+33,
+71,
+261,
+105
+]
+],
+[
+"it/settings-backup.png",
+"the switch of 'Backup automatico'",
+[
+854,
+228,
+901,
+256
+]
+],
+[
+"it/settings-backup.png",
+"'Bluetooth' in the sidebar",
+[
+36,
+597,
+261,
+623
+]
+],
+[
+"it/settings-backup.png",
+"the close button of the window (red circle)",
+[
+35,
+3,
+49,
+16
+]
+],
+[
+"it/file-manager.png",
+"the menu item 'Sposta nel cestino'",
+[
+726,
+455,
+1003,
+479
+]
+],
+[
+"it/file-manager.png",
+"the file 'Lista della spesa.txt'",
+[
+376,
+290,
+500,
+376
+]
+],
+[
+"it/file-manager.png",
+"the search button (magnifying glass) in the file manager toolbar",
+[
+1040,
+124,
+1074,
+158
+]
+],
+[
+"it/file-manager.png",
+"the home button in the file manager toolbar",
+[
+317,
+124,
+349,
+158
+]
+],
+[
+"it/file-manager.png",
+"the microphone button",
+[
+665,
+651,
+723,
+701
+]
+],
+[
+"it/file-manager.png",
+"'Scrivania' in the file manager sidebar",
+[
+214,
+243,
+360,
+265
+]
+],
+[
+"it/file-manager.png",
+"the Trash icon on the desktop",
+[
+44,
+130,
+88,
+190
+]
+],
+[
+"it/file-manager.png",
+"the menu item 'Chiedi a ZETA di riassumere'",
+[
+726,
+557,
+1003,
+580
+]
+],
+[
+"it/control-center.png",
+"the 'Luce notturna' tile",
+[
+923,
+410,
+1083,
+460
+]
+],
+[
+"it/control-center.png",
+"the 'Registra' button",
+[
+1036,
+588,
+1141,
+654
+]
+],
+[
+"it/control-center.png",
+"'Impostazioni' at the bottom of the panel",
+[
+926,
+670,
+1030,
+694
+]
+],
+[
+"it/control-center.png",
+"the power button at the bottom right of the panel",
+[
+1217,
+666,
+1253,
+702
+]
+],
+[
+"it/control-center.png",
+"workspace 2 in the bar",
+[
+128,
+745,
+158,
+771
+]
+],
+[
+"it/control-center.png",
+"the web browser icon (globe) in the dock",
+[
+437,
+737,
+479,
+779
+]
+],
+[
+"it/control-center.png",
+"the file 'Ricevuta affitto novembre.pdf'",
+[
+530,
+286,
+632,
+392
+]
+],
+[
+"it/control-center.png",
+"the 'VPN' tile",
+[
+1092,
+352,
+1253,
+402
+]
+],
+[
+"it/settings-privacy.png",
+"the switch of 'Modalità ospite'",
+[
+854,
+332,
+901,
+360
+]
+],
+[
+"it/settings-privacy.png",
+"the switch of 'Chiedi anche a DuckDuckGo'",
+[
+854,
+654,
+901,
+682
+]
+],
+[
+"it/settings-privacy.png",
+"the refresh button next to 'Microfono, fotocamera e schermo'",
+[
+882,
+108,
+910,
+134
+]
+],
+[
+"it/settings-privacy.png",
+"'Firewall e SSH' in the sidebar",
+[
+36,
+559,
+261,
+585
+]
+],
+[
+"en/settings-power.png",
+"the radio button of 'Power Saver'",
+[
+372,
+160,
+395,
+183
+]
+],
+[
+"en/settings-power.png",
+"the dropdown of 'Turn off the screen after'",
+[
+805,
+340,
+905,
+368
+]
+],
+[
+"en/settings-power.png",
+"the switch of 'With games'",
+[
+854,
+668,
+901,
+696
+]
+],
+[
+"en/settings-power.png",
+"'Lock Screen' in the sidebar",
+[
+36,
+418,
+261,
+444
+]
+],
+[
+"en/settings-appearance.png",
+"the red accent color",
+[
+403,
+152,
+438,
+187
+]
+],
+[
+"en/settings-appearance.png",
+"the purple accent color",
+[
+500,
+152,
+535,
+187
+]
+],
+[
+"en/settings-appearance.png",
+"the '+' button to add a custom accent color",
+[
+597,
+152,
+632,
+187
+]
+],
+[
+"en/settings-appearance.png",
+"the 'Choose…' button",
+[
+737,
+295,
+825,
+327
+]
+],
+[
+"en/settings-appearance.png",
+"the 'Reset' button",
+[
+832,
+295,
+900,
+327
+]
+],
+[
+"en/settings-appearance.png",
+"the 'Red pyramid' wallpaper",
+[
+502,
+510,
+629,
+598
+]
+],
+[
+"en/settings-appearance.png",
+"the 'Placement' dropdown",
+[
+850,
+352,
+905,
+380
+]
+],
+[
+"en/settings-hotspot.png",
+"the switch of 'Hotspot'",
+[
+854,
+303,
+901,
+331
+]
+],
+[
+"en/settings-hotspot.png",
+"the 'New password' button",
+[
+779,
+410,
+900,
+443
+]
+],
+[
+"en/settings-hotspot.png",
+"the 'Connect…' button",
+[
+807,
+118,
+900,
+150
+]
+],
+[
+"en/settings-update.png",
+"the 'Check for Updates' button",
+[
+770,
+95,
+914,
+127
+]
+],
+[
+"en/settings-update.png",
+"the switch of 'Weekly reminder'",
+[
+854,
+612,
+901,
+639
+]
+],
+[
+"en/settings-update.png",
+"the row 'Advanced: Synaptic Package Manager'",
+[
+358,
+655,
+914,
+695
+]
+],
+[
+"it/wine-dialog.png",
+"the 'Installa Wine' button",
+[
+404,
+354,
+502,
+387
+]
+],
+[
+"it/wine-dialog.png",
+"the 'Annulla' button",
+[
+330,
+354,
+396,
+387
+]
+],
+[
+"it/wine-dialog.png",
+"the red close button of the window",
+[
+34,
+1,
+50,
+17
+]
+],
+[
+"en/monitor-app.png",
+"'PROCESSES' in the sidebar",
+[
+36,
+458,
+204,
+498
+]
+],
+[
+"en/monitor-app.png",
+"the 'Firewall on' badge",
+[
+236,
+435,
+391,
+460
+]
+],
+[
+"en/monitor-app.png",
+"'FIREWALL' in the sidebar",
+[
+36,
+290,
+204,
+330
+]
+],
+[
+"it/launcher.png",
+"the 'Calcolatrice' app",
+[
+660,
+222,
+745,
+305
+]
+],
+[
+"it/launcher.png",
+"the 'Firefox' app",
+[
+536,
+347,
+618,
+430
+]
+],
+[
+"it/launcher.png",
+"the 'Ufficio' category",
+[
+654,
+153,
+720,
+185
+]
+],
+[
+"it/launcher.png",
+"the search field 'Cerca app'",
+[
+380,
+80,
+900,
+127
+]
+],
+[
+"it/launcher.png",
+"the 'Terminale' app",
+[
+660,
+472,
+745,
+555
+]
+]
+]

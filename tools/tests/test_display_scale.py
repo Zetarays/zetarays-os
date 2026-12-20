@@ -15,8 +15,9 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "..", "live-build", "config", "includes.chroot",
-                      "usr", "local", "bin", "zeta-display-scale")
+CHROOT = os.path.join(HERE, "..", "..", "live-build", "config", "includes.chroot")
+SCRIPT = os.path.join(CHROOT, "usr", "local", "bin", "zeta-display-scale")
+sys.path.insert(0, os.path.join(CHROOT, "usr", "lib", "zeta"))
 loader = importlib.machinery.SourceFileLoader("zeta_display_scale", SCRIPT)
 spec = importlib.util.spec_from_loader("zeta_display_scale", loader)
 Z = importlib.util.module_from_spec(spec)

@@ -38,7 +38,7 @@ from i18n import ntr, tr
 from i18n_data import load
 
 from . import state as S
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_check, guest_refusal
 
 _W = load("winapps")
 _R = {k: re.compile(_W[k]) for k in ("run_file", "run_this", "list", "remove", "remove_named",
@@ -209,9 +209,8 @@ def list_windows_programs(args):
 
 
 def _check_remove(args):
-    from .. import guest
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
+    if guest_check(args):
+        return guest_refusal()
     W = _wa()
     progs = W.list_programs()
     if not progs:
@@ -254,9 +253,6 @@ def _registry_apps(entries):
     """The app registry's view of the menu entries (read before they go):
     their Dock icons and Desktop shortcuts are cleaned up afterwards."""
     try:
-        import sys
-        if "/usr/lib/zeta" not in sys.path:
-            sys.path.insert(0, "/usr/lib/zeta")
         from system import applications as reg
     except Exception:  # noqa: BLE001 - no GTK here: nothing to clean up
         return []

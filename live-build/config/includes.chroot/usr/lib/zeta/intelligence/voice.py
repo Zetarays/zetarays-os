@@ -26,7 +26,6 @@ Setup:
 """
 from __future__ import annotations
 
-import array
 import glob
 import json
 import re
@@ -39,6 +38,8 @@ import time
 
 from i18n import language, tr
 from i18n_data import load
+
+from .pcm import CHUNK, RATE, level, pw_record
 
 # One model per language. Vosk loads only one and cannot tell by itself which
 # language it is hearing: the system makes the choice (see chosen_language),
@@ -56,8 +57,6 @@ MODEL_DIRS = [
 ]
 LANGUAGE_FILE = os.path.expanduser("~/.config/zeta/voice-language")
 
-RATE = 16000
-CHUNK = 3200                 # 0.1 s of audio at 16 kHz mono 16 bit
 SPEECH_THRESHOLD = 450            # average level above which there is speech
 INITIAL_WAIT = 6.0        # seconds of patience before someone speaks
 MAX_DURATION = 15.0        # hard limit: never record forever
@@ -131,7 +130,7 @@ def _has_vosk() -> bool:
     try:
         import vosk  # noqa: F401
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - missing, or its library is broken: no speech recognition
         return False
 
 
@@ -143,12 +142,9 @@ STREAM_PROPERTIES = '{ "application.name": "ZETA", "application.icon-name": "zet
 def _recorder(source: str | None = None) -> list | None:
     """Command that writes raw mono 16 kHz 16-bit audio to stdout. `source`:
     the name of a PipeWire source to record from (the echo canceller's)."""
-    if shutil.which("pw-record"):
-        # --raw: without it, a WAV header would be written, which the
-        # recognizer would interpret as noise. -P: the bar's microphone sign
-        # (Waybar's privacy module) names ZETA, not "pw-record" (5.0)
-        return ["pw-record", "--raw", "--rate=%d" % RATE, "--channels=1",
-                "--format=s16", "-P", STREAM_PROPERTIES] + (["--target", source] if source else []) + ["-"]
+    command = pw_record(STREAM_PROPERTIES, source)
+    if command:
+        return command
     if shutil.which("parec"):
         return ["parec", "--format=s16le", "--rate=%d" % RATE, "--channels=1", "--raw"]
     if shutil.which("arecord"):
@@ -186,7 +182,7 @@ def status() -> dict:
         "model": _model_path(),
         "mic": mic,
         "source": mic and _microphone_present(),
-        "loaded": _model is not None,
+        "loaded": loaded(),
         "available": _has_vosk() and _model_path() is not None and mic,
     }
 
@@ -212,6 +208,11 @@ def why_unavailable() -> str:
 
 
 # --------------------------------------------------------------------- model
+def loaded() -> bool:
+    """The model is in memory: it loads at the first recording, then stays."""
+    return _model is not None
+
+
 def preload() -> bool:
     """Load the model into memory. Can be called from a background thread."""
     global _model, _model_language
@@ -232,17 +233,6 @@ def preload() -> bool:
             _model = None
             return False
     return True
-
-
-def _level(data: bytes) -> int:
-    """Average level of the audio chunk (0 = silence)."""
-    if len(data) < 2:
-        return 0
-    samples = array.array("h")
-    samples.frombytes(data[: len(data) // 2 * 2])
-    if not samples:
-        return 0
-    return int(sum(abs(c) for c in samples) / len(samples))
 
 
 def _confidence(result: dict) -> float:
@@ -435,7 +425,7 @@ class Recognizer:
                 data = proc.stdout.read(CHUNK)
                 if not data:
                     break
-                if _level(data) >= SPEECH_THRESHOLD:
+                if level(data) >= SPEECH_THRESHOLD:
                     if not has_spoken and on_state:
                         on_state("listening")
                     has_spoken = True
@@ -621,7 +611,7 @@ class Listener:
                         del audio[:-RATE * 2 * 10]         # keep the last 10 s only
                         continue
                 audio.extend(data)
-                over = ending.feed(seconds, _level(data) >= SPEECH_THRESHOLD, partial, endpoint)
+                over = ending.feed(seconds, level(data) >= SPEECH_THRESHOLD, partial, endpoint)
                 if ending.partial and first_word is None:
                     first_word = clock
                     tell("hearing")

@@ -26,6 +26,7 @@ import time
 import urllib.parse
 
 from i18n import ntr, tr
+from system import load_json, save_json
 
 APP_ID = "org.zetarays.Screenshot"
 FREE_SPACE_MIN = 1 << 30                 # a recording stops below 1 GB free
@@ -124,41 +125,29 @@ def _settings_path():
 
 def load_settings():
     s = dict(DEFAULTS)
-    try:
-        with open(_settings_path()) as f:
-            d = json.load(f)
-    except (OSError, ValueError):
-        d = {}
-    if isinstance(d, dict):
-        for k, v in DEFAULTS.items():
-            if k in d and type(d[k]) is type(v):
-                s[k] = d[k]
+    d = load_json(_settings_path(), {})
+    for k, v in DEFAULTS.items():
+        if k in d and type(d[k]) is type(v):
+            s[k] = d[k]
     if s["delay"] not in DELAYS:
         s["delay"] = 0
     return s
 
 
 def save_settings(s):
-    path = _settings_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    clean = {k: s.get(k, v) for k, v in DEFAULTS.items()}
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump(clean, f)
+    save_json(_settings_path(), {k: s.get(k, v) for k, v in DEFAULTS.items()})
 
 
 # ------------------------------------------------------------------ Hyprland
 def _hypr(what):
-    try:
-        r = subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, timeout=3)
-        return json.loads(r.stdout) if r.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
+    from system import hypr_ipc
+    return hypr_ipc.query_json(what, timeout=3)
 
 
 def monitor_rects(mons=None):
-    """[{name, x, y, w, h, focused}] in logical (scaled) coordinates, the
-    ones grim, slurp and wf-recorder use."""
+    """[{name, x, y, w, h, focused, scale}] in logical (scaled) coordinates,
+    the ones grim, slurp and wf-recorder use; scale: physical pixels per
+    logical pixel."""
     out = []
     for m in (mons if mons is not None else _hypr("monitors")) or []:
         try:
@@ -168,6 +157,7 @@ def monitor_rects(mons=None):
                 w, h = h, w
             out.append({"name": m["name"], "x": int(m.get("x", 0)), "y": int(m.get("y", 0)),
                         "w": int(round(w)), "h": int(round(h)), "focused": bool(m.get("focused")),
+                        "scale": scale,
                         "workspaces": {(m.get("activeWorkspace") or {}).get("id"),
                                        (m.get("specialWorkspace") or {}).get("id")} - {None, 0}})
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
@@ -393,15 +383,11 @@ def notify(summary, body="", icon=None, actions=(), timeout=6000):
     the key of the chosen action ("" when none). mako runs the "default"
     action on a click; the others are offered by notification daemons
     that show buttons."""
-    from system import notify_command
+    from system import notify_command, spawn
     cmd = notify_command(summary, html.escape(body, quote=False), icon, timeout_ms=timeout,
                          extra=[a for key, label in actions for a in ("-A", "%s=%s" % (key, label))])
     if not actions:
-        try:
-            subprocess.Popen(cmd, stdout=DEVNULL, stderr=DEVNULL, stdin=DEVNULL,
-                             start_new_session=True)
-        except OSError:
-            pass
+        spawn(cmd)
         return ""
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout / 1000 + 600)

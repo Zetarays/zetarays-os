@@ -2,28 +2,39 @@
 # Without it, when RAM runs out the kernel can take minutes to react and the
 # computer looks frozen. earlyoom steps in earlier, stopping the program that
 # is using the most memory.
-#   -m 5  acts below 5% free RAM
-#   -s 10 and below 10% free swap
+#   -m 12 acts below 12% free RAM
+#   -s 20 and below 20% free swap
 #   -r 0  no periodic report in the logs
 # The desktop must be protected (--avoid): stopping it would lose the session.
 # Heavy programs that can be restarted are stopped first (--prefer).
 # Note: systemd does not interpret quotes inside this variable, so the
 # expressions must not contain spaces or quotes.
-# The names are those of the actual process: scripts run as "python3" or
-# "bash", so they are not listed here (the memory limits of their respective
-# services already cover them).
+# The names are those of the actual process (/proc/PID/comm): a script started
+# by its own name (as zeta-session and Hyprland start them) carries that name,
+# cut to 15 characters; one started as "python3 SCRIPT" is just "python3".
+# tools/check-process-names.py checks that every name here can match.
 # -m 12: act when less than 12% of memory is free.
 # At 5% the computer has already been struggling for a while — the disk is
 # thrashing, windows do not respond — and acting there means acting after
 # the user has already seen the freeze. Better earlier and silently.
-# --avoid: the desktop components are never touched, otherwise the cure
-# would be worse than the disease. --prefer: the big memory hogs that can be
-# restarted without losing anything are sacrificed first.
-# Also never stopped (3.0): hyprlock (a lock screen that dies leaves the
+# --avoid (300 off a program's score): the desktop components go last,
+# otherwise the cure would be worse than the disease. --prefer (300 added):
+# the big memory hogs that can be restarted without losing anything are
+# sacrificed first. The score already counts each program's oom_score_adj:
+# the session's programs are at 0, the user's services at 100, ZETA's AI
+# engines at 500 and her background jobs (index, search by meaning, photo
+# descriptions) at 800 (their units, docs/ARCHITECTURE.md "Memory pressure").
+# Also avoided (3.0): hyprlock (a lock screen that dies leaves the
 # session locked with no way back in), sddm-helper (it owns the session:
 # stopping it logs the user out), Xwayland (every X11 window would go with
-# it) and the sound server (pipewire, pipewire-pulse, wireplumber).
+# it) and the sound server (pipewire, pipewire-pulse, wireplumber). And
+# (6.0) what the user is looking at or talking to: the panels (zeta-panels),
+# ZETA (zeta-core), her voice (zeta-wake), the app switcher, the minimize
+# helper, the workspace numbers and the desktop icons.
 # Preferred (3.0): Firefox's tab processes ("Isolated Web Co", "Web Content";
 # "." stands for the space, which this variable cannot hold). Stopping one
 # closes the heavy tab, not the whole browser with every window.
-EARLYOOM_ARGS=-m 12 -s 20 -r 0 --avoid ^(Hyprland|hyprlock|Xwayland|waybar|mako|swaybg|sddm|sddm-helper|systemd|dbus-daemon|pipewire|pipewire-pulse|wireplumber|zeta-emergency)$ --prefer ^(ollama|llama-server|tesseract|pdftotext|Isolated.Web.Co|Web.Content|firefox-esr)$
+# Preferred (6.0): the helper that writes ZETA's answer in the search panel
+# (/usr/libexec/zeta-search-answer, its name cut to 15 characters): stopping
+# it only drops an answer the user has not asked to keep.
+EARLYOOM_ARGS=-m 12 -s 20 -r 0 --avoid ^(Hyprland|hyprlock|Xwayland|waybar|mako|swaybg|sddm|sddm-helper|systemd|dbus-daemon|pipewire|pipewire-pulse|wireplumber|zeta-emergency|zeta-panels|zeta-core|zeta-wake|zeta-switcher|zeta-minimize|zeta-workspaces|zeta-desktop)$ --prefer ^(ollama|llama-server|tesseract|pdftotext|Isolated.Web.Co|Web.Content|firefox-esr|zeta-search-ans)$

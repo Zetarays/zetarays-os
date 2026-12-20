@@ -31,7 +31,7 @@ with open(os.path.join(HERE, "data", "inbox.json"), encoding="utf-8") as f:
     DATA = json.load(f)
 MAIL = DATA["mails"]
 
-from intelligence import inbox as I  # noqa: E402
+from intelligence import guest as GUEST, inbox as I  # noqa: E402
 from intelligence.agent import understanding as U  # noqa: E402
 from intelligence.agent import capabilities as C  # noqa: E402
 from intelligence.agent import cap_inbox as CI  # noqa: E402
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as profile:
     check(len(tail) == 2 and tail[-1].subject == REPLY["subject"], "only the end of a big inbox is read")
 
     # the capabilities, on this profile
-    with mock.patch.object(I.M, "profile_dir", lambda: profile), mock.patch.object(CI.guest, "active", lambda: False):
+    with mock.patch.object(I.M, "profile_dir", lambda: profile), mock.patch.object(GUEST, "active", lambda: False):
         r = C.REGISTRY["check_mail"].execute({})
         check(r.ok and r.message.startswith("You have 2 unread emails:") and "Anna Bianchi: %s" % PHOTOS["subject"] in r.message,
               "check_mail: the unread ones (%r)" % r.message.split("\n")[0])
@@ -135,10 +135,10 @@ with tempfile.TemporaryDirectory() as profile:
                 pass
         check(seen.get("kind") == "reply" and "From: " + REPLY["sender"] in seen.get("message", ""),
               "the reply is written from the message just read, not the clipboard")
-    with mock.patch.object(I.M, "profile_dir", lambda: ""), mock.patch.object(CI.guest, "active", lambda: False):
+    with mock.patch.object(I.M, "profile_dir", lambda: ""), mock.patch.object(GUEST, "active", lambda: False):
         r = C.REGISTRY["check_mail"].execute({})
         check(not r.ok and "Thunderbird" in r.message, "no Thunderbird profile: says what to do")
-    with mock.patch.object(CI.guest, "active", lambda: True):
+    with mock.patch.object(GUEST, "active", lambda: True):
         check(not C.REGISTRY["check_mail"].check({}).ok, "guest mode: the owner's mail is not read")
 
 # ---- the requests ----

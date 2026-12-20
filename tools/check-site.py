@@ -10,13 +10,14 @@ Checks:
   (data-en), and so do accessibility labels and image descriptions that
   have an English attribute (data-en-aria, data-en-alt);
 - terminology (docs/GLOSSARY.md): "click" also in the Italian text (no
-  Italian form of the word), no "Donate" (nor its Italian forms) anywhere:
-  the project uses "Support" (the patterns are in data/check-site.json);
-- the support link points to the PayPal pool and every in-page link (#id)
-  has a target;
-- the downloads table lists the four images and the two upgrade files with
-  64-character SHA-256 codes, and every download link shows its size (both
-  are written by tools/sync-site.sh at release time);
+  Italian form of the word), no "Donate" (nor its Italian forms) anywhere
+  (the patterns are in data/check-site.json);
+- no donation or support-payment links (the site has none since 6.0) and
+  every in-page link (#id) has a target;
+- the downloads table lists the four images, the two lite ISOs when the
+  page offers them (6.0) and the two upgrade files with 64-character SHA-256
+  codes, and every download link shows its size (both are written by
+  tools/sync-site.sh at release time);
 - every wallpaper thumbnail is exactly as wide as the page says;
 - every screenshot the page shows exists (both sizes of its srcset) and is
   exactly as wide as its srcset says, and every screenshot has a description
@@ -33,9 +34,14 @@ from html.parser import HTMLParser
 
 VOID = {"meta", "link", "img", "br", "hr", "input", "source", "area", "col", "base", "wbr",
         "path", "circle", "rect", "polyline", "line", "polygon", "stop", "use", "ellipse"}
-PAYPAL = "https://www.paypal.com/pool/9sSHdLylmE"
-# Rows of the checksum table: the four images and the two upgrade files
-DOWNLOADS = ["amd64.iso", "amd64.ova", "arm64.iso", "arm64.ova", "upgrade-amd64.run", "upgrade-arm64.run"]
+# donation and payment sites: the site links none of them (removed in 6.0)
+NO_LINKS = ("paypal.com", "paypal.me", "ko-fi.com", "liberapay.com", "buymeacoffee.com",
+            "patreon.com", "opencollective.com", "github.com/sponsors")
+# Rows of the checksum table: the four images, the two lite ISOs when the
+# page offers them, and the two upgrade files
+IMAGES = ["amd64.iso", "amd64.ova", "arm64.iso", "arm64.ova"]
+LITE = ["amd64-lite.iso", "arm64-lite.iso"]
+UPGRADES = ["upgrade-amd64.run", "upgrade-arm64.run"]
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "check-site.json"),
           encoding="utf-8") as _f:
     TERMS = json.load(_f)
@@ -137,10 +143,11 @@ def main(argv):
     for word in re.findall(TERMS["italian_click"], visible_it, re.I):
         problems.append('terminology: "%s" (write "click", see docs/GLOSSARY.md)' % word)
     for word in re.findall(TERMS["donate"], body):
-        problems.append('terminology: "%s" (the project uses "Support")' % word)
+        problems.append('terminology: "%s" (no donation requests on the site)' % word)
 
-    if not any(h.startswith(PAYPAL) for h in p.links):
-        problems.append("the support link to the PayPal pool is missing")
+    for h in p.links:
+        if any(site in h.lower() for site in NO_LINKS):
+            problems.append("donation or payment link: %s" % h)
     for h in p.links:
         if h.startswith("#") and len(h) > 1 and h[1:] not in p.ids:
             problems.append("in-page link without a target: %s" % h)
@@ -148,15 +155,21 @@ def main(argv):
     # Sizes and checksums are written by tools/sync-site.sh at release time,
     # from the files in the delivery folder
     cells = re.findall(r'<td class="f">([^<]*)</td><td class="h">([^<]*)</td>', body)
-    if [f for f, _ in cells] != DOWNLOADS:
-        problems.append("downloads: the checksum table must list %s" % ", ".join(DOWNLOADS))
+    lite = LITE if re.search(r'<a class="lite" href="[^"]*-lite\.iso"', body) else []
+    downloads = IMAGES + lite + UPGRADES
+    if [f for f, _ in cells] != downloads:
+        problems.append("downloads: the checksum table must list %s" % ", ".join(downloads))
     for name, digest in cells:
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             problems.append("downloads: no SHA-256 code for %s (run tools/sync-site.sh)" % name)
-    for m in re.finditer(r'<a class="(iso|ova|run)" href="[^"]*/([^"/]+)"[^>]*data-en="([^"]*)"[^>]*>([^<]*)</a>',
+    for m in re.finditer(r'<a class="(iso|ova|lite|run)" href="[^"]*/([^"/]+)"[^>]*data-en="([^"]*)"[^>]*>([^<]*)</a>',
                          body):
         if not all(re.search(r" · \d+(?:[.,]\d)? (?:GB|MB)$", t) for t in (m.group(3), m.group(4))):
             problems.append("downloads: no size for %s: %r (run tools/sync-site.sh)" % (m.group(2), m.group(4)))
+    # any other placeholder left for the release (the manual's page counts)
+    for name in sorted(set(re.findall(r"\{\{([A-Za-z0-9_]+)\}\}", body))):
+        if not name.startswith(("SIZE_", "SHA_")):
+            problems.append("placeholder {{%s}} still in the page (fill it at release)" % name)
 
     # A thumbnail smaller than the width the page gives it looks blurry (the
     # 3.5 release wallpaper was once exported at 800 px for a 1600 px slot)

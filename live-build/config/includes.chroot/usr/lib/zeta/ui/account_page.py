@@ -29,6 +29,7 @@ from i18n import language, tr  # noqa: E402
 from system import avatar  # noqa: E402
 from ui import accent  # noqa: E402
 from ui.fingerprint_group import FingerprintGroup  # noqa: E402
+from ui.page_tools import bg, toast  # noqa: E402
 
 CSS = """
 .av-color { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; }
@@ -219,7 +220,7 @@ class AccountPage(Adw.PreferencesPage):
             self._set_root_switch(enabled)
             self.root_switch.set_sensitive(True)
             return False
-        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+        bg(work, done, pass_errors=False)
 
     def _root_changed(self, row, _p):
         if getattr(self, "_root_updating", False) or self._root_busy:
@@ -308,11 +309,9 @@ class AccountPage(Adw.PreferencesPage):
                         else tr("Root can no longer sign in."))
             else:
                 text = error or tr("Not changed.")
-            toasts = getattr(self.get_root(), "toasts", None)
-            if toasts is not None:
-                toasts.add_toast(Adw.Toast(title=text, timeout=4, use_markup=False))
+            toast(self, text)
             return False
-        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+        bg(work, done, pass_errors=False)
 
     def _done(self, ok, msg):
         _load(self.large, avatar.path())

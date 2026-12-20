@@ -1,0 +1,193 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: hardware check (6.0).
+
+Says, before installing, whether this computer is ready for ZETA RAYS and
+how ZETA would answer on it. Opened from the welcome window of the live
+system and from its app menu ("Check This Computer"). Read only, no
+network: the facts and the verdict come from system/hardware_check.py.
+"""
+import subprocess
+import sys
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import fmt_number, tr  # noqa: E402
+from intelligence import models, planner  # noqa: E402
+from system import gpu, hardware_check as hc  # noqa: E402
+from ui import theme  # noqa: E402
+from ui.page_tools import bg  # noqa: E402
+
+CSS = """
+.check-title { font-size: 20px; font-weight: 500; }
+.check-reason { font-size: 13px; color: @ink_2; }
+"""
+
+VERDICTS = {
+    "ready": ("object-select-symbolic", "success", tr("Ready for ZETA RAYS")),
+    "limits": ("dialog-warning-symbolic", "warning", tr("Ready, with some limits")),
+    "no": ("dialog-error-symbolic", "error", tr("Not recommended on this computer")),
+}
+MARKS = {"no": "✗", "limit": "!", "note": "·"}
+
+
+def row(title, subtitle=""):
+    """A row whose texts are shown as they are (device names may hold "&")."""
+    r = Adw.ActionRow(title=title, subtitle=subtitle, use_markup=False)
+    r.set_subtitle_lines(0)
+    return r
+
+
+def group(title, rows):
+    g = Adw.PreferencesGroup(title=title)
+    for r in rows:
+        g.add(r)
+    return g
+
+
+class Check(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title=tr("Check This Computer"), default_width=600,
+                         default_height=720)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        wait = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, valign=Gtk.Align.CENTER)
+        wait.append(Gtk.Spinner(spinning=True, width_request=32, height_request=32))
+        wait.append(Gtk.Label(label=tr("Looking at this computer…"), css_classes=["check-reason"]))
+        self.stack.add_named(wait, "wait")
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        header.add_css_class("flat")
+        view.add_top_bar(header)
+        view.set_content(self.stack)
+        self.set_content(view)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, kv, _k, _m: (self.close(), True)[1]
+                     if kv == Gdk.KEY_Escape else False)
+        self.add_controller(keys)
+        bg(hc.gather, self.show)
+
+    def show(self, facts):
+        if isinstance(facts, Exception):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+            box.append(Gtk.Label(label=tr("The check could not finish: {error}").format(error=facts),
+                                 wrap=True, css_classes=["check-reason"]))
+            self.stack.add_named(box, "result")
+            self.stack.set_visible_child_name("result")
+            return
+        result = hc.verdict(facts)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=12,
+                      margin_bottom=24, margin_start=12, margin_end=12)
+        box.append(self.summary(result))
+        box.append(group(tr("ZETA on this computer"), [self.zeta_row(facts["zeta"])]))
+        box.append(group(tr("Processor and memory"), [
+            row(facts["cpu"] or tr("{arch} processor").format(arch=facts["arch"]),
+                tr("{cores} cores, {threads} threads, {vector}").format(
+                    cores=facts["cores"], threads=facts["threads"], vector=facts["vector"])),
+            row(tr("{gb} GB of RAM").format(gb=fmt_number(facts["ram_gb"], 0)))]))
+        box.append(group(tr("Disks"), [self.disk_row(d) for d in facts["disks"]]
+                         or [row(tr("No disk found"))]))
+        box.append(group(tr("Graphics card"), [self.card_row(c) for c in facts["cards"]]
+                         or [row(tr("No graphics card found"))]))
+        box.append(group(tr("Start-up"), [row(self.firmware(facts))]))
+        box.append(group(tr("Wi-Fi"), [row(w["name"], hc.device_status(w)) for w in facts["wifi"]]
+                         or [row(tr("No Wi-Fi found"))]))
+        box.append(group(tr("Sound"), [row(s["name"], hc.device_status(s)) for s in facts["sound"]]
+                         or [row(tr("No sound device found"))]))
+        box.append(self.buttons(result["level"]))
+        clamp = Adw.Clamp(maximum_size=560, child=box)
+        self.stack.add_named(Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER),
+                             "result")
+        self.stack.set_visible_child_name("result")
+
+    def summary(self, result):
+        icon, style, title = VERDICTS[result["level"]]
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        head = Gtk.Box(spacing=12)
+        image = Gtk.Image(icon_name=icon, pixel_size=32, css_classes=[style])
+        head.append(image)
+        head.append(Gtk.Label(label=title, xalign=0, css_classes=["check-title"]))
+        box.append(head)
+        for reason in result["reasons"]:
+            box.append(Gtk.Label(label="%s  %s" % (MARKS[reason["level"]], reason["text"]), xalign=0,
+                                 wrap=True, css_classes=["check-reason"]))
+        if not result["reasons"]:
+            box.append(Gtk.Label(label=tr("Everything ZETA RAYS needs is here."), xalign=0,
+                                 css_classes=["check-reason"]))
+        return box
+
+    def zeta_row(self, zeta):
+        est = zeta["estimate"]
+        title = tr("{model}, {tier}").format(model=zeta["model"], tier=hc.tier_label(zeta["tier"]))
+        # the same words as Settings › AI › plan, with where the number comes
+        # from: measured on real answers, or estimated from the RAM's speed
+        # (the two pages seemed to disagree when one had each, VM-S 19 Dec)
+        lines = [tr("Speed: {speed}, {source}.").format(speed=planner.speed_words(est["tok_s"]),
+                                                       source=planner._source_words(est["source"])),
+                 models.reason(zeta["tier"])]
+        return row(title, "\n".join(filter(None, lines)))
+
+    @staticmethod
+    def disk_row(d):
+        kinds = {"nvme": "NVMe", "ssd": "SSD", "hdd": tr("hard disk"), "emmc": "eMMC",
+                 "card": tr("memory card")}
+        title = d["model"] or d["name"]
+        notes = [hc.size_text(d["bytes"]), kinds[d["kind"]]]
+        if d["usb"]:
+            notes.append("USB")
+        if d["live"]:
+            notes.append(tr("the USB stick ZETA RAYS started from"))
+        return row(title, ", ".join(notes))
+
+    @staticmethod
+    def card_row(c):
+        if c["integrated"]:
+            memory = tr("integrated graphics")
+        elif c["vram_mb"]:
+            memory = tr("{gb} GB of video memory").format(gb=fmt_number(c["vram_mb"] / 1024, 0))
+        else:
+            memory = tr("its own video memory")
+        driver = tr("driver {driver}").format(driver=c["driver"]) if c["driver"] else tr("no driver")
+        return row(c["name"], "%s, %s" % (memory, driver))
+
+    @staticmethod
+    def firmware(facts):
+        if not facts["uefi"]:
+            return tr("BIOS (legacy start, without Secure Boot)")
+        if facts["secure_boot"]:
+            return tr("UEFI, Secure Boot on")
+        return tr("UEFI, Secure Boot off")
+
+    def buttons(self, level):
+        box = Gtk.Box(spacing=12, halign=Gtk.Align.END, margin_top=6)
+        close = Gtk.Button(label=tr("Close"))
+        close.connect("clicked", lambda *_: self.close())
+        box.append(close)
+        if gpu.live_session():
+            install = Gtk.Button(label=tr("Install ZETA RAYS OS"))
+            if level != "no":
+                install.add_css_class("suggested-action")
+            install.connect("clicked", lambda *_: self.install())
+            box.append(install)
+        return box
+
+    def install(self):
+        subprocess.Popen(["zeta-install-system"], start_new_session=True)
+        self.close()
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="org.zetarays.Check", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self):
+        theme.apply(CSS)
+        (self.props.active_window or Check(self)).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run([sys.argv[0]]))

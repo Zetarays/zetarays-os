@@ -25,14 +25,12 @@ import os
 import re
 import threading
 import time
-import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
-from xml.parsers import expat
 
 from i18n import ntr, tr
 from i18n_data import load
+from system import load_json
 
 from .. import websearch
 from ..agent.state import fold as _fold
@@ -201,11 +199,13 @@ def _named_to_numbers(data: bytes) -> bytes:
     return _NAMED.sub(swap, data)
 
 
-def safe_tree(data: bytes) -> ET.Element:
+def safe_tree(data: bytes):
     """Parse XML from the network into an element tree, refusing what a
     feed never needs and an attack does: entity declarations (the "billion
     laughs" expansion, external entities), and encodings that would hide
     them from the check. Nothing outside the document is ever loaded."""
+    import xml.etree.ElementTree as ET           # only when a feed is read
+    from xml.parsers import expat
     if len(data) > MAX_BYTES:
         raise FeedError("too_large")
     if b"\x00" in data[:512]:
@@ -327,12 +327,7 @@ _cache_lock = threading.Lock()
 
 
 def _disk(path: str | None = None) -> dict:
-    try:
-        with open(path or CACHE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    feeds = data.get("feeds") if isinstance(data, dict) else None
+    feeds = load_json(path or CACHE_FILE, {}).get("feeds")
     return feeds if isinstance(feeds, dict) else {}
 
 
@@ -417,6 +412,7 @@ def read_feeds(feeds: list, token: CancelToken | None = None, cache_file: str | 
             return feed, None, "error"
 
     if todo:
+        from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=min(PARALLEL, len(todo))) as pool:
             results = list(pool.map(job, todo))
         if token is not None and token.canceled:

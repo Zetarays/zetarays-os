@@ -23,7 +23,6 @@ the image and are updated with new releases, not from here.
 """
 import glob
 import gzip
-import json
 import os
 import re
 import shutil
@@ -34,6 +33,7 @@ import gi
 from gi.repository import Gio, GLib
 
 from i18n import tr
+from system import load_json, run, save_json
 
 try:
     gi.require_version("PackageKitGlib", "1.0")
@@ -218,8 +218,12 @@ def classify(err):
     if name in ("not-authorized",) or "not authorized" in text or "authentication" in text:
         return NOT_AUTHORIZED, tr("The administrator password was not entered, so nothing "
                                   "was changed.")
+    # zeta-rays-desktop is Protected: apt refuses a change that removes it like
+    # one that removes an essential package
+    if name == "cannot-remove-system-package" or ("essential" in text and "remov" in text):
+        return CONFLICT, tr("This change would remove a part of ZETA RAYS, so nothing was changed.")
     if name in ("dep-resolution-failed", "package-conflicts", "file-conflicts",
-                "cannot-remove-system-package", "update-not-found", "cannot-install-repo-unsigned"):
+                "update-not-found", "cannot-install-repo-unsigned"):
         return CONFLICT, tr("These updates conflict with other installed software. Use "
                             "“Advanced: Synaptic Package Manager” to see the details.")
     if name in ("missing-gpg-signature", "bad-gpg-signature", "gpg-failure",
@@ -706,20 +710,12 @@ def broken_packages():
 
 # ----------------------------------------------------------------- history
 def load_state():
-    try:
-        with open(STATE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return load_json(STATE_FILE, {})
 
 
 def save_state(data):
     try:
-        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-        from system import atomic_file
-        with atomic_file(STATE_FILE) as f:
-            json.dump(data, f, indent=1, sort_keys=True)
+        save_json(STATE_FILE, data, indent=1, sort_keys=True)
     except OSError:
         pass
 
@@ -955,12 +951,7 @@ def set_reminder(on):
     """Weekly reminder (off by default). It only notifies; it never installs."""
     _update_state(reminder=bool(on))
     cmd = ["systemctl", "--user", "enable" if on else "disable", "--now", REMINDER_TIMER]
-    try:
-        r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           stdin=subprocess.DEVNULL, timeout=15)
-        return r.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    return run(cmd, timeout=15, check=True) is not None
 
 
 def reminder_enabled():

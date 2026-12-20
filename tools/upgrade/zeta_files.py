@@ -4,7 +4,7 @@ packages see them (build-side helper, standard library only).
 
 One list, two users:
   tools/upgrade/make_bundle.py   the in-place upgrade (zetarays-X-upgrade-ARCH.run)
-  tools/make-zeta-debs.py        zeta-rays-desktop_X_all.deb (same files)
+  tools/make-zeta-debs.py        zeta-rays-desktop_X_ARCH.deb (same files)
 
 Every path of live-build/config/includes.chroot gets a policy:
   zeta       under /usr: owned by ZETA RAYS, replaced (a copy is kept)
@@ -34,7 +34,9 @@ EXCLUDE_PREFIXES = (
     "usr/share/zeta/hyprland-patched/",
     "usr/share/zeta/localsend/",
     "usr/share/zeta/apt-release/",
+    "usr/share/zeta/pointer-src/",
     "usr/share/zeta/version",
+    "usr/share/zeta/edition",
     # live session only (live-config)
     "etc/live/",
     "usr/lib/live/",

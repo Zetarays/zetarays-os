@@ -223,17 +223,8 @@ def read_reminders(db: str | None = None) -> list:
 def write_if_changed(path: str, text: str) -> bool:
     """Atomic write (0600), only when the content changed: the file monitor
     of the calendar then reloads only real changes."""
-    try:
-        with open(path, encoding="utf-8", newline="") as f:
-            if f.read() == text:
-                return False
-    except OSError:
-        pass
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path, 0o600, newline="") as f:
-        f.write(text)
-    return True
+    from system import write_if_changed as write
+    return write(path, text, 0o600, folder_mode=0o700, newline="")
 
 
 def write_feed(name: str, label=None, db: str | None = None, out: str | None = None) -> bool:
@@ -753,5 +744,5 @@ def eds_events(day: date, timeout: int = 10, skip=(FEED_UID,)) -> list | None:
                     ev["calendar"] = source.get_display_name()
                     out.append(ev)
         return out
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - EDS missing or broken: None, the caller says it could not look
         return None

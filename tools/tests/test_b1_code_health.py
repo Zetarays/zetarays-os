@@ -133,7 +133,7 @@ check("websearch.save_choice: yes changes nothing", registry.load_settings() == 
 from intelligence.agent import state as S  # noqa: E402
 from intelligence import inbox  # noqa: E402
 from intelligence.sources import news  # noqa: E402
-from intelligence.agent import cap_family, cap_inbox, cap_terminal  # noqa: E402
+from intelligence.agent import cap_family  # noqa: E402
 
 
 def old_plain(text):                          # inbox._plain, news._fold, cap_family._plain
@@ -147,7 +147,7 @@ def old_norm(text):                           # state.norm
     return re.sub(r"\s+", " ", t).strip()
 
 
-def old_cap_norm(text):                       # cap_inbox._norm, cap_terminal._norm
+def old_cap_norm(text):                       # cap_inbox._norm, cap_terminal._norm: now state.norm_request
     t = unicodedata.normalize("NFD", (text or "").lower().replace("’", "'"))
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
     return " ".join(t.split()).strip(" .,:;!?")
@@ -163,7 +163,7 @@ bad = [repr(t)[:40] for t in samples
        if S.fold(t) != old_plain(t) or S.norm(t) != old_norm(t)
        or inbox._plain(t) != old_plain(t) or news._fold(t) != old_plain(t)
        or cap_family._plain(t) != old_plain(t)
-       or cap_inbox._norm(t) != old_cap_norm(t) or cap_terminal._norm(t) != old_cap_norm(t)]
+       or S.norm_request(t) != old_cap_norm(t)]
 check("fold: byte-identical to every copy it replaced (%d texts, all of Unicode up to U+2FFFF)"
       % len(samples), not bad, bad[:3])
 check("fold: lowercase, no accents, spaces kept", S.fold("  Zürich  Å ") == "  zurich  a ")

@@ -20,10 +20,9 @@ there is one.
   "clicchi" or "clic destro".
 - **right-click** (English, hyphenated as a verb and a noun) becomes "fai click
   con il tasto destro" (instruction) or "con il tasto destro" (description).
-- **Support** stays *Support* in Italian for the project support link, button
-  and heading ("Support ZETA RAYS", "Support the Project"). Do not use
-  "Dona", "Donazioni" or "Donate". Use **Contribute** only for code,
-  translations and bug reports.
+- The site has no donation or support-payment button or link (removed in
+  6.0). Do not use "Dona", "Donazioni" or "Donate". Use **Contribute** for
+  code, translations and bug reports.
 - The project is written **ZETA RAYS** (operating system: **ZETA RAYS OS**);
   the assistant is **ZETA**, the agent **ZETA Core**.
 - Menu paths use the single right-pointing angle quotation mark with spaces:
@@ -44,7 +43,7 @@ there is one.
 | Lock Screen | Schermata di blocco | Settings page |  |
 | Account | Account | Settings page |  |
 | accent color | colore d'accento | |  |
-| wallpaper | sfondo | | `zeta-wallpaper`, `system/wallpapers.py` |
+| wallpaper | sfondo | | `zeta-wallpaper`, `system/wallpapers.py`, `system/wallpaper_choice.py` (colors, 6.0) |
 | Dock | Dock | | `zeta-dock` |
 | bar | barra | the bottom system bar | `zeta-bar` |
 | Control Center | Centro di controllo | | `zeta-control-center` |
@@ -64,6 +63,5 @@ there is one.
 | Monitor (ZETA RAYS Monitor) | Monitor | app name | `zeta-monitor` |
 | failed / attention / not applicable | errore / attenzione / non applicabile | Monitor service states |  |
 | Download | Scarica | website |  |
-| Support | Support | website, see rules |  |
 | Security | Sicurezza | app and website section | `zeta-security` |
 | live session | sessione dal vivo | system started from the USB stick |  |

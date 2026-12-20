@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for ZETA's command line (5.0): system/terminal.py (what runs where,
-cd, the output), agent/cap_terminal.py (the requests, the capabilities).
+cd, the output), agent/cap_terminal.py (the requests, the capabilities),
+and 6.0's «explain this error» in a terminal: the shell of the window in
+front (a fake /proc and tmux), its last failed command from atuin's history
+or the history file, what it printed (a fake tmux pane), and how
+repair.find_error uses it.
 
 Harmless commands really run (pwd, ls, echo, cd in a temporary folder);
 the terminal window and apt are fakes.
@@ -157,7 +161,8 @@ cap = C.REGISTRY["terminal_command"]
 check(cap.risk == "confirm", "terminal_command always asks first")
 check("password" in cap.preview({"command": "sudo apt upgrade"}) and "$ sudo apt upgrade" in
       cap.preview({"command": "sudo apt upgrade"}), "the confirmation shows the command and where the password goes")
-with mock.patch.object(CT.guest, "active", lambda: True):
+from intelligence import guest as GUEST  # noqa: E402
+with mock.patch.object(GUEST, "active", lambda: True):
     check(not cap.check({"command": "ls"}).ok, "guest mode: no terminal")
 opened = []
 with mock.patch.object(CT.T, "open_in_terminal", lambda c: opened.append(c) or True):
@@ -190,6 +195,135 @@ with mock.patch.object(guest, "active", lambda: True), mock.patch.object(T, "run
     for name in ("run_command", "terminal_command", "update_system"):
         r = A.execute(name, {"command": "cat ~/key"}, confirm=lambda req: True)
         check(not r.ok and "SECRET" not in r.message, "guest mode: %s refused" % name)
+
+# ---- 6.0: «explain this error» reads the last failed command of the terminal in front ----
+import sqlite3  # noqa: E402
+import time  # noqa: E402
+TMP = tempfile.mkdtemp(prefix="zeta-term-test-")
+PROC = os.path.join(TMP, "proc")
+
+
+def fake_proc(pid, ppid, name, start=1000):
+    os.makedirs(os.path.join(PROC, str(pid)), exist_ok=True)
+    with open(os.path.join(PROC, str(pid), "stat"), "w") as f:
+        f.write("%d (%s) S %d 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 %d 0 0\n" % (pid, name, ppid, start))
+
+
+fake_proc(100, 1, "foot")
+fake_proc(101, 100, "tmux: client")
+fake_proc(200, 1, "tmux: server")
+fake_proc(201, 200, "bash", start=5000)
+fake_proc(300, 1, "foot")
+fake_proc(301, 300, "zsh")
+fake_proc(302, 301, "sleep")
+with open(os.path.join(PROC, "stat"), "w") as f:
+    f.write("cpu  1 2 3\nbtime 1700000000\n")
+table = CT.proc_table(PROC)
+check(table[201] == (200, "bash", 5000) and table[101][1] == "tmux: client", "proc table: parent, name, start (%r)" % (table.get(201),))
+check(CT.descendants(300, table) == [301, 302], "descendants, nearest first")
+clients = CT.parse_clients("101\t%3\t201\nbad line\n")
+check(clients == [(101, "%3", 201)], "tmux clients parsed")
+check(CT.shell_of(100, table, clients) == ("%3", 201), "a tmux terminal: its pane's shell")
+check(CT.shell_of(300, table, clients) == (None, 301), "a plain terminal: its shell")
+check(CT.shell_of(999, table, clients) == (None, None), "no shell")
+CT.PROC = PROC
+check(CT.started_at(201, table) == 1700000000 + 5000 / os.sysconf("SC_CLK_TCK"), "when the shell started")
+
+ATUIN = os.path.join(TMP, "history.db")
+db = sqlite3.connect(ATUIN)
+db.execute("CREATE TABLE history (id TEXT PRIMARY KEY, timestamp INTEGER, duration INTEGER, exit INTEGER, "
+           "command TEXT, cwd TEXT, session TEXT, hostname TEXT, deleted_at INTEGER)")
+NOW = time.time()
+rows = [("1", NOW - 4000, 0, "ls", "/home/u"), ("2", NOW - 60, 100, "make", "/home/u/src"),
+        ("3", NOW - 30, 0, "ls", "/home/u/src"), ("4", NOW - 20, 1, "cat nothing", "/home/u"),
+        ("5", NOW - 10, -1, "vim", "/home/u")]
+db.executemany("INSERT INTO history VALUES (?, ?, 0, ?, ?, ?, 's', 'h', NULL)",
+               [(i, int(t * 1e9), e, c, d) for i, t, e, c, d in rows])
+db.commit()
+db.close()
+got = CT.atuin_commands(NOW - 1800, ATUIN)
+check([r[0] for r in got] == ["vim", "cat nothing", "ls", "make"] and got[0][1] is None and got[1][1] == 1,
+      "atuin: newest first, -1 is unknown, older rows left out (%r)" % got)
+check(CT.atuin_commands(0, os.path.join(TMP, "none.db")) == [], "no atuin history")
+
+BASH = os.path.join(TMP, "bash_history")
+with open(BASH, "w") as f:
+    f.write("#1700000000\nls\n#1700000100\napt install foo\n\n")
+check(CT.history_last("bash", BASH) == ("apt install foo", 1700000100.0), "bash history: the last command and its time")
+ZSH = os.path.join(TMP, "zsh_history")
+with open(ZSH, "w") as f:
+    f.write(": 1700000000:0;ls\n: 1700000200:3;make all\n")
+check(CT.history_last("zsh", ZSH) == ("make all", 1700000200.0), "zsh history")
+check(CT.history_last("fish") == ("", None), "fish: no history file read")
+
+SCREEN = "~/src\n❯ ls\na.c  b.c\n~/src\n❯ make\ncc a.c\na.c:3: error: expected ';'\nmake: *** [all] Error 1\n~/src\n❯ "
+check(CT.output_after(SCREEN, "make") == "cc a.c\na.c:3: error: expected ';'\nmake: *** [all] Error 1",
+      "the output of the command, up to the next prompt (two-line prompt)")
+check(CT.output_after("$ cat nothing\ncat: nothing: No such file or directory\n$ ", "cat nothing") ==
+      "cat: nothing: No such file or directory", "one-line prompt")
+check(CT.output_after("nothing here", "make") == "", "the command is not on the screen")
+
+
+def fake_run(cmd, timeout=10, **kw):
+    if cmd[:2] == ["tmux", "capture-pane"]:
+        return 0, SCREEN, ""
+    return 1, "", ""
+
+
+os.makedirs(os.path.join(PROC, "201"), exist_ok=True)
+os.symlink("/home/u/src", os.path.join(PROC, "201", "cwd"))
+with mock.patch.object(CT, "ATUIN_DB", ATUIN), mock.patch.dict(CT.HISTORY_FILES, {"bash": os.path.join(TMP, "none")}):
+    got = CT.last_command({"pid": 100}, now=NOW, table=table, clients=clients, run=fake_run)
+    check(got == {"command": "make", "exit": 100, "output": "cc a.c\na.c:3: error: expected ';'\nmake: *** [all] Error 1"},
+          "the last failed command in this terminal's folder, with what it printed (%r)" % got)
+    os.remove(os.path.join(PROC, "201", "cwd"))
+    os.symlink("/elsewhere", os.path.join(PROC, "201", "cwd"))
+    got = CT.last_command({"pid": 100}, now=NOW, table=table, clients=clients, run=fake_run)
+    check(got is None, "F3: commands only in other folders are another terminal's: never reported (%r)" % got)
+    got = CT.last_command({"pid": 100}, now=NOW + 1795, table=table, clients=clients, run=fake_run)
+    check(got is None, "half an hour later: nothing recent (%r)" % got)
+with mock.patch.object(CT, "ATUIN_DB", os.path.join(TMP, "none.db")), \
+        mock.patch.dict(CT.HISTORY_FILES, {"zsh": ZSH}):
+    got = CT.last_command({"pid": 300}, now=1700000300, table=table, clients=clients, run=fake_run)
+    check(got == {"command": "make all", "exit": None, "output": ""}, "no atuin: the history file, status unknown (%r)" % got)
+    check(CT.last_command({"pid": 300}, now=1700009000, table=table, clients=clients, run=fake_run) is None,
+          "no atuin: an old history line is not the last command")
+ok_db = os.path.join(TMP, "ok.db")
+db = sqlite3.connect(ok_db)
+db.execute("CREATE TABLE history (id TEXT, timestamp INTEGER, duration INTEGER, exit INTEGER, command TEXT, "
+           "cwd TEXT, session TEXT, hostname TEXT, deleted_at INTEGER)")
+db.execute("INSERT INTO history VALUES ('1', ?, 0, 0, 'ls', '/elsewhere', 's', 'h', NULL)", (int((NOW - 5) * 1e9),))
+db.commit()
+db.close()
+with mock.patch.object(CT, "ATUIN_DB", ok_db):
+    check(CT.last_command({"pid": 100}, now=NOW, table=table, clients=clients, run=fake_run) == {"worked": True},
+          "every recent command worked")
+TERM = {"class": "foot", "pid": 100}
+with mock.patch.object(CT, "last_command", lambda w, now=None: {"command": "make", "exit": 2, "output": "boom"}):
+    got = CT.terminal_error(TERM)
+    check(got == {"text": "$ make\n(exit code 2)\nboom", "app": "foot"}, "the error text for repair (%r)" % got)
+    check(CT.terminal_error({"class": "firefox-esr", "pid": 5}) is None, "not a terminal: nothing")
+with mock.patch.object(CT, "last_command", lambda w, now=None: None):
+    check("Shift" in CT.terminal_error(TERM)["missing"], "nothing to read: how to select it")
+with mock.patch.object(CT, "last_command", lambda w, now=None: {"worked": True}):
+    check("worked" in CT.terminal_error(TERM)["missing"], "it all worked: said so")
+
+from intelligence import repair as R  # noqa: E402
+err = R.find_error("explain this error", selection="", notification={"app": "Mail", "summary": "x", "body": ""},
+                   terminal={"text": "$ make\n(exit code 2)\nboom", "app": "foot"})
+check(err == {"text": "$ make\n(exit code 2)\nboom", "origin": "terminal", "app": ""},
+      "repair: with nothing selected, the terminal's last failed command (%r)" % err)
+err = R.find_error("explain this error", selection="E: broken", terminal={"text": "$ make", "app": "foot"})
+check(err["origin"] == "selection", "repair: a selection still comes first")
+err = R.find_error("explain the last notification", selection="",
+                   notification={"app": "Mail", "summary": "Failed", "body": ""}, terminal={"text": "$ make", "app": "foot"})
+check(err["origin"] == "notification", "repair: «the notification» is the notification")
+rep = R.diagnose("error", "explain this error", selection="", notification={}, terminal={"missing": "Select it."})
+check(rep.missing == "Select it.", "repair: no error, the terminal's hint (%r)" % rep.missing)
+facts = R.facts({"topic": "error", "error": {"text": "$ make", "origin": "terminal", "app": ""}})
+check(facts and "the last command in the terminal" in facts[0].text, "repair: the fact says where the error is from")
+import shutil  # noqa: E402
+shutil.rmtree(TMP, ignore_errors=True)
 
 print("\n%d failed" % len(FAILS) if FAILS else "\nall passed")
 sys.exit(1 if FAILS else 0)

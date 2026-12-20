@@ -14,6 +14,9 @@ providers/core.py, the projector of usr/libexec/zeta-ai-engine):
     clipboard types;
   - the Assistant's part: with a fake model that sees, without the model
     (text recognition and the note), not enough memory;
+  - an area the user selects (6.0): the capture at twice the size, «mostly
+    text», the route (its text first, the model that sees only for a
+    picture), Assistant's part and the capability;
   - the engine runner refuses a projector that is not one of Ollama's files.
 
 No model, no screen, no clipboard: everything is faked.
@@ -323,6 +326,39 @@ check("copied file", V.file_from_uris("# comment\r\nfile:///home/u/a.txt\r\nfile
       == "/home/u/Sea photo.JPG")
 check("copied file: not an image", V.file_from_uris("file:///home/u/a.pdf") == "")
 
+# ================================================================== an area
+t = V.capture_target("area", CLIENTS, MONITORS, {1}, area="10,20 300x200")
+check("area: the selected geometry, twice the size",
+      t == {"geometry": "10,20 300x200", "scale": 2, "source": "the area you selected"}, t)
+check("area: grim to memory at scale 2", V.capture_command(t) == ["grim", "-t", "png", "-l", "1", "-s", "2", "-g",
+                                                                  "10,20 300x200", "-"])
+PARAGRAPH = ("The update will restart the computer at midnight. Save your work before then, "
+             "or choose another time in the settings of the system updates. ") * 3
+check("mostly text: a paragraph", V.mostly_text(PARAGRAPH, 600, 200))
+check("mostly text: a few words on a whole screen", not V.mostly_text("Photos Album Share Edit Delete", 1920, 1080))
+check("mostly text: stray letters of a photo", not V.mostly_text("a1 %% x 3 ii l1l |", 300, 100))
+check("mostly text: three words are not text", not V.mostly_text("Error Retry Cancel", 50, 20))
+check("mostly text: size unknown", V.mostly_text("Error: disk full. Retry later.", 0, 0))
+check("route: text", V.area_route(PARAGRAPH, 600, 200, True) == "text")
+check("route: a picture, the model that sees", V.area_route("Album", 800, 600, True) == "picture")
+check("route: a picture with some words, no model", V.area_route("Holiday photos from Rome", 800, 600, False)
+      == "text_only")
+check("route: nothing to read, no model", V.area_route("", 800, 600, False) == "none")
+from system import capture as screenshots  # noqa: E402
+screenshots.select_region = lambda: None
+try:
+    V.area_shot()
+    check("area: canceled selection", False)
+except V.SeeError as e:
+    check("area: canceled selection", "No area was selected" in str(e), e)
+grabbed = []
+screenshots.select_region = lambda: "10,20 300x200"
+real_grab = V._grab
+V._grab = lambda target: (grabbed.append(target), b"PNG")[1]
+check("area: shot", V.area_shot() == (b"PNG", "the area you selected", (300, 200)) and grabbed[0]["scale"] == 2,
+      grabbed)
+V._grab = real_grab
+
 # ================================================================== the Assistant's part
 class FakeMemory:
     def __init__(self):
@@ -450,6 +486,54 @@ check("short: the memory reason, then the text read", said.startswith("There isn
 V.make_room = lambda model: "fits"
 
 
+# --- an area: its text first
+import intelligence.texts as TX  # noqa: E402
+WORKED = []
+
+
+def fake_work(kind, source, question="", reply_language="", on_text=None, **kw):
+    WORKED.append({"kind": kind, "text": source, "question": question, "lang": reply_language})
+    if on_text:
+        on_text("It says")
+    return TX.Result("It says the computer restarts at midnight.", False, len(source), len(source))
+
+
+TX.work = fake_work
+SHOT = (b"AREA PNG", "the area you selected", (600, 200))
+seeing = SeeingProvider(text="A cat on a sofa.")
+chunks = []
+got = V.answer_area(P["area"], base, chunks.append, shot=SHOT, text=PARAGRAPH)
+check("area of text: answered from its text, by the chat model alone", got["route"] == "text" and not got["error"]
+      and got["text"] == "It says the computer restarts at midnight." and got["model"] == ""
+      and WORKED[-1]["kind"] == "ask" and WORKED[-1]["question"] == P["area"] and not seeing.sent, (got, WORKED))
+check("area of text: streamed", chunks == ["It says"], chunks)
+got = V.answer_area(P["area_explain"], base, shot=(b"AREA PNG", "the area you selected", (800, 600)), text="Album")
+sent = seeing.sent[-1][0] if seeing.sent else None
+check("area picture: the model that sees", got["route"] == "picture" and got["text"] == "A cat on a sofa."
+      and got["model"] == "qwen3.5:4b" and sent is not None and "a part of the user's screen" in sent.content
+      and sent.images == (b"SMALL 1024",), got)
+V.make_room = lambda model: "short"
+got = V.answer_area(P["area_explain"], base, shot=(b"AREA PNG", "x", (800, 600)), text="Holiday photos from Rome")
+check("area picture, no memory: the reason, then its text", got["route"] == "text_only"
+      and got["text"].startswith("It says") and "isn't enough free memory" in got["text"], got)
+V.make_room = lambda model: "fits"
+V.vision_model = lambda *a, **k: ""
+got = V.answer_area(P["area_explain"], base, shot=(b"AREA PNG", "x", (800, 600)), text="Holiday photos from Rome")
+check("area, no model: its few words and the note", got["route"] == "text_only" and "Let ZETA see" in got["text"], got)
+n = len(WORKED)
+got = V.answer_area(P["area_explain"], base, shot=(b"AREA PNG", "x", (800, 600)), text="")
+check("area, no model, no text: says so, no model call", got["error"] == "no_text" and "can't see pictures"
+      in got["text"] and len(WORKED) == n, got)
+V.area_shot = lambda: SHOT
+V._ocr_bytes = lambda data: PARAGRAPH
+fl = FakeAssistant()
+said = V.respond(fl, P["area"])
+check("respond, area: the answer, kept in the conversation", said == "It says the computer restarts at midnight."
+      and fl.last_turn["vision"]["kind"] == "area" and [m.role for m in fl.history] == ["user", "assistant"]
+      and fl.memory.turns == [(P["area"], said, False)], said)
+V.vision_model = lambda *a, **k: "qwen3.5:4b"
+
+
 # the picture can't be had
 def no_picture(req):
     raise V.SeeError("There is no image on the clipboard.")
@@ -466,6 +550,10 @@ check("capability: default target", cap_vision.request_for({}).kind == "window")
 check("capability: target", cap_vision.request_for({"target": "Screen"}).kind == "screen")
 check("capability: a path is an image", cap_vision.request_for({"target": "window", "path": "«~/a.png»"}).path
       == os.path.join(HOME, "a.png"))
+check("capability: area", cap_vision.request_for({"target": "area"}).kind == "area")
+out = C.REGISTRY["look_at_screen"].execute({"question": P["area"], "target": "area"})
+check("capability, area: its text first", out.ok and out.message == "It says the computer restarts at midnight."
+      and out.data["log"] == "look_at_screen(area)", out)
 V.picture = lambda req: (b"RAW", "the screen")
 seeing = SeeingProvider(text="A desktop with three icons.")
 import intelligence.registry as REG  # noqa: E402

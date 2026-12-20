@@ -1,0 +1,428 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: the graphics card for ZETA and the NVIDIA driver (6.0,
+experimental; system/gpu.py explains it).
+
+    zeta-gpu-driver status        the card, the driver, Secure Boot (any user)
+    zeta-gpu-driver mode vulkan   ZETA's model on the card (/etc/zeta/ai.conf)
+    zeta-gpu-driver mode cpu      ZETA's model on the processor again
+    zeta-gpu-driver install       the NVIDIA driver from Debian (contrib, non-free)
+    zeta-gpu-driver remove        the NVIDIA driver away, nouveau back
+    zeta-gpu-driver follow        the install or remove going on (any user)
+    zeta-gpu-driver check         at boot (zeta-gpu-check.service): the driver
+                                  installed here is not running -> the desktop
+                                  stops using its settings, Settings says so
+
+Everything but status and follow runs as root, through pkexec (Settings,
+after a click) or the boot unit; nothing else is accepted, and no path,
+package or text of the caller reaches a file or a command. install and
+remove never run on the live session. install stops when Secure Boot is
+on: the module DKMS builds would need a key enrolled by hand (MOK), which
+ZETA RAYS never does by itself.
+
+install and remove take minutes (a DKMS build), so they never run inside
+the caller: they start the job in its own system unit (gpu.JOB_UNIT, the
+hidden command `job`), which apt and dpkg write to, and which writes its
+steps and result to gpu.JOB_STATE; then they return {"ok": true,
+"started": ...}, and the caller follows the job as itself (`follow`, no
+password, so it can always stop following). Closing Settings, logging out
+or a crash of Settings stops only the following, never apt or dpkg
+halfway; Settings opened again follows the same job or shows how it ended.
+While the job runs, the computer does not shut down or sleep (an
+inhibitor), and it may run gpu.JOB_LIMIT at most: then systemd stops it
+and its result is "stopped". A failed install takes away what it half
+installed, so the computer keeps starting with the open driver.
+
+Progress: one JSON line per step ({"step": ...}); the result is the last
+JSON line. The commands' own output goes to /var/log/zeta-gpu-driver.log.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system import atomic_write  # noqa: E402
+from system import gpu  # noqa: E402
+from system import load_json  # noqa: E402
+from system.root_helper import Failed, append_log, emit  # noqa: E402
+from system.root_helper import lock as take_lock  # noqa: E402
+
+COMMANDS = (["status"], ["install"], ["remove"], ["follow"], ["check"], ["mode", "cpu"],
+            ["mode", "vulkan"], ["job", "install"], ["job", "remove"])
+USAGE = "usage: zeta-gpu-driver status | install | remove | follow | check | mode cpu|vulkan"
+SELF = "/usr/libexec/zeta-gpu-driver"
+APT_SOURCES = ("/etc/apt/sources.list", "/etc/apt/sources.list.d")
+APT_ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8", LANGUAGE="C",
+               PATH="/usr/sbin:/usr/bin:/sbin:/bin")
+FOLLOW_EVERY = 0.5                  # seconds between two looks at the job (only while one runs)
+LOCK_WAIT = 90                      # seconds the job waits for its starter (systemd-run: 60 s at most)
+INHIBIT = ["/usr/bin/systemd-inhibit", "--what=shutdown:sleep", "--mode=block", "--who=ZETA RAYS",
+           "--why=The NVIDIA driver is being installed or removed"]
+
+
+class Stopped(Exception):
+    """systemd stopped the job (its time limit, or a forced shutdown)."""
+
+
+def on_stop(_signum, _frame):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)       # once: the result gets written
+    raise Stopped()
+
+
+def parse(argv):
+    """The command (a list from COMMANDS) or None. The caller's language
+    (Settings passes it to every helper) is not needed here."""
+    if argv and argv[0].startswith("--lang="):
+        argv = argv[1:]
+    return list(argv) if list(argv) in COMMANDS else None
+
+
+def log(text):
+    append_log("/" + gpu.LOG, text, 0o644)
+
+
+def run(cmd, progress=None, step=None):
+    """Run a command, its output into the log; with progress, apt's status
+    lines become progress(step, percent) (step: apt's own, download or
+    install, unless given). Failed("command") when it does not succeed."""
+    log("$ " + " ".join(cmd))
+    try:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, errors="replace", env=APT_ENV)
+    except OSError as e:
+        log(str(e))
+        raise Failed("command", cmd[0]) from None
+    shown = None
+    for line in p.stdout:
+        status = gpu.apt_status(line) if progress else None
+        if status is None:
+            log(line)
+        elif status != shown:
+            shown = status
+            progress(step or status[0], status[1])
+    if p.wait() != 0:
+        log("exit code %d" % p.returncode)
+        raise Failed("command", os.path.basename(cmd[0]))
+
+
+def apt(progress, *args, step=None):
+    """apt-get; with progress, its status lines (download, install) too."""
+    status = ["-o", "APT::Status-Fd=1"] if progress else []
+    run(["apt-get", "-y", "-o", "Dpkg::Use-Pty=0"] + status + list(args), progress, step)
+
+
+def write(rel, text, perms=0o644):
+    path = "/" + rel
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    atomic_write(path, text, perms)
+
+
+def remove(rel):
+    try:
+        os.unlink("/" + rel)
+    except FileNotFoundError:
+        pass
+
+
+def source_files():
+    files = []
+    for entry in APT_SOURCES:
+        if os.path.isdir(entry):
+            files += [os.path.join(entry, n) for n in sorted(os.listdir(entry))
+                      if n.endswith((".list", ".sources"))]
+        elif os.path.isfile(entry):
+            files.append(entry)
+    return files
+
+
+def enable_nonfree():
+    """contrib and non-free on the Debian 13 sources, where missing."""
+    found = False
+    for path in source_files():
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        new, changed, has = gpu.sources_with_nonfree(text, path.endswith(".sources"))
+        found = found or has
+        if changed:
+            log("contrib non-free added to " + path)
+            atomic_write(path, new)
+    if not found:
+        raise Failed("sources")
+
+
+def kernel():
+    return os.uname().release
+
+
+def lock(wait=0):
+    """One install or remove at a time (the file closes, the lock goes)."""
+    return take_lock("/" + gpu.JOB_LOCK, wait=wait)
+
+
+def preflight(command):
+    """What stops install or remove before anything changes."""
+    if gpu.live_session():
+        raise Failed("live")
+    if command != "install":
+        return
+    if not any(c["vendor"] == "nvidia" for c in gpu.cards(details=False)):
+        raise Failed("no-card")
+    if gpu.secure_boot():
+        raise Failed("secure-boot")
+
+
+def install(progress):
+    log("=== install %s, kernel %s" % (time.strftime("%Y-%m-%d %H:%M"), kernel()))
+    progress("sources")
+    enable_nonfree()
+    progress("update")
+    apt(None, "update")
+    progress("download", 0)
+    before = gpu.package_states()
+    try:
+        apt(progress, "install", *gpu.install_packages(kernel()))
+    except Failed as e:           # Stopped is no Failed: no rollback while systemd stops the job
+        # a DKMS build that failed leaves packages half configured, and every
+        # later apt run (Software Update too) would fail on them
+        log("install failed: taking out what was half installed")
+        take_out(progress, best_effort=True, keep=before)
+        raise Failed(e.code, e.detail, rolled_back=True) from None
+    progress("boot")
+    write(gpu.MARKER, "%s\n" % kernel())
+    write(gpu.HYPR_INCLUDE, gpu.HYPR_TEXT)
+    remove(gpu.NOTICE)
+    write(gpu.GRUB_DROPIN, gpu.GRUB_TEXT)
+    run(["update-grub"])
+    return {"ok": True, "restart": True}
+
+
+def uninstall(progress):
+    log("=== remove %s" % time.strftime("%Y-%m-%d %H:%M"))
+    take_out(progress)
+    return {"ok": True, "restart": True}
+
+
+def take_out(progress, best_effort=False, keep=None):
+    """The driver away and the boot as before it: Remove, and a failed
+    install (best_effort: every step is tried and a failure only logged, so
+    the computer keeps starting with the open driver). keep: {package:
+    state} there before the install, left alone unless dpkg left it broken."""
+    def step(cmd, **apt_args):
+        try:
+            if apt_args:
+                apt(progress, *cmd, **apt_args)
+            else:
+                run(cmd)
+        except Failed:
+            if not best_effort:
+                raise
+            log("not done: " + " ".join(cmd))
+    progress("remove")
+    remove(gpu.HYPR_INCLUDE)
+    packages = sorted(name for name, state in gpu.package_states().items()
+                      if keep is None or keep.get(name) != state or state in gpu.PARTIAL_STATES)
+    if packages:
+        step(["purge"] + packages, step="remove")
+    if best_effort:
+        step(["dpkg", "--configure", "-a"])
+    progress("boot")
+    remove(gpu.GRUB_DROPIN)
+    step(["update-grub"])
+    # nouveau was kept out of the boot image by the driver's blacklist
+    step(["update-initramfs", "-u", "-k", "all"])
+    remove(gpu.MARKER)
+    remove(gpu.NOTICE)
+
+
+# --- the job: install and remove in their own unit ------------------------------------
+def load_job():
+    """The job's state as written (gpu.job_state adds whether it runs)."""
+    data = load_json("/" + gpu.JOB_STATE)
+    return data if isinstance(data, dict) else None
+
+
+def save_job(**data):
+    """The job's state for follow() and Settings (world-readable, in /run)."""
+    write(gpu.JOB_STATE, json.dumps(data) + "\n")
+
+
+def driver_packages():
+    return sorted(gpu.package_states())
+
+
+def start_job(command):
+    """Start install or remove in the unit gpu.JOB_UNIT, under the job's
+    lock: two callers can't both start one, and the state is written
+    before the job (which waits for the lock) reads it. Failed("busy") when
+    a job runs or has just been started; a start that fails leaves the
+    state of the last job as it was."""
+    with lock():
+        last = load_job()
+        if last and gpu.job_starting(last):
+            raise Failed("busy")
+        cmd = ["systemd-run", "--unit", gpu.JOB_UNIT, "--collect", "--quiet", "--service-type=exec",
+               "--description=ZETA RAYS: NVIDIA driver", "-p", "RuntimeMaxSec=%d" % gpu.JOB_LIMIT,
+               ] + INHIBIT + [SELF, "job", command]
+        try:
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            problem = r.stderr.strip() if r.returncode else ""
+        except (OSError, subprocess.SubprocessError) as e:
+            problem = str(e) or "systemd-run"
+        if problem:
+            log("systemd-run: " + problem)
+            raise Failed("command", "systemd-run")
+        save_job(command=command, started=gpu.uptime(), packages=driver_packages())
+
+
+def job_base(command):
+    """What start_job wrote for this job (when it started, the driver's
+    packages before it), without the last job's step or result."""
+    base = {k: v for k, v in (load_job() or {}).items() if k not in ("step", "percent", "result")}
+    base["command"] = command
+    base.setdefault("started", gpu.uptime())
+    return base
+
+
+def job(command):
+    """The work itself, in the unit: progress and result go to the job state,
+    written while the lock is held (so a follower never sees a job that
+    ended without its result). systemd's stop (SIGTERM) ends it with the
+    result "stopped"."""
+    try:
+        held = lock(wait=LOCK_WAIT)
+    except Failed as e:
+        result = e.result(log="/" + gpu.LOG)
+        save_job(**dict(job_base(command), result=result))
+        return result
+    with held:
+        signal.signal(signal.SIGTERM, on_stop)
+        base = job_base(command)        # read under the lock: start_job wrote it
+
+        def progress(step, percent=None):
+            save_job(**dict(base, step=step, percent=percent))
+        try:
+            preflight(command)
+            result = install(progress) if command == "install" else uninstall(progress)
+        except Failed as e:
+            result = e.result(log="/" + gpu.LOG)
+        except Stopped:
+            log("stopped by systemd (time limit or shutdown)")
+            result = {"error": "stopped", "log": "/" + gpu.LOG}
+        except OSError as e:
+            result = {"error": "system", "detail": str(e), "log": "/" + gpu.LOG}
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)   # nothing may stop the result's writing
+        save_job(**dict(base, packages=driver_packages(), result=result))
+    return result
+
+
+def follow(state_now=None, sleep=time.sleep):
+    """The job's steps as JSON lines while it runs, then its result (None
+    when nobody reads any more: the job goes on, only the following ends)."""
+    shown = None
+    while True:
+        state = (state_now or gpu.job_state)()
+        if state is None:
+            return {"error": "none"}
+        if not state["running"]:
+            return state.get("result") or {"error": "interrupted", "log": "/" + gpu.LOG}
+        current = (state.get("step"), state.get("percent"))
+        if current[0] and current != shown:
+            shown = current
+            data = {"step": current[0]}
+            if current[1] is not None:
+                data["percent"] = current[1]
+            if not emit(**data):
+                return None
+        sleep(FOLLOW_EVERY)
+
+
+def launch(command):
+    """install and remove as called by Settings: checked here, done by the
+    job, which the caller then follows as itself."""
+    preflight(command)
+    start_job(command)
+    return {"ok": True, "started": command}
+
+
+def check():
+    """At boot, before the login screen, only when the driver was installed
+    here. Nothing is blacklisted: the desktop stops reading the NVIDIA
+    settings and a notice waits for Settings."""
+    if not os.path.exists("/" + gpu.MARKER):
+        return {"ok": True}
+    # the module is loaded by udev's first pass: wait for it (at most 20 s)
+    subprocess.run(["udevadm", "settle", "--timeout=20"], stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if gpu.modeset_running():
+        if not os.path.exists("/" + gpu.HYPR_INCLUDE):
+            write(gpu.HYPR_INCLUDE, gpu.HYPR_TEXT)
+        remove(gpu.NOTICE)
+        return {"ok": True, "running": True}
+    remove(gpu.HYPR_INCLUDE)
+    write(gpu.NOTICE, json.dumps(gpu.make_notice(kernel())) + "\n")
+    return {"ok": True, "running": False}
+
+
+def set_mode(mode):
+    path = "/" + gpu.AI_CONF
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        text = ""
+    write(gpu.AI_CONF, gpu.conf_with_mode(text, mode))
+    # the generator writes ollama.service's devices again; a running service
+    # restarts with them (a stopped one keeps waiting for the first question)
+    subprocess.run(["systemctl", "daemon-reload"], stdin=subprocess.DEVNULL)
+    subprocess.run(["systemctl", "try-restart", "ollama.service"], stdin=subprocess.DEVNULL)
+    return {"ok": True, "mode": gpu.ai_mode()}
+
+
+def status():
+    data = gpu.info()
+    state = gpu.driver_state(data=data)
+    state.pop("packages")
+    return dict(state, ai_mode=data["ai_mode"], usable=[c["name"] for c in data["usable"]])
+
+
+def main(argv):
+    command = parse(argv)
+    if command is None:
+        emit(error="usage", detail=USAGE)
+        return 2
+    if command == ["status"]:
+        emit(**status())
+        return 0
+    if command == ["follow"]:
+        result = follow()
+    elif os.geteuid() != 0:
+        emit(error="root", detail="must run as root (pkexec or the boot unit)")
+        return 2
+    elif command[0] == "job" and "PKEXEC_UID" in os.environ:
+        emit(error="usage", detail="the job runs only in its own unit")
+        return 2
+    else:
+        try:
+            if command[0] == "mode":
+                result = set_mode(command[1])
+            elif command[0] == "job":
+                result = job(command[1])
+            elif command[0] == "check":
+                result = check()
+            else:
+                result = launch(command[0])
+        except Failed as e:
+            result = e.result(log="/" + gpu.LOG)
+        except OSError as e:
+            result = {"error": "system", "detail": str(e), "log": "/" + gpu.LOG}
+    if result is None:                      # the caller went away; the job goes on
+        return 0
+    emit(**result)
+    return 0 if result.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Check This Computer
+Name[it]=Controlla questo computer
+GenericName=Hardware check
+GenericName[it]=Controllo dell'hardware
+Comment=See whether this computer is ready for ZETA RAYS OS and how ZETA would answer on it
+Comment[it]=Scopri se questo computer è pronto per ZETA RAYS OS e come risponderebbe ZETA
+Exec=zeta-check
+Icon=zeta-hardware-check
+Terminal=false
+Type=Application
+Categories=System;
+Keywords=hardware;requirements;compatibility;drivers;
+Keywords[it]=hardware;requisiti;compatibilità;driver;

@@ -16,12 +16,13 @@ from __future__ import annotations
 import os
 import shutil
 import json
-import subprocess
 import sys
 from dataclasses import dataclass
 
+# Run as a script too (python3 -I audit.py prints the summary).
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import ntr, tr  # noqa: E402
+from security import encryption  # noqa: E402
 
 # states: stable keys; the text to display is state_label()
 ACTIVE = "active"
@@ -45,12 +46,8 @@ class Check:
 
 def _run(cmd: list[str], timeout: float = 6.0) -> str:
     # the output is parsed: always in the C locale, whatever the user's language
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                           env=dict(os.environ, LC_ALL="C"))
-        return (p.stdout or "").strip()
-    except (subprocess.SubprocessError, FileNotFoundError):
-        return ""
+    from system import run
+    return run(cmd, timeout, c_locale=True).strip()
 
 
 def _service_active(name: str) -> bool:
@@ -80,13 +77,19 @@ def check_firewall() -> Check:
 
 
 def check_encryption() -> Check:
-    crypt = _run(["sh", "-c", "lsblk -o TYPE 2>/dev/null | grep -c crypt"])
-    n = int(crypt) if crypt.isdigit() else 0
-    if n:
+    """ACTIVE only when the system itself is encrypted: an external drive
+    unlocked by hand is counted, but does not make the system disk safe."""
+    lay = encryption.layout(encryption.lsblk())
+    n = len(lay["volumes"])
+    if lay["encrypted"]:
         return Check("encryption", tr("Disk encryption"), ACTIVE,
-                     ntr("{n} encrypted volume (LUKS)", "{n} encrypted volumes (LUKS)", n).format(n=n))
+                     tr("system disk encrypted (LUKS{version})").format(version=lay["version"]))
+    if n:
+        return Check("encryption", tr("Disk encryption"), CONFIGURED,
+                     ntr("system disk not encrypted; {n} other encrypted volume open",
+                         "system disk not encrypted; {n} other encrypted volumes open", n).format(n=n))
     return Check("encryption", tr("Disk encryption"), NOT_CONFIGURED,
-                 tr("no encrypted volume detected"))
+                 tr("the system disk is not encrypted (it is chosen when installing)"))
 
 
 def check_secure_boot() -> Check:

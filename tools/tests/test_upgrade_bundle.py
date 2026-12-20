@@ -53,7 +53,9 @@ KNOWN_EXCLUDES = {
     "usr/share/zeta/hyprland-patched/": "build input of hook 0350",
     "usr/share/zeta/localsend/": "build input (make_bundle --localsend)",
     "usr/share/zeta/apt-release/": "build input of hook 9993 (make_bundle --release-deb)",
+    "usr/share/zeta/pointer-src/": "build input of hook 0410 (make_bundle --pointer-bin)",
     "usr/share/zeta/version": "written by the build and by write_version()",
+    "usr/share/zeta/edition": "written by the build; each computer keeps its own edition",
     "etc/live/": "live session only",
     "usr/lib/live/": "live session only",
     "etc/calamares/": "the installer removes itself",
@@ -309,5 +311,94 @@ if os.path.isdir(os.path.join(_DELIVERED, "includes.chroot")):
           _new and not [p for p in _new if _p["files"][p].get("shipped_before")], _new[:3])
     _u = _p["files"].get("/etc/udev/rules.d/90-zeta-battery-limit.rules") or {}
     check("a 5.0 udev rule is new for a 4.5 computer", _u and not _u.get("shipped_before"), _u)
+# ------------------------------------------------------------ 6. the later releases the file upgrades
+
+# later releases the file upgrades too (make_bundle.RELEASED_CONFIGS, 6.0: 5.0 and 5.1),
+# kept on the build computer only
+ALSO = [(v, os.path.join(ROOT, d)) for v, d in sorted(MB.RELEASED_CONFIGS.items(), key=lambda i: MB.version_key(i[0]))
+    if os.path.isdir(os.path.join(ROOT, d, "includes.chroot"))]
+if not (OLD and ALSO):
+    skipped += 1
+    print("SKIP: the released 5.0/5.1 configurations are not here: later-release checks not run")
+else:
+    import gen_migration as GM  # noqa: E402
+    import contextlib  # noqa: E402
+    import io  # noqa: E402
+    import types  # noqa: E402
+    known_etc = json.load(open(os.path.join(ROOT, "tools", "apt", "known-etc.json"), encoding="utf-8"))
+    later = MB.compute(CONFIG, OLD, "arm64", "test", FROM, None, (), ALSO, known_etc)
+    check("accepts FROM and the later releases", later["accepts"] == [FROM] + [v for v, _c in ALSO],
+          later["accepts"])
+    tree_pk = ZF.packages(os.path.join(CONFIG, "package-lists"), "arm64")
+    tree_units = ZF.hook_units(hooks_dir)
+    mig = json.load(open(os.path.join(MIGRATION, "update-6.0-0-defaults.json"), encoding="utf-8"))
+    skel_known = {s["kind"]: s for s in mig["steps"]}["skel"]["files"]
+    for version, config in ALSO:
+        shipped = MB.all_files(config, version)
+        for p, e in shipped.items():
+            m = later["files"].get(p)
+            if m is None:
+                r = later["remove"].get(p) or {}
+                check("%s: no longer shipped, removed from its computers: %s" % (version, p),
+                      version in r.get("shipped", []) and e["sha256"] in r.get("old", []), r)
+            else:
+                check("%s: its copy is the system's own: %s" % (version, p), e["sha256"] in m.get("old", []))
+                if m["policy"] == "conffile":
+                    check("%s: its /etc copy recorded: %s" % (version, p), m["shipped"].get(version) == e["sha256"])
+        rel_pk = ZF.packages(os.path.join(config, "package-lists"), "arm64")
+        check("%s: every package new since %s is installed by the upgrade" % (version, version),
+              not (tree_pk - rel_pk) - set(later["packages"]["new"]),
+              sorted((tree_pk - rel_pk) - set(later["packages"]["new"])))
+        check("%s: packages it listed and %s does not are retired" % (version, "the tree"),
+              later["packages"]["retired"].get(version) == sorted(rel_pk - tree_pk),
+              later["packages"]["retired"].get(version))
+        rel_units = ZF.hook_units(os.path.join(config, "hooks", "normal"))
+        missing_units = {u for u in tree_units - rel_units - MB.IMAGE_ONLY_UNITS
+                         if u[1] not in later["units"].get(u[0], [])}
+        check("%s: every service the hooks switch since %s is switched" % (version, version),
+              not missing_units, sorted(missing_units))
+        # the default settings of its users are known to the 6.0 migration, as
+        # shipped and as the text steps of the releases in between leave them
+        hashes = GM.also_hashes(os.path.join(config, "includes.chroot", "etc", "skel"),
+                                GM.text_steps_between(version, "6.0"))
+        tree_skel = {p[len("/etc/skel/"):]: e for p, e in new.items() if p.startswith("/etc/skel/")}
+        for rel, found in sorted(hashes.items()):
+            if rel in tree_skel and tree_skel[rel]["type"] == "file" and found[-1] != tree_skel[rel]["sha256"]:
+                check("%s: its users' untouched %s becomes the 6.0 one" % (version, rel),
+                      found[-1] in skel_known.get(rel, []))
+    if any(v == "5.1" for v, _c in ALSO):
+        retired = later["packages"]["retired"]["5.1"]
+        check("5.1: switcheroo-control retired (nothing uses it)", "switcheroo-control" in retired, retired)
+        check("5.1 -> 6.0 packages", {"python3-sympy", "python3-holidays", "python3-libzim", "cryptsetup", "gpgv",
+                                      "cryptsetup-initramfs", "keyutils"} <= set(later["packages"]["new"]))
+        check("wlrctl is in no list and never installed", "wlrctl" not in tree_pk and
+              "wlrctl" not in later["packages"]["new"])
+        solids = {os.path.basename(p) for p in later["remove"]
+                  if p.startswith("/usr/share/zeta/wallpapers/zeta-solid-")}
+        sys.path.insert(0, os.path.join(INCLUDES, "usr", "lib", "zeta"))
+        from system import wallpaper_choice  # noqa: E402
+        check("5.1 solid wallpapers removed = the ones the wallpaper choice maps to colors",
+              solids == set(wallpaper_choice.RETIRED_SOLIDS), sorted(solids))
+        for p in ("/usr/lib/zeta/intelligence/agent/cap_answers.py", "/usr/share/zeta/i18n-data/answers-ask.json"):
+            check("5.1 module replaced in 6.0 removed: " + p, "5.1" in later["remove"].get(p, {}).get("shipped", []))
+    # the programs built in the image are required whenever their hook is new or changed
+    for fn, attr in (("0400-zeta-hyprbars.hook.chroot", "hyprbars"), ("0410-zeta-pointer.hook.chroot", "pointer")):
+        if not MB.same_hook(OLD, fn):
+            a = types.SimpleNamespace(hyprbars_so="", pointer_bin="", arch="arm64")
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    getattr(MB, attr + "_prebuilt")(a, OLD)
+                refused = False
+            except SystemExit:
+                refused = True
+            check("bundle refused without the built %s (hook %s changed)" % (attr, fn[:4]), refused)
+
+# off by default: nothing enables ZETA's MCP server or the encyclopedia
+enabled_targets = " ".join(list(links.values()) + [u for _v, u in ZF.hook_units(hooks_dir)])
+check("MCP server off by default (no enable link, no hook line)", "zeta-mcp" not in enabled_targets)
+check("encyclopedia off by default (no enable link, no hook line)", "encyclopedia" not in enabled_targets)
+check("the update check reaches every user (global wants link)",
+      links.get("/etc/systemd/user/default.target.wants/zeta-update-event.path") ==
+      "/usr/lib/systemd/user/zeta-update-event.path")
 print("%d passed, %d failed%s" % (passed, failed, ", %d skipped" % skipped if skipped else ""))
 sys.exit(1 if failed else 0)

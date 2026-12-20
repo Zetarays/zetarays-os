@@ -1,0 +1,598 @@
+{
+ "comment": "Test data of tools/tests/test_fixg_fixes.py (FIX-G, the findings of the final 6.0 audit AUD-G). 'places_kept': [question or subject, the subject that must be sent] for capital, population and area: a real place is never replaced by another country (H2). 'place_typos': [question, subject]: a misspelled country is still corrected. 'not_compute': a time or a date given as an answer, never maths (M1); 'compute': [question, a piece of the answer] still maths. 'not_music': shopping and video requests that name amazon or youtube alone (M2); 'music': [said, arguments] music requests (a music word or a full service name). 'artists': [said, arguments]: an artist whose name contains «mia», «my» or «local» keeps the query, and the Music folder words are taken out of it (M3). 'lookup_low': [question, route as name:kind:subject or null] (L1, L2). Follow-up: 'web_sites': [said, query, engine] a search on a named site (YouTube videos, Amazon, eBay), never search_files or move_item; 'weather_places': [said, place] (compared without capitals; null = no place); 'stop_music': stop phrases with a music word; 'stop_bare': «stop», «basta» alone, a pause only while something plays.",
+ "places_kept": [
+  [
+   "what is the population of Poland",
+   "Poland"
+  ],
+  [
+   "what is the capital of Nigeria",
+   "Nigeria"
+  ],
+  [
+   "qual è la popolazione della Nigeria",
+   "Nigeria"
+  ],
+  [
+   "what is the population of Cairo",
+   "Cairo"
+  ],
+  [
+   "quanti abitanti ha il Cairo",
+   "Cairo"
+  ],
+  [
+   "what is the population of Indiana",
+   "Indiana"
+  ],
+  [
+   "what is the population of Tunis",
+   "Tunis"
+  ],
+  [
+   "quanti abitanti ha Tunisi",
+   "Tunisi"
+  ],
+  [
+   "what is the area of Africa",
+   "Africa"
+  ],
+  [
+   "what was the capital of Prussia",
+   "Prussia"
+  ],
+  [
+   "qual è la capitale della Birmania",
+   "Birmania"
+  ],
+  [
+   "qual è la superficie della Romagna",
+   "Romagna"
+  ],
+  [
+   "quanti abitanti ha Creta",
+   "Creta"
+  ],
+  [
+   "what is the population of Brittany",
+   "Brittany"
+  ],
+  [
+   "what is the capital of Korea",
+   "Korea"
+  ],
+  [
+   "what is the population of Germany",
+   "Germany"
+  ],
+  [
+   "what is the capital of China",
+   "China"
+  ]
+ ],
+ "subjects_kept": [
+  "Poland",
+  "poland",
+  "Nigeria",
+  "nigeria",
+  "Cairo",
+  "cairo",
+  "Indiana",
+  "indiana",
+  "Tunis",
+  "tunis",
+  "Tunisi",
+  "tunisi",
+  "Africa",
+  "africa",
+  "Prussia",
+  "prussia",
+  "Birmania",
+  "birmania",
+  "Romagna",
+  "romagna",
+  "Creta",
+  "creta",
+  "Brittany",
+  "brittany",
+  "Korea",
+  "korea",
+  "china",
+  "germany",
+  "chile",
+  "croatia",
+  "finland",
+  "ireland",
+  "lithuania",
+  "morocco",
+  "mali",
+  "Mali",
+  "siria",
+  "syria",
+  "columbia",
+  "Columbia",
+  "Niger",
+  "niger",
+  "Georgia",
+  "georgia",
+  "Malaga",
+  "Lima"
+ ],
+ "place_typos": [
+  [
+   "capitale dell'austrlia",
+   "Australia"
+  ],
+  [
+   "qual è la capitale della germnia",
+   "Germania"
+  ],
+  [
+   "capitale della frnacia",
+   "Francia"
+  ],
+  [
+   "what is the population of austrlia",
+   "Australia"
+  ],
+  [
+   "QUAL È LA CAPITALE DELL'AUSTRLIA",
+   "Australia"
+  ]
+ ],
+ "not_compute": [
+  "il 15 alle 10",
+  "il 31 alle 12",
+  "il 2 alle 3",
+  "il 3/2 alle 9",
+  "domani alle 10",
+  "the 15th at 10"
+ ],
+ "compute": [
+  [
+   "quanto fa 2 alla 10",
+   "1024"
+  ],
+  [
+   "2 elevato alla 10",
+   "1024"
+  ],
+  [
+   "radice quadrta di 16",
+   "4"
+  ],
+  [
+   "tre quarti di 200",
+   "150"
+  ],
+  [
+   "quanto fa 15 per 10",
+   "150"
+  ]
+ ],
+ "not_music": [
+  "cerca le cuffie su amazon",
+  "find cheap headphones on amazon",
+  "search for a laptop on amazon",
+  "find my order on amazon",
+  "start the return from amazon",
+  "avvia il reso da amazon",
+  "start a video call on youtube",
+  "play the cat video on youtube",
+  "metti il video dei gatti su youtube"
+ ],
+ "skip_song": [
+  [
+   "play the next song on spotify",
+   "next"
+  ],
+  [
+   "play the previous song on spotify",
+   "previous"
+  ],
+  [
+   "metti la canzone successiva su spotify",
+   "next"
+  ]
+ ],
+ "music": [
+  [
+   "play Queen on YouTube Music",
+   {
+    "service": "youtube_music",
+    "query": "Queen"
+   }
+  ],
+  [
+   "play Queen on amazon music",
+   {
+    "service": "amazon_music",
+    "query": "Queen"
+   }
+  ],
+  [
+   "metti lofi su youtube",
+   {
+    "service": "youtube_music",
+    "query": "lofi"
+   }
+  ],
+  [
+   "play jazz on youtube",
+   {
+    "service": "youtube_music",
+    "query": "jazz"
+   }
+  ],
+  [
+   "listen to Queen on youtube",
+   {
+    "service": "youtube_music",
+    "query": "Queen"
+   }
+  ],
+  [
+   "ascolta Vasco su amazon",
+   {
+    "service": "amazon_music",
+    "query": "Vasco"
+   }
+  ],
+  [
+   "play some music on amazon",
+   {
+    "service": "amazon_music"
+   }
+  ],
+  [
+   "find songs by Queen on amazon",
+   {
+    "service": "amazon_music",
+    "query": "Queen",
+    "search": true
+   }
+  ],
+  [
+   "cerca Queen su youtube music",
+   {
+    "service": "youtube_music",
+    "query": "Queen",
+    "search": true
+   }
+  ],
+  [
+   "play Bohemian Rhapsody on Spotify",
+   {
+    "service": "spotify",
+    "query": "Bohemian Rhapsody"
+   }
+  ],
+  [
+   "cerca canzoni dei Queen su youtube",
+   {
+    "service": "youtube_music",
+    "query": "canzoni dei Queen",
+    "search": true
+   }
+  ]
+ ],
+ "artists": [
+  [
+   "metti le canzoni di Mia Martini",
+   {
+    "query": "Mia Martini"
+   }
+  ],
+  [
+   "metti qualcosa di Mia Martini",
+   {
+    "query": "Mia Martini"
+   }
+  ],
+  [
+   "play songs by My Chemical Romance",
+   {
+    "query": "My Chemical Romance"
+   }
+  ],
+  [
+   "play something by The Local Natives",
+   {
+    "query": "The Local Natives"
+   }
+  ],
+  [
+   "metti le canzoni di Vasco dalla mia cartella",
+   {
+    "query": "Vasco",
+    "source": "local"
+   }
+  ],
+  [
+   "play songs by Queen from my folder",
+   {
+    "query": "Queen",
+    "source": "local"
+   }
+  ],
+  [
+   "metti la musica dalla mia cartella",
+   {
+    "source": "local"
+   }
+  ],
+  [
+   "metti la musica del mio pc",
+   {
+    "source": "local"
+   }
+  ],
+  [
+   "metti musica locale",
+   {
+    "source": "local"
+   }
+  ],
+  [
+   "metti musica jazz dalla mia cartella",
+   {
+    "mood": "jazz",
+    "source": "local"
+   }
+  ]
+ ],
+ "lookup_low": [
+  [
+   "who died in 2020?",
+   null
+  ],
+  [
+   "Hey Jude who wrote it",
+   "books:title:Hey Jude"
+  ],
+  [
+   "Hey, who wrote Hamlet?",
+   "books:title:Hamlet"
+  ],
+  [
+   "Ehi Zeta chi ha scritto Il Gattopardo",
+   "books:title:Il Gattopardo"
+  ],
+  [
+   "Leopardi quando era nato",
+   "wikidata:born:Leopardi"
+  ],
+  [
+   "when was Dell Inc founded",
+   "wikidata:inception:Dell Inc"
+  ],
+  [
+   "qual e la capitale dell australia",
+   "wikidata:capital:australia"
+  ],
+  [
+   "capitale dell australia",
+   "wikidata:capital:australia"
+  ]
+ ],
+ "web_sites": [
+  [
+   "metti il video dei gatti su youtube",
+   "gatti",
+   "youtube"
+  ],
+  [
+   "guarda un video di gatti su youtube",
+   "gatti",
+   "youtube"
+  ],
+  [
+   "riproduci La Bamba su YouTube",
+   "La Bamba",
+   "youtube"
+  ],
+  [
+   "play the cat video on youtube",
+   "the cat video",
+   "youtube"
+  ],
+  [
+   "watch the cat video on youtube",
+   "the cat video",
+   "youtube"
+  ],
+  [
+   "fammi vedere un video di cucina su youtube",
+   "cucina",
+   "youtube"
+  ],
+  [
+   "show me videos of cats on youtube",
+   "cats",
+   "youtube"
+  ],
+  [
+   "cerca le cuffie su amazon",
+   "cuffie",
+   "amazon"
+  ],
+  [
+   "search for headphones on amazon",
+   "headphones",
+   "amazon"
+  ],
+  [
+   "find cheap headphones on amazon",
+   "cheap headphones",
+   "amazon"
+  ],
+  [
+   "search amazon for a laptop",
+   "laptop",
+   "amazon"
+  ],
+  [
+   "cerca un telefono su ebay",
+   "telefono",
+   "ebay"
+  ],
+  [
+   "cerca bohemian rhapsody su youtube",
+   "bohemian rhapsody",
+   "youtube"
+  ],
+  [
+   "cerca ricette di pasta su youtube",
+   "ricette di pasta",
+   "youtube"
+  ],
+  [
+   "cerca gatti su google",
+   "gatti",
+   "google"
+  ],
+  [
+   "search google for cats",
+   "cats",
+   "google"
+  ],
+  [
+   "cerca Napoleone su wikipedia",
+   "Napoleone",
+   "wikipedia"
+  ],
+  [
+   "video di gatti su YouTube",
+   "gatti",
+   "youtube"
+  ],
+  [
+   "i video dei gatti su youtube",
+   "gatti",
+   "youtube"
+  ],
+  [
+   "videos of cats on youtube",
+   "cats",
+   "youtube"
+  ],
+  [
+   "a video about cooking on youtube",
+   "cooking",
+   "youtube"
+  ]
+ ],
+ "weather_places": [
+  [
+   "che tempo fa al Cairo",
+   "cairo"
+  ],
+  [
+   "meteo al Cairo domani",
+   "cairo"
+  ],
+  [
+   "che tempo fa a Il Cairo",
+   "il cairo"
+  ],
+  [
+   "che tempo fa a Roma",
+   "roma"
+  ],
+  [
+   "che tempo fa all'Aquila",
+   "l'aquila"
+  ],
+  [
+   "che tempo fa a L'Aquila",
+   "l'aquila"
+  ],
+  [
+   "che tempo fa alla Spezia",
+   "la spezia"
+  ],
+  [
+   "che tempo fa a La Spezia",
+   "la spezia"
+  ],
+  [
+   "che tempo fa a New York",
+   "new york"
+  ],
+  [
+   "che tempo fa nelle Marche",
+   "marche"
+  ],
+  [
+   "che tempo fa agli Stati Uniti",
+   "stati uniti"
+  ],
+  [
+   "che tempo fa ad Ancona",
+   "ancona"
+  ],
+  [
+   "what's the weather in Cairo",
+   "cairo"
+  ],
+  [
+   "what's the weather in the Bronx",
+   "bronx"
+  ],
+  [
+   "weather in New York tomorrow",
+   "new york"
+  ],
+  [
+   "che tempo fa nella mia zona",
+   null
+  ],
+  [
+   "che tempo farà alla fine della settimana",
+   null
+  ],
+  [
+   "che tempo fa nel weekend",
+   null
+  ],
+  [
+   "che tempo fa nel pomeriggio",
+   null
+  ],
+  [
+   "che tempo fa domani alle 10",
+   null
+  ],
+  [
+   "che tempo fa al mare",
+   null
+  ],
+  [
+   "che tempo fa nel resto della giornata",
+   null
+  ],
+  [
+   "what's the weather in the morning",
+   null
+  ]
+ ],
+ "stop_music": [
+  "basta musica",
+  "basta con la musica",
+  "spegni la musica",
+  "ferma la musica",
+  "smetti di suonare",
+  "enough music",
+  "turn the music off",
+  "turn off the music",
+  "stop the music",
+  "stop playing"
+ ],
+ "stop_bare": [
+  "stop",
+  "basta",
+  "ferma",
+  "stop it",
+  "enough"
+ ]
+}

@@ -12,7 +12,6 @@ lists already on disk say. The software sources are contacted only when the
 user clicks "Check for Updates" (or turns on the weekly reminder).
 """
 import subprocess
-import threading
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -23,12 +22,7 @@ from i18n import ntr, tr  # noqa: E402
 from system import power  # noqa: E402
 from system import software_update as su  # noqa: E402
 from system import restore_points, snapshots  # noqa: E402
-
-
-def _toast(widget, text):
-    root = widget.get_root()
-    if hasattr(root, "toast"):
-        root.toast(text)
+from ui.page_tools import bg, toast  # noqa: E402
 
 
 def _spawn(*cmd):
@@ -235,7 +229,7 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
                 then()
             return False
 
-        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+        bg(work, done, pass_errors=False)
 
     def _busy(self, busy, cancellable=True):
         self.b_check.set_sensitive(not busy and self.session is not None)
@@ -323,7 +317,7 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
         if not outcome.ok:
             self._failed(outcome)
             return
-        _toast(self, tr("Repair completed"))
+        toast(self, tr("Repair completed"))
         self.check(refresh=False)
 
     def _checked(self, outcome, refreshed):
@@ -370,7 +364,7 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
                             "{n} updates available, {s} for security", n).format(n=n, s=security)
             self._set_state(title, action, "software-update-available-symbolic")
         else:
-            self._set_state(tr("ZETA RAYS is up to date"), action, "emblem-ok-symbolic")
+            self._set_state(tr("ZETA RAYS is up to date"), action, "object-select-symbolic")
 
     @staticmethod
     def _title_for(kind):
@@ -529,8 +523,7 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
                               on_cancel=lambda: self._show_summary_state(
                                   len(self.updates), sum(1 for u in self.updates if u.security)))
             return False
-        threading.Thread(target=lambda: GLib.idle_add(done, snapshots.create("before-update")),
-                         daemon=True).start()
+        bg(lambda: snapshots.create("before-update"), done, pass_errors=False)
 
     def _on_phase(self, phase):
         self.phase = phase
@@ -554,14 +547,14 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
                     else tr("Update cancelled.")
             self._failed(outcome)
             return
-        _toast(self, ntr("{n} update installed", "{n} updates installed", count).format(n=count))
+        toast(self, ntr("{n} update installed", "{n} updates installed", count).format(n=count))
         self.info["last_success"] = int(GLib.get_real_time() / 1e6)
         self.l_last_update.set_label(su.format_date(self.info["last_success"]))
         if outcome.restart == "system":
             self.info["restart"] = True
             self.r_restart.set_visible(True)
         elif outcome.restart == "session":
-            _toast(self, tr("Log out and back in to finish the update."))
+            toast(self, tr("Log out and back in to finish the update."))
         # what is left (packages not selected, or new ones)
         self.check(refresh=False)
 
@@ -623,13 +616,12 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
                 self._auto_guard = True
                 row.set_active(not on)
                 self._auto_guard = False
-                _toast(self, message)
+                toast(self, message)
             else:
-                _toast(self, tr("Automatic security updates on") if on
-                       else tr("Automatic security updates off"))
+                toast(self, tr("Automatic security updates on") if on
+                      else tr("Automatic security updates off"))
             return False
-        threading.Thread(target=lambda: GLib.idle_add(done, su.set_auto_updates(on)),
-                         daemon=True).start()
+        bg(lambda: su.set_auto_updates(on), done, pass_errors=False)
 
     def on_reminder(self, row, _p):
         on = row.get_active()
@@ -639,8 +631,8 @@ class SoftwareUpdatePage(Adw.PreferencesPage):
 
         def done(ok):
             if not ok:
-                _toast(self, tr("Could not change the reminder"))
+                toast(self, tr("Could not change the reminder"))
             elif on:
-                _toast(self, tr("Weekly reminder on"))
+                toast(self, tr("Weekly reminder on"))
             return False
-        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+        bg(work, done, pass_errors=False)

@@ -6,9 +6,8 @@ the two searches find the same things.
 The words (Italian and English) are language data in
 /usr/share/zeta/i18n-data/zeta-search.json (see i18n_data.py). No GTK here.
 """
-import unicodedata
-
 from i18n_data import load
+from text import fold
 
 KEYWORDS = load("zeta-search")["keywords"]
 
@@ -22,12 +21,6 @@ PAGE_KEYWORDS = {"appearance": "appearance", "dock": "dock", "network": "network
 def page_words(key):
     """The search words of a Settings page ("" when it has none)."""
     return KEYWORDS.get(PAGE_KEYWORDS.get(key, ""), "")
-
-
-def fold(text):
-    """Lower case, without accents: "Café" and "cafe" match."""
-    text = unicodedata.normalize("NFKD", str(text or "").casefold())
-    return "".join(c for c in text if not unicodedata.combining(c))
 
 
 def matches(query, *texts):

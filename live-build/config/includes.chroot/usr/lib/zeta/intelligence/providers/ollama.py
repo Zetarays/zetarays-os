@@ -237,6 +237,9 @@ class OllamaProvider(Provider):
     def _http_error(self, code: int, body: str, headers=None) -> ProviderError:
         err = super()._http_error(code, body, headers)
         if err.kind == "model" or (code == 404 and "not found" in body.lower()):
+            from .. import brain
+            if brain.needed():                   # lite image: no chat model downloaded yet
+                return ProviderError(brain.missing_text(), status=code, kind="model")
             return ProviderError(tr("The local model “{model}” isn't installed. Choose an installed "
                                     "one in Settings › AI.").format(model=self._model()),
                                  status=code, kind="model")

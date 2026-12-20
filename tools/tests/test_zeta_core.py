@@ -222,7 +222,8 @@ def runner(path, run):
     os.makedirs(state)
     with open(os.path.join(state, "run.json"), "w") as f:
         json.dump(run, f)
-    env = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home)
+    env = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home,
+               PYTHONPATH=os.path.join(CHROOT, "usr", "lib", "zeta"))     # the runners import system
     p = subprocess.run([sys.executable, path], env=env, capture_output=True, text=True, timeout=30)
     try:
         status = json.load(open(os.path.join(state, "status.json")))

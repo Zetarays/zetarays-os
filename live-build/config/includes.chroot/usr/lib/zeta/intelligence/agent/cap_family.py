@@ -23,7 +23,7 @@ import re
 from i18n import tr
 from i18n_data import load
 
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_check
 
 _W = load("family")
 _SCREEN = [re.compile(p) for p in _W["screen_time"]]
@@ -119,13 +119,6 @@ def understand(t: str):
 
 
 # ================================================================ screen time
-def _not_for_guests(args):
-    from .. import guest
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
-    return None
-
-
 def _days_of(day: str, now: float) -> list[str]:
     today = dt.date.fromtimestamp(now)
     if day == "yesterday":
@@ -170,7 +163,7 @@ def tell_screen_time(day: str, totals: dict, names: dict, enabled: bool, app: st
 @capabilities("screen_time", "Tells how long the computer (or one app) was used today, yesterday or in "
               "the last 7 days, from the screen time recorded on this computer.",
               {"day": "today, yesterday or week (optional)", "app": "an app name (optional)"},
-              risk="read", check=_not_for_guests)
+              risk="read", check=guest_check)
 def screen_time(args):
     import time
     st = _st()

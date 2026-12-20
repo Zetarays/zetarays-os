@@ -9,8 +9,14 @@
     zeta-family tick USER         root, from the guard timer: warn or log out
     zeta-family reapply           root, after every apt run: close the
                                   blocked apps again (an update replaces files)
+                                  and rebuild the Firefox policy
     zeta-family notify MINUTES    as the child (its service manager): the warning
     zeta-family hide              as the child: hide the blocked apps (JSON on stdin)
+
+While any account has the web filter, Firefox's secure DNS is off and
+locked for everybody (/etc/firefox/policies/policies.json; see
+system/family.py firefox_policies). App time limits are kept by the child's
+own session (system/screentime.py AppLimits): nothing to do here for them.
 
 Only standard accounts can be controlled: never an administrator (group
 sudo), never the person who asks. The logic is in /usr/lib/zeta/system/family.py.
@@ -31,8 +37,6 @@ from system import family as F  # noqa: E402
 
 C = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C", DEBIAN_FRONTEND="noninteractive")
 ADMIN_GROUP = "sudo"
-APPS_DIRS = ("/usr/share/applications", "/usr/local/share/applications",
-             "/var/lib/flatpak/exports/share/applications")
 
 
 def out(**kw):
@@ -155,7 +159,7 @@ def cmd_status(name=None):
 
 # ------------------------------------------------------------ apps
 def find_entry(app_id):
-    for d in APPS_DIRS:
+    for d in F.APPS_DIRS:
         path = os.path.join(d, app_id + ".desktop")
         if os.path.isfile(path):
             return path
@@ -213,11 +217,16 @@ def apply_apps(conf):
         if ok:
             new[user] = sorted(ok)
     write_file(os.path.join(F.STATE_DIR, "acl.json"), json.dumps(new, sort_keys=True) + "\n")
-    if any(conf["users"][u]["apps"] for u in conf["users"]):
+    return refused
+
+
+def apt_hook(conf):
+    """After every apt run: blocked apps (an update opens their new files)
+    and the Firefox policy (an update of the start page) are applied again."""
+    if any(r["apps"] for r in conf["users"].values()) or F.filter_on(conf):
         write_file(F.APT_HOOK, F.APT_HOOK_TEXT)
     elif os.path.exists(F.APT_HOOK):
         os.remove(F.APT_HOOK)
-    return refused
 
 
 def hide_for(user, app_ids):
@@ -287,12 +296,38 @@ def apply_dns(conf):
         p = human(user)
         if p and rules.get("dns"):
             entries.append((p.pw_uid, user, rules["dns"]))
+    firefox = apply_firefox(conf)
     text = F.nft_rules(entries)
     if not entries and not os.path.exists(F.NFT_FILE):
-        return True
+        return firefox
     write_file(F.NFT_FILE, text)
     r = run(["nft", "-f", F.NFT_FILE], timeout=30)
-    return r is not None and r.returncode == 0
+    return firefox and r is not None and r.returncode == 0
+
+
+def apply_firefox(conf):
+    """Firefox's secure DNS off and locked while a filter is on, back as it
+    was when none is. False when the system file is not JSON (left alone)."""
+    path, state_file = F.FIREFOX_POLICIES, os.path.join(F.STATE_DIR, "firefox.json")
+    on = F.filter_on(conf)
+    current = None
+    if os.path.lexists(path):
+        current = read_json(path, None)
+        if not isinstance(current, dict):
+            return False
+    elif not on:
+        return True
+    data, state = F.firefox_policies(read_json(F.FIREFOX_DIST, None), current, on,
+                                     read_json(state_file, {}))
+    if data is None:
+        os.remove(path)
+    else:
+        write_file(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    if state:
+        write_file(state_file, json.dumps(state, sort_keys=True) + "\n")
+    elif os.path.exists(state_file):
+        os.remove(state_file)
+    return True
 
 
 # ------------------------------------------------------------ the guard
@@ -429,7 +464,8 @@ def cmd_notify(minutes):
     title = tr("Computer time")
     body = ntr("The computer turns off for you in {n} minute: save your work.",
                "The computer turns off for you in {n} minutes: save your work.", m).format(n=m)
-    run(["notify-send", "-a", "ZETA", "-u", "critical", "-i", "zeta-clock", title, body], timeout=10)
+    from system import notify
+    notify(title, body, "zeta-clock", urgency="critical", wait=10, app="ZETA")
     return 0
 
 
@@ -493,6 +529,7 @@ def cmd_set(user):
     hide_for(user, [a for a in rules["apps"] if a not in refused])
     if not apply_dns(conf):
         warnings.append("dns")
+    apt_hook(conf)
     if sessions_of(user):
         guard(user, grace=True)
     return out(ok=True, refused=refused, warnings=warnings)
@@ -509,6 +546,7 @@ def cmd_clear(user):
         hide_for(user, [])
     apply_apps(conf)
     apply_dns(conf)
+    apt_hook(conf)
     schedule(user, None)
     return out(ok=True, refused=[], warnings=[])
 
@@ -519,6 +557,7 @@ def cmd_reapply():
     conf = F.load()
     if conf["users"] or os.path.exists(os.path.join(F.STATE_DIR, "acl.json")):
         apply_apps(conf)
+    apply_firefox(conf)
     return 0
 
 

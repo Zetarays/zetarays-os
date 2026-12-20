@@ -266,6 +266,9 @@ check("ddg off and greyed with the web off", items["ddg"].state == PP.OFF and no
 for key in ("weather", "news", "pages"):
     check(key + " off with the web off", items[key].state == PP.OFF)
 check("models only when asked", items["models"].state == PP.ASKED)
+check("recovery image only when asked, from the release server",
+      items["recovery"].state == PP.ASKED and items["recovery"].where == "download.zetarays.org"
+      and items["recovery"].link == "recovery")
 check("feeds: names and how many added", "ANSA (ansa.it)" in items["news"].where
       and "2 feeds you added" in items["news"].where, items["news"].where)
 check("updates source", "zetarays.org" in items["updates"].where)
@@ -290,7 +293,7 @@ items = {i.key: i for s in PP.model(facts) for i in s.items}
 check("web filter row: the service only", items["family_dns"].where == "AdGuard DNS Family"
       and items["family_dns"].state == PP.ON and items["family_dns"].link == "screen-time")
 check("subtitle", PP.subtitle(items["models"]).splitlines() ==
-      ["Only when you ask", "To: registry.ollama.ai", "Sent: The name of the model"])
+      ["Only when you ask", "To: registry.ollama.ai and its download servers", "Sent: The name of the model"])
 
 # gather() from the settings files of a temporary home (no GTK here: the
 # update rows have no state; no timedatectl: no clock row)

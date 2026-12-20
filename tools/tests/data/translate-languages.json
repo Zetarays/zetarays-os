@@ -1,0 +1,9 @@
+{
+ "_comment": "Requests to translate the selected text into a system language that texts.py could not name before 6.0 (test_language_numbers.py): sentence -> language code.",
+ "parse": {
+  "traduci in ceco il testo selezionato": "cs",
+  "traduci in cinese tradizionale il testo selezionato": "zh-TW",
+  "translate the selected text into Korean": "ko",
+  "translate the selected text into Norwegian": "nb"
+ }
+}

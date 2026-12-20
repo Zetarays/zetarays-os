@@ -18,27 +18,21 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
+from system import run  # noqa: E402
 from ui.page_tools import bg, confirm, spawn, toast  # noqa: E402
-
-
-def _out(cmd, timeout=15):
-    try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ""
 
 
 def state():
     cfg = {}
-    for line in _out(["zeta-ssh", "config"]).splitlines():
+    for line in run(["zeta-ssh", "config"], timeout=15).splitlines():
         if "=" in line:
             k, v = line.split("=", 1)
             cfg[k.strip()] = v.strip().strip('"')
-    return {"firewall": _out(["systemctl", "is-active", "nftables.service"]).strip() == "active",
+    return {"firewall": run(["systemctl", "is-active", "nftables.service"], timeout=15).strip() == "active",
             "ssh_enabled": cfg.get("SSH_ENABLED") == "true",
             "ssh_remote": cfg.get("SSH_REMOTE_ACCESS") == "true",
             "ssh_port": cfg.get("SSH_PORT", "22"),
-            "ssh_status": _out(["zeta-ssh", "status"]).strip()}
+            "ssh_status": run(["zeta-ssh", "status"], timeout=15).strip()}
 
 
 class FirewallPage(Adw.PreferencesPage):

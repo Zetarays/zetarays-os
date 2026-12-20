@@ -11,6 +11,12 @@ label install-@FLAVOUR@
 	initrd @INITRD@
 	append @APPEND_LIVE@ zeta-install
 
+label repair-@FLAVOUR@
+	menu label ÿÿ^Repair an installed ZETA RAYS
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ zeta-repair
+
 label live-@FLAVOUR@-failsafe
 	menu label ÿÿTry ZETA RAYS OS (^safe graphics)
 	linux @LINUX@

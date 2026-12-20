@@ -22,6 +22,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from i18n import ntr, tr  # noqa: E402
+from ui.page_tools import toast  # noqa: E402
 
 FOLDER = os.path.join(GLib.get_user_data_dir(), "fonts")
 EXTENSIONS = (".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".pfb")
@@ -194,7 +195,7 @@ class FontsPage(Adw.PreferencesPage):
     def _install(self, paths):
         valid = [p for p in paths if p.lower().endswith(EXTENSIONS) and os.path.isfile(p)]
         if not valid:
-            self._notice(tr("No font files: choose .ttf, .otf, .ttc or .woff files."))
+            toast(self, tr("No font files: choose .ttf, .otf, .ttc or .woff files."))
             return
 
         def work():
@@ -213,8 +214,8 @@ class FontsPage(Adw.PreferencesPage):
         threading.Thread(target=work, daemon=True).start()
 
     def _installed(self, n):
-        self._notice(ntr("{n} font added: it is ready in every app.",
-                         "{n} fonts added: they are ready in every app.", n).format(n=n))
+        toast(self, ntr("{n} font added: it is ready in every app.",
+                        "{n} fonts added: they are ready in every app.", n).format(n=n))
         self._load(force=True)
         return False
 
@@ -227,11 +228,6 @@ class FontsPage(Adw.PreferencesPage):
                     except GLib.Error:
                         pass
             _update_cache()
-            GLib.idle_add(lambda: (self._notice(tr("“{name}” moved to the Trash.").format(name=family)),
+            GLib.idle_add(lambda: (toast(self, tr("“{name}” moved to the Trash.").format(name=family)),
                                    self._load(force=True)) and False)
         threading.Thread(target=work, daemon=True).start()
-
-    def _notice(self, text):
-        toasts = getattr(self.get_root(), "toasts", None)
-        if toasts is not None:
-            toasts.add_toast(Adw.Toast(title=text, timeout=4, use_markup=False))

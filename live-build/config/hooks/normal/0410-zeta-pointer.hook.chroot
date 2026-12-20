@@ -1,0 +1,90 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS — zeta-pointer, the pointer and the keyboard of "ZETA uses the
+# computer" (6.0): a real drag, holding and releasing a mouse button or a
+# key, middle clicks and double or triple clicks. Wayland's virtual pointer
+# and virtual keyboard (zwlr_virtual_pointer_v1, zwp_virtual_keyboard_v1),
+# which Hyprland offers; no tool in Debian keeps a button down between two
+# commands, so a small C program is compiled here.
+#
+# Inputs (a build input, never in the image: removed at the end, whatever
+# the exit status): /usr/share/zeta/pointer-src, the program and the two
+# protocol files (MIT, from the Hyprland 0.55.2 source; Debian 13 has them
+# only inside Rust source packages).
+#
+# Fatal: without it ZETA cannot drag, and the image must not be produced.
+set -u
+SRC=/usr/share/zeta/pointer-src
+DEST=/usr/libexec/zeta-pointer
+WORK=/tmp/zeta-pointer-build
+trap 'rm -rf "$SRC" "$WORK"' EXIT
+
+fail() {
+    echo "ZETA RAYS: ERROR, $1" >&2
+    tail -15 "$WORK/build.log" 2>/dev/null >&2
+    exit 1
+}
+
+# Build-only packages: at the end exactly what was added here is removed.
+# The list survives a failed run (a resumed build still removes them).
+BEFORE=/var/lib/zeta-build/pointer-pkgs-before.txt
+mkdir -p /var/lib/zeta-build "$WORK"
+[ -s "$BEFORE" ] || dpkg-query -W -f='${Package}\n' | sort > "$BEFORE"
+BUILD_PKGS="gcc libc6-dev pkgconf libwayland-dev libwayland-bin libxkbcommon-dev"
+if ! apt-get install -y --no-install-recommends $BUILD_PKGS > "$WORK/build.log" 2>&1; then
+    fail "the build tools of zeta-pointer cannot be installed"
+fi
+
+for p in wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1; do
+    wayland-scanner client-header "$SRC/$p.xml" "$WORK/$p-client-protocol.h" &&
+        wayland-scanner private-code "$SRC/$p.xml" "$WORK/$p-protocol.c" ||
+        fail "wayland-scanner could not read $p.xml"
+done
+# Hardened as Debian builds its packages (dpkg-buildflags with hardening=+all;
+# dpkg-dev is not installed here): fortified libc calls, stack protector and
+# clash protection, position independent, read-only relocations bound at start.
+CFLAGS="-O2 -Wall -Wextra -Wformat -Werror=format-security -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
+CFLAGS="$CFLAGS -fstack-protector-strong -fstack-clash-protection -fPIE"
+case "$(dpkg --print-architecture)" in
+    amd64) CFLAGS="$CFLAGS -fcf-protection" ;;
+    arm64) CFLAGS="$CFLAGS -mbranch-protection=standard" ;;
+esac
+LDFLAGS="-pie -Wl,-z,relro -Wl,-z,now"
+# shellcheck disable=SC2046,SC2086
+gcc -std=gnu11 $CFLAGS -I"$WORK" -o "$WORK/zeta-pointer" "$SRC/zeta-pointer.c" \
+    "$WORK/wlr-virtual-pointer-unstable-v1-protocol.c" "$WORK/virtual-keyboard-unstable-v1-protocol.c" \
+    $LDFLAGS $(pkg-config --cflags --libs wayland-client xkbcommon) >> "$WORK/build.log" 2>&1 ||
+    fail "zeta-pointer did not compile"
+# readelf comes with gcc (binutils): the flags must show in the program
+readelf -h "$WORK/zeta-pointer" | grep -q "DYN (Position-Independent Executable" &&
+    readelf -l "$WORK/zeta-pointer" | grep -q GNU_RELRO &&
+    readelf -d "$WORK/zeta-pointer" | grep -q "FLAGS.*BIND_NOW" ||
+    fail "zeta-pointer was built without its hardening (PIE, RELRO, BIND_NOW)"
+install -Dm0755 "$WORK/zeta-pointer" "$DEST"
+
+# Cleanup: ONLY the packages that appeared during this hook are removed.
+dpkg-query -W -f='${Package}\n' | sort > "$WORK/pkgs-after.txt"
+NEW_PKGS=$(comm -13 "$BEFORE" "$WORK/pkgs-after.txt" | tr '\n' ' ')
+if [ -n "$NEW_PKGS" ]; then
+    echo "ZETA RAYS: removing the build tools of zeta-pointer"
+    apt-get purge -y $NEW_PKGS >/dev/null 2>&1
+fi
+# only this hook's list (hook 0400 keeps its own in the same folder)
+rm -f "$BEFORE"
+rmdir /var/lib/zeta-build 2>/dev/null
+apt-get clean
+if dpkg-query -W -f='${Status}' libwayland-dev 2>/dev/null | grep -q "install ok installed"; then
+    fail "the build tools of zeta-pointer are still installed"
+fi
+
+# It must run with the libraries the image keeps (libwayland-client0 and
+# libxkbcommon0, which Hyprland needs too). Without a compositor it can
+# only say so: that proves it starts.
+if ldd "$DEST" | grep -q "not found"; then
+    ldd "$DEST" | grep "not found" >&2
+    fail "zeta-pointer misses a library"
+fi
+OUT=$(env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR=/nonexistent "$DEST" < /dev/null 2>/dev/null)
+[ "$OUT" = "error no-display" ] || fail "zeta-pointer does not start (it said: $OUT)"
+echo "ZETA RAYS: zeta-pointer built (drag, hold and release, virtual keyboard)"
+exit 0

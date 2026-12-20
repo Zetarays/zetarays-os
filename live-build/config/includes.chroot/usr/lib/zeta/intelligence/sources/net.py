@@ -3,7 +3,8 @@
 choose (a web page, a news feed).
 
 This is the only code of ZETA that reads content from arbitrary places on
-the network, so it is strict:
+the network (and saves the files the user asks ZETA to download: download()),
+so it is strict:
 
   - http and https only, no user name or password in the address;
   - the name is resolved first and every address it resolves to must be a
@@ -33,6 +34,8 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import os
+import re
 import socket
 import ssl
 import threading
@@ -47,6 +50,8 @@ from .. import websearch
 from ..providers.base import CancelToken, Canceled
 
 MAX_REDIRECTS = 3
+DOWNLOAD_IDLE = 30.0          # seconds a download may wait for the network at a time
+DOWNLOAD_SECONDS = 6 * 3600   # and in all
 # False: a local address is refused even when the user typed it
 TYPED_MAY_BE_LOCAL = True
 # names that never leave the local network
@@ -314,10 +319,27 @@ def fetch(url: str, *, accept: str, types, max_bytes: int, timeout: float,
     timer = threading.Timer(timeout, own.cancel, args=("deadline",))
     timer.daemon = True
     timer.start()
+    deadline = time.monotonic() + timeout
+
+    def page(resp, target):
+        header = resp.getheader("Content-Type") or ""
+        content_type = header.split(";", 1)[0].strip().lower()
+        if not _matches(content_type, types):
+            raise FetchError("type", tr("That address is not a page of text I can read "
+                                        "({type}).").format(type=content_type or "?"))
+        charset = ""
+        for part in header.split(";")[1:]:
+            key, _eq, value = part.strip().partition("=")
+            if key.lower() == "charset":
+                charset = value.strip().strip("\"'").lower()
+        if _length(resp) > max_bytes and not truncate and not resp.getheader("Content-Encoding"):
+            raise FetchError("too_large", tr("That is too large for me to read."))
+        body, cut = _read_body(resp, max_bytes, deadline, own, truncate)
+        return Fetched(target.url, content_type, charset, body, cut)
     try:
         with websearch.network(_site(first_host)):
-            return _follow(url, local_host, accept, types, max_bytes, time.monotonic() + timeout,
-                           own, truncate)
+            return _follow(url, local_host, {"Accept": accept, "Accept-Encoding": "gzip, identity"},
+                           deadline, own, page)
     except (Canceled, TimeoutError, socket.timeout):
         if own.canceled and own.reason != "deadline":
             raise Canceled() from None
@@ -326,6 +348,74 @@ def fetch(url: str, *, accept: str, types, max_bytes: int, timeout: float,
     finally:
         timer.cancel()
         own.close()
+
+
+def download(url: str, path: str, *, max_bytes: int, token: CancelToken | None = None,
+             typed: bool = False, idle: float = DOWNLOAD_IDLE) -> str:
+    """Save the file at `url` into `path` inside the rules of this module
+    (any type, not decompressed). At most `max_bytes`: a longer file is
+    refused before it fills the disk. `idle`: the longest wait for the
+    network at a time (a large file may take long, a silent site may not).
+    Returns the file name the site suggests (Content-Disposition), or "".
+    The whole download ends after DOWNLOAD_SECONDS, and `token` (the turn's:
+    the stop button) ends it at once.
+    Raises FetchError (and Canceled); the file may then be left half written."""
+    _scheme, first_host, _port, _path = split_address(url)
+    local_host = first_host if typed and plainly_local(first_host) else ""
+    own = token.child() if token is not None else CancelToken()
+    deadline = time.monotonic() + DOWNLOAD_SECONDS
+
+    def save(resp, _target):
+        if _length(resp) > max_bytes:
+            raise _too_large(max_bytes)
+        written = 0
+        f = _disk(open, path, "wb")
+        try:
+            while True:
+                if own.canceled:
+                    raise Canceled()
+                if time.monotonic() > deadline:
+                    raise TimeoutError("deadline")
+                chunk = resp.read(1 << 20)        # a network error here is the network's
+                if not chunk:
+                    if own.canceled:              # the socket shut down by «stop»: not the end
+                        raise Canceled()
+                    break
+                written += len(chunk)
+                if written > max_bytes:
+                    raise _too_large(max_bytes)
+                _disk(f.write, chunk)
+            _disk(f.flush)
+        finally:
+            f.close()
+        found = re.search(r'filename="?([^";]+)"?', resp.getheader("Content-Disposition") or "")
+        return os.path.basename(found.group(1).strip()) if found else ""
+    try:
+        with websearch.network(_site(first_host)):
+            return _follow(url, local_host, {"Accept": "*/*", "Accept-Encoding": "identity"},
+                           deadline, own, save, idle)
+    except (Canceled, TimeoutError, socket.timeout):
+        if own.canceled:
+            raise Canceled() from None
+        raise FetchError("timeout", tr("{site} didn't answer in time.").format(
+            site=_site(first_host))) from None
+    finally:
+        own.close()
+
+
+def _disk(fn, *args):
+    """fn(*args), its OSError told as a disk error (full, read-only, no
+    permission) rather than as the network's."""
+    try:
+        return fn(*args)
+    except OSError as e:
+        raise FetchError("disk", tr("I couldn't save the file: {reason}.").format(
+            reason=e.strerror or e)) from None
+
+
+def _too_large(max_bytes: int) -> FetchError:
+    return FetchError("too_large", tr("The file is larger than {size} GB, or than the free space: "
+                                      "I didn't download it.").format(size="%.1f" % (max_bytes / 1e9)))
 
 
 def _http_error(host: str, status: int) -> FetchError:
@@ -338,8 +428,18 @@ def _http_error(host: str, status: int) -> FetchError:
         site=site, code=status), status)
 
 
-def _follow(url, local_host, accept, types, max_bytes, deadline, token, truncate) -> Fetched:
-    """The request and its redirects. Canceled and timeouts go up to fetch()."""
+def _length(resp) -> int:
+    try:
+        return int(resp.getheader("Content-Length") or 0)
+    except ValueError:
+        return 0
+
+
+def _follow(url, local_host, headers, deadline, token, take, idle=0.0):
+    """The request and its redirects; take(response, target) reads the final
+    answer (status 200) and gives the result. `idle`: the longest wait for
+    the network at a time (0: until the deadline). Canceled and timeouts go
+    up to the caller."""
     target = None
     for _hop in range(MAX_REDIRECTS + 1):
         if token.canceled:
@@ -348,11 +448,10 @@ def _follow(url, local_host, accept, types, max_bytes, deadline, token, truncate
         left = deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError("deadline")
-        conn = (_PinnedTLS if target.scheme == "https" else _Pinned)(target, left, token)
+        conn = (_PinnedTLS if target.scheme == "https" else _Pinned)(target, min(left, idle or left), token)
         try:
-            conn.request("GET", target.path, headers={
-                "User-Agent": _user_agent(), "Accept": accept, "Accept-Encoding": "gzip, identity",
-                "Connection": "close"})
+            conn.request("GET", target.path, headers=dict(headers, **{
+                "User-Agent": _user_agent(), "Connection": "close"}))
             resp = conn.getresponse()
             if resp.status in (301, 302, 303, 307, 308):
                 location = (resp.getheader("Location") or "").strip()
@@ -366,24 +465,7 @@ def _follow(url, local_host, accept, types, max_bytes, deadline, token, truncate
                 continue
             if resp.status != 200:
                 raise _http_error(target.host, resp.status)
-            header = resp.getheader("Content-Type") or ""
-            content_type = header.split(";", 1)[0].strip().lower()
-            if not _matches(content_type, types):
-                raise FetchError("type", tr("That address is not a page of text I can read "
-                                            "({type}).").format(type=content_type or "?"))
-            charset = ""
-            for part in header.split(";")[1:]:
-                key, _eq, value = part.strip().partition("=")
-                if key.lower() == "charset":
-                    charset = value.strip().strip("\"'").lower()
-            try:
-                length = int(resp.getheader("Content-Length") or 0)
-            except ValueError:
-                length = 0
-            if length > max_bytes and not truncate and not resp.getheader("Content-Encoding"):
-                raise FetchError("too_large", tr("That is too large for me to read."))
-            body, cut = _read_body(resp, max_bytes, deadline, token, truncate)
-            return Fetched(target.url, content_type, charset, body, cut)
+            return take(resp, target)
         except (FetchError, Canceled, TimeoutError, socket.timeout):
             raise
         except ssl.SSLCertVerificationError:

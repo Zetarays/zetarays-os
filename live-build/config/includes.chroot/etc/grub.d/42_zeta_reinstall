@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: the one-time boot entry «Reinstall ZETA RAYS keeping my files».
+# /usr/libexec/zeta-reinstall-image writes it next to the downloaded image
+# (Settings > Recovery) and removes it with the image; without it this
+# prints nothing.
+ENTRY=/var/lib/zeta/recovery/grub-entry.cfg
+[ -f "$ENTRY" ] && [ ! -L "$ENTRY" ] && cat "$ENTRY"
+exit 0

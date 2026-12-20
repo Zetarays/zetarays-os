@@ -11,7 +11,6 @@ missing: then the list is simply empty).
 """
 import datetime
 import os
-import time
 from collections import namedtuple
 
 from i18n import tr
@@ -53,21 +52,28 @@ def status_text(state: str) -> str:
 NETWORK_HOLD = 1.5        # seconds the online chip stays at least (a quick lookup must be seen)
 
 
-def network_chip(site):
+def network_chip(site, used=None):
     """(text, kind) of the network chip: kind "local" (green dot) when
     nothing is leaving the computer, "online" while a source is looked up
-    on the internet (`site` is its host name, from Assistant.on_network)."""
-    site = (site or "").strip()
+    on the internet (`site` is its host name, from Assistant.on_network).
+    `used`: the site the answer on screen was looked up on; the chip names
+    it until the next question (it said "no internet" under an answer from
+    Wikidata, FX-SRC/FX-UI 19 Dec)."""
+    site, used = (site or "").strip(), (used or "").strip()
     if site:
         return tr("Searching the internet: {site}").format(site=site), "online"
+    if used:
+        return tr("Looked up on the internet: {site}").format(site=used), "online"
     return tr("Everything on your computer, no internet"), "local"
 
 
-def network_chip_short(site):
+def network_chip_short(site, used=None):
     """The same chip in the compact window, where there is less room."""
-    site = (site or "").strip()
+    site, used = (site or "").strip(), (used or "").strip()
     if site:
         return tr("Searching the internet: {site}").format(site=site), "online"
+    if used:
+        return tr("From the internet: {site}").format(site=used), "online"
     return tr("On your computer, no internet"), "local"
 
 
@@ -138,6 +144,22 @@ def layout(width: int, height: int) -> Layout:
     share = 0.48 if height >= 900 else (0.42 if height >= 700 else 0.34)
     pyramid = int(max(160, min(height * share, 720)))
     return Layout(columns, col, pyramid, width < 1280 or height < 800)
+
+
+def stage_heights(height: int, lay: Layout, asking: bool):
+    """(face place, answer at most, question text at most) in ZETA mode.
+
+    A question that needs a click (confirm an action, search the web) goes
+    under the answer. On a 1280x800 or 1366x768 screen the face, the answer
+    and the question did not fit together: Cancel/Allow and the field went
+    below the screen (FX-UI, 19 Dec). While a question is open the face
+    gets small and the answer and the question text scroll, so the buttons
+    and the field stay on the screen."""
+    height = max(1, int(height))
+    if not asking:
+        return lay.pyramid_height, max(120, int(height * 0.24)), max(120, int(height * 0.24))
+    return (int(max(56, min(height * 0.09, 160))), int(max(72, height * 0.12)),
+            int(max(90, height * 0.22)))
 
 
 def side_visible(columns: bool, has_items: bool) -> bool:
@@ -237,7 +259,3 @@ def place_of(path: str, home: str | None = None) -> str:
     if home and parent.startswith(home + "/"):
         return "~/" + parent[len(home) + 1:]
     return parent
-
-
-def session_start() -> float:
-    return time.time()

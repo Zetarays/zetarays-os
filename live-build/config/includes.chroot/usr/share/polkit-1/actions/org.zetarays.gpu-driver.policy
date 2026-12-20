@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <!-- Settings > AI > Graphics card: only "mode cpu", "mode vulkan",
+       "install" and "remove" (the helper refuses anything else, and takes
+       no path, package or text from the caller). A system setting like the
+       others: an administrator's password, kept for a few minutes -->
+  <action id="org.zetarays.gpu-driver">
+    <description>Change how ZETA uses the graphics card</description>
+    <description xml:lang="it">Cambiare come ZETA usa la scheda grafica</description>
+    <message>Enter your password to change how ZETA uses the graphics card.</message>
+    <message xml:lang="it">Inserisci la password per cambiare come ZETA usa la scheda grafica.</message>
+    <icon_name>video-display</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-gpu-driver</annotate>
+  </action>
+</policyconfig>

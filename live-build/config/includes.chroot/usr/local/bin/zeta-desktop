@@ -31,8 +31,7 @@ import urllib.parse
 
 sys.path.insert(0, "/usr/lib/zeta")
 from ui import popup  # noqa: E402
-from system import download  # noqa: E402
-from system import folder_colors  # noqa: E402
+from system import context_menu, folder_colors  # noqa: E402
 from i18n import ntr, tr  # noqa: E402
 
 
@@ -68,7 +67,7 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import (Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk,  # noqa: E402
                            Pango)
 # after the layer-shell preload (which restarts the process): it imports GIO
-from system import desktop_look, launcher_trust, open_with  # noqa: E402
+from system import desktop_look, launcher_trust, open_with, wallpaper_choice  # noqa: E402
 
 CFG = os.path.expanduser("~/.config/zeta")
 STATE = os.path.join(CFG, "desktop.json")
@@ -619,6 +618,12 @@ class DesktopWindow(Gtk.ApplicationWindow):
         look = self.look
         mode = look["label_color"]
         custom = look["label_color_hex"]
+        if mode == "auto":
+            # on a solid or gradient wallpaper (6.0) the ink follows its
+            # luminance, as zeta-accent picks the accent ink: dark on light
+            backdrop = wallpaper_choice.backdrop()
+            if backdrop:
+                mode, custom = "custom", ("#1C1C1E" if desktop_look.is_light(backdrop) else "#EDEDEA")
         color = {"auto": "@ink", "light": "#F2F2EE", "dark": "#111114",
                  "accent": "@accent", "custom": custom}[mode]
         # dark text gets a light halo or band, light text a dark one
@@ -654,8 +659,15 @@ class DesktopWindow(Gtk.ApplicationWindow):
         names = {os.path.basename(x.get_path() or "") for x in (f, other) if x is not None}
         if names & {"desktop-look.json", "icon-size"}:
             GLib.timeout_add(120, self._apply_look)
+        if names & {"wallpaper.json", "accent"}:
+            GLib.timeout_add(120, self._restyle_labels)
         if "desktop-arrange" in names:
             GLib.timeout_add(150, self._arrange_requested)
+
+    def _restyle_labels(self):
+        """The wallpaper or the accent changed: the label ink may follow it."""
+        self._label_css.load_from_string(self._label_style())
+        return False
 
     def _apply_look(self):
         look = desktop_look.load()
@@ -1304,7 +1316,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
             return False
         if keyval == Gdk.KEY_space:
             items = [i for i in self.selection if not i.special]
-            if items:
+            if items and context_menu.load()["quicklook"]:
                 self.quick_look(items[0])
             return True
         if keyval == Gdk.KEY_Escape:
@@ -1783,6 +1795,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
         # 1) real files (from a file manager, or already downloaded): copy them
         if local_uris or isinstance(value, list) and value and not downloadable and not data:
             return self._on_drop(None, value, st["x"], st["y"])
+        from system import download     # loaded at the first drop: the Desktop stays light
         # 2) addresses: download the original file (real name and format); if
         #    that fails (page behind a login, site down) and the browser also
         #    provided the image, save that instead
@@ -2072,6 +2085,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
             for u in (addresses[:1] if title else addresses):
                 self._download(u, col, row, title)
             return True
+        from system import download
         self._done_in_background(lambda: download.text(self.dir, text), col, row)
         return True
 
@@ -2079,6 +2093,8 @@ class DesktopWindow(Gtk.ApplicationWindow):
         short_url = url if len(url) < 60 else url[:57] + "…"
         if not url.startswith("data:"):
             self._notice(tr("Saving to the Desktop: {url}").format(url=short_url))
+
+        from system import download
 
         def job():
             outcome = download.from_url(url, self.dir, title)
@@ -2294,6 +2310,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
     def _menu_for_item(self, it, widget, x, y):
         n = len(self.selection)
         many = n > 1
+        shown = context_menu.load()       # Settings › Desktop & Icons › Right-click Menus
         hide = (tr("Hide from Desktop"),
                 lambda: self.hide_items(list(self.selection) if it in self.selection else [it]))
         if it.kind == "home":
@@ -2315,7 +2332,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
             open_with_menu = self._open_with_menu([i for i in self.selection if not i.special] or [it])
             if open_with_menu is not None:
                 entries.append(open_with_menu)
-            if not many:
+            if not many and shown["quicklook"]:
                 entries.append((tr("Quick Look"), lambda: self.quick_look(it)))
             entries += [
                 None,
@@ -2331,16 +2348,17 @@ class DesktopWindow(Gtk.ApplicationWindow):
                 None,
             ]
             folders = [i for i in self.selection if i.is_dir] or ([it] if it.is_dir else [])
-            if folders:
+            if folders and shown["folder_colors"]:
                 current = folder_colors.get(folders[0].path) if len(folders) == 1 else None
                 colors = [("check", folder_colors.name(k), current == k,
                            lambda k=k: self.set_folder_color(folders, k))
                           for k in folder_colors.COLORS]
                 colors += [None, (tr("Default"), lambda: self.set_folder_color(folders, None))]
                 entries += [("sub", tr("Folder Color"), colors), None]
+            zeta = self._zeta_entries(it, many, shown)
+            if zeta:
+                entries += zeta + [None]
             if not many:
-                if it.mime.startswith("image/"):
-                    entries += [(tr("Copy Text from Image…"), lambda: self.ocr(it))]
                 entries += [(tr("Change Icon…"), lambda: self.change_icon(it))]
                 if _has_custom_icon(it.path):
                     entries.append((tr("Restore Default Icon"),
@@ -2351,6 +2369,19 @@ class DesktopWindow(Gtk.ApplicationWindow):
                 entries.append(None)
             entries.append(hide)
         self._popover(widget, x, y, entries)
+
+    def _zeta_entries(self, it, many, shown):
+        """ZETA's own items for the selection, as chosen in Settings."""
+        out = []
+        if not many and shown["text"] and it.mime.startswith("image/"):
+            out.append((tr("Copy Text from Image…"), lambda: self.ocr(it)))
+        if not many and shown["summarize"] and not it.is_dir and context_menu.summarizable(it.name):
+            out.append((tr("Ask ZETA to Summarize"),
+                        lambda: self._launch("zeta-core", "--summarize", it.path)))
+        if shown["share"]:
+            paths = [i.path for i in (self.selection if it in self.selection else [it]) if not i.special]
+            out.append((tr("Share with ZETA Share"), lambda: self._launch("zeta-share", *paths)))
+        return out
 
     # ---------------------------------------- Open With
     # The same list as the file manager's "Open With" (GIO: MimeType= of the
@@ -2522,10 +2553,12 @@ class DesktopWindow(Gtk.ApplicationWindow):
             (tr("Display Settings…"), lambda: self._settings("displays")),
             (tr("System Settings…"), lambda: self._settings(None)),
         ]
-        new = [
-            (tr("Text Document…"), self.new_file),
-            (tr("App Shortcut…"), self.new_launcher),
-        ]
+        from system import templates
+        # the same templates as Files' Create Document (the Templates folder);
+        # "_" would be taken as a keyboard shortcut marker in the menu
+        new = [(tr("{name}…").format(name=label.replace("_", "__")), lambda p=path: self.new_file(p))
+               for label, path in templates.listing()] or [(tr("Text Document…"), self.new_file)]
+        new += [None, (tr("App Shortcut…"), self.new_launcher)]
         entries = [
             (tr("New Folder…"), self.new_folder),
             ("sub", tr("New"), new),
@@ -2846,9 +2879,11 @@ class DesktopWindow(Gtk.ApplicationWindow):
         self._ask(tr("New Folder"), tr("Folder name:"), tr("New Folder"),
                   lambda name: self._create(name, folder=True))
 
-    def new_file(self):
-        self._ask(tr("New Document"), tr("Document name:"), tr("New Document.txt"),
-                  lambda name: self._create(name, folder=False))
+    def new_file(self, template=None):
+        """A new document: empty, or a copy of a template of the New menu."""
+        preset = os.path.basename(template) if template else tr("New Document.txt")
+        self._ask(tr("New Document"), tr("Document name:"), preset,
+                  lambda name: self._create(name, folder=False, template=template))
 
     def new_launcher(self):
         """Creates a launcher for an installed application on the desktop."""
@@ -2924,7 +2959,7 @@ class DesktopWindow(Gtk.ApplicationWindow):
             self._error(msg)
         self.refresh()
 
-    def _create(self, name, folder):
+    def _create(self, name, folder, template=None):
         name = (name or "").strip().strip("/")
         if not name:
             return
@@ -2935,6 +2970,9 @@ class DesktopWindow(Gtk.ApplicationWindow):
         try:
             if folder:
                 os.mkdir(path)
+            elif template:
+                with open(template, "rb") as src, open(path, "xb") as dst:
+                    shutil.copyfileobj(src, dst)
             else:
                 open(path, "x").close()
         except OSError as e:

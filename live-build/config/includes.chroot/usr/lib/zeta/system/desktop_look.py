@@ -54,21 +54,17 @@ DEFAULTS = {
 
 def _legacy():
     """Values of older versions, used where the new file has none."""
+    from system import load_json
     out = {}
-    try:
-        with open(STATE, encoding="utf-8") as f:
-            st = json.load(f)
-        if isinstance(st, dict):
-            if isinstance(st.get("icon_size"), int):
-                out["icon_size"] = st["icon_size"]
-            if st.get("grid") is False:
-                out["grid"] = False
-            if st.get("side") in ("left", "right"):
-                out["side"] = st["side"]
-            if st.get("order") in ORDERS:
-                out["order"] = st["order"]
-    except (OSError, ValueError):
-        pass
+    st = load_json(STATE, {})
+    if isinstance(st.get("icon_size"), int):
+        out["icon_size"] = st["icon_size"]
+    if st.get("grid") is False:
+        out["grid"] = False
+    if st.get("side") in ("left", "right"):
+        out["side"] = st["side"]
+    if st.get("order") in ORDERS:
+        out["order"] = st["order"]
     try:
         with open(os.path.join(CFG, "icon-spacing"), encoding="utf-8") as f:
             out["spacing"] = int(f.read().strip())
@@ -143,31 +139,16 @@ def shown(look, name, kind="file"):
 
 
 def load():
+    from system import load_json
     merged = _legacy()
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            saved = json.load(f)
-        if isinstance(saved, dict):
-            merged.update(saved)
-    except (OSError, ValueError):
-        pass
+    merged.update(load_json(PATH, {}))
     return clean(merged)
 
 
 def save(look):
     """Atomic write; returns True when the file changed."""
-    look = clean(look)
-    text = json.dumps(look, indent=2, sort_keys=True) + "\n"
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            if f.read() == text:
-                return False
-    except OSError:
-        pass
-    os.makedirs(CFG, exist_ok=True)
-    from system import atomic_write
-    atomic_write(PATH, text)
-    return True
+    from system import write_if_changed
+    return write_if_changed(PATH, json.dumps(clean(look), indent=2, sort_keys=True) + "\n")
 
 
 def update(**changes):

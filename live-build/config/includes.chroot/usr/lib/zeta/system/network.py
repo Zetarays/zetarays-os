@@ -373,12 +373,6 @@ def connect_wifi_outcome(ssid, password=None, is_hidden=False):
     return False, msg, reason
 
 
-def connect_wifi(ssid, password=None):
-    """(ok, message) — see connect_wifi_outcome."""
-    ok, msg, _m = connect_wifi_outcome(ssid, password)
-    return ok, msg
-
-
 def forget_wifi(ssid):
     """Forget a saved network (along with its password)."""
     rc, _out = _nmcli(["connection", "delete", "id", ssid], timeout=15)

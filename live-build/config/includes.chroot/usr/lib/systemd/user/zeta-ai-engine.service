@@ -18,6 +18,10 @@ CPUWeight=30
 IOWeight=50
 MemoryHigh=55%
 MemoryMax=65%
+# before the session's programs and the other user services when memory
+# runs out, after the background jobs (800): another engine answers
+# meanwhile and ZETA starts this one again at the next question
+OOMScoreAdjust=500
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX
 LockPersonality=yes

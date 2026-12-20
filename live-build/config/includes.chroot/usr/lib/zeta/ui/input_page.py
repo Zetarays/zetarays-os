@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Settings > Keyboard & Mouse.
 
-Key repeat, pointer speed, scrolling direction, touchpad and the shortcut
-that switches between keyboard layouts. Everything applies at once and
+Key repeat, pointer speed, scrolling direction, touchpad, the shortcut
+that switches between keyboard layouts and ZETA's own shortcuts
+(ui/shortcuts_group.py). Everything applies at once and
 stays after logging in again:
 
 - the choices are kept in ~/.config/zeta/input.json;
@@ -13,7 +14,6 @@ stays after logging in again:
 The keyboard layouts themselves are a system setting (login screen too):
 they live in Language & Region, linked from here.
 """
-import json
 import os
 import re
 
@@ -23,7 +23,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from ui.page_tools import full_value, hypr_eval, lua_literal, scale_row, write_if_changed  # noqa: E402
+from system import load_json, save_json, write_if_changed  # noqa: E402
+from ui.page_tools import full_value, hypr_eval, lua_literal, scale_row  # noqa: E402
+from ui.shortcuts_group import ShortcutsGroup  # noqa: E402
 
 PREFS = os.path.expanduser("~/.config/zeta/input.json")
 LUA = os.path.expanduser("~/.config/hypr/zeta_input.lua")
@@ -43,13 +45,7 @@ SWITCHES = ["grp:alt_shift_toggle", "grp:ctrl_shift_toggle", "grp:caps_toggle",
 
 def load():
     prefs = dict(DEFAULTS)
-    try:
-        with open(PREFS, encoding="utf-8") as f:
-            saved = json.load(f)
-    except (OSError, ValueError):
-        saved = {}
-    if not isinstance(saved, dict):
-        saved = {}
+    saved = load_json(PREFS, {})
     for k, default in DEFAULTS.items():
         v = saved.get(k, default)
         if isinstance(default, bool):
@@ -85,10 +81,7 @@ def lua_text(prefs):
 
 
 def save(prefs):
-    os.makedirs(os.path.dirname(PREFS), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(PREFS) as f:
-        json.dump(prefs, f, indent=1)
+    save_json(PREFS, prefs, indent=1)
     write_if_changed(LUA, lua_text(prefs))
 
 
@@ -172,6 +165,7 @@ class KeyboardMousePage(Adw.PreferencesPage):
                          lambda v: self._set("repeat_rate", int(v))))
         gt.add(Adw.EntryRow(title=tr("Try it here")))
         self.add(gt)
+        self.add(ShortcutsGroup())
 
         # --- mouse
         gm = Adw.PreferencesGroup(title=tr("Mouse"))

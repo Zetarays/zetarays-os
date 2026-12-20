@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # ZETA RAYS — Ollama (local AI model) for ZETA, offline.
 # Installs the Ollama runtime and checks the local models bundled in the image
-# (qwen3:4b-instruct and granite4.2:3b, see tools/download-ai-model.sh).
+# (qwen3:4b-instruct and granite4.2:3b, see tools/download-ai-model.sh; none
+# in the lite image).
 # FATAL on purpose: AI is a core feature of ZETA RAYS, and an image without the
 # engine or the model is a broken product. If anything here fails, the build
 # stops instead of shipping a system in which ZETA stays silent.
@@ -16,33 +17,20 @@ case "$ARCH" in
 esac
 
 echo "ZETA RAYS: installing the Ollama runtime ($OARCH)…"
-# The runtime ships with the image (build.sh takes it from the local cache):
-# this way the build doesn't depend on the network. Downloading remains only
-# as a last resort, in case the file is missing for some reason.
+# The runtime ships with the image: build.sh takes it from the local cache,
+# pinned and checked against Ollama's checksum (tools/data/ollama.json), so
+# the build never depends on the network. There is no download here: an
+# unpinned, unchecked "latest" must never end up in the image. Missing, the
+# build stops (it used to carry on silently and ship a ZETA that never
+# answered).
 BUNDLED=/usr/share/zeta/ollama-runtime.tar.zst
-if [ -s "$BUNDLED" ]; then
-    echo "ZETA RAYS: using the Ollama runtime bundled in the image"
-    mv "$BUNDLED" /tmp/ollama.tar.zst
-else
-    URL="https://github.com/ollama/ollama/releases/latest/download/ollama-linux-${OARCH}.tar.zst"
-    echo "ZETA RAYS: runtime not bundled, trying to download it…"
-    if ! curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --max-time 1800 \
-              -o /tmp/ollama.tar.zst "$URL"; then
-        # This used to carry on silently: the image shipped with the model
-        # but without the engine, ZETA didn't answer and the build still
-        # reported success. Better to stop.
-        echo "ZETA RAYS: ERROR - could not obtain the Ollama runtime." >&2
-        echo "ZETA RAYS: AI cannot work without the engine: build aborted." >&2
-        exit 1
-    fi
+if [ ! -s "$BUNDLED" ]; then
+    echo "ZETA RAYS: ERROR - the Ollama runtime was not staged by build.sh ($BUNDLED)." >&2
+    echo "ZETA RAYS: AI cannot work without the engine: build aborted." >&2
+    exit 1
 fi
-# .tar.zst archive (zstd)
-if command -v zstd >/dev/null 2>&1; then
-    zstd -d -c /tmp/ollama.tar.zst | tar -C /usr -xf -
-else
-    tar --zstd -C /usr -xf /tmp/ollama.tar.zst
-fi
-rm -f /tmp/ollama.tar.zst
+tar --zstd -C /usr -xf "$BUNDLED"
+rm -f "$BUNDLED"
 # the GPU libraries (CUDA/ROCm) are useless on VMs/CPU: removing them frees ~1.4 GB
 rm -rf /usr/lib/ollama/cuda_* /usr/lib/ollama/rocm* /usr/lib/ollama/*jetpack* 2>/dev/null
 
@@ -121,8 +109,10 @@ Environment="OLLAMA_MAX_QUEUE=64"
 # right one depends on the memory and on the installed models (q8_0 hurts
 # Gemma 4). Without the generator Ollama's defaults apply (f16, automatic).
 # The model runs on the processor: no GPU backend is switched on (the CUDA
-# and ROCm libraries are removed above; the Vulkan one of amd64 stays off).
-# The generator's experimental "gpu=vulkan" switch is the hook point for it.
+# and ROCm libraries are removed above and never come back in 6.0; the
+# Vulkan one of amd64 stays off). Settings > AI > Graphics card (6.0,
+# experimental) writes "gpu=vulkan" in /etc/zeta/ai.conf: the generator
+# then gives this service the render nodes and OLLAMA_VULKAN=1.
 Environment="OLLAMA_VULKAN=0"
 
 # Sandbox. Ollama runs as its own user and only needs to write its home
@@ -168,29 +158,37 @@ chmod 0755 /usr/lib/systemd/system-generators/zeta-ai-tier 2>/dev/null
 # tools/download-ai-model.sh, digests verified) and are identical for all
 # architectures (only weights). Nothing is downloaded here: under x86
 # emulation a download timed out and an image shipped without its model.
-# Every manifest must have all its files, or the build stops.
-M=/usr/share/ollama/.ollama/models
+# Every pinned model (/usr/share/zeta/ai-models) must be complete or absent,
+# or the build stops. Only the lite image (build.sh LITE=1, 6.0) may have no
+# chat model: ZETA downloads it at the first start, with those pins.
+EDITION="$(cat /usr/share/zeta/edition 2>/dev/null || echo full)"
+states="$(PYTHONPATH=/usr/lib/zeta python3 -B -c '
+import os
+from intelligence import model_store as s
+for m in s.pinned():
+    there = os.path.exists(s.manifest_path(s.STORE, m))
+    print(m, "present" if s.installed(m) else "broken" if there else "absent")')"
+if [ -z "$states" ]; then
+    echo "ZETA RAYS: ERROR - the pinned AI models (/usr/share/zeta/ai-models) are missing" >&2
+    exit 1
+fi
 found=0
-for manifest in "$M"/manifests/registry.ollama.ai/library/*/*; do
-    [ -f "$manifest" ] || continue
-    model="$(basename "$(dirname "$manifest")"):$(basename "$manifest")"
-    for d in $(python3 -c "
-import json, sys
-m = json.load(open(sys.argv[1]))
-print(m['config']['digest'])
-for layer in m['layers']: print(layer['digest'])" "$manifest"); do
-        if [ ! -s "$M/blobs/$(echo "$d" | tr ':' '-')" ]; then
-            echo "ZETA RAYS: ERROR - model $model is missing $d" >&2
-            exit 1
-        fi
-    done
-    echo "ZETA RAYS: model $model present in the image"
-    found=$((found + 1))
-done
-if [ "$found" -eq 0 ]; then
+while read -r model state; do
+    case "$state" in
+        present) echo "ZETA RAYS: model $model present in the image"
+                 found=$((found + 1)) ;;
+        broken)  echo "ZETA RAYS: ERROR - model $model is missing files" >&2
+                 exit 1 ;;
+    esac
+done <<EOF
+$states
+EOF
+if [ "$EDITION" = lite ]; then
+    # build.sh greps for this line: do not change its text
+    echo "ZETA RAYS: lite image, the chat model is downloaded at the first start"
+elif [ "$found" -eq 0 ]; then
     echo "ZETA RAYS: ERROR - no AI model in the image (run tools/download-ai-model.sh)" >&2
     exit 1
 fi
-chown -R ollama:ollama /usr/share/ollama
 
 exit 0

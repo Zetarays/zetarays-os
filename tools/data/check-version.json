@@ -1,91 +1,121 @@
 {
- "_comment": "tools/check-version.py: Italian names and texts it must know (file names, legal text lines, the web pages' word for version as a regex fragment).",
- "skip_files": [
-  "ZETA-RAYS-sito.zip"
- ],
- "allowed": [
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
-   "con ZETA RAYS OS 2.0.",
-   "legal text: the version in which the policy last changed"
+  "_comment": "tools/check-version.py: Italian names and texts it must know (file names, legal text lines, the web pages' word for version as a regex fragment).",
+  "skip_files": [
+    "ZETA-RAYS-sito.zip"
   ],
-  [
-   "docs/UPDATES.md",
-   "",
-   "the upgrade guide names the release it upgrades from and the file names of this release on purpose"
+  "allowed": [
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
+      "con ZETA RAYS OS 2.0.",
+      "legal text: the version in which the policy last changed"
+    ],
+    [
+      "docs/UPDATES.md",
+      "",
+      "the upgrade guide names the release it upgrades from and the file names of this release on purpose"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
+      "Since ZETA RAYS 2.5",
+      "legal text: the release that removed online AI services"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
+      "ZETA RAYS 2.5 no longer reads them",
+      "legal text: the release that stopped reading old API keys"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
+      "ZETA RAYS 2.5 non le legge più",
+      "testo legale: la versione che ha smesso di leggere le vecchie chiavi"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.5-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-4.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "seo-zetarays/tools/build_optimized.py",
+      "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
+      "the blue pyramid is the wallpaper of 4.0: its description names that release on purpose"
+    ],
+    [
+      "seo-zetarays/seo-optimized-4.5/screenshots/index.html",
+      "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
+      "the screenshots page describes the blue pyramid as the wallpaper of 4.0, on purpose"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-5.0-0-defaults.json",
+      "ZETA RAYS 4.5 to 5.0",
+      "migration data: names the release it upgrades from"
+    ],
+    [
+      "docs/README.txt.in",
+      "NEW IN ZETA RAYS 5.1",
+      "the README keeps the news of the previous release below the current one"
+    ],
+    [
+      "docs/RELEASE-5.0.md",
+      "",
+      "the release notes of 5.0 name their own release"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-5.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "site-zetarays/SITE-NOTES.txt",
+      "ZETA RAYS 5.0",
+      "the site notes keep the history of earlier releases"
+    ],
+    [
+      "tools/tests/test_a1_docs_extras.py",
+      "You have ZETA RAYS OS 5.0. Desktop update installed",
+      "a test of a system older than its desktop package"
+    ],
+    [
+      "live-build/config/includes.chroot/usr/share/zeta/migration/update-6.0-0-defaults.json",
+      "",
+      "a migration names the releases it migrates between"
+    ],
+    [
+      "tools/tests/test_migration_6_0.py",
+      "",
+      "a test of the 5.1 to 6.0 migration names both releases and an earlier marker on purpose"
+    ],
+    [
+      "tools/tests/test_reinstall.py",
+      "",
+      "fixed image names and download addresses as test data for the name and address parsers"
+    ],
+    [
+      "docs/RELEASE-5.1.md",
+      "",
+      "the release notes of 5.1 name their own release"
+    ],
+    [
+      "site-zetarays/SITE-NOTES.txt",
+      "ZETA RAYS 5.1",
+      "the site notes keep the history of earlier releases"
+    ],
+    [
+      "site-zetarays/SITE-NOTES.txt",
+      "(releases/5.1/ARCH/",
+      "the site notes keep the history of earlier releases"
+    ]
   ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.0-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
-   "Since ZETA RAYS 2.5",
-   "legal text: the release that removed online AI services"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.md",
-   "ZETA RAYS 2.5 no longer reads them",
-   "legal text: the release that stopped reading old API keys"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/legal/PRIVACY.it.md",
-   "ZETA RAYS 2.5 non le legge più",
-   "testo legale: la versione che ha smesso di leggere le vecchie chiavi"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-3.5-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-4.0-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "seo-zetarays/tools/build_optimized.py",
-   "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
-   "the blue pyramid is the wallpaper of 4.0: its description names that release on purpose"
-  ],
-  [
-   "seo-zetarays/seo-optimized-4.5/screenshots/index.html",
-   "ZETA RAYS 4.0 wallpaper: a blue glass pyramid",
-   "the screenshots page describes the blue pyramid as the wallpaper of 4.0, on purpose"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-5.0-0-defaults.json",
-   "ZETA RAYS 4.5 to 5.0",
-   "migration data: names the release it upgrades from"
-  ],
-  [
-   "docs/README.txt.in",
-   "NEW IN ZETA RAYS 5.0",
-   "the README keeps the news of the previous release below the current one"
-  ],
-  [
-   "docs/RELEASE-5.0.md",
-   "",
-   "the release notes of 5.0 name their own release"
-  ],
-  [
-   "live-build/config/includes.chroot/usr/share/zeta/migration/update-5.0-0-defaults.json",
-   "",
-   "a migration names the releases it migrates between"
-  ],
-  [
-   "site-zetarays/SITE-NOTES.txt",
-   "ZETA RAYS 5.0",
-   "the site notes keep the history of earlier releases"
-  ],
-  [
-   "tools/tests/test_a1_docs_extras.py",
-   "You have ZETA RAYS OS 5.0. Desktop update installed",
-   "a test of a system older than its desktop package"
+  "page_patterns": [
+    "\\bversione? "
   ]
- ],
- "page_patterns": [
-  "\\bversione? "
- ]
 }

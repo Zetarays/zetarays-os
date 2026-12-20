@@ -1,0 +1,1641 @@
+{
+ "_comment": "Questions for tools/tests/test_compute.py: [language, question, [pieces the answer contains]] by section, run with the clock at Friday 18 December 2026, 12:00, Europe/Rome. Italian lives here, not in the test code (tools/check-italian.py).",
+ "arithmetic": [
+  [
+   "en",
+   "how much is 15 times 23",
+   [
+    "= 345"
+   ]
+  ],
+  [
+   "en",
+   "what's 2 plus 2",
+   [
+    "= 4"
+   ]
+  ],
+  [
+   "en",
+   "1.000,5 + 1",
+   [
+    "= 1001.5"
+   ]
+  ],
+  [
+   "en",
+   "1,000.5 + 1",
+   [
+    "= 1001.5"
+   ]
+  ],
+  [
+   "it",
+   "1.000,5 + 1",
+   [
+    "= 1001,5"
+   ]
+  ],
+  [
+   "it",
+   "1,000.5 + 1",
+   [
+    "= 1001,5"
+   ]
+  ],
+  [
+   "it",
+   "quanto fa 1.000 + 1",
+   [
+    "= 1001"
+   ]
+  ],
+  [
+   "en",
+   "1,000 + 1",
+   [
+    "= 1001"
+   ]
+  ],
+  [
+   "it",
+   "3,5 per 2",
+   [
+    "= 7"
+   ]
+  ],
+  [
+   "en",
+   "3.5 times 2",
+   [
+    "= 7"
+   ]
+  ],
+  [
+   "it",
+   "quanto fa 15% di 80",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "en",
+   "15% of 80",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "en",
+   "80 + 15%",
+   [
+    "= 92"
+   ]
+  ],
+  [
+   "it",
+   "calcola il 15% di 80",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "it",
+   "15 per cento di 80",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "en",
+   "(3+4)^2",
+   [
+    "= 49"
+   ]
+  ],
+  [
+   "en",
+   "2^10",
+   [
+    "= 1024"
+   ]
+  ],
+  [
+   "it",
+   "2 alla 10",
+   [
+    "= 1024"
+   ]
+  ],
+  [
+   "en",
+   "square root of 144",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "it",
+   "radice di 144",
+   [
+    "= 12"
+   ]
+  ],
+  [
+   "it",
+   "radice quadrata di 2",
+   [
+    "1,41421"
+   ]
+  ],
+  [
+   "en",
+   "10 / 4",
+   [
+    "= 2.5"
+   ]
+  ],
+  [
+   "it",
+   "10 diviso 4",
+   [
+    "= 2,5"
+   ]
+  ],
+  [
+   "it",
+   "7 meno 10",
+   [
+    "= -3"
+   ]
+  ],
+  [
+   "it",
+   "quanto fa venti per tre",
+   [
+    "= 60"
+   ]
+  ],
+  [
+   "en",
+   "twenty five times four",
+   [
+    "= 100"
+   ]
+  ],
+  [
+   "it",
+   "sei per sette",
+   [
+    "= 42"
+   ]
+  ],
+  [
+   "it",
+   "quanto fa tre milioni duecentomila diviso due",
+   [
+    "= 1600000"
+   ]
+  ],
+  [
+   "en",
+   "what is one hundred and five plus five",
+   [
+    "= 110"
+   ]
+  ],
+  [
+   "it",
+   "duemilaventisei meno 1990",
+   [
+    "= 36"
+   ]
+  ],
+  [
+   "en",
+   "2 + 3 * 4",
+   [
+    "= 14"
+   ]
+  ],
+  [
+   "en",
+   "(2 + 3) * 4",
+   [
+    "= 20"
+   ]
+  ],
+  [
+   "en",
+   "-2^2",
+   [
+    "= -4"
+   ]
+  ],
+  [
+   "it",
+   "12 per 12 per 12",
+   [
+    "= 1728"
+   ]
+  ],
+  [
+   "en",
+   "100 - 2.5%",
+   [
+    "97.5"
+   ]
+  ]
+ ],
+ "percentages": [
+  [
+   "it",
+   "calcola l'iva su 100 euro",
+   [
+    "122",
+    "22%"
+   ]
+  ],
+  [
+   "it",
+   "100 + iva",
+   [
+    "122"
+   ]
+  ],
+  [
+   "it",
+   "100 euro più iva al 10%",
+   [
+    "110",
+    "10%"
+   ]
+  ],
+  [
+   "it",
+   "aggiungi l'iva al 4% a 250",
+   [
+    "260"
+   ]
+  ],
+  [
+   "it",
+   "scorpora l'iva da 122",
+   [
+    "100",
+    "VAT 22"
+   ]
+  ],
+  [
+   "it",
+   "122 euro senza iva",
+   [
+    "100"
+   ]
+  ],
+  [
+   "it",
+   "scorporo iva al 10% da 110",
+   [
+    "100"
+   ]
+  ],
+  [
+   "en",
+   "add 20% vat to 50",
+   [
+    "60"
+   ]
+  ],
+  [
+   "en",
+   "remove 20% vat from 120",
+   [
+    "100"
+   ]
+  ],
+  [
+   "en",
+   "120 without vat",
+   [
+    "98.36"
+   ]
+  ],
+  [
+   "it",
+   "sconto del 20% su 50",
+   [
+    "40",
+    "10"
+   ]
+  ],
+  [
+   "it",
+   "50 euro scontato del 30%",
+   [
+    "35",
+    "15"
+   ]
+  ],
+  [
+   "en",
+   "20% off 80",
+   [
+    "64",
+    "16"
+   ]
+  ],
+  [
+   "en",
+   "80 with a 25% discount",
+   [
+    "60",
+    "20"
+   ]
+  ],
+  [
+   "it",
+   "mancia del 10% su 85",
+   [
+    "8,50",
+    "93,50"
+   ]
+  ],
+  [
+   "en",
+   "15% tip on 80",
+   [
+    "12",
+    "92"
+   ]
+  ],
+  [
+   "en",
+   "15% tip on 80 split between 4",
+   [
+    "92",
+    "23 each"
+   ]
+  ],
+  [
+   "it",
+   "mancia del 10% su 85 diviso 3 persone",
+   [
+    "31,16",
+    "31,17"
+   ]
+  ],
+  [
+   "it",
+   "mancia su 50",
+   [
+    "10%",
+    "55"
+   ]
+  ],
+  [
+   "it",
+   "dividi 100 euro tra 3 persone",
+   [
+    "33,33",
+    "33,34"
+   ]
+  ],
+  [
+   "en",
+   "split 90 between 3 people",
+   [
+    "30 each"
+   ]
+  ],
+  [
+   "it",
+   "il conto di 245 diviso 4 persone",
+   [
+    "61,25"
+   ]
+  ],
+  [
+   "it",
+   "che percentuale è 30 di 120",
+   [
+    "25%"
+   ]
+  ],
+  [
+   "en",
+   "what percent is 30 of 120",
+   [
+    "25%"
+   ]
+  ],
+  [
+   "en",
+   "30 is what percent of 120",
+   [
+    "25%"
+   ]
+  ],
+  [
+   "it",
+   "30 su 120 in percentuale",
+   [
+    "25%"
+   ]
+  ],
+  [
+   "it",
+   "da 80 a 100 di quanto è aumentato in percentuale",
+   [
+    "+25%"
+   ]
+  ],
+  [
+   "en",
+   "percentage change from 80 to 100",
+   [
+    "+25%"
+   ]
+  ],
+  [
+   "en",
+   "percent change from 100 to 80",
+   [
+    "-20%"
+   ]
+  ],
+  [
+   "it",
+   "aumenta 200 del 10%",
+   [
+    "220"
+   ]
+  ],
+  [
+   "it",
+   "riduci 200 del 15%",
+   [
+    "170"
+   ]
+  ],
+  [
+   "en",
+   "increase 50 by 8%",
+   [
+    "54"
+   ]
+  ],
+  [
+   "en",
+   "decrease 50 by 8%",
+   [
+    "46"
+   ]
+  ]
+ ],
+ "units": [
+  [
+   "en",
+   "5 miles in km",
+   [
+    "8.04672 km"
+   ]
+  ],
+  [
+   "it",
+   "converti 10 miglia in km",
+   [
+    "16,0934 km"
+   ]
+  ],
+  [
+   "en",
+   "100 f in c",
+   [
+    "37.7778 °C"
+   ]
+  ],
+  [
+   "it",
+   "100 gradi fahrenheit in celsius",
+   [
+    "37,7778"
+   ]
+  ],
+  [
+   "it",
+   "10 litri in galloni",
+   [
+    "2,64172 gal"
+   ]
+  ],
+  [
+   "en",
+   "2 cups in ml",
+   [
+    "473.176 ml",
+    "US cup"
+   ]
+  ],
+  [
+   "it",
+   "50 metri quadri in piedi quadrati",
+   [
+    "538,196 ft²"
+   ]
+  ],
+  [
+   "en",
+   "3 hectares in acres",
+   [
+    "7.41316 ac"
+   ]
+  ],
+  [
+   "en",
+   "1 gb in mb",
+   [
+    "1000 MB",
+    "1024 MiB"
+   ]
+  ],
+  [
+   "it",
+   "1 gb in mb",
+   [
+    "1000 MB",
+    "1024 MiB"
+   ]
+  ],
+  [
+   "en",
+   "1 gib in mib",
+   [
+    "1024 MiB"
+   ]
+  ],
+  [
+   "it",
+   "100 megabit in megabyte",
+   [
+    "12,5 MB"
+   ]
+  ],
+  [
+   "en",
+   "500 gb in tb",
+   [
+    "0.5 TB"
+   ]
+  ],
+  [
+   "en",
+   "8 bits in bytes",
+   [
+    "1 B"
+   ]
+  ],
+  [
+   "en",
+   "3 cups of flour in grams",
+   [
+    "360 g",
+    "236.6 ml",
+    "120 g"
+   ]
+  ],
+  [
+   "it",
+   "3 tazze di farina in grammi",
+   [
+    "360 g",
+    "236,6 ml"
+   ]
+  ],
+  [
+   "it",
+   "2 cucchiai di zucchero in grammi",
+   [
+    "25 g"
+   ]
+  ],
+  [
+   "en",
+   "1 cup of butter in grams",
+   [
+    "227 g"
+   ]
+  ],
+  [
+   "it",
+   "200 grammi di zucchero in tazze",
+   [
+    "1 tazze"
+   ]
+  ],
+  [
+   "en",
+   "how many grams are 2 cups of rice",
+   [
+    "370 g"
+   ]
+  ],
+  [
+   "en",
+   "72 kg to lb",
+   [
+    "158.733 lb"
+   ]
+  ],
+  [
+   "it",
+   "100 km/h in mph",
+   [
+    "62,1371 mph"
+   ]
+  ]
+ ],
+ "dates": [
+  [
+   "it",
+   "quanti giorni mancano a natale",
+   [
+    "7 days",
+    "25 December 2026"
+   ]
+  ],
+  [
+   "en",
+   "how many days until christmas",
+   [
+    "7 days left"
+   ]
+  ],
+  [
+   "en",
+   "what day is 3 march",
+   [
+    "Wednesday 3 March 2027"
+   ]
+  ],
+  [
+   "it",
+   "quanti giorni ci sono tra il 1 marzo e il 25 dicembre",
+   [
+    "299 days",
+    "42 weeks and 5 days"
+   ]
+  ],
+  [
+   "en",
+   "days between 1 march and 25 december",
+   [
+    "299 days"
+   ]
+  ],
+  [
+   "en",
+   "how many days between 25/12/2026 and 1/1/2027",
+   [
+    "7 days"
+   ]
+  ],
+  [
+   "it",
+   "quante settimane tra oggi e il 31 dicembre",
+   [
+    "13 days"
+   ]
+  ],
+  [
+   "en",
+   "how many months between 1/1/2020 and 18/12/2026",
+   [
+    "83 months"
+   ]
+  ],
+  [
+   "en",
+   "what date is it in 45 days",
+   [
+    "Monday 1 February 2027"
+   ]
+  ],
+  [
+   "it",
+   "tra 3 settimane che giorno sarà",
+   [
+    "Friday 8 January 2027"
+   ]
+  ],
+  [
+   "it",
+   "che giorno era 100 giorni fa",
+   [
+    "Wednesday 9 September 2026"
+   ]
+  ],
+  [
+   "en",
+   "30 days ago",
+   [
+    "Wednesday 18 November 2026"
+   ]
+  ],
+  [
+   "it",
+   "che giorno sarà tra 2 mesi",
+   [
+    "Thursday 18 February 2027"
+   ]
+  ],
+  [
+   "en",
+   "what day will it be in 1 year",
+   [
+    "Saturday 18 December 2027"
+   ]
+  ],
+  [
+   "it",
+   "3 marzo più 10 giorni",
+   [
+    "13 March 2027"
+   ]
+  ],
+  [
+   "en",
+   "add 10 days to 25 december",
+   [
+    "Monday 4 January 2027"
+   ]
+  ],
+  [
+   "en",
+   "2 weeks before christmas",
+   [
+    "Friday 11 December 2026"
+   ]
+  ],
+  [
+   "it",
+   "quanti anni ha chi è nato il 12/05/1990",
+   [
+    "36 years",
+    "145 days"
+   ]
+  ],
+  [
+   "en",
+   "how old is someone born on 12 may 1990",
+   [
+    "36 years"
+   ]
+  ],
+  [
+   "it",
+   "se sono nato nel 1990 quanti anni ho",
+   [
+    "36",
+    "35"
+   ]
+  ],
+  [
+   "en",
+   "how old am i if i was born on 25 december 2000",
+   [
+    "25 years",
+    "7 days"
+   ]
+  ],
+  [
+   "en",
+   "what day was 1 january 2000",
+   [
+    "Saturday 1 January 2000"
+   ]
+  ]
+ ],
+ "time": [
+  [
+   "it",
+   "quando a roma sono le 15 che ore sono a new york",
+   [
+    "15:00",
+    "09:00",
+    "New York"
+   ]
+  ],
+  [
+   "en",
+   "when it's 15:00 in rome what time is it in tokyo",
+   [
+    "23:00"
+   ]
+  ],
+  [
+   "en",
+   "when it's 9 pm in london what time is it in tokyo",
+   [
+    "06:00",
+    "next day"
+   ]
+  ],
+  [
+   "it",
+   "le 9 di roma a tokyo",
+   [
+    "17:00"
+   ]
+  ],
+  [
+   "en",
+   "what time is it in sydney when it is 8 am in new york",
+   [
+    "00:00",
+    "next day"
+   ]
+  ],
+  [
+   "it",
+   "differenza di fuso tra roma e tokyo",
+   [
+    "8 hours ahead"
+   ]
+  ],
+  [
+   "en",
+   "time difference between rome and new york",
+   [
+    "6 hours behind"
+   ]
+  ],
+  [
+   "en",
+   "time difference between london and mumbai",
+   [
+    "5 h 30 min"
+   ]
+  ],
+  [
+   "it",
+   "differenza di fuso tra milano e roma",
+   [
+    "same time"
+   ]
+  ]
+ ],
+ "numbers": [
+  [
+   "it",
+   "scrivi 2023 in lettere",
+   [
+    "duemilaventitré"
+   ]
+  ],
+  [
+   "it",
+   "come si scrive 1234567 in lettere",
+   [
+    "un milione duecentotrentaquattromilacinquecentosessantasette"
+   ]
+  ],
+  [
+   "en",
+   "1234 in words",
+   [
+    "one thousand two hundred thirty-four"
+   ]
+  ],
+  [
+   "en",
+   "how do you write 3.25 in words",
+   [
+    "three point two five"
+   ]
+  ],
+  [
+   "it",
+   "scrivi 3,25 in lettere",
+   [
+    "tre virgola venticinque"
+   ]
+  ],
+  [
+   "it",
+   "duemilaventitre in cifre",
+   [
+    "2023"
+   ]
+  ],
+  [
+   "en",
+   "two thousand and five in digits",
+   [
+    "2005"
+   ]
+  ],
+  [
+   "it",
+   "2026 in numeri romani",
+   [
+    "MMXXVI"
+   ]
+  ],
+  [
+   "en",
+   "2026 in roman numerals",
+   [
+    "MMXXVI"
+   ]
+  ],
+  [
+   "it",
+   "cosa significa MCMXC in numeri romani",
+   [
+    "1990"
+   ]
+  ],
+  [
+   "en",
+   "what is mcmxc in roman numerals",
+   [
+    "1990"
+   ]
+  ],
+  [
+   "en",
+   "the roman numeral xiv",
+   [
+    "14"
+   ]
+  ],
+  [
+   "it",
+   "mmxxvi in numeri arabi",
+   [
+    "2026"
+   ]
+  ]
+ ],
+ "physics": [
+  [
+   "it",
+   "velocità di un oggetto in caduta dopo 3 secondi",
+   [
+    "v = g·t",
+    "29,42 m/s",
+    "105,9 km/h",
+    "CODATA"
+   ]
+  ],
+  [
+   "en",
+   "speed of an object falling after 3 seconds",
+   [
+    "29.42 m/s"
+   ]
+  ],
+  [
+   "it",
+   "a che velocità arriva un sasso in caduta da 20 metri",
+   [
+    "√(2·g·h)",
+    "19,81 m/s"
+   ]
+  ],
+  [
+   "it",
+   "quanti metri cade un oggetto in 2 secondi",
+   [
+    "19,61 m"
+   ]
+  ],
+  [
+   "en",
+   "how long does it take to fall 100 m",
+   [
+    "4.516 s"
+   ]
+  ],
+  [
+   "it",
+   "energia di 2 kg a 10 m/s",
+   [
+    "E = ½·m·v²",
+    "100 J"
+   ]
+  ],
+  [
+   "en",
+   "kinetic energy of 1500 kg at 100 km/h",
+   [
+    "578,7"
+   ]
+  ],
+  [
+   "it",
+   "energia potenziale di 5 kg a 10 metri",
+   [
+    "490,3 J"
+   ]
+  ],
+  [
+   "en",
+   "force on 10 kg at 2 m/s2",
+   [
+    "F = m·a",
+    "20 N"
+   ]
+  ],
+  [
+   "it",
+   "quanti newton pesa 70 kg",
+   [
+    "686,5 N"
+   ]
+  ],
+  [
+   "it",
+   "quantità di moto di 3 kg a 4 m/s",
+   [
+    "12 kg·m/s"
+   ]
+  ],
+  [
+   "en",
+   "e=mc2 for 1 g",
+   [
+    "8.988 × 10^13 J",
+    "c = 299,792,458 m/s"
+   ]
+  ],
+  [
+   "it",
+   "corrente con 220 volt e 50 ohm",
+   [
+    "I = V/R",
+    "4,4 A"
+   ]
+  ],
+  [
+   "en",
+   "voltage across 10 ohm with 2 amps",
+   [
+    "V = R·I",
+    "20 V"
+   ]
+  ],
+  [
+   "it",
+   "potenza con 230 volt e 10 ampere",
+   [
+    "P = V·I",
+    "2300 W"
+   ]
+  ],
+  [
+   "it",
+   "velocità media 120 km in 1,5 ore",
+   [
+    "22,22 m/s",
+    "80 km/h"
+   ]
+  ],
+  [
+   "en",
+   "how long does it take to travel 300 km at 100 km/h",
+   [
+    "10,800 s",
+    "180 min"
+   ]
+  ],
+  [
+   "en",
+   "wavelength of 100 mhz",
+   [
+    "2.998 m"
+   ]
+  ],
+  [
+   "it",
+   "la velocità della luce",
+   [
+    "299.792.458 m/s",
+    "exact"
+   ]
+  ],
+  [
+   "en",
+   "the speed of light",
+   [
+    "299,792,458 m/s"
+   ]
+  ],
+  [
+   "it",
+   "quanto vale la costante di planck",
+   [
+    "6,62607015 × 10^-34"
+   ]
+  ],
+  [
+   "en",
+   "what is the gravitational constant",
+   [
+    "6.6743 × 10^-11",
+    "CODATA 2022"
+   ]
+  ],
+  [
+   "it",
+   "il numero di avogadro",
+   [
+    "6,02214076 × 10^23"
+   ]
+  ]
+ ],
+ "routes": [
+  [
+   "quanto fa 15 per 23?",
+   "compute"
+  ],
+  [
+   "calcola l'iva su 100 euro",
+   "compute"
+  ],
+  [
+   "quanti giorni mancano a Natale?",
+   "compute"
+  ],
+  [
+   "che ore sono a Tokyo?",
+   "current_time"
+  ],
+  [
+   "3 cups of flour in grams",
+   "compute"
+  ],
+  [
+   "tira un dado",
+   "compute"
+  ],
+  [
+   "lancia una moneta",
+   "compute"
+  ],
+  [
+   "genera una password",
+   "compute"
+  ],
+  [
+   "generate a password",
+   "compute"
+  ],
+  [
+   "dividi 100 euro tra 3 persone",
+   "compute"
+  ],
+  [
+   "2026 in numeri romani",
+   "compute"
+  ],
+  [
+   "quando a Roma sono le 15 che ore sono a New York?",
+   "compute"
+  ],
+  [
+   "quanti giorni ci sono tra il 1 marzo e il 25 dicembre?",
+   "compute"
+  ],
+  [
+   "100 euro in dollari",
+   "compute"
+  ],
+  [
+   "energia cinetica di 2 kg a 10 m/s",
+   "compute"
+  ],
+  [
+   "velocità di un oggetto in caduta dopo 3 secondi",
+   "compute"
+  ],
+  [
+   "flip a coin",
+   "compute"
+  ],
+  [
+   "roll 2 dice",
+   "compute"
+  ],
+  [
+   "what is 15% of 80",
+   "compute"
+  ],
+  [
+   "1 gb in mb",
+   "compute"
+  ],
+  [
+   "scrivi 2023 in lettere",
+   "compute"
+  ],
+  [
+   "sconto del 20% su 50",
+   "compute"
+  ]
+ ],
+ "not_ours": [
+  [
+   "en",
+   "what is love"
+  ],
+  [
+   "en",
+   "50%"
+  ],
+  [
+   "it",
+   "apri firefox"
+  ],
+  [
+   "it",
+   "che giorno è oggi"
+  ],
+  [
+   "en",
+   "what day is today"
+  ],
+  [
+   "it",
+   "come stai"
+  ],
+  [
+   "en",
+   "tell me a joke"
+  ],
+  [
+   "it",
+   "lancia firefox"
+  ],
+  [
+   "en",
+   "1/0"
+  ],
+  [
+   "en",
+   "when it's 15:00 in atlantis what time is it in tokyo"
+  ],
+  [
+   "en",
+   "what is mix"
+  ],
+  [
+   "en",
+   "iiii in arabic numerals"
+  ],
+  [
+   "en",
+   "roll 50 dice"
+  ],
+  [
+   "en",
+   "euro"
+  ],
+  [
+   "it",
+   "euro in euro"
+  ],
+  [
+   "it",
+   "perché la velocità della luce è costante e non cambia mai"
+  ],
+  [
+   "en",
+   "what's the speed of my internet"
+  ]
+ ],
+ "chance": [
+  [
+   "it",
+   "tira un dado",
+   [
+    "It came up"
+   ]
+  ],
+  [
+   "en",
+   "roll 2 dice",
+   [
+    "in total"
+   ]
+  ],
+  [
+   "en",
+   "roll a d20",
+   [
+    "It came up"
+   ]
+  ],
+  [
+   "it",
+   "lancia 3 dadi da 10 facce",
+   [
+    "in total"
+   ]
+  ],
+  [
+   "it",
+   "lancia una moneta",
+   [
+    "!"
+   ]
+  ],
+  [
+   "en",
+   "heads or tails",
+   [
+    "!"
+   ]
+  ],
+  [
+   "it",
+   "dammi un numero a caso tra 1 e 100",
+   [
+    "picked at random"
+   ]
+  ],
+  [
+   "en",
+   "pick a random number between 10 and 20",
+   [
+    "from 10 to 20"
+   ]
+  ]
+ ],
+ "password_24_plain": [
+  "it",
+  "genera una password di 24 caratteri senza simboli"
+ ],
+ "pin": [
+  "it",
+  "generami un pin"
+ ],
+ "currency_off": [
+  "it",
+  "100 euro in dollari"
+ ],
+ "currency": [
+  [
+   "it",
+   "100 euro in dollari",
+   [
+    "100 EUR = 117,23 USD",
+    "17 December 2026",
+    "1,1723"
+   ]
+  ],
+  [
+   "en",
+   "convert 50 usd to eur",
+   [
+    "50 USD = 42.65 EUR"
+   ]
+  ],
+  [
+   "en",
+   "100 dollars in pounds",
+   [
+    "100 USD = 74.56 GBP"
+   ]
+  ],
+  [
+   "it",
+   "quanti yen sono 10 euro",
+   [
+    "10 EUR = 1824,50 JPY"
+   ]
+  ],
+  [
+   "en",
+   "€50 in chf",
+   [
+    "50 EUR = 46.56 CHF"
+   ]
+  ],
+  [
+   "it",
+   "cambio euro dollaro",
+   [
+    "1 EUR = 1,17 USD"
+   ]
+  ],
+  [
+   "en",
+   "exchange rate pound to dollar",
+   [
+    "1 GBP = 1.34 USD"
+   ]
+  ]
+ ],
+ "needs_network": [
+  "100 euro in dollari",
+  "15 times 23"
+ ],
+ "words_it": {
+  "0": "zero",
+  "1": "uno",
+  "3": "tre",
+  "21": "ventuno",
+  "23": "ventitré",
+  "28": "ventotto",
+  "100": "cento",
+  "101": "centouno",
+  "108": "centotto",
+  "180": "centottanta",
+  "1000": "mille",
+  "2000": "duemila",
+  "1001": "milleuno",
+  "1990": "millenovecentonovanta",
+  "1000000": "un milione",
+  "2000000": "due milioni",
+  "-5": "meno cinque",
+  "1200000": "un milione duecentomila",
+  "1000000000": "un miliardo"
+ },
+ "not_numbers": [
+  "two three",
+  "venti trenta",
+  "hundred hundred",
+  "mila",
+  "settimana",
+  "milano",
+  "centrale",
+  "percento",
+  "and",
+  "a"
+ ],
+ "digits_in": [
+  [
+   "venti per tre",
+   false,
+   "20 per 3"
+  ],
+  [
+   "se sei nato",
+   false,
+   "se sei nato"
+  ],
+  [
+   "sei per sette",
+   true,
+   "6 per 7"
+  ]
+ ],
+ "physics_quantities": "2 kg a 10 m/s per 3 s",
+ "symbolic_words": {
+  "sin_word": "sen x",
+  "order_word": "seconda",
+  "prose": "la vita"
+ },
+ "unreadable": [
+  "__import__('os').system('ls')",
+  "os.system",
+  "x.y",
+  "lambda x: x",
+  "'a'",
+  "x; y",
+  "exec(x)",
+  "ciao come stai",
+  "x[0]",
+  "open(f)",
+  "x == y",
+  "2 ** ** 3",
+  "",
+  "e^",
+  "sin()"
+ ],
+ "sympy": [
+  [
+   "it",
+   "risolvi x^2 - 5x + 6 = 0",
+   [
+    "x = 2",
+    "x = 3",
+    "(x - 3)*(x - 2)"
+   ]
+  ],
+  [
+   "en",
+   "solve 2x + 3 = 7",
+   [
+    "x = 2"
+   ]
+  ],
+  [
+   "it",
+   "2x + 3 = 7",
+   [
+    "x = 2"
+   ]
+  ],
+  [
+   "en",
+   "solve x + y = 10, x - y = 2",
+   [
+    "x = 6, y = 4"
+   ]
+  ],
+  [
+   "it",
+   "risolvi x^2 + 1 = 0",
+   [
+    "complex"
+   ]
+  ],
+  [
+   "en",
+   "derivative of x^3",
+   [
+    "3*x^2"
+   ]
+  ],
+  [
+   "it",
+   "derivata seconda di x^3",
+   [
+    "6*x"
+   ]
+  ],
+  [
+   "en",
+   "integral of x^2 from 0 to 1",
+   [
+    "1/3"
+   ]
+  ],
+  [
+   "it",
+   "integrale di 2x",
+   [
+    "x^2 + C"
+   ]
+  ],
+  [
+   "en",
+   "limit of sin(x)/x as x approaches 0",
+   [
+    "is 1"
+   ]
+  ],
+  [
+   "it",
+   "limite di 1/x per x che tende a 0",
+   [
+    "doesn't exist"
+   ]
+  ],
+  [
+   "en",
+   "sum of 1/n^2 for n from 1 to infinity",
+   [
+    "π^2/6"
+   ]
+  ],
+  [
+   "en",
+   "factor x^2 - 4",
+   [
+    "(x - 2)*(x + 2)"
+   ]
+  ],
+  [
+   "en",
+   "expand (x+1)^2",
+   [
+    "x^2 + 2*x + 1"
+   ]
+  ],
+  [
+   "en",
+   "simplify (x^2 - 1)/(x - 1)",
+   [
+    "x + 1"
+   ]
+  ],
+  [
+   "en",
+   "sin(pi/6)",
+   [
+    "1/2"
+   ]
+  ]
+ ],
+ "no_sympy": "risolvi x^2 - 5x + 6 = 0",
+ "not_compute": [
+  "apri firefox",
+  "lancia firefox",
+  "alza il volume",
+  "what is love"
+ ]
+}

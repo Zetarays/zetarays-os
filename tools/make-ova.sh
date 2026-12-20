@@ -74,9 +74,13 @@ docker run --rm --privileged --platform "linux/$ARCH" \
     rm -rf $W/target/usr/share/zeta/hyprland-patched
     rm -rf $W/target/usr/share/zeta/localsend
     rm -rf $W/target/usr/share/zeta/apt-release
+    rm -rf $W/target/usr/share/zeta/pointer-src
     rm -rf $W/target/usr/share/zeta/piper-cache $W/target/usr/share/zeta/vosk-cache
     find $W/target/usr/lib/zeta $W/target/usr/local/bin -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
     chmod 755 $W/target/usr/local/bin/zeta-*
+    # the copy above brings the source modes back over what hook 0100 set:
+    # sudo rules must stay 0440 (visudo -c refused the 5.1 OVA, 19 Dec)
+    chmod 0440 $W/target/etc/sudoers.d/zeta-*
 
     ROOT_UUID=$(uuidgen); ESP_ID=$(printf "%08X" $((RANDOM * RANDOM)))
     ESP_UUID="${ESP_ID:0:4}-${ESP_ID:4:4}"

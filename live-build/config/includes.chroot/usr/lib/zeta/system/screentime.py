@@ -26,7 +26,9 @@ Nothing is written while guest mode is on (intelligence/guest.py) or when
 the user turned screen time off (~/.config/zeta/screentime-off): a guest
 session leaves one "pause" line, dated when guest mode began, and "resume"
 when it is over. Files older than KEEP_DAYS are deleted when a new day
-begins.
+begins. An account with app time limits (parental controls, 6.0) is always
+recorded: the limits count on it (AppLimits; $XDG_RUNTIME_DIR/zeta/
+screentime-required tells zeta-screentime-mark).
 
 account() turns the lines into seconds: time counts while a session runs,
 the screen is not locked, the computer is not asleep, guest mode is off and
@@ -38,6 +40,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import os
+import threading
 import time
 
 KEEP_DAYS = 35
@@ -162,16 +165,182 @@ def clear() -> int:
     return n
 
 
+def required_flag() -> str:
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(),
+                        "zeta", "screentime-required")
+
+
+def _account() -> str:
+    import pwd
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return ""
+
+
+def required() -> bool:
+    """App time limits (parental controls) count on this account's screen
+    time: it cannot be turned off or cleared from Settings."""
+    from system import family
+    return bool((family.load()["users"].get(_account()) or {}).get("app_limits"))
+
+
+class AppLimits:
+    """The app time limits of this account (Settings › Users › Parental
+    controls), kept by the Recorder. Nothing runs between focus changes: a
+    limited app that gets the focus is checked against today's screen time,
+    and one timer waits for its next step (a warning or the end) only while
+    it stays in front. At the end its windows close; opened again the same
+    day, they close at once. Rules changed during the session give five
+    minutes (family.GRACE), as for the daily limit."""
+
+    def __init__(self, conf: str = "", user: str = ""):
+        from system import family
+        self.F = family
+        self.conf = conf or family.CONF
+        self.user = user or _account()
+        self.stamp = None         # (mtime, size) of the rules last read; None = never read
+        self.limits = {}          # app id -> seconds a day
+        self.classes = {}         # app id -> window classes
+        self.names = {}           # app id -> name shown in the warnings
+        self.focus = ""
+        self.timer = None
+        self.warned = {}          # (day, app id) -> steps already warned ("5", "1")
+        self.grace_until = 0.0
+        self.lock = threading.Lock()
+
+    def active(self, now: float | None = None) -> bool:
+        """This account has app time limits (the rules are read again when
+        their file changed: a stat per focus change)."""
+        now = time.time() if now is None else now
+        try:
+            st = os.stat(self.conf)
+            stamp = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            stamp = ()
+        if stamp != self.stamp:
+            changed = self.stamp is not None
+            self.stamp = stamp
+            self._load()
+            if changed and self.limits:
+                self.grace_until = now + self.F.GRACE
+            self._mark_required(bool(self.limits))
+        return bool(self.limits)
+
+    def _load(self):
+        from i18n import system_language
+        rules = self.F.load(self.conf)["users"].get(self.user) or {}
+        limits = rules.get("app_limits") or {}
+        self.limits = {a: m * 60 for a, m in limits.items()}
+        self.classes, self.names = {}, {}
+        for app_id in limits:
+            text = ""
+            for d in self.F.APPS_DIRS:
+                try:
+                    with open(os.path.join(d, app_id + ".desktop"), encoding="utf-8", errors="replace") as f:
+                        text = f.read()
+                    break
+                except OSError:
+                    continue
+            fields = self.F._desktop_fields(text)
+            self.classes[app_id] = self.F.app_classes(app_id, text)
+            self.names[app_id] = fields.get("Name[%s]" % system_language()) or fields.get("Name") or app_id
+
+    @staticmethod
+    def _mark_required(on: bool):
+        path = required_flag()
+        try:
+            if on:
+                os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+                with open(path, "w") as f:
+                    f.write("app limits\n")
+            elif os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+    def app_of(self, window_class: str) -> str:
+        return next((a for a, c in self.classes.items() if self.F.is_app_window(window_class, c)), "")
+
+    def focused(self, window_class: str, now: float | None = None):
+        """A window of `window_class` got the focus (after the recorder wrote it)."""
+        now = time.time() if now is None else now
+        with self.lock:
+            self._cancel()
+            self.focus = window_class
+            app = self.app_of(window_class) if self.active(now) else ""
+            if app:
+                self._check(app, now)
+
+    def stop(self):
+        with self.lock:
+            self._cancel()
+            self.focus = ""
+
+    def _cancel(self):
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+
+    def _fire(self, app: str):
+        with self.lock:
+            self.timer = None
+            if self.app_of(self.focus) == app:
+                self._check(app, time.time())
+
+    def _check(self, app: str, now: float):
+        used = self.F.app_seconds(usage(now=now)["apps"], self.classes[app])
+        end = max(now + max(0, self.limits[app] - used), self.grace_until)
+        key = (day_key(now), app)
+        moment = _dt.datetime.fromtimestamp(now)
+        action, nxt = self.F.step(moment, _dt.datetime.fromtimestamp(end), self.warned.get(key, ""))
+        if action == "logout":
+            self._close(app)
+        elif action:
+            self._warn(app, 5 if action == "warn5" else 1)
+            self.warned[key] = self.warned.get(key, "") + action[-1]
+        if nxt is not None:
+            self.timer = threading.Timer(max(1.0, (nxt - moment).total_seconds()), self._fire, (app,))
+            self.timer.daemon = True
+            self.timer.start()
+
+    def _warn(self, app: str, minutes: int):
+        from i18n import ntr, tr
+        from system import notify
+        notify(tr("Computer time"), ntr("{app} closes in {n} minute: its time for today is almost over.",
+                                        "{app} closes in {n} minutes: its time for today is almost over.",
+                                        minutes).format(app=self.names[app], n=minutes),
+               icon="zeta-clock", urgency="critical")
+
+    def _close(self, app: str):
+        from i18n import tr
+        from system import notify, windows
+        for c in windows.clients():
+            if isinstance(c, dict) and c.get("address") and \
+                    self.F.is_app_window(c.get("class", ""), self.classes[app]):
+                windows.close(c["address"])
+        notify(tr("Computer time"), tr("The time for {app} is over for today.").format(app=self.names[app]),
+               icon="zeta-clock")
+
+
 class Recorder:
     """Kept by zeta-workspaces while it listens to Hyprland: one line per
-    change of the focused app, nothing in guest mode or when turned off."""
+    change of the focused app, nothing in guest mode or when turned off
+    (unless app time limits need it)."""
 
-    def __init__(self, signature: str = ""):
+    def __init__(self, signature: str = "", limits: AppLimits | None = None):
         self.signature = signature
         self.last = None          # last class written
         self.paused = False
+        self.limits = limits if limits is not None else AppLimits()
 
     def _allowed(self, now: float) -> bool:
+        if self.limits.active(now):
+            if self.paused:       # guest mode does not stop the limits
+                append("resume", when=now)
+                self.paused = False
+                self.last = None
+            return True
         if not enabled():
             return False
         if guest_active():
@@ -189,13 +358,14 @@ class Recorder:
 
     def start(self, now: float | None = None):
         now = time.time() if now is None else now
-        if enabled() and not guest_active():
+        if self.limits.active(now) or (enabled() and not guest_active()):
             append("start", self.signature, when=now)
         self.last = None
 
     def end(self, now: float | None = None):
         now = time.time() if now is None else now
-        if enabled() and not guest_active():
+        self.limits.stop()
+        if self.limits.active(now) or (enabled() and not guest_active()):
             append("end", when=now)
 
     def event(self, line: str, now: float | None = None):
@@ -209,6 +379,7 @@ class Recorder:
         if window_class != self.last:
             append("focus", window_class, when=now)
             self.last = window_class
+        self.limits.focused(window_class, now)
 
 
 # ================================================================ reading

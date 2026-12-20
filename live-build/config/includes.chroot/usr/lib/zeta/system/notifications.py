@@ -19,12 +19,13 @@ Per-app rules (Settings > Notifications) live in
 ~/.config/zeta/notification-rules.json as {"App name": mode}; zeta-appearance
 turns them into mako [app-name="..."] sections (mako_rules below).
 """
-import hashlib
 import html
 import json
 import os
 import re
 import shlex
+
+from system import load_json, save_json
 
 DND_MODE = "do-not-disturb"
 BUS_NAME = "org.freedesktop.Notifications"
@@ -49,19 +50,15 @@ def _marker():
 
 def cleared_mark():
     """(mako pid, newest id when "Clear" was pressed) or (0, 0)."""
+    d = load_json(_marker(), {})
     try:
-        with open(_marker()) as f:
-            d = json.load(f)
         return int(d.get("pid", 0)), int(d.get("id", 0))
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (TypeError, ValueError):
         return 0, 0
 
 
 def mark_cleared(pid, newest_id):
-    path = _marker()
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    with open(path, "w") as f:
-        json.dump({"pid": int(pid), "id": int(newest_id)}, f)
+    save_json(_marker(), {"pid": int(pid), "id": int(newest_id)}, folder_mode=0o700)
 
 
 def _id(n):
@@ -69,6 +66,28 @@ def _id(n):
         return int(n.get("id", 0) or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def busctl_items(texts):
+    """The notifications in mako's replies to ListNotifications and
+    ListHistory as `busctl --json=short` prints them (one reply per text):
+    dicts {"id", "app-name", "summary", "body"} with the values unwrapped,
+    each id once (the first reply wins)."""
+    out, seen = [], set()
+    for text in texts:
+        try:
+            items = json.loads(text)["data"][0]
+        except (ValueError, KeyError, IndexError, TypeError):
+            continue
+        for n in items if isinstance(items, list) else []:
+            if not isinstance(n, dict):
+                continue
+            item = {k: (v.get("data") if isinstance(v, dict) else v) for k, v in n.items()
+                    if k in ("id", "app-name", "summary", "body")}
+            if _id(item) not in seen:
+                seen.add(_id(item))
+                out.append(item)
+    return out
 
 
 def not_cleared(items, pid):
@@ -123,11 +142,8 @@ def load_rules(path=None):
 
 
 def _write_json(path, data, mode=0o644):
-    folder = os.path.dirname(path)
-    os.makedirs(folder, mode=0o700, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path, mode) as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
+    from system import save_json
+    save_json(path, data, mode, folder_mode=0o700, ensure_ascii=False, indent=1)
 
 
 def save_rules(rules, path=None):
@@ -195,6 +211,7 @@ def entry_key(n, pid):
     ident = _id(n)
     if pid and ident:
         return "%d:%d" % (int(pid), ident)
+    import hashlib          # rare case: OpenSSL stays out of the resident panels
     raw = "\x1f".join(str(n.get(k, "")) for k in ("app-name", "summary", "body"))
     return "h:" + hashlib.sha1(("%s\x1f%d" % (raw, ident)).encode("utf-8", "replace")).hexdigest()[:16]
 

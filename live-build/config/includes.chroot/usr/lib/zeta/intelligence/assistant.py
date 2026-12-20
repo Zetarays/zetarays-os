@@ -18,11 +18,11 @@ from i18n_data import load
 from . import context, store, websearch
 from .providers.ollama import InsufficientMemoryError
 from .memory import HISTORY_TURNS, MAX_TURNS, Memory, approx_tokens, history_budget, trim_history
-from .providers.base import CancelToken, Canceled, ProviderError, Message, Provider, Reply
+from .providers.base import CancelToken, Canceled, ProviderError, Message, Provider, Reply, turn
 from .registry import REPLY_LANGUAGE, Registry, always_language, current_system_prompt, load_settings
 from .agent import agent as _agent
 from .agent.agent import ConfirmationRequest
-from .agent.understanding import is_definition_question, understanding as _understand
+from .agent.understanding import is_howto_question, not_a_command, understanding as _understand
 
 NOT_CONFIGURED = tr(
     "ZETA has no local model to answer with yet.\n"
@@ -32,6 +32,17 @@ NOT_CONFIGURED = tr(
 # How long a verified fact of the local reference is used without looking
 # the question up on the web (the reference is renewed with every release)
 REFERENCE_FRESH_DAYS = 180
+
+
+def _public_fact(text: str) -> bool:
+    """A fact about a person, a place, a work or an idea that a public source
+    answers («who directed Vertigo?», «capital of Peru»), not an
+    explanation and not something about this computer (sources/lookup.py)."""
+    from .sources import lookup
+    route = lookup.route(text)
+    return route is not None and route.name != "sun" and (
+        route.name != "encyclopedia" or bool(websearch.encyclopedic_subject(text)))
+
 
 class Assistant:
     def __init__(self, provider: Provider | None = None):
@@ -64,6 +75,16 @@ class Assistant:
                 continue
             out.append(m)
         return out
+
+    def adopt(self, question: str, answer: str) -> None:
+        """A question already answered by the local model elsewhere (the
+        search panel, 6.0) joins the conversation as if it was asked here,
+        without asking the model again."""
+        with self._lock:
+            self.history += [Message("user", question), Message("assistant", answer)]
+            self._last_was_reply = True
+            self._close_history()
+            self.memory.save_turn(question, answer)
 
     def local_command(self, text: str,
                       confirm: Callable[[ConfirmationRequest], bool] | None = None,
@@ -127,7 +148,7 @@ class Assistant:
                 self.last_turn["canceled"] = True
                 return tr("Request canceled.")
             self.last_turn["language"] = self._reply_language(text)
-            with speaking(self.last_turn["language"]):
+            with speaking(self.last_turn["language"]), turn(self._token):
                 return self._respond(text, confirm, allow_ai, on_text, consent)
         finally:
             with self._state_lock:
@@ -147,8 +168,18 @@ class Assistant:
         Reply language says "always the system language". None = system."""
         if load_settings().get(REPLY_LANGUAGE) == "system":
             return None
-        lang = websearch.clear_language(text)
+        lang = websearch.reply_language(text)
         return lang if lang and lang != language() else None
+
+    def _earlier_language(self) -> str:
+        """The language of the previous question in the history ("it",
+        "en", or "" when it did not show one), read from the question
+        without ZETA's note."""
+        for m in reversed(self.history):
+            if m.role == "user":
+                asked = (m.content or "").split("\n\n[", 1)[0]
+                return websearch.reply_language(asked)
+        return ""
 
     @staticmethod
     def _fresh_turn() -> dict:
@@ -186,6 +217,13 @@ class Assistant:
         closed = guest.screen(self, text)    # of the owner's is read or written
         if closed is not None:
             return closed
+        # 6.0 «use the computer to ...», «do it for me», and the answer to a
+        # session that is waiting for the user (agent/cap_computer.py)
+        if allow_ai:
+            from .agent import cap_computer
+            used = cap_computer.respond(self, text, on_text, confirm)
+            if used is not None:
+                return used
         remembered = self.memory_command(text, confirm)
         if remembered is not None:
             return remembered
@@ -223,15 +261,21 @@ class Assistant:
         local = None if follow_up else self.local_command(text, confirm, on_text)
         if local is not None:
             self.memory.save_turn(text, local, operation=True)
+            if is_howto_question(text):
+                # «how do I change the wallpaper?» answered here: it joins the
+                # conversation, so «do it for me» finds it (cap_computer)
+                self.history += [Message("user", text), Message("assistant", local)]
+                self._close_history()
             return local
         if not allow_ai:
             return tr("I didn't understand the command. Try, for example: “open documents”, "
                       "“how much RAM am I using”, “open the terminal”, “close the window”.")
         # the model picks an action from the catalog (only if the sentence
-        # talks about one), otherwise we just chat; «what is a CPU?» is a
-        # question about the thing, never an action on it
+        # talks about one), otherwise we just chat; «what is a CPU?», «how do
+        # I take a screenshot?» are questions, never an action; nor is a fact
+        # a public source answers («where is the Birth of Venus?»)
         actions = None
-        if not (follow_up or is_definition_question(text)):
+        if not (follow_up or not_a_command(text) or _public_fact(text)):
             # several steps, some of them only the model understands (agent.plan_with_model)
             report = {}
             actions = _agent.plan_with_model(text, self.provider, stop=self._canceled, report=report)
@@ -369,9 +413,10 @@ class Assistant:
         prov.config.system = current_system_prompt(settings)
         note = context.turn_note(web=web, sources=sources, reference=reference,
                                  memories=self.memory.recall(text),
-                                 reply_language=websearch.clear_language(text),
+                                 reply_language=websearch.reply_language(text),
                                  always_language=always_language(settings),
-                                 spoken=getattr(self, "spoken", False))
+                                 spoken=getattr(self, "spoken", False),
+                                 earlier_language=self._earlier_language())
         if passages:
             # passages of the user's own files (documents.py), as Sources
             from . import documents
@@ -413,7 +458,9 @@ class Assistant:
             del self.history[start:]
             self.last_turn["error"] = reply.error
             return reply.text
-        final = context.strip_note_echo(reply.text).strip()
+        # no copy of the note, no words of the rules (a text written for
+        # the user, texts.py, keeps whatever it says: only answers here)
+        final = context.strip_instruction_echo(context.strip_note_echo(reply.text)).strip()
         if getattr(reply, "cut", False):
             final = context.end_at_sentence(final)
         if not final:
@@ -427,7 +474,7 @@ class Assistant:
         if document is None and not passages and not facts and answer and self.memory.learn(
                 text, websearch.clear_language(text) or language()):
             self._notes.append(tr("(I'll remember it)"))
-        if web == "sources":
+        if web in ("sources", "fact_sources"):
             self.last_turn["sources"] = sources
             try:
                 store.remember_sources(websearch.worth_keeping(sources))
@@ -435,10 +482,10 @@ class Assistant:
                 pass
         elif web == "reference":
             self.last_turn["reference"] = reference
-        elif web == "off":
+        elif web in ("off", "fact_off", "explain_off"):
             self._notes.append(tr("(Not verified online: web search is off. You can turn it on "
                                   "in Settings › AI.)"))
-        elif web == "failed":
+        elif web in ("failed", "fact_failed", "explain_failed"):
             self._notes.append(tr("(Not verified online: the web search found no useful source, "
                                   "or the network is unavailable.)"))
         return "\n\n".join([answer] + self._notes) if answer else answer
@@ -493,7 +540,25 @@ class Assistant:
         # told, the headlines, the Wikipedia article a question is about
         from . import sources as _facts
         known = _facts.context(self, text, settings)
+        if known is not None and known[0] == "sources" and websearch.is_explanation(text) \
+                and not websearch.is_time_sensitive(text):
+            # ANS 20 Dec: an explanation with only unrelated encyclopedia
+            # articles («why is the sky blue» brought "Copula (linguistics)"):
+            # they are dropped, and the model explains from what it knows,
+            # with the usual "not verified online" note; related ones are
+            # read like an encyclopedic fact's (the model may add what it is
+            # certain of, saying it is not in them)
+            articles = websearch.encyclopedia_sources(known[1])
+            if articles:
+                kept = websearch.related_sources(text, known[1])
+                if not kept:
+                    return ("explain_failed" if _facts.online(settings) else "explain_off"), [], []
+                if websearch.encyclopedia_sources(kept):
+                    return ("fact_sources", kept) + tuple(known[2:])
+                known = ("sources", kept) + tuple(known[2:])
         if known is not None:
+            if known[0] == "sources" and _public_fact(text) and not websearch.is_time_sensitive(text):
+                return ("fact_sources",) + tuple(known[1:])     # 6.0 an encyclopedic fact
             return known
         if not websearch.is_time_sensitive(text):
             # a question about Linux or this system: the command's manual page
@@ -506,6 +571,10 @@ class Assistant:
                     tech = []
                 if tech:
                     return "sources", tech, []
+            if _public_fact(text):
+                # 6.0 a fact no source checked («who directed …», «capital of
+                # …»): only well-known basics; explanations stay as they were
+                return ("fact_failed" if _facts.online(settings) else "fact_off"), [], []
             return "", [], []
         # A recent verified entry of the local reference answers at once and
         # offline: nothing is sent, and the model reads a few lines instead
@@ -551,6 +620,9 @@ class Assistant:
     def _not_ready(self, prov: Provider) -> str:
         """The local model can't answer at all: say why."""
         self.last_turn["error"] = "setup"
+        from . import brain
+        if brain.needed():
+            return brain.missing_text()
         if getattr(prov, "list_models", lambda: [])():
             from . import resources
             need = prov._model_gb() if hasattr(prov, "_model_gb") else 0.0
@@ -618,14 +690,21 @@ class Assistant:
         """A streaming round. Errors become a readable reply, as in `_turn`;
         if streaming breaks off halfway, keep what has already arrived and
         say the rest is missing. No hidden second request."""
+        shown = context.LeadNoteFilter(on_text)    # no "[Today: …]" on screen while it streams
+        try:
+            return self._stream_round(shown)
+        finally:
+            shown.flush()
+
+    def _stream_round(self, chunk) -> Reply:
         received: list[str] = []
 
-        def chunk(c: str) -> None:
+        def keep(c: str) -> None:
             received.append(c)
-            on_text(c)
+            chunk(c)
 
         try:
-            return self.provider.stream(self._window(), chunk)
+            return self.provider.stream(self._window(), keep)
         except InsufficientMemoryError as e:
             return Reply(text=str(e), error="memory")
         except Canceled:

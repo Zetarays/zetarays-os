@@ -58,11 +58,11 @@ ZETA RAYS/
 | Title bars | hyprbars (compiled at build time) | close, minimize, maximize on every window; fully opaque in the theme's color, so a moving picture behind a window (ZETA's face, a video) cannot make them shimmer |
 | Window guard | `/usr/lib/zeta/hypr/window_guard.lua` | keeps every window inside the screen with its title bar in reach; a window only a pixel or two too large (rounding at fractional scales) is left as it is, so it is never resized again and again |
 | Minimized windows | `zeta-windows` | list of open and minimized windows |
-| Snap layouts | `zeta-snap` + `window_snap.lua` | halves, thirds, quarters, centered, maximize, restore |
+| Snap layouts | `zeta-snap` + `window_snap.lua` | halves, thirds, quarters, centered, maximize, restore; a drag by the title bar (hyprbars, patched in hook 0400) or Super + drag against a screen edge snaps with a preview (`zeta-snap preview`, only during the drag) |
 | Quick Look | `zeta-quicklook` | instant preview of a file (Space in Files and on the Desktop) |
 | Desktop | `zeta-desktop` | files, folders and icons on the wallpaper |
 | Search | `zeta-search` | apps, actions, file names, the words inside files (OCR included), answers, questions in plain words: see Search below |
-| Appearance | `zeta-appearance` + `zeta-accent` | light/dark theme, text, icons, pointer, scale |
+| Appearance | `zeta-appearance` + `zeta-accent` | light/dark theme, text, icons, pointer, scale, transparency level (one value for bar, dock, panels, notifications and terminal: `system/transparency.py`) |
 | Apps | `zeta-app` | single app registry: menu, Dock, Desktop, icons, install, uninstall, "where is" |
 | Screenshots | `zeta-screenshot` | area, window, screen, screen recording (wf-recorder), annotations (swappy), text (OCR) |
 | Clipboard and emoji | `zeta-clipboard` | clipboard history (cliphist, passwords never saved) and emoji picker |
@@ -70,6 +70,7 @@ ZETA RAYS/
 | Photos | `zeta-photos` | photos by month, viewer, optional search by what is in them |
 | Live captions | `zeta-captions` + `core/captions_ui.py` | captions of what the computer plays (`Super + C`) |
 | On-screen keyboard | `zeta-osk` (wvkbd) | starts by itself on touch screens without a keyboard |
+| Hardware check | `zeta-check` + `system/hardware_check.py` | live USB stick only (welcome window, app menu): processor, RAM, disks, graphics, UEFI and Secure Boot, Wi-Fi and sound drivers, how ZETA would answer here (`planner.forecast`); ready, ready with limits or not recommended, with the reasons. Read only, no network. The installer's welcome page (`etc/calamares/modules/welcome.conf`) asks for the same 15 GiB of disk and warns below 8 GB of RAM |
 
 ## Search
 
@@ -165,12 +166,13 @@ is tested in `tools/tests/test_<area>.py`.
 | `cap_terminal.py` | `system/terminal.py`, `system/netguard.py` | the command line: read-only commands answered in the chat, any other command in a terminal window in view after a confirmation, system updates |
 | `cap_inbox.py` | `inbox.py`, `maildraft.py` | the mail Thunderbird downloaded: what arrived, read one message, reply (a draft) |
 | `cap_ui.py` | `system/ui.py`, `reading.py` | hands in the other apps over the accessibility bus: press a button, fill a field, list what can be pressed, press a key |
+| (ZETA uses the computer, 6.0) | `system/computer_io.py`, `libexec/zeta-drive-hud`, `libexec/zeta-pointer` (C, built by hook 0410) | the eyes and hands of a session: numbered controls of the window in front, a picture only when needed, the accessibility bus first, the pointer and held keys (zeta-pointer: Wayland virtual pointer and keyboard, real drag, hold and release, middle and multiple clicks) only in Drive; ink and the countdown pill (Cancel / Now) on the overlay; Esc twice stops, the user's mouse or keys pause; binds, watcher, overlay and zeta-pointer live only during a session |
 
 Added by the 5.1 update (the system version stays 5.0; the Debian packages are 5.1):
 
 | Actions | Logic | What it does |
 |---|---|---|
-| `cap_answers.py` | `search/answers.py` | exact answers without the model: sums, percentages, conversions, days until a date |
+| `cap_compute.py` (6.0, was `cap_answers.py`) | `search/answers.py`, `calc/`, `sources/rates.py` | exact answers without the model: sums, percentages, VAT, tips, units, dates and time zones, number words, roman numerals, dice, passwords, ECB exchange rates, school physics, algebra (SymPy in a separate process) |
 | `cap_media.py` | MPRIS over `busctl`, ZETA's own `mpv` | what is playing, play my music (optionally by mood, from folder and file names), the player's own volume; pause and resume also reach ZETA's mpv |
 | `cap_shutdown.py` | `timeparse.py`, transient user timers (`systemd-run --user`) | shut down at a set time or after a delay (confirmed, warning one minute before), cancel it, when it will happen |
 | `cap_airplane.py` | `rfkill`, `nmcli` | airplane mode on and off (Undo turns back on exactly the radios that were on), its state |
@@ -214,6 +216,8 @@ Helpers in `/usr/libexec` (each one does one thing and exits, unless said):
 | `zeta-resume` | `system/power.py`, hypridle before sleep, a 10-minute transient timer | notes the open apps |
 | `zeta-repair-notice` | `zeta-health` | tells the user once that a service stopped |
 | `zeta-restore-point` | the APT hook `80zeta-restore-point`, Settings | restore points (root) |
+| `zeta-snapshot-restore` | Settings › Backup, pkexec (password every time) | goes back to a restore point through `zeta-snapshot restore`, then restarts (6.0) |
+| `zeta-update-check` | `zeta-update-check.service` (started by the APT hook `81zeta-update-check`), `zeta-update-notice.service` (user) | the quick check after each package change (`system/update_check.py`, same as `zeta-selftest core`) and the notification "Something broke after the update" (6.0) |
 | `zeta-battery-limit` | Settings, pkexec, `zeta-battery-limit.service` | battery charge limit |
 | `zeta-fingerprint` | Settings, pkexec | fingerprint for sudo and password windows |
 | `zeta-family` | Settings, pkexec, transient root timers | parental controls |
@@ -226,6 +230,8 @@ Helpers in `/usr/libexec` (each one does one thing and exits, unless said):
 | `zeta-event-wanted` | `ExecCondition` of `zeta-event@.service` | lets the event through only when a rule or a moment listens for it (5.1) |
 | `zeta-nudge` | `zeta-nudge@.service`, `zeta-screentime-mark`, a timer 90 s after login | the moments in which ZETA speaks first and the routine proposal; exits at once when the switch is off (5.1) |
 | `zeta-alarm-wake` | `zeta-alarm-sync.path`/`.service` (as the user), `zeta-alarm-wake.path`/`.service` (root) | wakes a suspended computer about 25 s before an alarm (5.1) |
+| `zeta-brain` | the welcome, Settings › AI (after a click) | downloads ZETA's brain on a lite system, resumable, then installs it through `zeta-brain-install` (`intelligence/brain.py`, 6.0) |
+| `zeta-brain-install` | `zeta-brain`, pkexec (no password for the person at the computer) | copies only the pinned model files into Ollama's store, checking every byte, and restarts Ollama (`intelligence/model_store.py`, 6.0) |
 
 New units: `zeta-index-first.service` (first content index at the first
 login), `zeta-photos-describe.timer`/`.service` (photos described only while
@@ -233,6 +239,22 @@ locked and on AC power, with the optional vision model),
 `zeta-semantic.timer`/`.service`, `zeta-wake.service` (never enabled by
 default), `zeta-osk-hotplug@.service` (started by udev), and the system unit
 `zeta-battery-limit.service`.
+
+Why there are two helper folders: `/usr/libexec` holds the desktop helpers
+above; `/usr/local/libexec` holds nine older helpers of the system and the
+installer (`zeta-health`, `zeta-recovery`, `zeta-update-reminder`,
+`zeta-radio-region`, `zeta-bootloader-config`, `zeta-crypt-target`,
+`zeta-apt-sources`, `zeta-ssh-installed`, `zeta-verify-boot`). They stay
+there on purpose (checked in 6.0): their path is written where an in-place
+upgrade cannot change it safely while the system runs. The system unit
+`zeta-health.service` (its timer can fire during the upgrade), the user units
+`zeta-update-reminder.service` and `zeta-recovery.service` (open sessions keep
+the old path until the next login), the udev rule `60-zeta-radio-region`, the
+Calamares link `calamares-bootloader-config` made by hook 0100 (not part of
+the upgrade files), four Calamares `shellprocess` configs, `zeta-reinstall`
+and the upgrade's own file list. Moving them would need a migration step (old
+paths kept as links for one release, every user manager reloaded) that only a
+VM upgrade can prove. New helpers go in `/usr/libexec`.
 
 Units of 5.1, all started by events, none resident: the udev rule
 `/etc/udev/rules.d/80-zeta-events.rules`; the user units
@@ -260,6 +282,37 @@ camera and screen use, guest mode, what leaves this computer),
 `battery_limit_row.py` and `game_mode_group.py` (Power & Battery),
 `fingerprint_group.py` (Account), `osk_group.py` (Accessibility),
 `hotspot_group.py` (Wi-Fi & Network).
+
+## Memory pressure
+
+An 8 GB computer must not freeze when memory runs out. `earlyoom`
+(`/etc/default/earlyoom`) acts when less than 12% of the memory and 20% of
+the swap are free, and stops the process with the highest score. The score
+is the kernel's `oom_score`: the process's share of the memory plus its
+`oom_score_adj`; earlyoom then takes 300 off the programs of its `--avoid`
+list and adds 300 to those of its `--prefer` list (matched on the process
+name, at most 15 characters: a script started by its own name carries it,
+`tools/check-process-names.py` checks the lists). The order, first to go
+first:
+
+| Who | oom_score_adj | Memory limits (MemoryHigh / MemoryMax) | Why |
+|---|---|---|---|
+| Content index: `zeta-index`, `zeta-index-first`, `zeta-index-watch` | 800 | 20% / 35% | started again later, loses nothing |
+| Search by meaning: `zeta-semantic` | 800 | - / 512M | runs only while the screen is locked |
+| Photo descriptions: `zeta-photos-describe` | 800 | 512M / 1G | one photo decoded at full size: about 150 MB for 48 megapixels, twice while it is turned upright, plus about 80 MB of Python and GTK |
+| ZETA CORE engine `zeta-ai-engine`, Colibri `zeta-colibri` | 500 | 55% / 65%, 70% / 80% | another engine answers meanwhile; ZETA starts it again at the next question |
+| Other user services (`zeta-wake`: 300M / 400M, rules, reminders) | 100 | | the user's service manager runs at 100 |
+| The session: Hyprland, bar, notifications, panels, ZETA, desktop icons | 0, and earlyoom's `--avoid` | | what the user is looking at |
+
+Preferred by earlyoom: Ollama and its runner (`ollama`, `llama-server`),
+OCR and PDF text extraction, Firefox's tab processes, and the short-lived
+helper of ZETA's answer in the search panel (`zeta-search-ans`). A user service cannot
+ask for less than 100: user@.service gives the user's service manager 100
+and the kernel lets only privileged processes go lower (systemd would
+ignore it), so the session's programs, started by Hyprland outside the
+service manager, keep 0. `tools/tests/test_memory_limits.py` checks the
+order and the limits. Ollama's own limits follow the memory tier
+(docs/AI.md, "The Ollama service").
 
 ## Languages
 
@@ -309,7 +362,7 @@ the ZETA RAYS apps stay in English.
 | `Super + Shift + R` | Start a screen recording (click a screen or drag an area); press again to stop |
 | `Ctrl + Tab` | App switcher (`Ctrl + Q` inside it closes the chosen app) |
 | `Super + Shift + W` | Every window back inside the screen, title bar and buttons within reach; full screen windows leave full screen (also a button in the Windows list) |
-| `Super + drag` / `Super + right-drag` | Move / resize a window, grabbing it anywhere (also one larger than the screen) |
+| `Super + drag` / `Super + right-drag` | Move / resize a window, grabbing it anywhere (also one larger than the screen); dragged against the left or right edge it fills half, near a corner a quarter, against the top the screen (Settings › Windows & Multitasking) |
 | `Ctrl + Alt + Esc` | Force quit: crosshair, click the frozen window (background = full list, including programs without a window) |
 | `Ctrl + Shift + Esc` | Emergency: closes the active window at once, without any interface |
 | `Ctrl + Alt + Delete` | Emergency panel |

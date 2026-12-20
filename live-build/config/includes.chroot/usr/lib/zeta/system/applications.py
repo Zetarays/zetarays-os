@@ -26,15 +26,12 @@ per process.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import re
 import shlex
 import shutil
 import struct
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 
 import gi
@@ -43,6 +40,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 
 from i18n import tr  # noqa: E402
 from i18n_data import load  # noqa: E402
+from system import load_json, run, save_json  # noqa: E402
 
 try:
     from ui.app_names import NAMES
@@ -105,6 +103,9 @@ SERVICE_APPS = {
     # duplicate: ZETA RAYS Monitor already covers processes, resources and network
     "org.gnome.SystemMonitor.desktop", "gnome-system-monitor.desktop",
 }
+
+# Apps of the live USB stick only: in an installed system they are service entries.
+LIVE_APPS = {"zeta-install-system.desktop", "zeta-check.desktop"}
 
 # Apps that are part of the system: they cannot be removed from the menu or
 # uninstalled from here (still possible from the terminal, for those who
@@ -223,19 +224,11 @@ def _signature():
 
 # ------------------------------------------------------------- hidden
 def _read_hidden():
-    try:
-        with open(HIDDEN_APPS_FILE) as f:
-            data = json.load(f)
-        return set(data) if isinstance(data, list) else set()
-    except (OSError, ValueError):
-        return set()
+    return set(load_json(HIDDEN_APPS_FILE, []))
 
 
 def _write_hidden(item_set):
-    os.makedirs(CFG, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(HIDDEN_APPS_FILE) as f:
-        json.dump(sorted(item_set), f, indent=1)
+    save_json(HIDDEN_APPS_FILE, sorted(item_set), indent=1)
 
 
 # ------------------------------------------------------------- reading
@@ -338,7 +331,7 @@ def _from_info(info, hidden):
         command=command, argv=argv, executable=executable, desktop=desktop, source=source,
         protected=(source == "zeta" or app_id in PROTECTED_APPS),
         is_hidden=app_id in hidden,
-        service=app_id in SERVICE_APPS or (app_id == "zeta-install-system.desktop"
+        service=app_id in SERVICE_APPS or (app_id in LIVE_APPS
                                         and not os.path.exists("/run/live/medium")),
         launchable=bool(executable),
         keywords=list(info.get_keywords() or []),
@@ -554,12 +547,8 @@ def _search_icon(name, size):
 
 # ------------------------------------------------------------- details
 def _output(argv, timeout=8):
-    try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
-                           env=dict(os.environ, LANG="C", LC_ALL="C"))
-        return r.stdout if r.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    """The output of a system tool in English; "" when it fails."""
+    return run(argv, timeout=timeout, check=True, c_locale=True) or ""
 
 
 def package_of(path):
@@ -709,28 +698,11 @@ def position(app):
     return app.desktop
 
 
-_CHILDREN = set()
-
-
 def spawn(argv, **kw):
-    """Start a detached program and reap its exit (GLib child watch): in
-    long-running processes (menu, search) a forgotten Popen stayed a zombie.
-    The Popen is kept until GLib has reaped it, so Python does not try to
-    reap it a second time."""
-    kw.setdefault("stdout", subprocess.DEVNULL)
-    kw.setdefault("stderr", subprocess.DEVNULL)
-    kw.setdefault("start_new_session", True)
-    try:
-        p = subprocess.Popen(argv, **kw)
-    except OSError:
-        return None
-    _CHILDREN.add(p)
-
-    def finished(_pid, state, proc=p):
-        proc.returncode = state
-        _CHILDREN.discard(proc)
-    GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, p.pid, finished)
-    return p
+    """Start a detached program and reap its exit: in long-running processes
+    (menu, search) a forgotten Popen stayed a zombie (system.spawn_reaped)."""
+    from system import spawn_reaped
+    return spawn_reaped(argv, **kw)
 
 
 def show_in_file_manager(path):
@@ -977,6 +949,7 @@ def _copy_icon(image, name):
 def _fingerprint(path):
     """Content fingerprint: dpkg and Flatpak do not change the file dates
     (they carry the package's date), but the content does change."""
+    import hashlib          # not at import: the menu and search start without it
     try:
         with open(path, "rb") as f:
             return hashlib.sha1(f.read()).hexdigest()
@@ -1006,7 +979,7 @@ def _icon_everywhere(app, icon):
     try:
         from system import dock
         dock.apply()                 # the Dock takes the icon from the registry
-    except Exception:  # noqa: BLE001 — the Dock must not stop the change
+    except Exception:  # noqa: BLE001 - the Dock must not stop the change
         pass
 
 
@@ -1117,11 +1090,7 @@ def _confirmed_orphans(missing):
     """Among the missing apps, those already missing for ORPHAN_WAIT
     seconds (with no package manager at work). The others keep waiting."""
     import time
-    try:
-        with open(ORPHANS_FILE) as f:
-            state = json.load(f)
-    except (OSError, ValueError):
-        state = {}
+    state = load_json(ORPHANS_FILE, {})
     now = time.time()
     state = {k: v for k, v in state.items() if k in missing}
     for k in missing:
@@ -1130,19 +1099,13 @@ def _confirmed_orphans(missing):
     confirmed = set() if busy else {k for k, v in state.items() if now - v >= ORPHAN_WAIT}
     for k in confirmed:
         state.pop(k, None)
-    os.makedirs(os.path.dirname(ORPHANS_FILE), exist_ok=True)
-    with open(ORPHANS_FILE, "w") as f:
-        json.dump(state, f)
+    save_json(ORPHANS_FILE, state)
     return confirmed
 
 
 def orphans_pending():
     """True if some missing app is awaiting confirmation (the menu re-checks)."""
-    try:
-        with open(ORPHANS_FILE) as f:
-            return bool(json.load(f))
-    except (OSError, ValueError):
-        return False
+    return bool(load_json(ORPHANS_FILE))
 
 
 def maintenance():
@@ -1222,7 +1185,7 @@ def maintenance():
     try:
         from system import dock
         entries = dock.load_dock()
-    except Exception:  # noqa: BLE001 — without a Dock, clean up the rest
+    except Exception:  # noqa: BLE001 - without a Dock, clean up the rest
         dock, entries = None, []
     in_dock = {e["app"] for e in entries if e.get("app") and e["app"] not in ids}
     confirmed = _confirmed_orphans({a for a, _n in desktop_items.values()} | in_dock)
@@ -1240,7 +1203,7 @@ def maintenance():
                 vanished += [e.get("name", e["app"]) for e in entries if e.get("app") in confirmed]
                 dock.save_dock(kept)
             dock.apply_if_changed()
-        except Exception:  # noqa: BLE001 — the Dock must not stop the maintenance
+        except Exception:  # noqa: BLE001 - the Dock must not stop the maintenance
             pass
     return vanished
 
@@ -1357,7 +1320,7 @@ def _clean_shortcuts(app):
             pass
     try:
         remove_from_dock(app)
-    except Exception:          # noqa: BLE001 — the Dock must not stop the cleanup
+    except Exception:          # noqa: BLE001 - the Dock must not stop the cleanup
         pass
     s = _read_hidden()
     if app.id in s:
@@ -1375,23 +1338,13 @@ IGNORED_APPIMAGES_FILE = os.path.join(CFG, "ignored-appimages.json")
 
 
 def _ignore_appimage(path):
-    try:
-        with open(IGNORED_APPIMAGES_FILE) as f:
-            s = set(json.load(f))
-    except (OSError, ValueError):
-        s = set()
+    s = set(load_json(IGNORED_APPIMAGES_FILE, []))
     s.add(path)
-    os.makedirs(CFG, exist_ok=True)
-    with open(IGNORED_APPIMAGES_FILE, "w") as f:
-        json.dump(sorted(s), f, indent=1)
+    save_json(IGNORED_APPIMAGES_FILE, sorted(s), indent=1)
 
 
 def _ignored_appimages():
-    try:
-        with open(IGNORED_APPIMAGES_FILE) as f:
-            return set(json.load(f))
-    except (OSError, ValueError):
-        return set()
+    return set(load_json(IGNORED_APPIMAGES_FILE, []))
 
 
 def is_appimage(path):
@@ -1964,22 +1917,6 @@ class _Lock:
         self.f.close()
 
 
-def _read_json(path, empty):
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, type(empty)) else empty
-    except (OSError, ValueError):
-        return empty
-
-
-def _write_json(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump(data, f, indent=1, ensure_ascii=False)
-
-
 def integrate_appimages():
     """Create, update or remove the menu entries of the AppImages found in
     the usual folders, and of the programs unpacked in /opt with a desktop
@@ -2020,10 +1957,12 @@ def _integrate_appimages():
         else:
             current_ones[n[:-len(".desktop")]] = (p, kf)
 
-    meta_cache = _read_json(FILE_META_APPIMAGE, {})
+    from system import load_json, save_json
+    meta_cache = load_json(FILE_META_APPIMAGE, {})
     new_cache = {}
     already_read = {}                     # path -> (KeyFile, icon) read in this scan
     by_key = {}                # key -> [(order, path, stat, meta)]
+    import tempfile
     tmp_root = tempfile.mkdtemp(prefix="zeta-appimage-")
     try:
         for p in found_appimages():
@@ -2049,7 +1988,7 @@ def _integrate_appimages():
                 continue
             by_key.setdefault(meta["key"], []).append(
                 (_version_order(meta, st.st_mtime), p, st, meta))
-        _write_json(FILE_META_APPIMAGE, new_cache)
+        save_json(FILE_META_APPIMAGE, new_cache, indent=1, ensure_ascii=False)
 
         added, renames, kept = [], {}, set()
         for key, versions in by_key.items():

@@ -62,7 +62,7 @@ for said, capability in DATA["kept"]:
     check("kept: %r" % said, len(got) == 1 and got[0][0] == capability, str(got))
 
 # every new capability is registered, and the model may pick it only with its words
-NEW = ("exact_answer", "now_playing", "play_music", "media_volume", "schedule_shutdown", "cancel_shutdown",
+NEW = ("compute", "now_playing", "play_music", "media_volume", "schedule_shutdown", "cancel_shutdown",
        "shutdown_status", "airplane_mode", "compress_item", "extract_archive", "list_archive",
        "voice_settings", "find_document", "os_version", "next_wallpaper")
 words = load("agent")["words"]
@@ -71,7 +71,7 @@ for name in NEW:
     check("words for the model: %s" % name, name in words and re.compile(words[name]) is not None)
 check("the scheduled shutdown always asks", C.REGISTRY["schedule_shutdown"].risk == "confirm")
 check("cancel needs no confirmation (Undo runs it)", C.REGISTRY["cancel_shutdown"].risk == "normal")
-for name in ("exact_answer", "now_playing", "list_archive", "find_document", "os_version", "shutdown_status"):
+for name in ("compute", "now_playing", "list_archive", "find_document", "os_version", "shutdown_status"):
     check("read only: %s" % name, C.REGISTRY[name].risk == "read")
 
 # a compound request with a new action in it still becomes a plan

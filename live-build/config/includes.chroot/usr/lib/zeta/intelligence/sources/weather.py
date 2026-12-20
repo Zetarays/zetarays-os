@@ -30,6 +30,7 @@ from datetime import date, datetime, timedelta
 
 from i18n import tr
 from i18n_data import load
+from system import load_json
 
 from .. import websearch
 from ..providers.base import CancelToken, Canceled, get_json
@@ -49,7 +50,6 @@ STALE_OK = 6 * 3600               # offline: an older one is told, with its time
 DAYS = 8                          # today and the next seven
 CACHE_FILE = os.path.expanduser("~/.cache/zeta/weather.json")
 CACHE_ENTRIES = 8
-_HEADERS = {"User-Agent": websearch.USER_AGENT, "Accept": "application/json"}
 _CURRENT = ("temperature_2m,apparent_temperature,is_day,precipitation,weather_code,"
             "wind_speed_10m,wind_direction_10m")
 _DAILY = ("weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
@@ -182,12 +182,7 @@ def request_url(place: Place) -> str:
 
 
 def _disk(path: str | None = None) -> dict:
-    try:
-        with open(path or CACHE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    entries = data.get("entries") if isinstance(data, dict) else None
+    entries = load_json(path or CACHE_FILE, {}).get("entries")
     return entries if isinstance(entries, dict) else {}
 
 
@@ -233,7 +228,8 @@ def get(place: Place, token: CancelToken | None = None, cache_file: str | None =
             pass
     try:
         with websearch.network(SITE):
-            raw = get_json(request_url(place), _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+            raw = get_json(request_url(place), websearch.JSON_HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES,
+                           token=token)
         forecast = parse(raw, place.name)
     except Canceled:
         raise
@@ -586,6 +582,8 @@ _ASPECT = {name: re.compile(p) for name, p in _W["aspect"].items()}
 _WHEN = {name: re.compile(p) for name, p in _W["when"].items()}
 _WEEKDAYS = [re.compile(r"\b(?:%s)\b" % p) for p in _W["weekdays"]]
 _PREP = re.compile(_W["place_prep"])
+_PREP_ARTICLE = _W["prep_article"]
+_ARTICLED = frozenset(_W["articled_preps"])
 _STOP = re.compile(_W["place_stop"])
 _ARTICLE = re.compile(_W["place_article"])
 _NOT_PLACE = set(_W["not_place"])
@@ -636,11 +634,16 @@ def _candidate(rest: str) -> str:
 
 def place_of(t: str) -> str:
     """The town named in a weather sentence («… in milan tomorrow», «weather
-    paris»), "" when it names none."""
+    paris», also after an Italian articled preposition, whose article is put
+    back when it is part of the name: see weather.json), "" when it names
+    none."""
     for m in _PREP.finditer(t):
+        prep = m.group("elided") or " ".join(m.group("prep").split())
         name = _candidate(t[m.end():])
+        if name and prep in _ARTICLED and name.split()[0] in _NOT_PLACE:
+            continue                       # "in my area", "at the end of the week"
         if name:
-            return name
+            return _PREP_ARTICLE.get(prep, "") + name
     m = _BARE.search(t)
     return _candidate(m.group("place")) if m else ""
 

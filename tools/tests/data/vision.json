@@ -1,5 +1,5 @@
 {
- "_comment": "Phrases of tools/tests/test_vision.py (Italian and English). routes: request -> what ZETA looks at (null: not a request to see, or one reading.py answers with the text).",
+ "_comment": "Phrases of tools/tests/test_vision.py (Italian and English). routes: request -> what ZETA looks at (null: not a request to see, or one reading.py answers with the text). area: phrases about a part of the screen the user selects (6.0).",
  "routes": [
   [
    "cosa c'è sullo schermo?",
@@ -148,6 +148,54 @@
   [
    "",
    null
+  ],
+  [
+   "guarda qui",
+   "area"
+  ],
+  [
+   "Guarda qua!",
+   "area"
+  ],
+  [
+   "cosa c'è in quest'area?",
+   "area"
+  ],
+  [
+   "spiegami questa zona",
+   "area"
+  ],
+  [
+   "traduci quest'area",
+   "area"
+  ],
+  [
+   "look here",
+   "area"
+  ],
+  [
+   "what's in this area?",
+   "area"
+  ],
+  [
+   "translate this area",
+   "area"
+  ],
+  [
+   "explain the selected region",
+   "area"
+  ],
+  [
+   "what is the area of a circle?",
+   null
+  ],
+  [
+   "area di un cerchio",
+   null
+  ],
+  [
+   "qui",
+   null
   ]
  ],
  "phrases": {
@@ -165,6 +213,8 @@
   "summarize_page": "riassumi questa pagina",
   "see": "cosa vedi?",
   "glance": "dai un'occhiata alla finestra",
-  "close_window": "chiudi la finestra"
+  "close_window": "chiudi la finestra",
+  "area": "cosa c'è in quest'area?",
+  "area_explain": "Spiega cosa mostra, in poche frasi semplici."
  }
 }

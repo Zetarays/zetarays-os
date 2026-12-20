@@ -1,0 +1,457 @@
+{
+ "_comment": "Italian and English questions for tools/tests/test_sources_more.py (phrases are data, not code).",
+ "routes": [
+  [
+   "qual è la capitale della Francia?",
+   "wikidata",
+   "capital",
+   "Francia"
+  ],
+  [
+   "What is the capital of Australia?",
+   "wikidata",
+   "capital",
+   "Australia"
+  ],
+  [
+   "quanti abitanti ha Roma",
+   "wikidata",
+   "population",
+   "Roma"
+  ],
+  [
+   "how many people live in Tokyo?",
+   "wikidata",
+   "population",
+   "Tokyo"
+  ],
+  [
+   "quando è nato Albert Einstein?",
+   "wikidata",
+   "born",
+   "Albert Einstein"
+  ],
+  [
+   "when did Steve Jobs die",
+   "wikidata",
+   "died",
+   "Steve Jobs"
+  ],
+  [
+   "quanto è alta la torre Eiffel",
+   "wikidata",
+   "height",
+   "torre Eiffel"
+  ],
+  [
+   "qual è la superficie dell'Italia",
+   "wikidata",
+   "area",
+   "Italia"
+  ],
+  [
+   "chi ha fondato Apple?",
+   "wikidata",
+   "founder",
+   "Apple"
+  ],
+  [
+   "who is the CEO of Tesla now",
+   "wikidata",
+   "ceo",
+   "Tesla"
+  ],
+  [
+   "quando è stata fondata Roma",
+   "wikidata",
+   "inception",
+   "Roma"
+  ],
+  [
+   "qual è il sito ufficiale della NASA",
+   "wikidata",
+   "website",
+   "NASA"
+  ],
+  [
+   "chi ha diretto Il Padrino?",
+   "wikidata",
+   "film",
+   "Il Padrino"
+  ],
+  [
+   "cast of The Matrix",
+   "wikidata",
+   "film",
+   "The Matrix"
+  ],
+  [
+   "quanto dura il film Il Padrino",
+   "wikidata",
+   "film",
+   "Il Padrino"
+  ],
+  [
+   "chi ha dipinto la Gioconda?",
+   "wikidata",
+   "artwork",
+   "la Gioconda"
+  ],
+  [
+   "in quale museo si trova la Gioconda",
+   "wikidata",
+   "artwork",
+   "la Gioconda"
+  ],
+  [
+   "who invented the telephone",
+   "wikidata",
+   "discoverer",
+   "telephone"
+  ],
+  [
+   "chi ha composto la Nona sinfonia",
+   "wikidata",
+   "creator",
+   "la Nona sinfonia"
+  ],
+  [
+   "quando è scoppiata la rivoluzione francese",
+   "wikidata",
+   "event",
+   "rivoluzione francese"
+  ],
+  [
+   "dove si trova il Colosseo",
+   "wikidata",
+   "where",
+   "Colosseo"
+  ],
+  [
+   "cosa significa serendipità",
+   "dictionary",
+   "define",
+   "serendipità"
+  ],
+  [
+   "what does ephemeral mean?",
+   "dictionary",
+   "define",
+   "ephemeral"
+  ],
+  [
+   "sinonimi di felice",
+   "dictionary",
+   "synonyms",
+   "felice"
+  ],
+  [
+   "another word for happy",
+   "dictionary",
+   "synonyms",
+   "happy"
+  ],
+  [
+   "festività in Germania nel 2027",
+   "holidays",
+   "list",
+   ""
+  ],
+  [
+   "qual è il prossimo giorno festivo",
+   "holidays",
+   "list",
+   ""
+  ],
+  [
+   "chi ha scritto Il nome della rosa",
+   "books",
+   "title",
+   "Il nome della rosa"
+  ],
+  [
+   "who wrote The Hobbit",
+   "books",
+   "title",
+   "The Hobbit"
+  ],
+  [
+   "ISBN di Il nome della rosa",
+   "books",
+   "isbn",
+   "Il nome della rosa"
+  ],
+  [
+   "libri di Umberto Eco",
+   "books",
+   "author",
+   "Umberto Eco"
+  ],
+  [
+   "chi ha scritto la canzone Bohemian Rhapsody",
+   "wikidata",
+   "creator",
+   "Bohemian Rhapsody"
+  ],
+  [
+   "che cos'è l'entropia in fisica",
+   "encyclopedia",
+   "",
+   "entropia in fisica"
+  ],
+  [
+   "what is a black hole",
+   "encyclopedia",
+   "",
+   "black hole"
+  ],
+  [
+   "how does a refrigerator work",
+   "encyclopedia",
+   "",
+   "refrigerator"
+  ],
+  [
+   "spiegami la relatività ristretta",
+   "encyclopedia",
+   "",
+   "relatività ristretta"
+  ],
+  [
+   "perché è caduto l'Impero romano",
+   "encyclopedia",
+   "",
+   "Impero romano"
+  ],
+  [
+   "cos'è il cubismo",
+   "encyclopedia",
+   "",
+   "cubismo"
+  ],
+  [
+   "what is film noir",
+   "encyclopedia",
+   "",
+   "film noir"
+  ],
+  [
+   "who was Caravaggio",
+   "encyclopedia",
+   "",
+   "Caravaggio"
+  ],
+  [
+   "a che ora tramonta il sole",
+   "sun",
+   "",
+   ""
+  ],
+  [
+   "alba il 21 giugno",
+   "sun",
+   "",
+   ""
+  ],
+  [
+   "chi ha scritto Se questo è un uomo?",
+   "books",
+   "title",
+   "Se questo è un uomo"
+  ]
+ ],
+ "no_route": [
+  "what is your name",
+  "what's the time",
+  "what's the date today",
+  "what is 2+2",
+  "what is 15% of 80",
+  "where is my phone",
+  "dove si trova il file report.pdf",
+  "dov'è la cartella Download",
+  "quanto è grande il disco",
+  "how big is this file",
+  "quando è stato creato questo file",
+  "what's up",
+  "cos'è successo",
+  "spiegami meglio",
+  "explain this error",
+  "what is wrong with my wifi",
+  "apri firefox",
+  "chi sei",
+  "come stai",
+  "quanto costa il bitcoin",
+  "who wrote this email",
+  "my holidays in Spain",
+  "dove sei",
+  "cosa sai fare",
+  "what are you doing",
+  "ricordami il tramonto domani"
+ ],
+ "sun_requests": [
+  [
+   "alba il 21 giugno",
+   {
+    "when": "2027-06-21",
+    "aspect": "sun"
+   }
+  ],
+  [
+   "a che ora sorge il sole a Milano il 3 marzo",
+   {
+    "when": "2027-03-03",
+    "aspect": "sun",
+    "place": "milano"
+   }
+  ],
+  [
+   "what time is sunrise on june 21 in oslo",
+   {
+    "when": "2027-06-21",
+    "aspect": "sun",
+    "place": "oslo"
+   }
+  ],
+  [
+   "sunrise tomorrow in Rome",
+   {
+    "when": "tomorrow",
+    "aspect": "sun",
+    "place": "rome"
+   }
+  ],
+  [
+   "tramonto a Roma questa settimana",
+   {
+    "when": "week",
+    "aspect": "sun",
+    "place": "roma"
+   }
+  ],
+  [
+   "sunrise on 2027-03-01",
+   {
+    "when": "2027-03-01",
+    "aspect": "sun"
+   }
+  ]
+ ],
+ "sun_not": [
+  "ricordami il tramonto domani",
+  "cosa significa tramonto",
+  "che tempo fa domani"
+ ],
+ "words": {
+  "rome": "Roma",
+  "lazio": "Lazio",
+  "italy": "Italia",
+  "france": "Francia",
+  "eiffel_tower": "torre Eiffel",
+  "godfather": "Il Padrino",
+  "the_mona_lisa": "la Gioconda",
+  "mona_lisa": "Gioconda",
+  "penicillin": "penicillina",
+  "french_revolution": "rivoluzione francese",
+  "colosseum": "Colosseo",
+  "happy": "felice",
+  "serendipity": "serendipità",
+  "paris": "Parigi",
+  "rome_capital": "Roma Capitale",
+  "satisfied": "soddisfatto",
+  "glad": "contento",
+  "label_philosophy": "(filosofia)",
+  "chance_discovery": "scoperta casuale",
+  "label_by_extension": "(per estensione)",
+  "name_of_the_rose": "Il nome della rosa",
+  "foucaults_pendulum": "Il pendolo di Foucault",
+  "holidays_us": "festività negli Stati Uniti",
+  "holidays_italy": "i festivi in Italia",
+  "next_holiday": "qual è il prossimo giorno festivo",
+  "holidays_germany_2027": "festività in Germania nel 2027",
+  "capital_of_france": "qual è la capitale della Francia?",
+  "what_is_cubism": "cos'è il cubismo",
+  "what_is_entropy_physics": "che cos'è l'entropia in fisica",
+  "entropy_physics": "entropia in fisica",
+  "born_nobody": "quando è nata Nessuna Persona Vera",
+  "nobody": "Nessuna Persona Vera",
+  "entropy_title": "Entropia",
+  "sunrise_june_21": "alba il 21 giugno",
+  "where_born": "dove è nato?",
+  "liberation_day": "Festa della Liberazione",
+  "new_year": "Capodanno"
+ },
+ "followups": [
+  "dove è nato?",
+  "dov'è nato",
+  "dove è morto",
+  "quando è morto?",
+  "quando è nata?",
+  "chi l'ha diretto?",
+  "chi lo ha scritto?",
+  "chi l'ha fondata?",
+  "quanto è alto?",
+  "qual è la sua capitale?",
+  "dove si trova?",
+  "chi è?",
+  "where was he born?",
+  "when did she die?",
+  "who directed it?",
+  "who wrote it",
+  "who founded it?",
+  "what's its population",
+  "when was it founded",
+  "where is it?",
+  "who was she",
+  "what is that",
+  "com'è morto",
+  "com’è morto?",
+  "quand'è uscito",
+  "quand’è uscito?",
+  "cos'è",
+  "cos’è?",
+  "dov’è nato?"
+ ],
+ "holidays_package": {
+  "_comment": "A stand-in for python3-holidays (not installed on the build machine): the national holidays as month-day, by language; localized lists the languages each country has.",
+  "localized": {
+   "DE": [
+    "de",
+    "en_US",
+    "th",
+    "uk"
+   ]
+  },
+  "countries": {
+   "IT": {
+    "": {
+     "01-01": "Capodanno",
+     "04-25": "Festa della Liberazione",
+     "06-02": "Festa della Repubblica",
+     "12-25": "Natale"
+    }
+   },
+   "DE": {
+    "de": {
+     "01-01": "Neujahr",
+     "10-03": "Tag der Deutschen Einheit",
+     "12-25": "Erster Weihnachtstag"
+    },
+    "en_US": {
+     "01-01": "New Year's Day",
+     "10-03": "German Unity Day",
+     "12-25": "Christmas Day"
+    }
+   }
+  }
+ },
+ "elided_followups": [
+  "dov'è nato",
+  "dov’è nato?",
+  "com'è morto",
+  "com’è morto?",
+  "quand'è uscito",
+  "quand’è uscito?",
+  "cos'è",
+  "cos’è?"
+ ]
+}

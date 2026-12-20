@@ -45,7 +45,6 @@ from __future__ import annotations
 
 import array
 import contextlib
-import json
 import math
 import os
 import re
@@ -103,25 +102,17 @@ _SENTENCE = re.compile(r"[.!?…;:](?=\s)|\n")
 def load_config(path: str | None = None) -> dict:
     """The user's choice (the pause switch); a missing or damaged file
     gives the defaults, keys of a newer version are ignored."""
+    from system import load_json
     out = dict(DEFAULTS)
-    try:
-        with open(path or CONFIG, encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            for k, v in data.items():
-                if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])):
-                    out[k] = v
-    except (OSError, ValueError):
-        pass
+    for k, v in load_json(path or CONFIG, {}).items():
+        if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])):
+            out[k] = v
     return out
 
 
 def save_config(cfg: dict, path: str | None = None) -> None:
-    path = path or CONFIG
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f, indent=2)
+    from system import save_json
+    save_json(path or CONFIG, {k: cfg.get(k, v) for k, v in DEFAULTS.items()}, indent=2)
 
 
 # ------------------------------------------------------------------ the model
@@ -221,17 +212,6 @@ def quantize(vec) -> tuple:
     scale = top / 127.0
     q = array.array("b", (max(-127, min(127, int(round(x / scale)))) for x in unit))
     return q.tobytes(), scale
-
-
-def dequantize(blob: bytes, scale: float) -> list:
-    return [b * scale for b in array.array("b", blob)]
-
-
-def cosine(a, b) -> float:
-    dot = sum(float(x) * float(y) for x, y in zip(a, b))
-    na = math.sqrt(sum(float(x) * float(x) for x in a)) or 1.0
-    nb = math.sqrt(sum(float(y) * float(y) for y in b)) or 1.0
-    return dot / (na * nb)
 
 
 # ------------------------------------------------------------------ storage
@@ -517,7 +497,7 @@ def _free_gb() -> float:
     try:
         from intelligence import resources
         return resources.available_memory_gb()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - memory unknown: the work is not held back
         return 99.0
 
 

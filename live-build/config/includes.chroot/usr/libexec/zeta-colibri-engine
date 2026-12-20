@@ -25,6 +25,9 @@ import sys
 import time
 import urllib.request
 
+sys.path.insert(0, "/usr/lib/zeta")
+from system import meminfo_gb  # noqa: E402
+
 COLIBRI = "/usr/lib/zeta-colibri"
 ENGINE = COLIBRI + "/qwen36"
 GATEWAY = COLIBRI + "/openai_server.py"
@@ -113,20 +116,22 @@ def idle_limit():
     try:
         st = os.stat(LAST_USE)
         with open(LAST_USE) as f:
-            return st.st_mtime, max(30, min(int(f.read(32).strip() or 300), 86400))
+            return last_use_time(st.st_mtime), max(30, min(int(f.read(32).strip() or 300), 86400))
     except (OSError, ValueError):
         return time.time(), 300
 
 
-def available_gb():
-    try:
-        with open("/proc/meminfo") as f:
-            for line in f:
-                if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) / (1024 * 1024)
-    except (OSError, ValueError):
-        pass
-    return 0.0
+def last_use_time(mtime):
+    """Never in the future: a clock stepped back (network time correcting a
+    clock kept in local time) would keep an idle model loaded an hour longer."""
+    now = time.time()
+    if mtime > now + 5:
+        try:
+            os.utime(LAST_USE, None)
+        except OSError:
+            pass
+        return now
+    return mtime
 
 
 def busy(port, k):
@@ -204,7 +209,7 @@ def main():
                 write_status(error="Colibri stopped (code %d)" % rc)
             return 1 if rc else 0
         last, idle = idle_limit()
-        if available_gb() < SHORT_GB:
+        if meminfo_gb("MemAvailable") < SHORT_GB:
             idle = min(idle, 60)
         if time.time() - last > idle and not busy(port, k):
             last, _ = idle_limit()

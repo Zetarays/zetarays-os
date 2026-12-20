@@ -21,7 +21,7 @@ import threading
 from i18n import ntr, tr
 
 from . import capabilities as C
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_refusal
 
 _busy = threading.local()          # understand() of a rule's action must not look for a rule again
 
@@ -52,8 +52,7 @@ def _guarded(fn, *args):
 def _not_for_guests(args):
     R = _rules()
     if R.guest_active():
-        from .. import guest
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
+        return guest_refusal()
     return None
 
 

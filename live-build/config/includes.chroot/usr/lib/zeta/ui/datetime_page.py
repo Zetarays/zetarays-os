@@ -20,7 +20,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from ui.page_tools import bg, spawn, toast  # noqa: E402
+from ui.page_tools import appearance_value, bg, spawn, toast  # noqa: E402
 
 BUS = "org.freedesktop.timedate1"
 OBJ = "/org/freedesktop/timedate1"
@@ -30,11 +30,7 @@ ZONE_TABLES = ("/usr/share/zoneinfo/tzdata.zi",)
 
 def clock_pref(name):
     """clock-24h / clock-date: on unless turned off ("0")."""
-    try:
-        with open(os.path.join(CFG, name), encoding="utf-8") as f:
-            return f.read().strip() != "0"
-    except OSError:
-        return True
+    return appearance_value(name, "1") != "0"
 
 
 def set_clock_pref(name, on):

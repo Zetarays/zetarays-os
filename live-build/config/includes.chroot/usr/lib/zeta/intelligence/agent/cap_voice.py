@@ -26,7 +26,6 @@ _W = load("voice_prefs")
 _R = {k: re.compile(_W[k]) for k in ("slower", "faster", "normal_speed", "softer", "louder", "voice_volume",
                                       "change", "named", "gender")}
 _MALE = set(_W["male"])
-_FEMALE = set(_W["female"])
 _NOT_NAMES = set(_W["not_names"])
 SPEEDS = ("slow", "normal", "fast")
 LANGUAGES = ("it", "en")

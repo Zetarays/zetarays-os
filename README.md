@@ -7,8 +7,8 @@ that understands you and operates the computer for you, with no account and
 no internet connection required.
 
 - Website: <https://zetarays.org>
-- Downloads (ISO and OVA for VirtualBox and VMware, amd64 and arm64, and the
-  upgrade files for systems on 3.0): <https://zetarays.org/#download>
+- Downloads (ISO, lite ISO and OVA for VirtualBox and VMware, amd64 and arm64,
+  and the upgrade files for systems on 4.5, 5.0 and 5.1): <https://zetarays.org/#download>
 - User guide: [`docs/README.txt.in`](docs/README.txt.in) (the `README.txt` shipped next to the images)
 - Current version: [`VERSION`](VERSION) (the only place where the release number is written)
 - Release notes: [`CHANGELOG.md`](CHANGELOG.md)
@@ -62,16 +62,33 @@ no internet connection required.
   Timeshift snapshots, optionally before every system update).
 - **ZETA**, an AI that runs only on your computer (ZETA CORE, the engine that
   runs Ollama's models with a private socket and a saved conversation start;
-  Colibri as an option for large models on powerful computers; the images include
-  Granite 4.2 3B for 8 GB computers and mini PCs and Qwen3 4B Instruct for
-  16 GB, chosen for the hardware) and acts on the system, with confirmations
+  Colibri as an option for large models on powerful computers; the full images
+  include Granite 4.2 3B for 8 GB computers and mini PCs and Qwen3 4B Instruct
+  for 16 GB, chosen for the hardware, while with the lite ISOs ZETA downloads
+  the model that suits the computer at the first start) and acts on the system, with confirmations
   for destructive actions and no unrestricted root access; no online AI
   service, no API keys; local long-term memory under your control; answers
-  written and spoken (eight natural voices: Sara, Nicola, Serena, Paola in
-  Italian; Heart, Michael, George (British), Lessac in English), always or
-  only on request. It also reads the screen, summarizes text, PDF and office
+  written and spoken (twelve natural voices: Sara, Nicola, Giulia, Chiara,
+  Marco, Luca, Serena, Paola in Italian; Heart, Michael, George (British),
+  Lessac in English), always or only on request. It also reads the screen, summarizes text, PDF and office
   files locally, and answers Linux questions from the manual pages and the
   ArchWiki with sources.
+- **ZETA uses the computer** (new in 6.0): "use the computer to turn on the
+  night light", "fill in this form", "do it for me". ZETA shows her plan,
+  then works in the apps on the screen step by step: Guide (she shows where
+  to click), Background (buttons and fields through accessibility, the
+  default) or Drive (she also moves the pointer, drags and types). Esc twice
+  stops her; she never touches password fields, administrator prompts, the
+  lock screen or the Settings pages for accounts, security and privacy, asks
+  before sending, paying or deleting, and pictures of the screen go only to
+  the local model. A task that went well becomes a routine she can repeat;
+  other apps on this computer can use her hands through MCP, only if you turn
+  it on; see [`docs/AI.md`](docs/AI.md).
+- **Exact answers and sources** (new in 6.0): numbers, units, dates, loans,
+  algebra and physics are computed by code, never by the model; facts come
+  with their source (Wikipedia, Wikidata, Wiktionary, Open Library) or say
+  "Not verified online"; an optional offline Wikipedia answers with no
+  internet.
 - **Updates without reinstalling**: an installed system upgrades in place with one
   file per architecture, never writing in the users' folders and checking
   the data folders listed in `/etc/zeta/protected-paths` before and after;

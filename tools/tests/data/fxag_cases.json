@@ -1,0 +1,5 @@
+{
+  "_comment": "FX-AGENT (tools/tests/test_fxag_fixes.py): a plan step in Italian as the model wrote it, and as the user reads it.",
+  "it_step": "Premere il pulsante Invia (num 16)",
+  "it_step_shown": "Premere il pulsante Invia"
+}

@@ -3,42 +3,28 @@
 # Downloads the local AI models shipped with ZETA RAYS from the official
 # Ollama registry into the folder that ends up in the image.
 #
-# The (small) manifest of each model lives in the repository and pins its
-# version: this script only downloads the missing files and checks that the
-# SHA-256 digest of each one matches the one written in the manifest. The
-# models (gigabytes) are not in the repository: GitHub does not accept files
-# that large.
+# The (small) manifest of each model is pinned in the repository
+# (includes.chroot/usr/share/zeta/ai-models/<name>/<tag>, also in the image):
+# only the missing files are downloaded, every file must match the SHA-256
+# digest written there, and the manifest is then copied into Ollama's store.
+# The work is done by intelligence/model_store.py, the same code a lite
+# system uses to download them at its first start. The models (gigabytes)
+# are not in the repository: GitHub does not accept files that large.
 #
 # The models and why they were chosen: docs/AI.md ("Choosing the model");
 # which one a computer uses: /usr/lib/zeta/intelligence/models.py.
 #
-#   tools/download-ai-model.sh        (build.sh calls it if anything is missing)
+#   tools/download-ai-model.sh        (build.sh calls it, except for a lite image)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-M="$ROOT/live-build/config/includes.chroot/usr/share/ollama/.ollama/models"
-# name:tag of every model in the image (keep in step with models.py)
+IC="$ROOT/live-build/config/includes.chroot"
+# name:tag of every chat model in the image (keep in step with models.py;
+# build.sh and tools/upgrade/make_bundle.py read this line)
 MODELS="qwen3:4b-instruct granite4.2:3b"
 
-mkdir -p "$M/blobs"
-for model in $MODELS; do
-    name=${model%%:*} tag=${model#*:}
-    manifest="$M/manifests/registry.ollama.ai/library/$name/$tag"
-    registry="https://registry.ollama.ai/v2/library/$name/blobs"
-    [ -s "$manifest" ] || { echo "model manifest is missing: $manifest" >&2; exit 1; }
-    for d in $(python3 -c "
-import json,sys
-m=json.load(open(sys.argv[1]))
-print(m['config']['digest'])
-for l in m['layers']: print(l['digest'])" "$manifest"); do
-        f="$M/blobs/${d/:/-}"
-        if [ -s "$f" ] && [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "${d#sha256:}" ]; then
-            continue
-        fi
-        echo "downloading $model ${d:0:19}…"
-        curl -fL --retry 3 -o "$f.partial" "$registry/$d"
-        [ "$(shasum -a 256 "$f.partial" | cut -d' ' -f1)" = "${d#sha256:}" ] \
-            || { rm -f "$f.partial"; echo "wrong digest for $d" >&2; exit 1; }
-        mv "$f.partial" "$f"
-    done
-    echo "AI model $model ready (digests verified)"
-done
+# The Python of python.org on a Mac has no certificates of its own until its
+# "Install Certificates" step: the system's list is used instead.
+if [ -z "${SSL_CERT_FILE:-}" ] && [ -s /etc/ssl/cert.pem ]; then export SSL_CERT_FILE=/etc/ssl/cert.pem; fi
+# shellcheck disable=SC2086
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$IC/usr/lib/zeta" python3 -m intelligence.model_store fetch \
+    --store "$IC/usr/share/ollama/.ollama/models" $MODELS

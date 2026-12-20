@@ -1,0 +1,25 @@
+{
+ "_comment": "Italian words that start a question typed in the search panel (search/inline.py; the English ones are in the code). Matched at the start of the text, lowercase and without accents, followed by a space or the end: then ZETA answers inside the panel.",
+ "starts": [
+  "cosa",
+  "che",
+  "chi",
+  "come",
+  "quando",
+  "dove",
+  "perche",
+  "quale",
+  "quali",
+  "qual",
+  "qual e",
+  "quanto",
+  "quanta",
+  "quanti",
+  "quante",
+  "cos'e",
+  "spiegami",
+  "dimmi",
+  "mi spieghi",
+  "sai"
+ ]
+}

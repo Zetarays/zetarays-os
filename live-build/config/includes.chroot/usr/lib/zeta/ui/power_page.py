@@ -23,24 +23,16 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from i18n import ntr, tr  # noqa: E402
+from i18n import minutes_label, tr  # noqa: E402
 from system import power, run  # noqa: E402
 from ui.battery_limit_row import BatteryLimitRow  # noqa: E402
-from ui.settings_pages import bg, toast  # noqa: E402
+from ui.page_tools import appearance_value, toast  # noqa: E402
+from ui.settings_pages import bg  # noqa: E402
 
 IDLE_CHOICES = (0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120)
 SUSPEND_CHOICES = (0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240)
-APPEARANCE_DIR = os.path.expanduser("~/.config/zeta")
 IDLE_DEFAULTS = {"screen-off": 10, "auto-lock": 10, "auto-suspend": 0}
 LIVE = os.path.isdir("/run/live/medium")
-
-
-def duration_label(n):
-    if n == 0:
-        return tr("Never")
-    if n >= 60 and n % 60 == 0:
-        return ntr("{n} hour", "{n} hours", n // 60).format(n=n // 60)
-    return ntr("{n} minute", "{n} minutes", n).format(n=n)
 
 
 def time_left_label(minutes):
@@ -52,12 +44,8 @@ def time_left_label(minutes):
 
 def read_idle(key):
     """The value zeta-appearance keeps in ~/.config/zeta/<key>."""
-    try:
-        with open(os.path.join(APPEARANCE_DIR, key)) as f:
-            v = f.read().strip()
-        return int(v) if v.isdigit() else IDLE_DEFAULTS[key]
-    except OSError:
-        return IDLE_DEFAULTS[key]
+    v = appearance_value(key, "")
+    return int(v) if v.isdigit() else IDLE_DEFAULTS[key]
 
 
 def profile_texts():
@@ -257,7 +245,7 @@ class PowerPage(Adw.PreferencesPage):
         for key, row in self.idle_rows.items():
             v = values[key]
             choices = sorted(set(row.values) | {v})
-            self._fill_combo(row, choices, [duration_label(n) for n in choices],
+            self._fill_combo(row, choices, [minutes_label(n) for n in choices],
                              choices.index(v))
         # suspend: not offered where it cannot work (virtual machines)
         self.idle_rows["auto-suspend"].set_visible(can_suspend or values["auto-suspend"] > 0)

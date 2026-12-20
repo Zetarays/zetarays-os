@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <action id="org.zetarays.antivirus-updates">
+    <description>Turn the download of antivirus signatures on or off</description>
+    <description xml:lang="it">Attivare o disattivare lo scaricamento delle firme dell'antivirus</description>
+    <message>Enter your password to change the download of antivirus signatures.</message>
+    <message xml:lang="it">Inserisci la password per cambiare lo scaricamento delle firme dell'antivirus.</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-antivirus-updates</annotate>
+  </action>
+</policyconfig>

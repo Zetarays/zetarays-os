@@ -32,7 +32,6 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
-import traceback
 
 # gtk4-layer-shell must be loaded before libwayland: the whole process is
 # started again with it preloaded, once. The marks tell every panel module
@@ -45,6 +44,11 @@ if "ZETA_PANELS_PRELOADED" not in os.environ:
         env["LD_PRELOAD"] = (libs[0] + " " + os.environ.get("LD_PRELOAD", "")).strip()
     for mark in MARKS:
         env[mark] = "1"
+    # started again by its own path, not "python3 SCRIPT": the process keeps
+    # the name zeta-panels, which earlyoom's --avoid list protects
+    me = os.path.abspath(sys.argv[0])
+    if os.access(me, os.X_OK):
+        os.execve(me, [me] + sys.argv[1:], env)
     os.execve(sys.executable, [sys.executable] + sys.argv, env)
 
 sys.path.insert(0, "/usr/lib/zeta")
@@ -87,14 +91,20 @@ def start(module):
     return app
 
 
+def _report(program, step):
+    """A panel that failed to load or start: its name and the error, on stderr."""
+    import traceback          # only on failure: a heavy import for a resident process
+    print("zeta-panels: %s did not %s:" % (program, step), file=sys.stderr)
+    traceback.print_exc()
+
+
 def main():
     loaded = []
     for program in PANELS:
         try:
             loaded.append((program, load(program)))
         except Exception:  # noqa: BLE001 - one broken panel must not take the others
-            print("zeta-panels: %s did not load:" % program, file=sys.stderr)
-            traceback.print_exc()
+            _report(program, "load")
     # every module is imported before any panel starts: the first startup
     # cleans LD_PRELOAD and the marks out of the environment (programs
     # launched from the panels must not inherit them)
@@ -103,9 +113,8 @@ def main():
     for program, module in loaded:
         try:
             app = start(module)
-        except Exception:  # noqa: BLE001
-            print("zeta-panels: %s did not start:" % program, file=sys.stderr)
-            traceback.print_exc()
+        except Exception:  # noqa: BLE001 - same: the other panels still start
+            _report(program, "start")
             continue
         if app is not None:
             apps.append(app)

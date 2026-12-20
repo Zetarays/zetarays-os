@@ -1,0 +1,1602 @@
+{
+ "_comment": "Language data of the «compute» capability (agent/cap_compute.py): exact answers worked out by code. Every pattern is matched on the question as cap_compute.clean() leaves it: lowercase, no accents, the question words of 'ask' removed («quanto fa», «what is»), «22 per cento» written «22%», a currency symbol written after its amount («€50» -> «50 €»), number words written as digits. Placeholders inside patterns (replaced by cap_compute, never by .format): {a} {b} {x} {y} amounts, {r} a percentage («22%»), {n} a small count, {lo} {hi} whole numbers, {m} an optional currency word ('money_words'), {c1} {c2} currencies, {d} {d1} {d2} dates, {u} a date unit, {t} a clock time, {p1} {p2} places, {e} an expression, {v} a variable letter, {rom} a roman numeral, {w} number words, {vu} a kitchen measure, {ing} an ingredient, {du1} {du2} data units, {split} an optional «between 4 people», {pre} optional polite words in front. 'symbolic_words': names for functions and constants («sen» is sin); 'symbolic_stop': two-letter words that are never two variables multiplied. 'ask' (from 5.1 answers-ask.json): 'lead' the question words in front, 'tail' words at the end, 'article' an article right before the numbers. Italian and English. Which way a numeric date is read (25/12 or 12/25) is timeparse.date_order().",
+ "ask": {
+  "lead": "^(?:(?:dimmi|sai dirmi|mi sai dire|sai|mi dici|scusa) )?(?:qual e|quale e|qual'e|quanto fa|quanto fanno|quanto viene|quanto vengono|quanto e|quant'e|quanto sono|quanto vale|quanto valgono|fai il calcolo di|fammi il calcolo di|calcola|calcolami|fai|converti|convertimi|trasforma|traduci in numeri)\\b ?|^(?:(?:tell me|can you tell me|do you know) )?(?:what is|what's|whats|what are|how much is|how much are|how much does|calculate|compute|work out|convert|figure out)\\b ?",
+  "tail": " ?(?:in totale|esattamente|di preciso|exactly|in total|equal|equals|make|come to)$",
+  "article": "^(?:il |lo |la |l'|i |gli |le |un |the |a )(?=[\\d(]|(?:square|cube|cubic) root |radice (?:quadrata|cubica) )"
+ },
+ "pre": "(?:(?:per favore|per piacere|please|ehi|hey|zeta) )*(?:(?:dimmi|dammi|mi dici|mi dai|sai dirmi|puoi|potresti|riesci a|tell me|give me|can you|could you|would you) )?",
+ "percent_words": "(?<=\\d) ?(?:per ?cento|percento|percent|per cent|pct)\\b",
+ "patterns": {
+  "password": [
+   "^{pre}(?:generare|genera(?:mi)?|crea(?:mi)?|creare|fammi|inventa(?:mi)?|suggerisci(?:mi)?|proponi(?:mi)?|mi (?:generi|crei|serve)|ho bisogno di|vorrei)(?: una| un'| un)?(?: nuova| nuovo)? ?(?P<kind>password|pin)(?P<opts>.*)$",
+   "^(?:una )?(?:nuova )?(?P<kind>password|pin) (?:casuale|sicura|robusta|forte|nuova|a caso|random)(?P<opts>.*)$",
+   "^{pre}(?:generate|create|make|suggest|come up with|i need|i want)(?: me)?(?: a| an)?(?: new| random| strong| secure| safe)* (?P<kind>password|pin)(?P<opts>.*)$",
+   "^(?:a )?(?:new |random |strong |secure )+(?P<kind>password|pin)(?P<opts>.*)$"
+  ],
+  "password_length": "\\b(\\d{1,3}) ?(?:caratteri|lettere|cifre|characters|chars|letters|digits|numbers|numeri)\\b|\\b(?:lunga|lungo|of length|length|lunghezza) (\\d{1,3})\\b",
+  "password_plain": "\\b(?:senza (?:simboli|caratteri speciali|segni)|solo lettere e (?:numeri|cifre)|without (?:symbols|special characters)|no symbols|letters and (?:numbers|digits) only|only letters and (?:numbers|digits))\\b",
+  "coin": [
+   "^{pre}(?:lancia|lanciare|tira|tirare|fai|fare|gira|girare)(?: una)? moneta$",
+   "^{pre}(?:fai |facciamo )?testa o croce$",
+   "^{pre}(?:flip|toss)(?: a| the)? coin$",
+   "^{pre}heads or tails$",
+   "^{pre}coin (?:flip|toss)$"
+  ],
+  "dice": [
+   "^{pre}(?:lancia|lanciare|tira|tirare)(?: (?P<n>\\d{1,2}|un|uno))? (?:dado|dadi)(?: (?:da|a) (?P<s>\\d{1,4})(?: facce)?)?$",
+   "^{pre}(?:lancia|lanciare|tira|tirare)(?: (?P<n>\\d{1,2}|un|uno))? d(?P<s>\\d{1,4})$",
+   "^{pre}roll(?: (?P<n>\\d{1,2}|a|one|the))? (?:dice|die)(?: with (?P<s>\\d{1,4}) sides)?$",
+   "^{pre}roll(?: (?P<n>\\d{1,2}|a|one))? d(?P<s>\\d{1,4})$",
+   "^{pre}roll(?: (?P<n>\\d{1,2}|a|one|the))? (?P<s>\\d{1,4})[ -]sided (?:dice|die)$"
+  ],
+  "random_number": [
+   "^{pre}(?:scegli |sceglimi |pensa |estrai |genera |dai )?(?:un )?numero (?:a caso|casuale|random)(?: (?:tra|fra|da))? {lo} (?:e|a) {hi}$",
+   "^{pre}(?:pick|choose|give me|generate|think of)? ?(?:a )?random number (?:between|from) {lo} (?:and|to) {hi}$",
+   "^{pre}(?:pick|choose) a number (?:between|from) {lo} (?:and|to) {hi}$"
+  ],
+  "currency": [
+   "^{a} ?{c1} (?:in|a|to|into|al cambio in|in termini di) {c2}(?: oggi| today| adesso| ora| now| right now| al momento)?$",
+   "^(?:un|una|uno|one|a|1) {c1} (?:in|a|to|into) {c2}(?: oggi| today| adesso| ora| now| right now| al momento)?$",
+   "^(?:il |l')?(?:cambio|tasso di cambio|exchange rate|the exchange rate|rate)(?: attuale| di oggi| today)?(?: (?:tra|fra|from|between|of|del|dell'|dello|della|per))? (?:l'|il |lo |la |the )?{c1}(?: (?:e|a|in|to|and|vs|contro|verso|/))? (?:l'|il |lo |la |the )?{c2}(?: oggi| today)?$",
+   "^{c1} (?:in|to|/) {c2}(?: oggi| today| adesso| ora| now| right now| al momento)?$",
+   "^quanti {c2} (?:sono|fanno|valgono|ci vogliono per) {a} ?{c1}$",
+   "^how many {c2} (?:is|are|for|in) {a} ?{c1}$"
+  ],
+  "to_roman": [
+   "^{pre}(?:scrivi |scrivimi |come si scrive |converti )?(?:il numero )?(?P<num>\\d{1,4}) (?:in|con i|nei|a) numeri romani$",
+   "^{pre}(?:write |how do you write |how to write )?(?:the number )?(?P<num>\\d{1,4}) (?:in|as|to|into) roman(?: numerals?)?$",
+   "^(?P<num>\\d{1,4}) (?:numeri romani|roman numerals?)$"
+  ],
+  "from_roman": [
+   "^{pre}(?:che numero e|quanto vale|cosa significa|cosa vuol dire|converti|traduci) (?:il numero romano )?{rom}(?: in numeri romani)?(?: in (?:numeri arabi|cifre|numeri normali|numero))?$",
+   "^(?:il )?numero romano {rom}$",
+   "^{rom} (?:in|a) (?:numeri arabi|numeri normali|cifre|numero)$",
+   "^{pre}(?:what (?:number )?is|what does|convert|translate) (?:the )?roman numerals? {rom}(?: mean)?(?: in (?:arabic )?(?:numbers|numerals|digits))?$",
+   "^(?:the )?roman numerals? {rom}$",
+   "^{rom} (?:in|to|as) (?:arabic )?(?:numbers|numerals|digits)$",
+   "^{pre}what (?:number )?is {rom} in roman numerals$",
+   "^{rom} (?:in )?(?:numeri romani|roman numerals?)$"
+  ],
+  "to_words": [
+   "^{pre}(?:scrivi |scrivimi |come si scrive |come si dice )?(?:il numero )?{a} (?:in lettere|a parole|in parole)$",
+   "^{pre}come si (?:scrive|dice) (?:il numero )?{a}$",
+   "^{pre}(?:write |spell |how do you (?:write|spell|say) |how to (?:write|spell|say) )?(?:the number )?{a} (?:in words|in letters|as words|in full)$",
+   "^{pre}how do you (?:write|spell|say) (?:the number )?{a}$"
+  ],
+  "to_digits": [
+   "^{pre}(?:scrivi |converti )?(?P<w>[a-z][a-z' -]*?) (?:in cifre|in numeri|in numero|con le cifre)$",
+   "^{pre}(?:write |convert )?(?P<w>[a-z][a-z' -]*?) (?:in digits|in numbers|in figures|as a number|as digits)$"
+  ],
+  "time_convert": [
+   "^{pre}(?:se |quando )(?:a|ad|in) {p1} sono le {t},? (?:che ore sono|che ora e|che ore saranno|che ora sara) (?:a|ad|in) {p2}$",
+   "^{pre}(?:che ore sono|che ora e|che ore saranno|che ora sara) (?:a|ad|in) {p2} (?:se|quando) (?:a|ad|in) {p1} sono le {t}$",
+   "^(?:le )?{t} (?:di|a|ad|in|ora di) {p1} (?:a|ad|in|per|ora di) {p2}$",
+   "^{pre}(?:when|if) it(?:'s| is) {t} in {p1},? what time (?:is it|will it be) in {p2}$",
+   "^{pre}what time (?:is it|will it be) in {p2} (?:when|if) it(?:'s| is) {t} in {p1}$",
+   "^{t} (?:in )?{p1}(?: time)? (?:in|to) {p2}(?: time)?$"
+  ],
+  "time_difference": [
+   "^{pre}(?:qual e |quanto e |quant'e )?(?:la )?differenza (?:di fuso(?: orario)?|oraria|di orario|di ore|d'ora)(?: che c'e)? (?:tra|fra) {p1} e {p2}$",
+   "^{pre}(?:quante ore di (?:differenza|fuso)(?: orario)? ci sono|quante ore di differenza|quante ore di fuso) (?:tra|fra) {p1} e {p2}$",
+   "^{pre}(?:il )?fuso orario (?:tra|fra) {p1} e {p2}$",
+   "^{pre}(?:what is |what's )?(?:the )?time difference (?:between|from) {p1} (?:and|to) {p2}$",
+   "^{pre}how many hours (?:ahead|behind|apart|of difference)(?: is| are)? {p1} (?:from|of|and|compared to) {p2}$"
+  ],
+  "age": [
+   "^{pre}quanti anni ha (?:chi e nato|chi e nata|una persona nata|uno nato|una nata|qualcuno nato|un bambino nato|una bambina nata) (?:il |l'|nel |a |ad )?{d}$",
+   "^{pre}(?:se )?sono nat[oa] (?:il |l'|nel |a |ad )?{d},? quanti anni ho$",
+   "^{pre}quanti anni ho (?:se|essendo) (?:sono )?nat[oa] (?:il |l'|nel |a |ad )?{d}$",
+   "^{pre}(?:che eta ha|l'eta di) (?:chi e nato|chi e nata|una persona nata|qualcuno nato) (?:il |l'|nel )?{d}$",
+   "^{pre}how old (?:is (?:someone|a person|somebody|a child|a baby|anyone)|am i if i was|would i be if i was|are you if you were|is a person) born (?:on |in )?(?:the )?{d}$",
+   "^{pre}if i was born (?:on |in )?(?:the )?{d},? how old am i$",
+   "^{pre}(?:the )?age of (?:someone|a person) born (?:on |in )?(?:the )?{d}$"
+  ],
+  "between": [
+   "^{pre}(?:quanti |quante )?(?:{u} )?(?:ci sono |passano |mancano |corrono )?(?:tra|fra|dal|dalla|dall'|da) (?:il |l'|la |lo )?{d1} (?:e|al|alla|all'|a|fino al|fino alla) (?:il |l'|la |lo )?{d2}$",
+   "^{pre}(?:how many )?{u} (?:are there |are |is it )?(?:between|from) (?:the )?{d1} (?:and|to|until|till) (?:the )?{d2}$"
+  ],
+  "offset_today": [
+   "^{pre}(?:che giorno|che data|in che giorno)(?: sara| e| cade| sarà)? (?:tra|fra) {n} {u}$",
+   "^(?:tra|fra) {n} {u},? (?:che giorno|che data)(?: sara| e)?$",
+   "^{pre}(?:che giorno|che data) (?:era|e stato|fu) {n} {u} fa$",
+   "^{n} {u} fa(?: che giorno era)?$",
+   "^(?:oggi )?(?:piu|\\+) {n} {u}$",
+   "^{pre}(?:what )?(?:day|date) (?:will it be|is it|was it|will be|is) in {n} {u}$",
+   "^{pre}(?:what )?(?:day|date) (?:was it|was) {n} {u} ago$",
+   "^{pre}(?:what )?(?:day|date) (?:is|will it be|is it) {n} {u} (?:from now|from today)$",
+   "^{n} {u} (?:from now|from today|ago)$",
+   "^today (?:plus|\\+) {n} {u}$",
+   "^in {n} {u} (?:what day|what date)(?: will it be| is it)?$",
+   "^{pre}(?:the |what )?(?:day|date) {n} {u} (?:from now|from today|ago)$",
+   "^{pre}(?:the |what )?(?:day|date) (?:in|after) {n} {u}$",
+   "^{pre}(?:il giorno|la data|che giorno|che data) (?:tra|fra|dopo) {n} {u}(?: da oggi)?$"
+  ],
+  "offset_date": [
+   "^(?:il |l')?{d} (?P<sign>piu|\\+|plus|meno|-|minus) {n} {u}$",
+   "^{pre}(?P<sign>aggiungi|somma|togli|sottrai) {n} {u} (?:a|al|alla|all'|ad|da|dal|dalla|dall') {d}$",
+   "^{pre}(?P<sign>add|subtract|take) {n} {u} (?:to|from) (?:the )?{d}$",
+   "^{pre}(?:che giorno (?:e|sara|era) )?{n} {u} (?P<sign>dopo|prima)(?: di)? (?:il |l'|la |lo |del |della |dello |dell' )?{d}$",
+   "^{pre}(?:what (?:day|date) is )?{n} {u} (?P<sign>after|before) (?:the )?{d}$"
+  ],
+  "vat_add": [
+   "^{a}{m} (?:piu|\\+|con|e) (?:l')?iva(?: (?:al|del|di) {r})?$",
+   "^{a}{m} (?:piu|\\+|con) (?:il )?{r} (?:di )?iva$",
+   "^{pre}(?:aggiungi|applica|metti) (?:l')?iva(?: (?:al|del|di) {r})? (?:a|ad|su) {a}{m}$",
+   "^{pre}(?:aggiungi|applica) (?:il )?{r} (?:di )?iva (?:a|ad|su) {a}{m}$",
+   "^(?:l')?iva(?: (?:al|del|di) {r})? (?:su|di|per) {a}{m}$",
+   "^(?:il )?{r} (?:di )?iva (?:su|di) {a}{m}$",
+   "^{a}{m} (?:plus|\\+|with|and) (?:a )?(?:{r} )?vat(?: (?:at|of) {r})?$",
+   "^{pre}add (?:a )?(?:{r} )?vat(?: (?:at|of) {r})? to {a}{m}$",
+   "^(?:the )?(?:{r} )?vat (?:on|for|of) {a}{m}(?: at {r})?$"
+  ],
+  "vat_remove": [
+   "^{pre}(?:scorpora(?:re)?|togli|toglimi|leva|sottrai|scorporami) (?:l')?iva(?: (?:al|del|di) {r})? (?:da|di|su|a) {a}{m}$",
+   "^(?:lo )?scorporo (?:dell')?iva(?: (?:al|del|di) {r})? (?:da|di|su) {a}{m}$",
+   "^{a}{m} (?:iva inclusa|ivat[oaie]|con iva|lordi|lordo)(?: (?:al|del) {r})?,? (?:senza iva|netto|netti|imponibile|quanto e l'imponibile|scorporato)$",
+   "^{a}{m} (?:senza|meno|esclusa|al netto dell') ?(?:l')?iva(?: (?:al|del|di) {r})?$",
+   "^(?:l')?imponibile (?:di|da) {a}{m}(?: iva inclusa)?(?: (?:al|del) {r})?$",
+   "^{pre}(?:remove|take off|subtract|take out) (?:the )?(?:{r} )?vat (?:from|of) {a}{m}$",
+   "^{a}{m} (?:without|excluding|ex|minus|before|net of) (?:the )?(?:{r} )?vat$",
+   "^{a}{m} (?:including|incl|inc|with) (?:{r} )?vat,? (?:without vat|net|before vat|excluding vat)$",
+   "^(?:the )?net (?:price )?(?:of|from) {a}{m} (?:including|incl|with) (?:{r} )?vat$"
+  ],
+  "discount": [
+   "^(?:lo |uno )?sconto (?:del |di )?{r} (?:su|di|a|da) {a}{m}$",
+   "^{a}{m} (?:scontat[oaie]|con (?:lo |uno |il )?sconto|meno lo sconto|in sconto|ribassat[oaie]) (?:del |di |al )?{r}$",
+   "^{a}{m} (?:meno|-) (?:il )?{r} (?:di sconto)$",
+   "^(?:il )?{r} di sconto (?:su|di|a) {a}{m}$",
+   "^{pre}(?:applica|fai|fammi) (?:uno |lo |il )?sconto (?:del |di )?{r} (?:su|a|ad) {a}{m}$",
+   "^{r} off(?: of)? {a}{m}$",
+   "^{a}{m} (?:with|at|less|minus) (?:a )?{r} (?:discount|off)$",
+   "^(?:a )?{r} discount (?:on|off|of|from) {a}{m}$",
+   "^{pre}(?:apply )?(?:a )?discount (?:of )?{r} (?:on|to) {a}{m}$",
+   "^{a}{m} {r} off$"
+  ],
+  "tip": [
+   "^(?:la )?mancia(?: (?:del |di )?{r})? (?:su|per|di|a) (?:un conto di |una cena di |un totale di )?{a}{m}{split}$",
+   "^(?:il )?{r} di mancia (?:su|per|a) (?:un conto di )?{a}{m}{split}$",
+   "^{a}{m} (?:piu|con|\\+) (?:la )?mancia(?: (?:del |di )?{r})?{split}$",
+   "^{pre}(?:quanto lascio di mancia|quanto devo lasciare di mancia|quanta mancia lascio|quanta mancia)(?: (?:del |di )?{r})? (?:su|per) {a}{m}{split}$",
+   "^(?:a |the )?(?:{r} )?tip (?:on|for|of) (?:a bill of |a |the )?{a}{m}(?: at {r})?{split}$",
+   "^{pre}tip {r} (?:on|for) {a}{m}{split}$",
+   "^{a}{m} (?:plus|with|\\+) (?:a )?(?:{r} )?tip{split}$",
+   "^{pre}how much (?:should i |do i |to )?tip (?:on|for) {a}{m}{split}$",
+   "^{pre}how much (?:should i |do i |to )?tip(?: {r})? (?:on|for) {a}{m}{split}$"
+  ],
+  "split": [
+   "^{pre}(?:dividi|dividere|suddividi|spartisci|ripartisci|dividimi) {a}{m} (?:in|tra|fra|per) {n}(?: persone| parti| amici| quote)?$",
+   "^{a}{m} (?:diviso|divisi|da dividere|divisa) (?:in|tra|fra|per) {n} (?:persone|amici|quote|parti)$",
+   "^(?:il |un )?conto (?:di|da) {a}{m} (?:diviso|per|tra|fra|da dividere (?:per|tra|fra|in)) {n}(?: persone| amici)?$",
+   "^{pre}split {a}{m} (?:between|among|by|in|into|for) {n}(?: people| persons| ways| friends)?$",
+   "^(?:a )?{a}{m} (?:bill )?split (?:between|among|by|in|into) {n}(?: people| ways| friends)?$",
+   "^{pre}divide {a}{m} (?:between|among|by) {n} (?:people|friends|persons)$",
+   "^{pre}split (?:the |a )?(?:bill|check|cheque|tab)(?: of)? {a}{m} (?:between|among|by|in|into|for) {n}(?: people| persons| ways| friends)?$",
+   "^{pre}(?:dividi|dividere|dividiamo) (?:il |un )?conto (?:di|da) {a}{m} (?:in|tra|fra|per) {n}(?: persone| parti| amici| quote)?$",
+   "^{a}{m} (?:between|among|for|for each of|tra|fra|per) {n} (?:people|persons|friends|persone|amici)(?:,? (?:how much each|each|a testa|ciascuno|quanto a testa))?$"
+  ],
+  "percent_of": [
+   "^(?:che|quale) percentuale (?:e|rappresenta|fa|di) {x} (?:di|su|rispetto a|sul totale di) {y}$",
+   "^{x} (?:su|di) {y} (?:in|che) percentuale(?: e)?$",
+   "^{x} (?:che|quale) percentuale (?:e|rappresenta) (?:di|su|rispetto a) {y}$",
+   "^(?:che|quale) percentuale di {y} (?:e|sono|rappresenta) {x}$",
+   "^{pre}what percent(?:age)? (?:of {y} is {x}|is {x} (?:of|out of) {y})$",
+   "^{x} is what percent(?:age)? of {y}$",
+   "^{x} (?:out of|of) {y} (?:as a|in) percent(?:age)?$",
+   "^{x} ?/ ?{y} (?:as a|in|as|come) percent(?:age|uale)?$",
+   "^{pre}(?:what percent(?:age)? is|che percentuale e|quanto e in percentuale) {x} ?/ ?{y}$"
+  ],
+  "percent_change": [
+   "^(?:la )?(?:variazione|differenza|aumento|calo|diminuzione|crescita) percentuale (?:da|tra|fra) {x} (?:a|e) {y}$",
+   "^{pre}di quanto (?:e |sono )?(?:aumentat[oaie]|diminuit[oaie]|cresciut[oaie]|ses[oaie]|cambiat[oaie]|salit[oaie]|calat[oaie]) (?:in percentuale )?(?:da )?{x} a {y}(?: in percentuale)?$",
+   "^da {x} a {y} (?:che|quale|di quanto|quanto) (?:e )?(?:la |l')?(?:variazione|aumento|calo|percentuale|differenza)(?: percentuale| in percentuale)?$",
+   "^da {x} a {y},? di quanto (?:e |sono )?(?:aumentat|diminuit|cresciut|calat|salit|ses|cambiat)[oaie](?: in percentuale)?$",
+   "^(?:the )?percent(?:age)? (?:change|increase|decrease|difference|growth) (?:from|between) {x} (?:to|and) {y}$",
+   "^{pre}(?:by )?how (?:much|many) percent (?:is|did|does)? ?(?:it )?(?:go|went|change|grow|drop|rise|increase|decrease) from {x} to {y}$"
+  ],
+  "percent_up": [
+   "^{pre}(?:aumenta|incrementa|maggiora|alza) {x} (?:del|di) {r}$",
+   "^{x} (?:aumentat[oaie]|maggiorat[oaie]|incrementat[oaie]) (?:del|di) {r}$",
+   "^{pre}(?:increase|raise) {x} by {r}$",
+   "^{x} (?:increased|raised) by {r}$"
+  ],
+  "percent_down": [
+   "^{pre}(?:diminuisci|riduci|cala|abbassa|decrementa) {x} (?:del|di) {r}$",
+   "^{x} (?:diminuit[oaie]|ridott[oaie]|calat[oaie]) (?:del|di) {r}$",
+   "^{pre}(?:decrease|reduce|lower|cut) {x} by {r}$",
+   "^{x} (?:decreased|reduced|lowered|cut) by {r}$"
+  ],
+  "data_size": [
+   "^{a} ?{du1} (?:in|a|to|into|as) {du2}$",
+   "^quanti {du2} (?:sono|fanno|ci sono in|ha) {a} ?{du1}$",
+   "^how many {du2} (?:in|are in|is|are) {a} ?{du1}$"
+  ],
+  "cooking": [
+   "^{a} {vu} (?:di|d'|of) {ing} (?:in|a|to|into) (?:grammi|grammo|g|gr|grams|gram)$",
+   "^quanti grammi (?:sono|fanno|pesa|pesano) {a} {vu} (?:di|d'|of) {ing}$",
+   "^how many grams (?:is|are|in) {a} {vu} (?:of )?{ing}$",
+   "^{a} (?:grammi|grammo|g|gr|grams|gram) (?:di|d'|of) {ing} (?:in|a|to|into) {vu}$"
+  ],
+  "symbolic_solve": [
+   "^{pre}(?:risolvi|risolvere|risolvimi|trova la soluzione di|calcola la soluzione di|solve|find the solution(?:s)? (?:of|to))(?: l'equazione| il sistema| la disequazione| the equation| the system| the system of equations)?(?: per (?P<v>[a-z])| for (?P<v2>[a-z]))?:? {e}$",
+   "^{pre}(?:trova|calcola|find|what is) (?P<v>[a-z]) (?:in|se|quando|tale che|sapendo che|if|when|such that|given) {e}$",
+   "^{pre}(?:quanto vale|quanto fa|chi e) (?P<v>[a-z]) (?:in|se|quando|nell'equazione) {e}$",
+   "^(?P<v>[a-z]) (?:if|when|such that|given|given that|in|se|quando|tale che|sapendo che|nell'equazione) {e}$"
+  ],
+  "symbolic_diff": [
+   "^{pre}(?:calcola |trova |fai |fammi )?(?:la )?derivata(?: (?P<order>prima|seconda|terza))? (?:di |del |della |dello |dell')?{e}(?: (?:rispetto a|in d) (?P<v>[a-z]))?$",
+   "^{pre}(?:deriva|derivare) {e}(?: (?:rispetto a|in) (?P<v>[a-z]))?$",
+   "^{pre}(?:find |compute |calculate |what is )?(?:the )?(?P<order>first |second |third )?derivative of {e}(?: (?:with respect to|wrt|in) (?P<v>[a-z]))?$",
+   "^{pre}differentiate {e}(?: (?:with respect to|wrt) (?P<v>[a-z]))?$",
+   "^d/d(?P<v>[a-z]) ?(?:di |of )?{e}$"
+  ],
+  "symbolic_integrate": [
+   "^{pre}(?:calcola |trova |fai |fammi )?(?:l')?integrale(?: indefinito| definito)? (?:di |del |della |dello |dell')?{e}(?: (?:da|tra|fra) {lo_e} (?:a|e) {hi_e})?(?: (?:in )?d(?P<v>[a-z]))?$",
+   "^{pre}(?:integra|integrare) {e}(?: (?:da|tra|fra) {lo_e} (?:a|e) {hi_e})?(?: (?:in )?d(?P<v>[a-z]))?$",
+   "^{pre}(?:find |compute |calculate |what is )?(?:the )?(?:definite |indefinite )?integral of {e}(?: (?:from|between) {lo_e} (?:to|and) {hi_e})?(?: d(?P<v>[a-z]))?$",
+   "^{pre}integrate {e}(?: (?:from|between) {lo_e} (?:to|and) {hi_e})?(?: d(?P<v>[a-z]))?$"
+  ],
+  "symbolic_limit": [
+   "^{pre}(?:calcola |trova |fammi )?(?:il )?limite (?:di |del |della |dello |dell')?{e} (?:per|quando|con) (?P<v>[a-z]) (?:che tende a|tende a|->|→) {to_e}(?: (?P<side>da destra|da sinistra))?$",
+   "^{pre}(?:find |compute |calculate |what is )?(?:the )?limit of {e} as (?P<v>[a-z]) (?:approaches|goes to|tends to|->|→) {to_e}(?: (?P<side>from the right|from the left|from above|from below))?$",
+   "^lim (?P<v>[a-z]) ?(?:->|→) ?{to_e} (?:di |of )?{e}$"
+  ],
+  "symbolic_sum": [
+   "^{pre}(?:calcola |trova )?(?:la )?(?:somma|sommatoria|serie) (?:di |del |della |dei |delle )?{e} per (?P<v>[a-z]) (?:da|che va da) {lo_e} (?:a|fino a) {hi_e}$",
+   "^{pre}(?:find |compute |calculate |what is )?(?:the )?sum of {e} for (?P<v>[a-z]) (?:from|=) {lo_e} to {hi_e}$"
+  ],
+  "symbolic_simplify": [
+   "^{pre}(?:semplifica|semplificare|semplificami|riduci ai minimi termini|simplify) {e}$"
+  ],
+  "symbolic_expand": [
+   "^{pre}(?:espandi|sviluppa|sviluppare|svolgi|expand|multiply out) {e}$"
+  ],
+  "symbolic_factor": [
+   "^{pre}(?:fattorizza|fattorizzare|scomponi|scomporre|scomponi in fattori|raccogli|factor|factorize|factorise|factor out) {e}$"
+  ],
+  "units_question": [
+   "^{pre}how (?:many|much) (?P<dst>[a-z][a-z ]*?) (?:are there in|is there in|are in|is in|go into|fit in|make up|makes|make|equals|equal|are|is|in)(?: (?:a|an|one)| {a})? (?P<src>(?!in )[a-z][a-z ]*?)$",
+   "^{pre}(?:quanti|quante) (?P<dst>[a-z][a-z ]*?) (?:ci sono in|ci sono nell'|ci stanno in|stanno in|equivalgono a|corrispondono a|ci vogliono per|sono|fanno|fa|ha|in)(?: (?:un|una|uno|un'))?(?: {a})? ?(?P<src>(?!in )[a-z][a-z ]*?)$"
+  ],
+  "feet_inches": [
+   "^{pre}(?:how tall is |quanto e alto |quanto e alta |quanto fa )?(?P<ft>\\d{1,2}) ?(?:'|ft\\.?|feet|foot|piedi|piede)(?: ?(?:and|e|,))? ?(?P<inch>\\d{1,2}(?:[.,]\\d+)?) ?(?:\"|''|in\\.?|inch|inches|pollici|pollice)?(?: (?:in|to|into|a) (?P<to>cm|centimetri|centimeters|centimetres|m|metri|meters|metres))?$",
+   "^{pre}(?:quanti|quante|how many) (?P<to>cm|centimetri|centimeters|centimetres|m|metri|meters|metres) (?:sono|fanno|is|are|in) (?P<ft>\\d{1,2}) ?(?:'|ft|feet|foot|piedi|piede)(?: ?(?:and|e|,))? ?(?P<inch>\\d{1,2}(?:[.,]\\d+)?) ?(?:\"|''|in|inch|inches|pollici|pollice)?$"
+  ],
+  "to_feet_inches": [
+   "^{a} ?(?P<from>cm|centimetri|centimeters|centimetres|m|metri|meters|metres) (?:in|to|into|a|as) (?:feet and inches|foot and inches|ft and in|piedi e pollici)$",
+   "^{pre}(?:how many feet and inches (?:is|are)|quanti piedi e pollici (?:sono|fanno)) {a} ?(?P<from>cm|centimetri|centimeters|centimetres|m|metri|meters|metres)$"
+  ],
+  "gcd": [
+   "^{pre}(?:qual e |quale e )?(?:il |the )?(?:massimo comun(?:e)? divisore|mcd|m\\.c\\.d\\.?|greatest common (?:divisor|factor)|highest common factor|gcd|hcf) (?:di |del |dei |tra |fra |of |between |for )?{x}(?:,| e| and) {y}$"
+  ],
+  "lcm": [
+   "^{pre}(?:qual e |quale e )?(?:il |the )?(?:minimo comune multiplo|mcm|m\\.c\\.m\\.?|least common multiple|lowest common multiple|lcm) (?:di |del |dei |tra |fra |of |between |for )?{x}(?:,| e| and) {y}$"
+  ],
+  "prime": [
+   "^{pre}(?:is |was )?(?:the number )?{x} (?:a )?prime(?: number)?$",
+   "^{pre}(?:il (?:numero )?)?{x} e (?:un )?(?:numero )?primo$",
+   "^{pre}(?:il (?:numero )?)?{x} (?:un )?numero primo$"
+  ],
+  "leap_year": [
+   "^{pre}(?:is |was |will )?(?:the year )?{x} (?:be )?(?:a )?leap year$",
+   "^{pre}(?:l'anno |il )?{x} (?:e |era |sara )?(?:un )?(?:anno )?bisestile$"
+  ],
+  "fraction_of": [
+   "^{pre}(?:i |the |gli )?{x} ?/ ?{y} (?:of|di|del|della|dello|dei|degli|delle) {a}{m}$"
+  ],
+  "factorial": [
+   "^(?:il |the )?(?:fattoriale|factorial) (?:di |del |of )?(?P<n>\\d{1,4})$",
+   "^(?P<n>\\d{1,4}) (?:fattoriale|factorial)$"
+  ],
+  "root": [
+   "^(?:la |the )?(?:radice (?P<k>cubica|quarta|quinta|\\d{1,2}(?:a|esima))|(?P<k2>cube|cubic|fourth|fifth|\\d{1,2}(?:st|nd|rd|th)) root) (?:di |del |of )?{x}$",
+   "^∛ ?{x}$"
+  ],
+  "rounded": [
+   "^{e},? (?:to|with|a|con|in|arrotondat[oa] a) (?P<p>\\d{1,2}) (?:decimal places|decimal place|decimals|decimal digits|digits after the decimal point|places|decimali|cifre decimali|cifre dopo la virgola)$"
+  ],
+  "constant": [
+   "^(?P<c>pi greco|pi|π|e di eulero|numero di eulero|numero di nepero|euler's number e|euler's number|the number e|sezione aurea|rapporto aureo|golden ratio)(?: approximately| approssimativamente| circa| about)?$"
+  ],
+  "loan": [
+   "^(?=.*\\b(?:mutuo|mutui|prestito|finanziamento|rata|rate mensili|mortgage|loan|monthly payment|repayment)\\b).*$"
+  ],
+  "interest": [
+   "^(?=.*\\b(?:interesse|interessi|rendimento|rende|rendono|frutta|fruttano|interest|compound|compounded|savings|grow to|deposit)\\b).*$"
+  ]
+ },
+ "symbolic_order": {
+  "prima": 1,
+  "seconda": 2,
+  "terza": 3,
+  "first": 1,
+  "second": 2,
+  "third": 3
+ },
+ "symbolic_side": {
+  "da destra": "+",
+  "da sinistra": "-",
+  "from the right": "+",
+  "from above": "+",
+  "from the left": "-",
+  "from below": "-"
+ },
+ "symbolic_split": "\\s*(?:;|,(?=\\s)| e | and |\\bed\\b)\\s*",
+ "symbolic_words": {
+  "sen": "sin",
+  "tg": "tan",
+  "arcsen": "asin",
+  "arcsin": "asin",
+  "arccos": "acos",
+  "arctan": "atan",
+  "arctg": "atan",
+  "infinito": "oo",
+  "infinity": "oo",
+  "piu infinito": "oo",
+  "radice": "sqrt",
+  "modulo": "abs",
+  "ln": "ln"
+ },
+ "split_words": {
+  "_comment": "The {split} slot: «, split between 3 people». 'verbs' come first and may be followed by a 'preposition'; a preposition alone also works; 'who' are optional words after the number.",
+  "verbs": [
+   "diviso",
+   "divisa",
+   "divisi",
+   "da dividere",
+   "e dividi",
+   "split",
+   "shared",
+   "divided",
+   "and split"
+  ],
+  "prepositions": [
+   "in",
+   "tra",
+   "fra",
+   "per",
+   "between",
+   "among",
+   "by"
+  ],
+  "who": [
+   "persone",
+   "people",
+   "ways",
+   "amici",
+   "friends",
+   "parti"
+  ]
+ },
+ "minus_words": [
+  "meno",
+  "minus"
+ ],
+ "date_articles": [
+  "il",
+  "lo",
+  "la",
+  "l'",
+  "the",
+  "on",
+  "del",
+  "della",
+  "dello",
+  "dell'"
+ ],
+ "gram_words": [
+  "grammi",
+  "grammo",
+  "g",
+  "gr",
+  "grams",
+  "gram"
+ ],
+ "symbolic_stop": [
+  "in",
+  "di",
+  "da",
+  "su",
+  "se",
+  "la",
+  "il",
+  "lo",
+  "le",
+  "un",
+  "ed",
+  "of",
+  "to",
+  "is",
+  "at",
+  "on",
+  "as",
+  "an",
+  "if",
+  "or",
+  "do",
+  "be",
+  "it",
+  "me",
+  "mi",
+  "ti",
+  "ci",
+  "si",
+  "ne",
+  "ho",
+  "ha",
+  "va",
+  "fa",
+  "no",
+  "ok",
+  "so",
+  "we",
+  "he",
+  "my",
+  "by",
+  "up"
+ ],
+ "date_units": {
+  "days": [
+   "giorni",
+   "giorno",
+   "gg",
+   "days",
+   "day"
+  ],
+  "weeks": [
+   "settimane",
+   "settimana",
+   "weeks",
+   "week"
+  ],
+  "months": [
+   "mesi",
+   "mese",
+   "months",
+   "month"
+  ],
+  "years": [
+   "anni",
+   "anno",
+   "years",
+   "year"
+  ]
+ },
+ "date_ago": "\\b(?:fa|ago)\\b",
+ "date_minus": [
+  "meno",
+  "-",
+  "minus",
+  "togli",
+  "sottrai",
+  "prima",
+  "subtract",
+  "take",
+  "before"
+ ],
+ "year_only": "^(?:(?:il |nel |in )?(?:(?:l')?anno )?)((?:1[89]|20)\\d\\d)$",
+ "currencies": {
+  "EUR": [
+   "euro",
+   "eur",
+   "€"
+  ],
+  "USD": [
+   "dollaro americano",
+   "dollari americani",
+   "dollaro statunitense",
+   "dollari statunitensi",
+   "dollaro usa",
+   "dollari usa",
+   "dollaro",
+   "dollari",
+   "us dollar",
+   "us dollars",
+   "american dollar",
+   "american dollars",
+   "dollar",
+   "dollars",
+   "usd",
+   "$"
+  ],
+  "GBP": [
+   "sterlina",
+   "sterline",
+   "sterlina inglese",
+   "sterline inglesi",
+   "lira sterlina",
+   "pound",
+   "pounds",
+   "pound sterling",
+   "british pound",
+   "british pounds",
+   "gbp",
+   "£"
+  ],
+  "JPY": [
+   "yen",
+   "yen giapponese",
+   "yen giapponesi",
+   "japanese yen",
+   "jpy",
+   "¥"
+  ],
+  "CHF": [
+   "franco svizzero",
+   "franchi svizzeri",
+   "franco",
+   "franchi",
+   "swiss franc",
+   "swiss francs",
+   "franc",
+   "francs",
+   "chf"
+  ],
+  "CNY": [
+   "yuan",
+   "renminbi",
+   "yuan cinese",
+   "chinese yuan",
+   "cny"
+  ],
+  "CAD": [
+   "dollaro canadese",
+   "dollari canadesi",
+   "canadian dollar",
+   "canadian dollars",
+   "cad"
+  ],
+  "AUD": [
+   "dollaro australiano",
+   "dollari australiani",
+   "australian dollar",
+   "australian dollars",
+   "aud"
+  ],
+  "NZD": [
+   "dollaro neozelandese",
+   "dollari neozelandesi",
+   "new zealand dollar",
+   "new zealand dollars",
+   "nzd"
+  ],
+  "HKD": [
+   "dollaro di hong kong",
+   "dollari di hong kong",
+   "hong kong dollar",
+   "hong kong dollars",
+   "hkd"
+  ],
+  "SGD": [
+   "dollaro di singapore",
+   "dollari di singapore",
+   "singapore dollar",
+   "singapore dollars",
+   "sgd"
+  ],
+  "SEK": [
+   "corona svedese",
+   "corone svedesi",
+   "swedish krona",
+   "swedish kronor",
+   "sek"
+  ],
+  "NOK": [
+   "corona norvegese",
+   "corone norvegesi",
+   "norwegian krone",
+   "norwegian kroner",
+   "nok"
+  ],
+  "DKK": [
+   "corona danese",
+   "corone danesi",
+   "danish krone",
+   "danish kroner",
+   "dkk"
+  ],
+  "CZK": [
+   "corona ceca",
+   "corone ceche",
+   "czech koruna",
+   "czech korunas",
+   "czk"
+  ],
+  "PLN": [
+   "zloty",
+   "zloty polacco",
+   "zloty polacchi",
+   "polish zloty",
+   "pln"
+  ],
+  "HUF": [
+   "fiorino ungherese",
+   "fiorini ungheresi",
+   "fiorino",
+   "fiorini",
+   "forint",
+   "hungarian forint",
+   "huf"
+  ],
+  "RON": [
+   "leu rumeno",
+   "lei rumeni",
+   "leu",
+   "lei",
+   "romanian leu",
+   "ron"
+  ],
+  "TRY": [
+   "lira turca",
+   "lire turche",
+   "turkish lira",
+   "try"
+  ],
+  "INR": [
+   "rupia indiana",
+   "rupie indiane",
+   "rupia",
+   "rupie",
+   "indian rupee",
+   "indian rupees",
+   "rupee",
+   "rupees",
+   "inr"
+  ],
+  "BRL": [
+   "real brasiliano",
+   "reais",
+   "real",
+   "brazilian real",
+   "brl"
+  ],
+  "MXN": [
+   "peso messicano",
+   "pesos messicani",
+   "mexican peso",
+   "mexican pesos",
+   "mxn"
+  ],
+  "KRW": [
+   "won coreano",
+   "won",
+   "korean won",
+   "south korean won",
+   "krw"
+  ],
+  "ZAR": [
+   "rand sudafricano",
+   "rand",
+   "south african rand",
+   "zar"
+  ],
+  "THB": [
+   "baht",
+   "baht thailandese",
+   "thai baht",
+   "thb"
+  ],
+  "ILS": [
+   "shekel",
+   "nuovo shekel",
+   "israeli shekel",
+   "ils"
+  ],
+  "ISK": [
+   "corona islandese",
+   "corone islandesi",
+   "icelandic krona",
+   "isk"
+  ],
+  "IDR": [
+   "rupia indonesiana",
+   "rupie indonesiane",
+   "indonesian rupiah",
+   "rupiah",
+   "idr"
+  ],
+  "MYR": [
+   "ringgit",
+   "malaysian ringgit",
+   "myr"
+  ],
+  "PHP": [
+   "peso filippino",
+   "pesos filippini",
+   "philippine peso",
+   "philippine pesos",
+   "php"
+  ]
+ },
+ "money_words": [
+  "€",
+  "$",
+  "£",
+  "¥",
+  "euro",
+  "eur",
+  "dollari",
+  "dollaro",
+  "dollars",
+  "dollar",
+  "usd",
+  "sterline",
+  "sterlina",
+  "pounds",
+  "pound",
+  "gbp",
+  "franchi",
+  "chf",
+  "yen",
+  "euros",
+  "bucks"
+ ],
+ "data_units": {
+  "bit": [
+   "bit",
+   "bits"
+  ],
+  "B": [
+   "byte",
+   "bytes",
+   "b"
+  ],
+  "kB": [
+   "kb",
+   "kilobyte",
+   "kilobytes"
+  ],
+  "MB": [
+   "mb",
+   "megabyte",
+   "megabytes",
+   "mega"
+  ],
+  "GB": [
+   "gb",
+   "gigabyte",
+   "gigabytes",
+   "giga",
+   "gigs",
+   "gig"
+  ],
+  "TB": [
+   "tb",
+   "terabyte",
+   "terabytes",
+   "tera"
+  ],
+  "PB": [
+   "pb",
+   "petabyte",
+   "petabytes"
+  ],
+  "KiB": [
+   "kib",
+   "kibibyte",
+   "kibibytes"
+  ],
+  "MiB": [
+   "mib",
+   "mebibyte",
+   "mebibytes"
+  ],
+  "GiB": [
+   "gib",
+   "gibibyte",
+   "gibibytes"
+  ],
+  "TiB": [
+   "tib",
+   "tebibyte",
+   "tebibytes"
+  ],
+  "kbit": [
+   "kbit",
+   "kbps",
+   "kilobit",
+   "kilobits"
+  ],
+  "Mbit": [
+   "mbit",
+   "mbps",
+   "megabit",
+   "megabits"
+  ],
+  "Gbit": [
+   "gbit",
+   "gbps",
+   "gigabit",
+   "gigabits"
+  ]
+ },
+ "kitchen_units": {
+  "cup": [
+   "tazza",
+   "tazze",
+   "cup",
+   "cups"
+  ],
+  "tbsp": [
+   "cucchiaio",
+   "cucchiai",
+   "tablespoon",
+   "tablespoons",
+   "tbsp",
+   "tbs"
+  ],
+  "tsp": [
+   "cucchiaino",
+   "cucchiaini",
+   "teaspoon",
+   "teaspoons",
+   "tsp"
+  ]
+ },
+ "_ingredients_comment": "Grams in one US cup (236.6 ml), dry ingredients spooned into the cup and leveled, brown sugar packed: the usual kitchen weight charts (rounded).",
+ "ingredients": {
+  "flour": {
+   "grams_per_cup": 120,
+   "words": [
+    "farina",
+    "farina 00",
+    "farina 0",
+    "farina bianca",
+    "flour",
+    "all-purpose flour",
+    "all purpose flour",
+    "plain flour"
+   ]
+  },
+  "wholemeal_flour": {
+   "grams_per_cup": 113,
+   "words": [
+    "farina integrale",
+    "whole wheat flour",
+    "wholemeal flour"
+   ]
+  },
+  "almond_flour": {
+   "grams_per_cup": 96,
+   "words": [
+    "farina di mandorle",
+    "almond flour"
+   ]
+  },
+  "sugar": {
+   "grams_per_cup": 200,
+   "words": [
+    "zucchero",
+    "zucchero semolato",
+    "sugar",
+    "granulated sugar",
+    "white sugar"
+   ]
+  },
+  "brown_sugar": {
+   "grams_per_cup": 213,
+   "words": [
+    "zucchero di canna",
+    "brown sugar"
+   ]
+  },
+  "powdered_sugar": {
+   "grams_per_cup": 113,
+   "words": [
+    "zucchero a velo",
+    "powdered sugar",
+    "icing sugar",
+    "confectioners sugar"
+   ]
+  },
+  "butter": {
+   "grams_per_cup": 227,
+   "words": [
+    "burro",
+    "butter"
+   ]
+  },
+  "water": {
+   "grams_per_cup": 237,
+   "words": [
+    "acqua",
+    "water"
+   ]
+  },
+  "milk": {
+   "grams_per_cup": 242,
+   "words": [
+    "latte",
+    "milk"
+   ]
+  },
+  "cream": {
+   "grams_per_cup": 232,
+   "words": [
+    "panna",
+    "panna fresca",
+    "cream",
+    "heavy cream",
+    "whipping cream"
+   ]
+  },
+  "oil": {
+   "grams_per_cup": 218,
+   "words": [
+    "olio",
+    "olio d'oliva",
+    "olio di semi",
+    "oil",
+    "olive oil",
+    "vegetable oil"
+   ]
+  },
+  "honey": {
+   "grams_per_cup": 340,
+   "words": [
+    "miele",
+    "honey"
+   ]
+  },
+  "rice": {
+   "grams_per_cup": 185,
+   "words": [
+    "riso",
+    "rice"
+   ]
+  },
+  "oats": {
+   "grams_per_cup": 90,
+   "words": [
+    "fiocchi d'avena",
+    "avena",
+    "oats",
+    "rolled oats"
+   ]
+  },
+  "cocoa": {
+   "grams_per_cup": 85,
+   "words": [
+    "cacao",
+    "cacao amaro",
+    "cocoa",
+    "cocoa powder"
+   ]
+  },
+  "salt": {
+   "grams_per_cup": 288,
+   "words": [
+    "sale",
+    "sale fino",
+    "salt",
+    "table salt"
+   ]
+  },
+  "yogurt": {
+   "grams_per_cup": 245,
+   "words": [
+    "yogurt"
+   ]
+  },
+  "parmesan": {
+   "grams_per_cup": 100,
+   "words": [
+    "parmigiano",
+    "parmigiano grattugiato",
+    "grana grattugiato",
+    "parmesan",
+    "grated parmesan"
+   ]
+  },
+  "chocolate_chips": {
+   "grams_per_cup": 170,
+   "words": [
+    "gocce di cioccolato",
+    "chocolate chips"
+   ]
+  },
+  "cornstarch": {
+   "grams_per_cup": 128,
+   "words": [
+    "amido di mais",
+    "maizena",
+    "cornstarch",
+    "cornflour"
+   ]
+  }
+ },
+ "_vat_comment": "Standard VAT rate (%) by country of the locale (LC_MONETARY, LC_ALL, LANG), used when the question gives no rate; the answer always says which rate it used.",
+ "vat_rates": {
+  "IT": 22,
+  "DE": 19,
+  "FR": 20,
+  "ES": 21,
+  "PT": 23,
+  "NL": 21,
+  "BE": 21,
+  "AT": 20,
+  "IE": 23,
+  "GB": 20,
+  "CH": 8.1,
+  "SE": 25,
+  "DK": 25,
+  "NO": 25,
+  "FI": 25.5,
+  "PL": 23,
+  "GR": 24,
+  "CZ": 21,
+  "HU": 27,
+  "LU": 17,
+  "SI": 22,
+  "HR": 25,
+  "SM": 0
+ },
+ "language_country": {
+  "it": "IT",
+  "de": "DE",
+  "fr": "FR",
+  "es": "ES",
+  "pt": "PT",
+  "nl": "NL",
+  "pl": "PL"
+ },
+ "_tip_comment": "Tip (%) used when the question gives none, by country of the locale; the answer says which.",
+ "tip_rates": {
+  "US": 18,
+  "CA": 15,
+  "GB": 12.5,
+  "IE": 12.5,
+  "default": 10
+ },
+ "physics": {
+  "_comment": "Words that pick a formula (calc/physics.py), matched anywhere in the question; the measures come from the numbers with their units. 'units': unit words for time, acceleration, voltage, current, resistance, frequency and force (length, weight, speed and volume words come from search-answers.json). 'constants': words that ask for a constant.",
+  "formulas": {
+   "fall_time": [
+    "\\b(?:quanto tempo|in quanto tempo|quanti secondi|dopo quanto)\\b.*\\b(?:cade|cadere|caduta|arriva a terra|tocca terra)\\b",
+    "\\bhow long\\b.*\\b(?:fall|falls|falling|to hit the ground|to reach the ground|dropped)\\b"
+   ],
+   "fall_distance": [
+    "\\b(?:quanti metri|quanta strada|che distanza|di quanto)\\b.*\\b(?:cade|caduta|cadendo|percorre cadendo)\\b",
+    "\\b(?:distanza|spazio) (?:percors[oa] )?(?:in|di) caduta\\b",
+    "\\bhow far\\b.*\\b(?:fall|falls|falling|dropped)\\b",
+    "\\b(?:distance|height) (?:of|in) (?:a )?free fall\\b"
+   ],
+   "fall_speed": [
+    "\\bveloci(?:ta)?\\b.*\\b(?:caduta|cade|cadere|cadendo|lasciat[oa] cadere)\\b",
+    "\\b(?:caduta|cade|cadere)\\b.*\\bveloci(?:ta)?\\b",
+    "\\b(?:speed|velocity|how fast)\\b.*\\b(?:fall|falls|falling|dropped|free fall)\\b"
+   ],
+   "kinetic_energy": [
+    "\\benergia cinetica\\b",
+    "\\bkinetic energy\\b",
+    "\\benergia (?:di|del|della) .*\\b(?:m/s|km/h|mph)\\b",
+    "\\benergy (?:of|for) .*\\b(?:m/s|km/h|mph)\\b"
+   ],
+   "potential_energy": [
+    "\\benergia potenziale\\b",
+    "\\bpotential energy\\b"
+   ],
+   "mass_energy": [
+    "\\be ?= ?mc ?(?:2|\\^2)\\b",
+    "\\b(?:energia (?:di massa|a riposo|equivalente)|equivalente (?:in )?energ)",
+    "\\b(?:rest|mass) energy\\b|\\benergy equivalent\\b"
+   ],
+   "force": [
+    "\\bforza\\b.*\\bm/s2\\b",
+    "\\bforce\\b.*\\bm/s2\\b"
+   ],
+   "weight": [
+    "\\b(?:peso|forza peso)\\b.*\\b(?:newton|n)\\b|\\b(?:in|quanti) newton\\b",
+    "\\bweight\\b.*\\b(?:newton|newtons)\\b|\\bhow many newtons?\\b"
+   ],
+   "momentum": [
+    "\\bquantita di moto\\b",
+    "\\bmomentum\\b"
+   ],
+   "ohm": [
+    "\\b(?:legge di ohm|tensione|voltaggio|corrente|resistenza)\\b",
+    "\\b(?:ohm'?s law|voltage|current|resistance)\\b"
+   ],
+   "electric_power": [
+    "\\bpotenza\\b",
+    "\\bpower\\b"
+   ],
+   "average_speed": [
+    "\\bvelocita media\\b",
+    "\\baverage speed\\b",
+    "\\b(?:a che velocita|che velocita)\\b"
+   ],
+   "travel_time": [
+    "\\b(?:quanto tempo|quanto ci metto|quanto ci si mette|in quanto tempo)\\b",
+    "\\bhow long (?:does it take|will it take|to)\\b"
+   ],
+   "travel_distance": [
+    "\\b(?:quanta strada|quanti (?:km|chilometri|metri) (?:faccio|percorro|fa|percorre))\\b",
+    "\\bhow far (?:do|does|will|can)\\b"
+   ],
+   "density": [
+    "\\bdensita\\b",
+    "\\bdensity\\b"
+   ],
+   "wavelength": [
+    "\\blunghezza d'onda\\b",
+    "\\bwavelength\\b"
+   ],
+   "photon_energy": [
+    "\\benergia (?:di un |del |dei )?fotone\\b",
+    "\\bphoton energy\\b|\\benergy of a photon\\b"
+   ]
+  },
+  "units": {
+   "s": [
+    "s",
+    "sec",
+    "secondo",
+    "secondi",
+    "second",
+    "seconds"
+   ],
+   "ms": [
+    "ms",
+    "millisecondo",
+    "millisecondi",
+    "millisecond",
+    "milliseconds"
+   ],
+   "min": [
+    "min",
+    "minuto",
+    "minuti",
+    "minute",
+    "minutes"
+   ],
+   "h": [
+    "h",
+    "ora",
+    "ore",
+    "hour",
+    "hours",
+    "hr",
+    "hrs"
+   ],
+   "m/s²": [
+    "m/s2",
+    "metri al secondo quadrato",
+    "metri al secondo al quadrato",
+    "meters per second squared",
+    "metres per second squared"
+   ],
+   "V": [
+    "v",
+    "volt"
+   ],
+   "mV": [
+    "mv",
+    "millivolt"
+   ],
+   "kV": [
+    "kv",
+    "kilovolt",
+    "chilovolt"
+   ],
+   "A": [
+    "ampere",
+    "amp",
+    "amps",
+    "amperes"
+   ],
+   "mA": [
+    "ma",
+    "milliampere",
+    "milliamp",
+    "milliamps"
+   ],
+   "Ω": [
+    "ohm",
+    "ω",
+    "ohms"
+   ],
+   "kΩ": [
+    "kohm",
+    "kω",
+    "kiloohm",
+    "kilohm",
+    "chiloohm"
+   ],
+   "MΩ": [
+    "megaohm",
+    "mω",
+    "megohm"
+   ],
+   "Hz": [
+    "hz",
+    "hertz"
+   ],
+   "kHz": [
+    "khz",
+    "kilohertz"
+   ],
+   "MHz": [
+    "mhz",
+    "megahertz"
+   ],
+   "GHz": [
+    "ghz",
+    "gigahertz"
+   ],
+   "THz": [
+    "thz",
+    "terahertz"
+   ],
+   "N": [
+    "newton",
+    "newtons"
+   ]
+  },
+  "constants": {
+   "c": [
+    "\\bvelocita della luce\\b",
+    "\\bspeed of light\\b"
+   ],
+   "g": [
+    "\\baccelerazione (?:di|della) gravita\\b",
+    "\\bgravita (?:terrestre|standard)\\b",
+    "\\b(?:standard )?(?:acceleration of )?gravity (?:on earth|acceleration)\\b|\\bacceleration (?:of|due to) gravity\\b"
+   ],
+   "G": [
+    "\\bcostante (?:di )?gravitazional",
+    "\\bgravitational constant\\b|\\bnewton'?s constant\\b"
+   ],
+   "h": [
+    "\\bcostante di planck\\b",
+    "\\bplanck'?s? constant\\b"
+   ],
+   "e": [
+    "\\bcarica (?:dell'elettrone|elementare)\\b",
+    "\\b(?:elementary charge|charge of (?:an|the) electron|electron charge)\\b"
+   ],
+   "k": [
+    "\\bcostante di boltzmann\\b",
+    "\\bboltzmann'?s? constant\\b"
+   ],
+   "NA": [
+    "\\b(?:numero|costante) di avogadro\\b",
+    "\\bavogadro'?s? (?:number|constant)\\b"
+   ],
+   "R": [
+    "\\bcostante (?:universale )?dei gas\\b",
+    "\\b(?:ideal |universal |molar )?gas constant\\b"
+   ],
+   "me": [
+    "\\bmassa (?:dell'|di un )elettrone\\b",
+    "\\b(?:electron mass|mass of (?:an|the) electron)\\b"
+   ],
+   "mp": [
+    "\\bmassa (?:del|di un) protone\\b",
+    "\\b(?:proton mass|mass of (?:a|the) proton)\\b"
+   ],
+   "eps0": [
+    "\\bcostante dielettrica del vuoto\\b|\\bpermittivita (?:elettrica )?del vuoto\\b",
+    "\\b(?:vacuum|electric) permittivity\\b|\\bpermittivity of (?:free space|the vacuum)\\b"
+   ],
+   "sigma": [
+    "\\bcostante di stefan.boltzmann\\b",
+    "\\bstefan.boltzmann constant\\b"
+   ]
+  },
+  "constant_question": "^(?:quanto vale|qual e|quale e|qual'e|dimmi|what is|what's|whats|tell me)? ?(?:il valore (?:della|del|dell')|the value of)? ?(?:la |il |l'|lo |the )?"
+ },
+ "number_words": {
+  "it": {
+   "style": "joined",
+   "units": [
+    "zero",
+    "uno",
+    "due",
+    "tre",
+    "quattro",
+    "cinque",
+    "sei",
+    "sette",
+    "otto",
+    "nove"
+   ],
+   "teens": [
+    "dieci",
+    "undici",
+    "dodici",
+    "tredici",
+    "quattordici",
+    "quindici",
+    "sedici",
+    "diciassette",
+    "diciotto",
+    "diciannove"
+   ],
+   "tens": [
+    "venti",
+    "trenta",
+    "quaranta",
+    "cinquanta",
+    "sessanta",
+    "settanta",
+    "ottanta",
+    "novanta"
+   ],
+   "hundred": "cento",
+   "hundred_elision": [
+    "otto",
+    "ottanta"
+   ],
+   "thousand": [
+    "mille",
+    "mila"
+   ],
+   "million": [
+    "milione",
+    "milioni"
+   ],
+   "billion": [
+    "miliardo",
+    "miliardi"
+   ],
+   "one": "un",
+   "article_one": [
+    "un",
+    "una"
+   ],
+   "final": {
+    "tre": "tré"
+   },
+   "minus": "meno",
+   "point": "virgola",
+   "fraction_as_number": true,
+   "and": [],
+   "ambiguous": [
+    "sei",
+    "uno",
+    "zero"
+   ]
+  },
+  "en": {
+   "style": "spaced",
+   "units": [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine"
+   ],
+   "teens": [
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen"
+   ],
+   "tens": [
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety"
+   ],
+   "hundred": "hundred",
+   "thousand": [
+    "thousand",
+    "thousand"
+   ],
+   "million": [
+    "million",
+    "million"
+   ],
+   "billion": [
+    "billion",
+    "billion"
+   ],
+   "one": "one",
+   "article_one": [
+    "a"
+   ],
+   "minus": "minus",
+   "point": "point",
+   "fraction_as_number": false,
+   "and": [
+    "and"
+   ],
+   "ambiguous": [
+    "one",
+    "zero"
+   ]
+  }
+ },
+ "root_orders": {
+  "cubica": 3,
+  "cube": 3,
+  "cubic": 3,
+  "∛": 3,
+  "quarta": 4,
+  "fourth": 4,
+  "quinta": 5,
+  "fifth": 5
+ },
+ "constants": {
+  "pi": [
+   "pi greco",
+   "pi",
+   "π"
+  ],
+  "e": [
+   "e di eulero",
+   "numero di eulero",
+   "numero di nepero",
+   "euler's number e",
+   "euler's number",
+   "the number e"
+  ],
+  "phi": [
+   "sezione aurea",
+   "rapporto aureo",
+   "golden ratio"
+  ]
+ },
+ "finance": {
+  "_comment": "Loans and interest (cap_compute._loan, _interest): the numbers are read anywhere in the question: the rate is the one with %, the time the one followed by 'years' or 'months', the amount the largest other number ('thousand' after it multiplies by 1000).",
+  "years": "(?P<t>\\d{1,3}(?:[.,]\\d+)?) ?(?:anni|anno|years|year|yrs|yr)\\b",
+  "months": "(?P<t>\\d{1,3}) ?(?:mesi|mese|months|month)\\b",
+  "thousand": "^(?:k|mila|mille|thousand|000)\\b",
+  "simple": "\\b(?:semplice|semplici|simple)\\b",
+  "compound": "\\b(?:compost[oi]|capitalizzazione|capitalizzat[oi]|compound|compounded)\\b",
+  "monthly": "\\b(?:mensile|mensili|mensilmente|ogni mese|monthly|every month|each month)\\b"
+ },
+ "_comment_roots": "Square roots are search/answers.py's (sqrt in the arithmetic); 'root' patterns take the others.",
+ "spoken": {
+  "_comment": "A question said aloud or typed carelessly, read again when it was not computable as it came (cap_compute.second_try): a power said in words, a fraction said in words («tre quarti», «one third»: a count, or «un/a/one», then the denominator), a percentage left as «per 100» by the number words. 'words' are words of the general parser (search/answers.py) that the misspelled ones may be corrected to; 'bounds' «da zero a uno»: the bounds of an integral said in words. The fillers in front and the misspelled words are those of sources/lookup.py (lookup.json 'careless'). 'never_corrected': words of a time or a date that are never corrected into a word of maths («alle» is not «alla», the power). 'time_phrase': a time said with its word («alle 10», «dalle 9», «at 10 am», «the 15th at 10»): such a sentence is never read again as maths.",
+  "powers": {
+   "al quadrato": "^2",
+   "squared": "^2",
+   "al cubo": "^3",
+   "cubed": "^3"
+  },
+  "one": "un|uno|una|a|an|one",
+  "denominators": {
+   "mezzo": 2,
+   "mezzi": 2,
+   "terzo": 3,
+   "terzi": 3,
+   "quarto": 4,
+   "quarti": 4,
+   "quinto": 5,
+   "quinti": 5,
+   "sesto": 6,
+   "sesti": 6,
+   "settimo": 7,
+   "settimi": 7,
+   "ottavo": 8,
+   "ottavi": 8,
+   "nono": 9,
+   "noni": 9,
+   "decimo": 10,
+   "decimi": 10,
+   "centesimo": 100,
+   "centesimi": 100,
+   "half": 2,
+   "halves": 2,
+   "third": 3,
+   "thirds": 3,
+   "quarter": 4,
+   "quarters": 4,
+   "fourth": 4,
+   "fourths": 4,
+   "fifth": 5,
+   "fifths": 5,
+   "sixth": 6,
+   "sixths": 6,
+   "seventh": 7,
+   "sevenths": 7,
+   "eighth": 8,
+   "eighths": 8,
+   "ninth": 9,
+   "ninths": 9,
+   "tenth": 10,
+   "tenths": 10,
+   "hundredth": 100,
+   "hundredths": 100
+  },
+  "words": [
+   "radice",
+   "quadrata",
+   "quadrato",
+   "square",
+   "root",
+   "integral",
+   "integrale",
+   "derivative",
+   "derivata",
+   "prime",
+   "primo",
+   "number",
+   "numero",
+   "until",
+   "giorni",
+   "days",
+   "mancano",
+   "quanto",
+   "percent",
+   "what",
+   "fattoriale",
+   "factorial"
+  ],
+  "bounds": "\\b(da|from|tra|fra|between|a|to|e|and) (zero|uno|one)\\b",
+  "bound_values": {
+   "zero": "0",
+   "uno": "1",
+   "one": "1"
+  },
+  "never_corrected": [
+   "alle",
+   "dalle",
+   "delle",
+   "nelle",
+   "sulle",
+   "dalla",
+   "della",
+   "nella",
+   "sulla",
+   "allo",
+   "agli",
+   "dallo",
+   "dagli",
+   "dello",
+   "degli",
+   "nello",
+   "negli",
+   "sullo",
+   "sugli",
+   "verso",
+   "entro",
+   "circa",
+   "dopo",
+   "prima",
+   "oggi",
+   "domani",
+   "ieri",
+   "mezzogiorno",
+   "mezzanotte",
+   "mattina",
+   "pomeriggio",
+   "sera",
+   "notte",
+   "from",
+   "until",
+   "till",
+   "noon",
+   "midnight",
+   "today",
+   "tomorrow",
+   "yesterday",
+   "morning",
+   "afternoon",
+   "evening",
+   "night",
+   "before",
+   "after",
+   "about",
+   "around"
+  ],
+  "time_phrase": "\\b(?:alle|all'|dalle|dall'|verso le|entro le)\\s*\\d{1,2}(?:[:.]\\d{2})?\\b|\\bat\\s*\\d{1,2}(?::\\d{2}|\\s*[ap]\\.?m\\b|\\s*o'?clock\\b)|\\bthe \\d{1,2}(?:st|nd|rd|th)\\b.*\\bat\\s*\\d{1,2}\\b"
+ }
+}

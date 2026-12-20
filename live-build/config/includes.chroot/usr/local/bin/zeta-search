@@ -8,8 +8,13 @@
 # search/query.py), the chips under the search field, or plain words ("pdfs from
 # yesterday", "large videos": search/natural.py).
 # Answers without opening anything (search/answers.py): arithmetic, unit
-# conversions and dates are the first row, Enter copies the result. A text of
-# two or more words always ends with an "Ask ZETA" row.
+# conversions and dates are the first row, Enter copies the result. A
+# question (search/inline.py: «how do I…», «who wrote…», a final "?") gets
+# ZETA's answer as the first row, written as it arrives by a helper started
+# once the typing pauses (/usr/libexec/zeta-search-answer); Enter continues
+# in ZETA. Any other text of two or more words ends with an "Ask ZETA" row,
+# or "Do it for me" when it reads like a task on the computer: ZETA's window
+# opens and ZETA uses the computer for it (zeta-core --do).
 # While the first content index of a user is being built, one quiet line says
 # how far it is (search/progress.py); what is already indexed is found.
 #
@@ -46,7 +51,7 @@ except (ValueError, ImportError):
     LayerShell = None
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from search import answers, indexer, natural, progress, semantic  # noqa: E402
+from search import answers, indexer, inline, natural, progress, semantic  # noqa: E402
 from search import query as Q  # noqa: E402
 from system import applications as reg  # noqa: E402
 from ui import app_menu, popup  # noqa: E402
@@ -110,23 +115,6 @@ window.zeta-search separator { background: @line; min-width: 1px; }
 """
 # Every rule above names the search panel's own classes or starts at its
 # window: the bar panels can share one process (zeta-panels).
-DEFAULT_COLORS = """
-@define-color accent #3A8DFF;
-@define-color accent_ink #FFFFFF;
-@define-color accent_soft rgba(58,141,255,0.14);
-@define-color accent_line rgba(58,141,255,0.35);
-@define-color surface rgba(18,18,20,0.94);
-@define-color surface_2 rgba(255,255,255,0.04);
-@define-color ink #EDEDEA;
-@define-color ink_2 #C8C8CC;
-@define-color ink_dim #8A8A8E;
-@define-color line rgba(255,255,255,0.08);
-@define-color hover rgba(255,255,255,0.07);
-@define-color hover_2 rgba(255,255,255,0.14);
-@define-color glass rgba(18,18,20,0.78);
-@define-color scrim rgba(0,0,0,0.45);
-@define-color scrim_strong rgba(0,0,0,0.74);
-"""
 
 
 def clean_env_ctx():
@@ -135,15 +123,21 @@ def clean_env_ctx():
     return ctx
 
 
-def spawn(cmd):
+def child_env():
+    """The environment of the programs search starts: without the layer
+    shell library it preloads for itself."""
     env = dict(os.environ)
     env["LD_PRELOAD"] = " ".join(p for p in env.get("LD_PRELOAD", "").split()
                                  if "gtk4-layer-shell" not in p)
     if not env["LD_PRELOAD"]:
         env.pop("LD_PRELOAD", None)
     env.pop("ZETA_SEARCH_PRELOADED", None)
+    return env
+
+
+def spawn(cmd):
     # search stays running: the child's exit must be reaped, or a zombie remains
-    reg.spawn(cmd if isinstance(cmd, list) else ["sh", "-c", cmd], env=env,
+    reg.spawn(cmd if isinstance(cmd, list) else ["sh", "-c", cmd], env=child_env(),
                stdout=None, stderr=None)
 
 
@@ -382,6 +376,12 @@ class SearchWindow(Gtk.ApplicationWindow):
         root.append(self.progress)
         self._progress_timer = 0
         self._ask_row = None
+        # ZETA's answer to a question (search/inline.py): the row, its state,
+        # the helper writing it and the pause before it starts
+        self._answer_row = None
+        self._answer = None
+        self._answer_proc = None
+        self._answer_timer = 0
         # the decimal mark and the order of day and month of the user's
         # language, for the answers (GTK has set the locale by now); the
         # language data of the answers and of the plain-word filters is
@@ -391,7 +391,7 @@ class SearchWindow(Gtk.ApplicationWindow):
             self._day_first = not locale.nl_langinfo(locale.D_FMT).startswith("%m")
         except (AttributeError, ValueError):
             self._day_first = True
-        for warm in (answers.warm, natural.warm):
+        for warm in (answers.warm, natural.warm, inline.warm):
             try:
                 warm()
             except Exception as e:  # noqa: BLE001  (bad language data: search still works)
@@ -410,7 +410,12 @@ class SearchWindow(Gtk.ApplicationWindow):
         self.search.grab_focus()
         # stays in memory: closing (Esc, an opened result) means hiding, so
         # the next opening is instant
-        self.connect("close-request", lambda *_: (self.set_visible(False), True)[1])
+        self.connect("close-request", lambda *_: (self.hide_panel(), True)[1])
+
+    def hide_panel(self):
+        """Out of sight: an answer still being written stops."""
+        self._stop_answer()
+        self.set_visible(False)
 
     def _chip(self, label, group=None):
         b = Gtk.ToggleButton(label=label, css_classes=["sp-chip"], focus_on_click=False,
@@ -495,6 +500,7 @@ class SearchWindow(Gtk.ApplicationWindow):
     # -------- search --------
     def _schedule(self):
         self._navigating = False             # typing again: Space is a space
+        self._stop_answer()                  # the question changed
         if self._timer:
             GLib.source_remove(self._timer)
         self._timer = GLib.timeout_add(130, self._run_query)
@@ -538,13 +544,13 @@ class SearchWindow(Gtk.ApplicationWindow):
             self.empty.set_visible(True)
             return False
         rows = []
+        found = None
         free_text = bool(plain) and not parsed.has_filters()
         if free_text:
             # an answer at a glance: arithmetic, a conversion, a date
             try:
                 found = answers.answer(typed, decimal=self._decimal, day_first=self._day_first)
             except Exception as e:  # noqa: BLE001
-                found = None
                 print("zeta-search: %s" % e, file=sys.stderr)
             if found is not None:
                 rows.append((tr("Answer"), found.text, tr("Enter copies the result"),
@@ -568,11 +574,21 @@ class SearchWindow(Gtk.ApplicationWindow):
             for title, sub, icon, words, cmd in ACTIONS:
                 if all(any(w in field for field in (title.casefold(), words)) for w in low.split()):
                     rows.append((tr("Action"), title, sub, icon, lambda c=cmd: (spawn(c), self.close()), None))
-            # 3) the same words for ZETA: always the last row
-            if len(plain.split()) >= ASK_WORDS:
+            # 3) the same words for ZETA: a question is answered here, in the
+            # first row (unless an exact answer is there); other words end
+            # with "Ask ZETA", or with "Do it for me" when they read like a
+            # task on the computer
+            task = found is None and understood is None and inline.is_task(plain)
+            if found is None and understood is None and inline.is_question(plain):
+                self._start_answer(plain, gen)
+            elif len(plain.split()) >= ASK_WORDS and not task:
                 self._ask_row = self._make_row(
                     "ZETA", tr("Ask ZETA"), "“%s”" % plain, "zeta-core",
-                    lambda t=plain: (spawn(["zeta-core", "--ask", t]), self.close()), None)
+                    lambda t=plain: self._continue_in_zeta(t), None)
+            if task:
+                self._ask_row = self._make_row(
+                    "ZETA", tr("Do it for me"), tr("ZETA uses the computer: “{goal}”").format(goal=plain),
+                    "zeta-core", lambda t=plain: self._do_it(t), None)
 
         # Answers, apps and actions are instant: show them right away.
         self._show(rows)
@@ -703,7 +719,7 @@ class SearchWindow(Gtk.ApplicationWindow):
         if add:
             c = self.listbox.get_first_child()
             while c:
-                existing += 1
+                existing += c is not self._answer_row
                 c = c.get_next_sibling()
         for row in rows[:max(0, 24 - existing)]:
             self.listbox.append(self._make_row(*row))
@@ -721,6 +737,109 @@ class SearchWindow(Gtk.ApplicationWindow):
             first = self.listbox.get_row_at_index(0)
             if first:
                 self.listbox.select_row(first)
+
+    # -------- ZETA's answer --------
+    def _start_answer(self, question, gen):
+        """ZETA's row, first in the list, as "Ask ZETA" until the typing
+        pauses; then the helper starts and the answer is written in it."""
+        self._answer = inline.Answer(question)
+        row = self._answer_row = self._make_row("ZETA", "", "", "zeta-core",
+                                                lambda q=question: self._continue_in_zeta(q))
+        row.title_label.set_wrap(True)
+        row.title_label.set_lines(12)
+        row.title_label.set_max_width_chars(64)
+        self.listbox.append(row)
+        self._show_answer()
+        self._answer_timer = GLib.timeout_add(inline.pause_ms(question), self._run_answer, gen)
+
+    def _run_answer(self, gen):
+        self._answer_timer = 0
+        if gen != getattr(self, "_gen", 0) or self._answer is None:
+            return False
+        try:
+            proc = subprocess.Popen([inline.HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, env=child_env())
+        except OSError as e:
+            print("zeta-search: %s" % e, file=sys.stderr)
+            self._answer.ended()
+            self._show_answer()
+            return False
+        self._answer_proc = proc
+        self._answer.start()
+        self._show_answer()
+        threading.Thread(target=self._read_answer, args=(proc, gen, self._answer.question),
+                         daemon=True).start()
+        return False
+
+    def _read_answer(self, proc, gen, question):
+        """Off the UI thread: the question to the helper, its lines back;
+        the helper is reaped at the end (no zombie)."""
+        try:
+            proc.stdin.write(inline.request(question))
+            proc.stdin.close()
+            for line in proc.stdout:
+                ev = inline.event(line)
+                if ev is not None:
+                    GLib.idle_add(self._answer_event, gen, ev)
+        except (OSError, ValueError):
+            pass
+        finally:
+            proc.wait()
+            GLib.idle_add(self._answer_ended, gen)
+
+    def _answer_event(self, gen, ev):
+        if gen == getattr(self, "_gen", 0) and self._answer is not None:
+            self._answer.feed(ev)
+            self._show_answer()
+        return False
+
+    def _answer_ended(self, gen):
+        if gen == getattr(self, "_gen", 0) and self._answer is not None:
+            self._answer_proc = None
+            self._answer.ended()
+            self._show_answer()
+        return False
+
+    def _show_answer(self):
+        title, sub = self._answer.row()
+        self._answer_row.title_label.set_label(title)
+        self._answer_row.sub_label.set_label(sub)
+
+    def _stop_answer(self):
+        """The question changed or the panel went away: the pause is
+        forgotten, the helper stops (the engine stops writing with it) and
+        its late lines are ignored."""
+        if self._answer_timer:
+            GLib.source_remove(self._answer_timer)
+            self._answer_timer = 0
+        proc, self._answer_proc, self._answer = self._answer_proc, None, None
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+
+    def _continue_in_zeta(self, question):
+        """A finished answer goes along as it is (no second generation);
+        otherwise ZETA's window asks the question itself."""
+        answer = self._answer
+        cmd = ["zeta-core", "--ask", question]
+        if answer is not None and answer.question == question and answer.finished:
+            try:
+                cmd = ["zeta-core", "--answered", inline.save_carry(answer)]
+            except OSError as e:
+                print("zeta-search: %s" % e, file=sys.stderr)
+        spawn(cmd)
+        self.close()
+
+    def _do_it(self, goal):
+        """«Do it for me»: the request goes to ZETA's window the same way
+        (a private file) and ZETA starts using the computer there; the
+        model runs there, never here."""
+        try:
+            cmd = ["zeta-core", "--do", inline.save_task(goal)]
+        except OSError as e:
+            print("zeta-search: %s" % e, file=sys.stderr)
+            cmd = ["zeta-core", "--ask", goal]
+        spawn(cmd)
+        self.close()
 
     def _make_row(self, cat, title, sub, icon, action, app=None, title_markup=None,
                   sub_markup=None, path=None, detail=None):
@@ -758,6 +877,7 @@ class SearchWindow(Gtk.ApplicationWindow):
         box.append(Gtk.Label(label=cat, css_classes=["sp-cat"], valign=Gtk.Align.CENTER))
         row = Gtk.ListBoxRow(child=box)
         row.action = action
+        row.title_label, row.sub_label = t, s
         row.path = path                      # files: Space shows them in Quick Look
         if app is not None:
             # same menu as in the app menu: location, Desktop, Dock,
@@ -827,11 +947,13 @@ class SearchWindow(Gtk.ApplicationWindow):
 
     # -------- keyboard --------
     def _clear(self):
+        self._stop_answer()
         child = self.listbox.get_first_child()
         while child:
             self.listbox.remove(child)
             child = self.listbox.get_first_child()
         self._ask_row = None
+        self._answer_row = None
 
     def _move(self, delta):
         rows = []
@@ -888,7 +1010,7 @@ class App(Gtk.Application):
         Gtk.Application.do_startup(self)
         self.hidden = os.environ.pop("ZETA_PANEL_HIDDEN", None) == "1"
         operation = Gio.SimpleAction.new("show", None)
-        operation.connect("activate", lambda *_: (popup.follow_theme(self.colors, DEFAULT_COLORS), self.toggle()))
+        operation.connect("activate", lambda *_: (popup.follow_theme(self.colors), self.toggle()))
         self.add_action(operation)
         # back from Quick Look (zeta-quicklook --return-to-search): the same
         # query and results, the same selected row
@@ -913,7 +1035,7 @@ class App(Gtk.Application):
         settings.set_property("gtk-icon-theme-name", "zeta")
         settings.set_property("gtk-font-name", "Roboto 10")
         colors = self.colors = Gtk.CssProvider()
-        popup.follow_theme(colors, DEFAULT_COLORS)
+        popup.follow_theme(colors)
         style = Gtk.CssProvider()
         style.load_from_string(CSS)
         display = Gdk.Display.get_default()
@@ -940,7 +1062,7 @@ class App(Gtk.Application):
 
     def toggle(self):
         if self.win is not None and self.win.get_visible():
-            self.win.set_visible(False)
+            self.win.hide_panel()
             return
         if self.win is None:
             self.win = SearchWindow(self)

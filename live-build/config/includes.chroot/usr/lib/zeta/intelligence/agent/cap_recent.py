@@ -4,8 +4,9 @@
   open_latest_download    the newest file in the Downloads folder (the XDG
                           download directory), opened with its default app
 
-Files still being downloaded (.part, .crdownload...) and hidden files are
-skipped. In guest mode the owner's downloads are not shown. understand()
+Files still being downloaded and hidden files are skipped: the same rule
+as the tidy (tidy.is_partial: «.part», «.crdownload», «.aria2», «.!ut»...
+and the empty file a browser makes next to «name.part»). In guest mode the owner's downloads are not shown. understand()
 holds the local rule; the words are language data (i18n-data/recent.json).
 """
 from __future__ import annotations
@@ -16,12 +17,10 @@ import re
 from i18n import tr
 from i18n_data import load
 
-from .. import guest
-from .capabilities import Outcome, capabilities, folder_of, open_file
+from .capabilities import Outcome, capabilities, folder_of, guest_check, open_file
 
 _W = load("recent")
 _LATEST = [re.compile(p) for p in _W["latest_download"]]
-PARTIAL = (".part", ".crdownload", ".download", ".partial", ".tmp", ".opdownload")
 
 
 def understand(t: str):
@@ -34,14 +33,17 @@ def understand(t: str):
 
 
 def newest_file(folder: str) -> str | None:
-    """The most recently modified file of `folder` (not in subfolders), or None."""
+    """The most recently modified file of `folder` (not in subfolders), or
+    None; never a download that is not finished."""
+    from ..tidy import is_partial
     best, best_time = None, -1.0
     try:
         entries = list(os.scandir(folder))
     except OSError:
         return None
+    names = {e.name for e in entries}
     for e in entries:
-        if e.name.startswith(".") or e.name.lower().endswith(PARTIAL):
+        if e.name.startswith(".") or is_partial(e.name, names):
             continue
         try:
             if not e.is_file():
@@ -54,15 +56,9 @@ def newest_file(folder: str) -> str | None:
     return best
 
 
-def _check(args):
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
-    return None
-
-
-@capabilities("open_latest_download", "Opens the newest file in the Downloads folder.", {}, check=_check)
+@capabilities("open_latest_download", "Opens the newest file in the Downloads folder.", {}, check=guest_check)
 def open_latest_download(args):
-    stop = _check(args)
+    stop = guest_check(args)
     if stop:
         return stop
     folder = folder_of("downloads")

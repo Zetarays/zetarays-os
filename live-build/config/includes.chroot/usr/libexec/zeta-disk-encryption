@@ -1,0 +1,274 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: recovery key and security chip unlock for the encrypted system
+disk (6.0, Security > Disk encryption; security/encryption.py explains it).
+
+    zeta-disk-encryption status        read only (sudo without a password
+                                       for administrators, etc/sudoers.d)
+    zeta-disk-encryption recovery-key  a new recovery key, printed once;
+                                       the previous one stops working
+    zeta-disk-encryption tpm-on        the disk opens with the TPM 2.0 chip
+                                       (clevis, PCR 7); installs clevis
+    zeta-disk-encryption tpm-off       the chip unlock removed
+
+Everything but status runs as root through pkexec. recovery-key and tpm-on
+read the current disk password on stdin (nothing else is read there, and it
+never reaches a file, a command line or the log). Only the system volumes
+(open LUKS volumes listed in /etc/crypttab) are changed, and a change made
+to some of them is undone when a later one fails. The result is the last
+JSON line; commands are logged to /var/log/zeta-disk-encryption.log.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from security import encryption as E  # noqa: E402
+from system import atomic_write  # noqa: E402
+from system.root_helper import Failed, append_log, emit  # noqa: E402
+from system.root_helper import lock as take_lock  # noqa: E402
+
+COMMANDS = ("status", "recovery-key", "tpm-on", "tpm-off")
+USAGE = "usage: zeta-disk-encryption status | recovery-key | tpm-on | tpm-off"
+ENV = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C", DEBIAN_FRONTEND="noninteractive",
+           PATH="/usr/sbin:/usr/bin:/sbin:/bin")
+LOCK = "/run/zeta-disk-encryption.lock"
+LOG = "/var/log/zeta-disk-encryption.log"
+MAX_PASSWORD = 512                  # cryptsetup's limit for a typed passphrase
+KEY_DIR = "/run"                    # tmpfs: the new key never touches a disk
+LOGGING = True                      # off for status: Security reads it each time it opens
+
+
+def log(text):
+    if LOGGING:
+        append_log(LOG, text, 0o600)
+
+
+def run(cmd, secret=None, timeout=180, check=True):
+    """stdout of cmd; the secret (bytes) goes to its stdin. Failed("command")
+    when it does not succeed and check is set, else ""."""
+    log("$ " + " ".join(cmd))
+    try:
+        p = subprocess.run(cmd, input=secret, capture_output=True, timeout=timeout, env=ENV,
+                           stdin=None if secret is not None else subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(str(e))
+        if check:
+            raise Failed("command") from None
+        return ""
+    if p.returncode != 0:
+        log("exit %d: %s" % (p.returncode, p.stderr.decode(errors="replace").strip()))
+        if check:
+            raise Failed("command")
+        return ""
+    return p.stdout.decode(errors="replace")
+
+
+def lock():
+    return take_lock(LOCK)
+
+
+def system_layout():
+    try:
+        with open("/etc/crypttab", encoding="utf-8") as f:
+            crypttab = f.read()
+    except OSError:
+        crypttab = ""
+    return E.layout(E.lsblk(), crypttab) if crypttab.strip() else E.layout("")
+
+
+def encrypted_layout():
+    lay = system_layout()
+    if not lay["encrypted"]:
+        raise Failed("not-encrypted")
+    return lay
+
+
+def dump(volume):
+    return E.parse_luks_dump(run(E.dump_cmd(volume["device"])))
+
+
+def load_state():
+    try:
+        with open(E.STATE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def tpm_slots(volume):
+    if not shutil.which("clevis", path=ENV["PATH"]):
+        return []
+    pins = E.parse_clevis_list(run(E.clevis_list_cmd(volume["device"]), check=False))
+    return [slot for slot, pin in pins.items() if pin == "tpm2"]
+
+
+def status():
+    lay = system_layout()
+    info = {"encrypted": lay["encrypted"], "boot_encrypted": lay["boot_encrypted"],
+            "version": lay["version"], "volumes": len(lay["volumes"]),
+            "tpm_chip": E.tpm_chip(), "recovery": None, "tpm": False}
+    if lay["encrypted"]:
+        state = load_state()
+        dumps = {v["uuid"]: dump(v) for v in lay["volumes"]}
+        if E.recovery_present(state, dumps):
+            info["recovery"] = state.get("made")
+        root = next(v for v in lay["volumes"] if v["use"] == "root")
+        info["tpm"] = bool(tpm_slots(root))
+    return info
+
+
+def read_password():
+    data = sys.stdin.buffer.read(MAX_PASSWORD + 1)
+    if not data or len(data) > MAX_PASSWORD:
+        raise Failed("password")
+    return data
+
+
+def opened_by(volumes, password):
+    """The volumes this password opens; the root volume must be one."""
+    found = []
+    for v in volumes:
+        try:
+            ok = subprocess.run(E.test_key_cmd(v["device"]), input=password, capture_output=True,
+                                timeout=120, env=ENV).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if ok:
+            found.append(v)
+    if not any(v["use"] == "root" for v in found):
+        raise Failed("password")
+    return found
+
+
+def kill_quietly(volume, slot, password):
+    try:
+        run(E.kill_slot_cmd(volume["device"], slot), secret=password)
+    except Failed:
+        pass
+
+
+def recovery_key():
+    lay = encrypted_layout()
+    password = read_password()
+    volumes = opened_by(lay["volumes"], password)
+    key = E.new_recovery_key()
+    added = {}
+    fd, path = tempfile.mkstemp(prefix="zeta-recovery-", dir=KEY_DIR)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(key.encode("ascii"))
+        for v in volumes:
+            before = dump(v)
+            run(E.add_key_cmd(v["device"], before["version"], path), secret=password)
+            after = dump(v)
+            slot = min(set(after["slots"]) - set(before["slots"]))
+            added[v["uuid"]] = (v, slot, after["slots"][slot])
+    except (Failed, ValueError, OSError):
+        for v, slot, _salt in added.values():
+            kill_quietly(v, slot, password)
+        raise Failed("command") from None
+    finally:
+        with open(path, "r+b") as f:
+            f.write(b"0" * len(key))
+        os.unlink(path)
+    old = load_state().get("slots") or {}
+    for v, slot, _salt in added.values():
+        rec = old.get(v["uuid"]) or {}
+        if rec.get("slot") is not None and rec.get("slot") != slot \
+                and dump(v)["slots"].get(rec["slot"]) == rec.get("salt"):
+            kill_quietly(v, rec["slot"], password)
+    os.makedirs(os.path.dirname(E.STATE), exist_ok=True)
+    atomic_write(E.STATE, json.dumps({
+        "made": time.strftime("%Y-%m-%d"),
+        "slots": {uuid: {"slot": slot, "salt": salt} for uuid, (_v, slot, salt) in added.items()},
+    }, indent=1) + "\n", 0o600)
+    return {"ok": True, "key": key}
+
+
+def install_clevis():
+    from system import packages
+    have = packages.availability(list(E.TPM_PACKAGES))
+    missing = [p for p in E.TPM_PACKAGES if not have[p]["installed"]]
+    if not missing:
+        return
+    emit(step="install")
+    run(["apt-get", "update"], timeout=300, check=False)
+    try:
+        run(["apt-get", "install", "-y", "--no-install-recommends", "-o", "DPkg::Lock::Timeout=120"]
+            + missing, timeout=900)
+    except Failed:
+        raise Failed("install") from None
+
+
+def tpm_on():
+    lay = encrypted_layout()
+    if lay["boot_encrypted"]:
+        raise Failed("boot")
+    if not E.tpm_chip():
+        raise Failed("no-chip")
+    password = read_password()
+    volumes = opened_by(lay["volumes"], password)
+    install_clevis()
+    bound = []
+    emit(step="bind")
+    try:
+        for v in volumes:
+            if not tpm_slots(v):
+                run(E.clevis_bind_cmd(v["device"]), secret=password)
+                bound.append(v)
+    except Failed:
+        for v in bound:
+            unbind(v, check=False)
+        raise
+    emit(step="boot")
+    run(["update-initramfs", "-u", "-k", "all"], timeout=900)
+    return {"ok": True}
+
+
+def unbind(volume, check=True):
+    for slot in tpm_slots(volume):
+        run(E.clevis_unbind_cmd(volume["device"], slot), check=check)
+
+
+def tpm_off():
+    lay = encrypted_layout()
+    for v in lay["volumes"]:
+        unbind(v)
+    return {"ok": True}
+
+
+def main(argv):
+    global LOGGING
+    if argv and argv[0].startswith("--lang="):     # Settings passes it; not needed here
+        argv = argv[1:]
+    if len(argv) != 1 or argv[0] not in COMMANDS:
+        print(USAGE, file=sys.stderr)
+        return 2
+    LOGGING = argv[0] != "status"
+    if os.geteuid() != 0:
+        print("zeta-disk-encryption: must run as root", file=sys.stderr)
+        return 1
+    work = {"status": status, "recovery-key": recovery_key,
+            "tpm-on": tpm_on, "tpm-off": tpm_off}[argv[0]]
+    try:
+        if argv[0] == "status":
+            result = work()
+        else:
+            with lock():
+                log("=== %s %s" % (argv[0], time.strftime("%Y-%m-%d %H:%M")))
+                result = work()
+    except Failed as e:
+        emit(error=e.code)
+        return 1
+    emit(**result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

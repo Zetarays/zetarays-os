@@ -11,7 +11,12 @@ graphical session. A pattern that names a ZETA RAYS program must not be a
 plain prefix of another program's name: anchor it ("...zeta-desktop$",
 "...zeta-desktop( |$)") or name the longer program exactly.
 
-Exit code 1 when a risky pattern is found.
+earlyoom's --avoid and --prefer lists (etc/default/earlyoom) are matched
+against the process name, which the kernel cuts to 15 characters: a longer
+name there can never match, and a ZETA RAYS name must be a program that
+exists.
+
+Exit code 1 when a risky pattern or an impossible earlyoom name is found.
 """
 import os
 import re
@@ -20,6 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROOT = os.path.join(ROOT, "live-build", "config", "includes.chroot")
 BIN_DIRS = ("usr/local/bin", "usr/libexec", "usr/local/libexec")
+EARLYOOM = os.path.join(CHROOT, "etc", "default", "earlyoom")
+COMM_MAX = 15                     # TASK_COMM_LEN - 1
 # pgrep/pkill with -f, in shell or in a Python argument list
 CALL = re.compile(r"""(?:\b(?:pgrep|pkill)\b[^\n|;&]*?\s-[a-zA-Z]*f[a-zA-Z]*\s+(?:-[a-zA-Z]+\s+\S+\s+)*(['"])(.*?)\1)"""
                   r"""|(?:\[\s*["'](?:pgrep|pkill)["'][^\]]*?["']-f["'],\s*(?:[^,\]]+,\s*)*?["']([^"']+)["'])""")
@@ -52,9 +59,26 @@ def risky(pattern, names):
     return sorted(set(hits))
 
 
+def earlyoom_problems(names):
+    """Names in earlyoom's lists that can never match a process."""
+    with open(EARLYOOM, encoding="utf-8") as f:
+        args = re.search(r"^EARLYOOM_ARGS=(.*)$", f.read(), re.M).group(1)
+    found = []
+    for option, alternatives in re.findall(r"--(avoid|prefer) \^\(([^)]*)\)\$", args):
+        for name in alternatives.split("|"):
+            if len(name) > COMM_MAX:
+                found.append("--%s %s: longer than the %d characters of a process name" % (option, name, COMM_MAX))
+            elif name.startswith("zeta") and not any(n[:COMM_MAX] == name for n in names):
+                found.append("--%s %s: no such ZETA RAYS program" % (option, name))
+    return found
+
+
 def main():
     names = programs()
     problems = 0
+    for message in earlyoom_problems(names):
+        print("%s: %s" % (os.path.relpath(EARLYOOM, ROOT), message))
+        problems += 1
     for base in (CHROOT, os.path.join(ROOT, "live-build", "config", "hooks"), os.path.join(ROOT, "tools")):
         for d, dirs, files in os.walk(base):
             dirs[:] = [x for x in dirs if x not in ("__pycache__", "ollama")]

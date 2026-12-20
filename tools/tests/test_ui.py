@@ -29,7 +29,7 @@ with open(os.path.join(HERE, "data", "ui.json"), encoding="utf-8") as f:
     DATA = json.load(f)
 
 from system import ui  # noqa: E402
-from intelligence.agent import agent, capabilities as C, journal as J  # noqa: E402
+from intelligence.agent import agent, journal as J  # noqa: E402
 from intelligence.agent import cap_ui as CU  # noqa: E402
 from intelligence.agent.understanding import understanding  # noqa: E402
 from intelligence import reading  # noqa: E402

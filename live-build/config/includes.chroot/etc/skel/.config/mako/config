@@ -15,6 +15,14 @@ icon-path=/usr/share/icons/zeta
 # recent notifications for "zeta-dnd history" (mako keeps 5 by default)
 max-history=50
 
+# critical notifications (something broke after an update, battery almost
+# empty...) stay until they are clicked or closed
+[urgency=critical]
+default-timeout=0
+# their text is longer: mako's default height (100) cut the update notice
+# before "Click this notification..." (VM-F 20 Dec)
+height=200
+
 # Do Not Disturb (zeta-dnd, from the Control Center or Settings)
 [mode=do-not-disturb]
 invisible=1

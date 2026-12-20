@@ -29,9 +29,10 @@ from i18n import ntr, tr
 from i18n_data import load
 
 from .. import guest
-from .. import phone as P
+from ..lazy import lazy_module
 from .capabilities import Outcome, capabilities
 
+P = lazy_module("..phone", __package__)  # loaded at the first use
 _W = load("phone")
 _SEND = re.compile(_W["send"])
 _RING = re.compile(_W["ring"])

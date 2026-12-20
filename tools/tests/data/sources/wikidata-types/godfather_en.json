@@ -1,0 +1,366 @@
+{
+ "_note": "Built in the shape of the Wikidata API replies (wbsearchentities, wbgetclaims, wbgetentities) for test_wikidata_types.py. The English search order (the 2006 video game first) is the one the 6.0 VM test saw (report vm-s.md, B4). The item ids and classes are Wikidata's; the ids of Mario Puzo and Nino Rota are placeholders (Q900000001, Q900000002). The film's other statements are the recordings in ../more/wd_claims_Q47703_*.json.",
+ "search": {
+  "The Godfather|en": {
+   "searchinfo": {
+    "search": "The Godfather"
+   },
+   "search": [
+    {
+     "id": "Q1139696",
+     "title": "Q1139696",
+     "concepturi": "http://www.wikidata.org/entity/Q1139696",
+     "repository": "wikidata",
+     "url": "//www.wikidata.org/wiki/Q1139696",
+     "display": {
+      "label": {
+       "value": "The Godfather",
+       "language": "en"
+      },
+      "description": {
+       "value": "2006 video game",
+       "language": "en"
+      }
+     },
+     "label": "The Godfather",
+     "description": "2006 video game",
+     "match": {
+      "type": "label",
+      "language": "en",
+      "text": "The Godfather"
+     }
+    },
+    {
+     "id": "Q47703",
+     "title": "Q47703",
+     "concepturi": "http://www.wikidata.org/entity/Q47703",
+     "repository": "wikidata",
+     "url": "//www.wikidata.org/wiki/Q47703",
+     "display": {
+      "label": {
+       "value": "The Godfather",
+       "language": "en"
+      },
+      "description": {
+       "value": "1972 film directed by Francis Ford Coppola",
+       "language": "en"
+      }
+     },
+     "label": "The Godfather",
+     "description": "1972 film directed by Francis Ford Coppola",
+     "match": {
+      "type": "label",
+      "language": "en",
+      "text": "The Godfather"
+     }
+    },
+    {
+     "id": "Q243556",
+     "title": "Q243556",
+     "concepturi": "http://www.wikidata.org/entity/Q243556",
+     "repository": "wikidata",
+     "url": "//www.wikidata.org/wiki/Q243556",
+     "display": {
+      "label": {
+       "value": "The Godfather",
+       "language": "en"
+      },
+      "description": {
+       "value": "1969 novel by Mario Puzo",
+       "language": "en"
+      }
+     },
+     "label": "The Godfather",
+     "description": "1969 novel by Mario Puzo",
+     "match": {
+      "type": "label",
+      "language": "en",
+      "text": "The Godfather"
+     }
+    },
+    {
+     "id": "Q3225260",
+     "title": "Q3225260",
+     "concepturi": "http://www.wikidata.org/entity/Q3225260",
+     "repository": "wikidata",
+     "url": "//www.wikidata.org/wiki/Q3225260",
+     "display": {
+      "label": {
+       "value": "The Godfather",
+       "language": "en"
+      },
+      "description": {
+       "value": "film series",
+       "language": "en"
+      }
+     },
+     "label": "The Godfather",
+     "description": "film series",
+     "match": {
+      "type": "label",
+      "language": "en",
+      "text": "The Godfather"
+     }
+    },
+    {
+     "id": "Q1158135",
+     "title": "Q1158135",
+     "concepturi": "http://www.wikidata.org/entity/Q1158135",
+     "repository": "wikidata",
+     "url": "//www.wikidata.org/wiki/Q1158135",
+     "display": {
+      "label": {
+       "value": "The Godfather",
+       "language": "en"
+      },
+      "description": {
+       "value": "1972 soundtrack album by Nino Rota",
+       "language": "en"
+      }
+     },
+     "label": "The Godfather",
+     "description": "1972 soundtrack album by Nino Rota",
+     "match": {
+      "type": "label",
+      "language": "en",
+      "text": "The Godfather"
+     }
+    }
+   ],
+   "search-continue": 5,
+   "success": 1
+  }
+ },
+ "claims": {
+  "Q47703": {
+   "P31": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P31",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 11424,
+        "id": "Q11424"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ],
+   "P86": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P86",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 900000002,
+        "id": "Q900000002"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ]
+  },
+  "Q1139696": {
+   "P31": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P31",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 7889,
+        "id": "Q7889"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ],
+   "P577": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P577",
+      "datavalue": {
+       "value": {
+        "time": "+2006-03-21T00:00:00Z",
+        "timezone": 0,
+        "before": 0,
+        "after": 0,
+        "precision": 11,
+        "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+       },
+       "type": "time"
+      },
+      "datatype": "time"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ]
+  },
+  "Q243556": {
+   "P31": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P31",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 7725634,
+        "id": "Q7725634"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    },
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P31",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 8261,
+        "id": "Q8261"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ],
+   "P50": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P50",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 900000001,
+        "id": "Q900000001"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ]
+  },
+  "Q3225260": {
+   "P31": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P31",
+      "datavalue": {
+       "value": {
+        "entity-type": "item",
+        "numeric-id": 24856,
+        "id": "Q24856"
+       },
+       "type": "wikibase-entityid"
+      },
+      "datatype": "wikibase-item"
+     },
+     "type": "statement",
+     "rank": "normal"
+    }
+   ]
+  }
+ },
+ "labels": {
+  "en": {
+   "entities": {
+    "Q56094": {
+     "id": "Q56094",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "Francis Ford Coppola"
+      }
+     }
+    },
+    "Q34012": {
+     "id": "Q34012",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "Marlon Brando"
+      }
+     }
+    },
+    "Q41163": {
+     "id": "Q41163",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "Al Pacino"
+      }
+     }
+    },
+    "Q95043": {
+     "id": "Q95043",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "James Caan"
+      }
+     }
+    },
+    "Q7727": {
+     "id": "Q7727",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "minute"
+      }
+     }
+    },
+    "Q900000001": {
+     "id": "Q900000001",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "Mario Puzo"
+      }
+     }
+    },
+    "Q900000002": {
+     "id": "Q900000002",
+     "labels": {
+      "en": {
+       "language": "en",
+       "value": "Nino Rota"
+      }
+     }
+    }
+   }
+  }
+ }
+}

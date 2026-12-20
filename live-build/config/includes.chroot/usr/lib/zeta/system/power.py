@@ -76,12 +76,10 @@ def backlight():
     if not devs:
         return None, None
     d = devs[0]
-    try:
-        cur = int(open(d + "/brightness").read())
-        mx = int(open(d + "/max_brightness").read()) or 1
-        return round(cur * 100 / mx), os.path.basename(d)
-    except (OSError, ValueError):
+    cur, mx = _number(d + "/brightness"), _number(d + "/max_brightness")
+    if cur is None or mx is None:
         return None, None
+    return round(cur * 100 / (mx or 1)), os.path.basename(d)
 
 
 def set_backlight(percent):
@@ -94,13 +92,9 @@ def battery():
     if not bats:
         return None
     b = bats[0]
-    try:
-        cap = int(open(b + "/capacity").read())
-    except (OSError, ValueError):
-        cap = None
-    try:
-        st = open(b + "/status").read().strip()
-    except OSError:
+    cap = _number(b + "/capacity")
+    st = _read(b + "/status")
+    if st is None:
         st = "Unknown"
     names = {"Charging": tr("Charging"), "Discharging": tr("On battery"), "Full": tr("Charged"),
              "Not charging": tr("Plugged in"), "Unknown": ""}

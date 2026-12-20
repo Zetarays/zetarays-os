@@ -171,25 +171,9 @@ class Running:
         self.names = None
 
     def _clients(self):
-        his = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-        base = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.settimeout(2)
-        try:
-            s.connect(os.path.join(base, "hypr", his or "", ".socket.sock"))
-            s.sendall(b"j/clients")
-            pieces = []
-            while True:
-                b = s.recv(65536)
-                if not b:
-                    break
-                pieces.append(b)
-            data = json.loads(b"".join(pieces).decode("utf-8", "replace"))
-            return data if isinstance(data, list) else None
-        except (OSError, ValueError):
-            return None
-        finally:
-            s.close()
+        from system import hypr_ipc
+        data = hypr_ipc.request_json("clients", timeout=2)
+        return data if isinstance(data, list) else None
 
     def update(self, closed=None):
         """Rewrite the file if the names changed. True if they did."""

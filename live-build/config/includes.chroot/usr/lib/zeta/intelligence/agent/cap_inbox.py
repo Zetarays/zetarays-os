@@ -23,11 +23,10 @@ import time
 from i18n import ntr, tr
 from i18n_data import load
 
-from .. import guest
 from .. import inbox as I
 from .. import maildraft as M
-from .capabilities import Outcome, capabilities
-from .state import fold
+from .capabilities import Outcome, capabilities, guest_check
+from .state import norm_request
 
 _W = load("inbox")
 _CHECK = re.compile(_W["check"])
@@ -40,14 +39,9 @@ ASK_SECONDS = 120                 # how long «tell him that ...» answers the q
 _asked = [0.0]
 
 
-def _norm(text):
-    t = fold((text or "").replace("’", "'"))
-    return " ".join(t.split()).strip(" .,:;!?")
-
-
 def understand(text: str):
     """[(capability, arguments)] for a mail-reading request, else None."""
-    t = _norm(text)
+    t = norm_request(text)
     if not t:
         return None
     if _CHECK.fullmatch(t):
@@ -80,12 +74,6 @@ def _no_mail_reason():
     return ""
 
 
-def _guest(_args):
-    if guest.active():
-        return Outcome(False, guest.refusal())
-    return None
-
-
 def _line(m):
     when = I.when(m.date)
     subject = m.subject or tr("(no subject)")
@@ -93,7 +81,7 @@ def _line(m):
 
 
 @capabilities("check_mail", "Tells which emails arrived (unread first): sender, subject, when. Reads the mail "
-              "Thunderbird downloaded, on this computer.", risk="read", check=_guest)
+              "Thunderbird downloaded, on this computer.", risk="read", check=guest_check)
 def check_mail(args):
     mails = I.recent(60)
     if not mails:
@@ -114,7 +102,7 @@ def check_mail(args):
     return Outcome(True, "\n".join(lines), {"form": "text", "log": "check mail: %d unread" % len(unread)})
 
 
-@capabilities("ask_reply", "Asks what to answer to the email just read.", risk="read", check=_guest)
+@capabilities("ask_reply", "Asks what to answer to the email just read.", risk="read", check=guest_check)
 def ask_reply(args):
     mail = I.last_read()
     if mail is None:
@@ -127,7 +115,7 @@ def ask_reply(args):
 
 @capabilities("read_mail", "Reads one email aloud: the latest, or the latest from someone (a name or part of the "
               "address). Then 'reply that ...' writes the answer.", {"sender": "who sent it (optional)"},
-              risk="read", check=_guest)
+              risk="read", check=guest_check)
 def read_mail(args):
     mails = I.recent(200)
     if not mails:

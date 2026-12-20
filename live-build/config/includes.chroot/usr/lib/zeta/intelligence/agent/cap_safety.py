@@ -33,18 +33,14 @@ import subprocess
 from i18n import language, ntr, tr
 from i18n_data import load
 
-from .. import guest
+from ..lazy import lazy_module
 from . import capabilities as C
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_check
 
-import sys
-if "/usr/lib/zeta" not in sys.path:
-    sys.path.insert(0, "/usr/lib/zeta")
-from system import battery_limit as B  # noqa: E402
-from system import restore_points as R  # noqa: E402
-from system import snapshots  # noqa: E402
-
-RESTORE_HELPER = R.HELPER
+# loaded at the first use
+B = lazy_module("system.battery_limit")
+R = lazy_module("system.restore_points")
+snapshots = lazy_module("system.snapshots")
 _W = load("safety")
 
 
@@ -127,19 +123,13 @@ def _when(item, now=None) -> str:
     return tr("on {date} at {time}").format(date=when.strftime("%x"), time=clock)
 
 
-def _guest_check(args) -> Outcome | None:
-    """Guest mode: a guest may not make or pick restore points nor change
-    the battery limit (agent.execute runs this before any confirmation);
-    reading the list or the limit's state is fine."""
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
-    return None
-
-
+# Guest mode: a guest may not make or pick restore points nor change the
+# battery limit (guest_check, run by agent.execute before any confirmation);
+# reading the list or the limit's state is fine.
 def _battery_check(args) -> Outcome | None:
     if str(args.get("state") or "").strip().lower() == "status":
         return None
-    return _guest_check(args)
+    return guest_check(args)
 
 
 def _not_available() -> Outcome | None:
@@ -151,13 +141,13 @@ def _not_available() -> Outcome | None:
 
 
 @capabilities("create_restore_point", "Creates a restore point of the system files now (Timeshift; "
-              "asks for the administrator password, takes a few minutes).", {}, check=_guest_check)
+              "asks for the administrator password, takes a few minutes).", {}, check=guest_check)
 def create_restore_point(args):
     refused = _not_available()
     if refused:
         return refused
     try:
-        subprocess.Popen([RESTORE_HELPER, "now"], start_new_session=True,
+        subprocess.Popen([R.HELPER, "now"], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
     except OSError:
@@ -186,7 +176,7 @@ def list_restore_points(args):
               "how it was on a day (never restores by itself).",
               {"day": "days ago (1 = yesterday), optional",
                "before_update": "true for the newest one made before an update, optional"},
-              check=_guest_check)
+              check=guest_check)
 def restore_point_choice(args):
     refused = _not_available()
     if refused:

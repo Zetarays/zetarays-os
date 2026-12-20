@@ -17,6 +17,7 @@ import urllib.request
 
 from i18n import tr
 
+from .engines import MODELS_DIR
 from .providers.base import local_json, local_request
 from .providers.ollama import DEFAULT_ENDPOINT, is_loopback
 
@@ -108,7 +109,7 @@ def loaded_models() -> list[dict]:
             out.append({"name": engines.name_for_file(st["model_path"]) or
                         os.path.basename(st["model_path"]), "gb": colibri.rss_gb(),
                         "vram_gb": 0.0, "processor": "CPU", "expires": "", "engine": "colibri"})
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - Colibri's state is a nice-to-have here
         pass
     try:
         data = _get("/api/ps").get("models", [])
@@ -296,8 +297,6 @@ def download(name: str, progress=None, should_stop=None) -> tuple[bool, str]:
         resp.close()
     return False, tr("Download not completed.")
 
-
-MODELS_DIR = "/usr/share/ollama/.ollama/models"
 
 
 def _fit_problem(gb: float, resources, folder: str, loaded: float = 0.0,

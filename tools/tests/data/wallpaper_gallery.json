@@ -1,0 +1,33 @@
+{
+ "search": {
+  "ossidiana nera": "zeta-obsidian-black.jpg",
+  "Obsidian black": "zeta-obsidian-black.jpg",
+  "black obsidian": "zeta-obsidian-black.jpg",
+  "ossidiana": "zeta-obsidian-black.jpg",
+  "obsidian": "zeta-obsidian-black.jpg",
+  "sfondo 6.0": "zeta-obsidian-black.jpg",
+  "ossidiana blu": "zeta-obsidian-blue.jpg",
+  "obsidian blue": "zeta-obsidian-blue.jpg",
+  "ossidiana viola": "zeta-obsidian-purple.jpg",
+  "purple obsidian": "zeta-obsidian-purple.jpg",
+  "ossidiana verde": "zeta-obsidian-green.jpg",
+  "obsidian green": "zeta-obsidian-green.jpg",
+  "ossidiana rossa": "zeta-obsidian-red.jpg",
+  "wallpaper obsidian red": "zeta-obsidian-red.jpg",
+  "piramide nera": "zeta-pyramid-black.jpg",
+  "4.5": "zeta-pyramid-black.jpg",
+  "onde blu": "zeta-blue-waves.jpg",
+  "circuiti verdi": "zeta-green-circuits.jpg",
+  "logo rosso": "zeta-red.jpg",
+  "onde rosse": null,
+  "terminale": null,
+  "dea": null,
+  "raggi": null,
+  "nucleo": null,
+  "nera": null
+ },
+ "not_colors": [
+  "ossidiana blu",
+  "obsidian black"
+ ]
+}

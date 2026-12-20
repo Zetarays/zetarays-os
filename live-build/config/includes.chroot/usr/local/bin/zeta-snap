@@ -11,6 +11,8 @@
       maximize  restore                         fill the screen / back to before
   zeta-snap menu             the Snap Layouts popup for the active window (Super+Z)
   zeta-snap list             the names above, one per line
+  zeta-snap preview          the place a dragged window snaps to (started by
+                             hyprland.lua, see "Snap while dragging" below)
 
 Shortcuts: Super + Shift + Left / Right (halves), Super + Shift + Up
 (maximize), Super + Shift + Down (restore), Super + Z (popup).
@@ -20,8 +22,16 @@ called through "hyprctl eval"): zones lie inside the usable area of the
 window's display, never under the bar, and the window guard checks the
 result. A tiled window (Super + Shift + V) moves in the tiled layout with
 the halves and becomes floating for the other zones.
+
+Snap while dragging: hyprland.lua (window_snap.lua, dragger) writes where a
+window dragged against a screen edge would go to $XDG_RUNTIME_DIR/
+zeta-snap-preview, one line: "show MONITOR X Y W H" (logical pixels from
+the top left corner of that monitor), "hide" or "end". "zeta-snap preview"
+draws it as a translucent accent rectangle that takes no clicks and no
+keyboard, follows the file (inotify, no polling) and ends with the drag.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,6 +42,9 @@ NAMES = ("bottom", "bottom-left", "bottom-right", "center", "center-third", "lef
          "right-two-thirds", "top", "top-left", "top-right")
 # a Hyprland window address; it ends up inside Lua code, so nothing else passes
 ADDRESS = re.compile(r"^(address:)?(0x)?[0-9a-fA-F]{1,16}$")
+PREVIEW_FILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "zeta-snap-preview")
+PREVIEW_SHOW = re.compile(r"^show ([\w.-]+) (-?\d+) (-?\d+) (\d+) (\d+)$")
+PREVIEW_IDLE_MS = 120000    # a drag never lasts this long: then the preview ends anyway
 
 
 def _hyprctl(args, timeout=3):
@@ -54,11 +67,8 @@ def snap(name, address=""):
 
 def _active_window():
     """The window the popup acts on, read BEFORE the popup takes the keyboard."""
-    rc, out = _hyprctl(["-j", "activewindow"])
-    try:
-        w = json.loads(out) if rc == 0 and out else {}
-    except ValueError:
-        return None
+    from system import hypr_ipc
+    w = hypr_ipc.query_json("activewindow", timeout=3)
     if not isinstance(w, dict) or not w.get("address"):
         return None
     if str((w.get("workspace") or {}).get("name", "")).startswith("special:"):
@@ -67,14 +77,37 @@ def _active_window():
 
 
 def _monitor_name(monitor_id):
-    rc, out = _hyprctl(["-j", "monitors"])
+    from system import hypr_ipc
     try:
-        for m in json.loads(out) if rc == 0 else []:
+        for m in hypr_ipc.query_json("monitors", timeout=3) or []:
             if m.get("id") == monitor_id:
                 return m.get("name")
-    except (ValueError, AttributeError):
+    except (AttributeError, TypeError):
         pass
     return None
+
+
+def preview_state(text):
+    """What the drag preview is asked: ("show", monitor, x, y, w, h),
+    ("hide",) or ("end",); None for anything else (a line being written)."""
+    text = text.strip()
+    if text in ("hide", "end"):
+        return (text,)
+    m = PREVIEW_SHOW.match(text)
+    if not m:
+        return None
+    x, y, w, h = (int(v) for v in m.groups()[1:])
+    if w < 1 or h < 1:
+        return None
+    return ("show", m.group(1), x, y, w, h)
+
+
+def _read_preview():
+    try:
+        with open(PREVIEW_FILE, encoding="utf-8") as f:
+            return preview_state(f.read(200))
+    except (OSError, UnicodeDecodeError):
+        return ("end",)
 
 
 def cli():
@@ -90,7 +123,7 @@ def cli():
             from i18n import tr
             print(tr("zeta-snap: invalid window address"), file=sys.stderr)
         return rc
-    if cmd == "menu":
+    if cmd in ("menu", "preview"):
         return None
     sys.path.insert(0, "/usr/lib/zeta")
     from i18n import tr
@@ -108,6 +141,73 @@ maximize. Super + Shift + Down: restore."""))
     return 0 if cmd in ("-h", "--help", "help") else 2
 
 
+def run_preview():
+    """The drag preview (see the top of this file)."""
+    import gi
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gio, GLib, Gtk
+
+    class Preview(Gtk.Application):
+        def __init__(self):
+            super().__init__(application_id="org.zetarays.SnapPreview",
+                             flags=Gio.ApplicationFlags.NON_UNIQUE)
+            self.window = self.zone = self.monitor = self.idle = None
+            self.watch = Gio.File.new_for_path(PREVIEW_FILE).monitor_file(Gio.FileMonitorFlags.NONE, None)
+
+        def do_startup(self):
+            Gtk.Application.do_startup(self)
+            popup.clean_env()
+            popup.load_css(".snap-preview { background: alpha(@accent, 0.18); "
+                           "border: 2px solid alpha(@accent, 0.75); border-radius: 12px; }")
+
+        def do_activate(self):
+            self.hold()
+            self.window = Gtk.ApplicationWindow(application=self, decorated=False)
+            popup.make_overlay(self.window, "zeta-snap-preview", keyboard=False, clicks=False)
+            fixed = Gtk.Fixed()
+            self.zone = Gtk.Box(css_classes=["snap-preview"])
+            fixed.put(self.zone, 0, 0)
+            self.window.set_child(fixed)
+            self.watch.connect("changed", self._changed)
+            self._apply(_read_preview())
+
+        def _changed(self, _m, _f, _o, event):
+            if event == Gio.FileMonitorEvent.DELETED:
+                self._apply(("end",))
+            elif event in (Gio.FileMonitorEvent.CHANGED, Gio.FileMonitorEvent.CHANGES_DONE_HINT,
+                           Gio.FileMonitorEvent.CREATED):
+                self._apply(_read_preview())
+
+        def _apply(self, state):
+            if state is None:
+                return
+            if self.idle:
+                GLib.source_remove(self.idle)
+                self.idle = None
+            if state[0] == "end":
+                self._end()
+                return
+            self.idle = GLib.timeout_add(PREVIEW_IDLE_MS, self._end)
+            if state[0] == "hide":
+                self.window.set_visible(False)
+                return
+            _show, monitor, x, y, w, h = state
+            if monitor != self.monitor:
+                self.monitor = monitor
+                popup.on_monitor(self.window, monitor)
+            self.zone.set_size_request(w, h)
+            self.zone.get_parent().move(self.zone, x, y)
+            self.window.present()
+
+        def _end(self):
+            self.idle = None
+            self.watch.cancel()
+            self.quit()
+            return False
+
+    return Preview().run([sys.argv[0]])
+
+
 _rc = cli()
 if _rc is not None:
     sys.exit(_rc)
@@ -117,6 +217,9 @@ sys.path.insert(0, "/usr/lib/zeta")
 from ui import popup  # noqa: E402
 
 popup.preload_layer_shell()          # re-executes the program once, before anything else
+
+if sys.argv[1] == "preview":
+    sys.exit(run_preview())
 
 TARGET = _active_window()
 if not TARGET:
@@ -171,7 +274,7 @@ class SnapWindow(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=tr("Snap Layouts"), decorated=False)
         popup.make_overlay(self, "zeta-snap")
-        self._on_monitor(MONITOR)
+        popup.on_monitor(self, MONITOR)
         self.chosen = False
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
@@ -206,22 +309,6 @@ class SnapWindow(Gtk.ApplicationWindow):
         popup.close_on_outside(self, card, self.close_app)
         if first is not None:
             first.grab_focus()
-
-    def _on_monitor(self, name):
-        """The popup opens on the display of the window it arranges."""
-        if not name:
-            return
-        try:
-            gi.require_version("Gtk4LayerShell", "1.0")
-            from gi.repository import Gdk, Gtk4LayerShell as LS
-            monitors = Gdk.Display.get_default().get_monitors()
-            for i in range(monitors.get_n_items()):
-                m = monitors.get_item(i)
-                if m.get_connector() == name:
-                    LS.set_monitor(self, m)
-                    return
-        except (ValueError, ImportError, AttributeError):
-            pass
 
     def _zone(self, name, w, h):
         b = Gtk.Button(css_classes=["snap-zone"], tooltip_text=zone_label(name))

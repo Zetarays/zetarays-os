@@ -1,0 +1,157 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-search-answer: ZETA's answer to a question typed in the search
+panel (zeta-search, 6.0; the panel side is search/inline.py).
+
+The panel stays in memory and must stay light, so it never loads the
+intelligence: for a question it starts this helper once the typing pauses,
+writes {"question": "..."} on its standard input (never on the command line,
+where other programs could read it) and reads JSON lines back:
+
+  {"chunk": "..."}                       a piece of the answer, as written
+  {"done": true, "kind": K, "text": T}   the end. K: "answer"; "handoff"
+                                         (an action, a task on the computer,
+                                         a web address, the screen, guest
+                                         mode: ZETA's window does it, with
+                                         its confirmations); "web" (the answer
+                                         needs a look online); "error"
+
+What runs here is read-only and stays on this computer: a few instant
+answers of the computer itself (INLINE_ACTIONS), the questions about the
+user's documents and «why is the computer slow?» (documents.py, repair.py),
+else the local model alone, with no earlier turns. Nothing goes online (a
+question with a web address is handed over before anything is fetched), the
+computer is never used for the user (no confirmation can be asked here) and
+nothing is written to ZETA's memory or history: "Continue in ZETA" asks the
+question again in ZETA's window, with the usual consent for the web. The
+panel kills the helper when the user types on; it ends with the answer.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import tr  # noqa: E402
+from intelligence import websearch  # noqa: E402
+from intelligence.assistant import Assistant  # noqa: E402
+from intelligence.memory import Memory  # noqa: E402
+
+# instant, read-only answers of this computer: «what time is it?», «how much
+# RAM am I using?», «where is Blender?». Any other action is ZETA's to do.
+INLINE_ACTIONS = frozenset({"current_time", "compute", "system_status", "system_info", "uptime",
+                            "os_version", "is_installed", "where_is_program", "how_to", "user_name"})
+MAX_QUESTION = 500
+
+
+class NeedsWeb(Exception):
+    """The answer depends on current facts that only a look online gives."""
+
+
+class _KeepNothing(Memory):
+    """The memory read as usual (what ZETA knows about the user helps the
+    answer); nothing of the search panel is written to it."""
+
+    def save_turn(self, *_args, **_kw) -> None:
+        return None
+
+    def learn(self, *_args, **_kw) -> list:
+        return []
+
+
+class SearchAssistant(Assistant):
+    """One question, alone: no earlier turns (the model starts at once),
+    nothing kept, no web."""
+
+    def __init__(self, provider=None):
+        super().__init__(provider)
+        self.memory = _KeepNothing()
+        self.history = []
+
+    def _web_context(self, text, settings, consent):
+        offline = dict(settings, **{websearch.SETTING_ENABLED: False})
+        web, sources, reference = super()._web_context(text, offline, None)
+        if web in ("off", "failed"):
+            raise NeedsWeb()
+        if web in ("fact_off", "fact_failed"):
+            # a fact here is never looked up, whatever the setting: no note
+            # that "web search is off" (ZETA's window looks it up)
+            return "", [], []
+        return web, sources, reference
+
+
+def route(question: str):
+    """("handoff", None), ("action", (name, args)) or ("ask", None)."""
+    from intelligence import guest, reading, vision
+    from intelligence.agent import cap_computer
+    from intelligence.agent.understanding import understanding
+    from intelligence.sources import webpage
+    if guest.active() or vision.parse(question) or reading.parse(question):
+        return "handoff", None             # guest rules, the screen, a file: ZETA's window
+    if webpage.address_in(question) or cap_computer.understand(question) is not None:
+        return "handoff", None             # a page to fetch, a task on the computer: ZETA's window
+    actions = list(understanding(question) or [])
+    if not actions:
+        return "ask", None
+    if len(actions) == 1 and actions[0][0] in INLINE_ACTIONS:
+        if actions[0][0] == "compute":
+            from intelligence.agent import cap_compute
+            if cap_compute.needs_network(actions[0][1].get("question", "")):
+                return "handoff", None     # an exchange rate: online, so ZETA's window
+        return "action", actions[0]
+    return "handoff", None
+
+
+def answer(question: str, emit, provider=None) -> None:
+    """Answer `question`, calling emit(dict) for every line (`provider`:
+    the model's, else the one ZETA uses)."""
+    kind, action = route(question)
+    if kind == "handoff":
+        emit({"done": True, "kind": "handoff", "text": ""})
+        return
+    if kind == "action":
+        from intelligence.agent import agent
+        out = agent.execute(action[0], action[1], confirm=None, origin="search")
+        emit({"done": True, "kind": "answer" if out.ok else "error", "text": out.message})
+        return
+    from intelligence import documents, repair
+    assistant = SearchAssistant(provider)
+    chunk = (lambda c: emit({"chunk": c}))
+    try:
+        said = documents.respond(assistant, question, chunk)
+        if said is None:
+            said = repair.respond(assistant, question, chunk)
+        if said is None:
+            said = assistant.ask(question, on_text=chunk)
+    except NeedsWeb:
+        emit({"done": True, "kind": "web", "text": ""})
+        return
+    failed = assistant.last_turn.get("error") or assistant.last_turn.get("canceled")
+    emit({"done": True, "kind": "error" if failed else "answer", "text": said})
+
+
+def _emit(line: dict) -> None:
+    try:
+        sys.stdout.write(json.dumps(line) + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        os._exit(0)                        # the panel stopped listening: the user typed on
+
+
+def main() -> int:
+    try:
+        question = " ".join(str(json.loads(sys.stdin.read(64 * 1024)).get("question") or "").split())
+    except (ValueError, AttributeError):
+        question = ""
+    if not question:
+        _emit({"done": True, "kind": "error", "text": tr("There is no question to answer.")})
+        return 2
+    try:
+        answer(question[:MAX_QUESTION], _emit)
+    except Exception as e:  # noqa: BLE001 - the panel shows a sentence, not a traceback
+        _emit({"done": True, "kind": "error", "text": tr("ZETA couldn't answer here: {error}").format(error=e)})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

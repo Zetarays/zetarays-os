@@ -12,15 +12,11 @@ import os
 import re
 import sys
 
+import zeta_version
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGES = ["amd64.iso", "arm64.iso", "amd64.ova", "arm64.ova"]
-
-
-def read_version():
-    v = open(os.path.join(ROOT, "VERSION"), encoding="ascii").read().strip()
-    if not re.fullmatch(r"\d+\.\d+(\.\d+)?", v):
-        sys.exit("VERSION does not hold a version number: %r" % v)
-    return v
+# the four images and, since 6.0, the two lite ISOs (no chat model inside)
+IMAGES = ["amd64.iso", "arm64.iso", "amd64.ova", "arm64.ova", "amd64-lite.iso", "arm64-lite.iso"]
 
 
 def main(dest, version):
@@ -50,6 +46,6 @@ def main(dest, version):
 
 
 if __name__ == "__main__":
-    VERSION = read_version()
+    VERSION = zeta_version.require()
     main(sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Desktop/ZETA RAYS " + VERSION),
          VERSION)

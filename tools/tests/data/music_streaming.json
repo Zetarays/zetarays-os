@@ -1,0 +1,292 @@
+{
+ "comment": "Test data of tools/tests/test_music_streaming.py (6.0, music on streaming services): what the person says, in Italian and English, and the action understanding() must give. 'understood': [said, capability, arguments] (arguments compared in full; the service is compared as a key). 'not_streaming': requests that must not reach a streaming service (local music, controls, other commands): [said, capability or null].",
+ "understood": [
+  [
+   "metti Bohemian Rhapsody su Spotify",
+   "play_music",
+   {
+    "service": "spotify",
+    "query": "Bohemian Rhapsody"
+   }
+  ],
+  [
+   "fammi sentire i Queen su YouTube Music",
+   "play_music",
+   {
+    "service": "youtube_music",
+    "query": "i Queen"
+   }
+  ],
+  [
+   "play Daft Punk on Apple Music",
+   "play_music",
+   {
+    "service": "apple_music",
+    "query": "Daft Punk"
+   }
+  ],
+  [
+   "metti un po' di jazz su Deezer",
+   "play_music",
+   {
+    "service": "deezer",
+    "query": "jazz"
+   }
+  ],
+  [
+   "riproduci la canzone La Bamba su YouTube",
+   "play_music",
+   {
+    "service": "youtube_music",
+    "query": "La Bamba"
+   }
+  ],
+  [
+   "metti Vasco Rossi e Ligabue su Amazon Music",
+   "play_music",
+   {
+    "service": "amazon_music",
+    "query": "Vasco Rossi e Ligabue"
+   }
+  ],
+  [
+   "su Spotify metti i Pink Floyd",
+   "play_music",
+   {
+    "service": "spotify",
+    "query": "i Pink Floyd"
+   }
+  ],
+  [
+   "metti qualcosa su Spotify",
+   "play_music",
+   {
+    "service": "spotify"
+   }
+  ],
+  [
+   "voglio ascoltare Mina su TIDAL",
+   "play_music",
+   {
+    "service": "tidal",
+    "query": "Mina"
+   }
+  ],
+  [
+   "play Simon and Garfunkel on Spotify",
+   "play_music",
+   {
+    "service": "spotify",
+    "query": "Simon and Garfunkel"
+   }
+  ],
+  [
+   "listen to Bohemian Rhapsody on Deezer",
+   "play_music",
+   {
+    "service": "deezer",
+    "query": "Bohemian Rhapsody"
+   }
+  ],
+  [
+   "play Bohemian Rhapsody by Queen on Tidal",
+   "play_music",
+   {
+    "service": "tidal",
+    "query": "Bohemian Rhapsody by Queen"
+   }
+  ],
+  [
+   "play music on Amazon Music",
+   "play_music",
+   {
+    "service": "amazon_music"
+   }
+  ],
+  [
+   "on YouTube Music play some lofi",
+   "play_music",
+   {
+    "service": "youtube_music",
+    "query": "lofi"
+   }
+  ],
+  [
+   "cerca Bohemian Rhapsody su Spotify",
+   "play_music",
+   {
+    "service": "spotify",
+    "query": "Bohemian Rhapsody",
+    "search": true
+   }
+  ],
+  [
+   "search for Daft Punk on Apple Music",
+   "play_music",
+   {
+    "service": "apple_music",
+    "query": "Daft Punk",
+    "search": true
+   }
+  ],
+  [
+   "fammi sentire qualcosa dei Queen",
+   "play_music",
+   {
+    "query": "Queen"
+   }
+  ],
+  [
+   "metti le canzoni dei Beatles",
+   "play_music",
+   {
+    "query": "Beatles"
+   }
+  ],
+  [
+   "play something by Queen",
+   "play_music",
+   {
+    "query": "Queen"
+   }
+  ],
+  [
+   "put on some songs by the Beatles",
+   "play_music",
+   {
+    "query": "the Beatles"
+   }
+  ],
+  [
+   "metti un po' di jazz",
+   "play_music",
+   {
+    "mood": "jazz"
+   }
+  ],
+  [
+   "metti un po' di musica classica",
+   "play_music",
+   {
+    "mood": "classica"
+   }
+  ],
+  [
+   "play some jazz",
+   "play_music",
+   {
+    "mood": "jazz"
+   }
+  ],
+  [
+   "metti la musica della cartella Musica",
+   "play_music",
+   {
+    "source": "local"
+   }
+  ],
+  [
+   "metti la musica dalla mia cartella",
+   "play_music",
+   {
+    "source": "local"
+   }
+  ],
+  [
+   "metti un po' di musica",
+   "play_music",
+   {}
+  ],
+  [
+   "metti la mia musica",
+   "play_music",
+   {}
+  ],
+  [
+   "metti musica jazz",
+   "play_music",
+   {
+    "mood": "jazz"
+   }
+  ],
+  [
+   "play some relaxing music",
+   "play_music",
+   {
+    "mood": "relaxing"
+   }
+  ]
+ ],
+ "not_streaming": [
+  [
+   "cerca bohemian rhapsody su youtube",
+   "search_web"
+  ],
+  [
+   "apri spotify",
+   "open_application"
+  ],
+  [
+   "metti la musica in pausa",
+   "media_control"
+  ],
+  [
+   "pausa",
+   "media_control"
+  ],
+  [
+   "cosa sto ascoltando",
+   "now_playing"
+  ],
+  [
+   "what song is this",
+   "now_playing"
+  ],
+  [
+   "metti la canzone successiva",
+   "media_control"
+  ],
+  [
+   "skip this song",
+   "media_control"
+  ],
+  [
+   "alza solo la musica",
+   "media_volume"
+  ],
+  [
+   "metti il volume al 50",
+   "set_volume"
+  ],
+  [
+   "metti un timer di 5 minuti",
+   "add_timer"
+  ],
+  [
+   "metti la sveglia alle 7",
+   "add_alarm"
+  ],
+  [
+   "riproduci La Bamba su YouTube",
+   "search_web"
+  ]
+ ],
+ "stream_queries": [
+  [
+   "rilassante",
+   "musica rilassante"
+  ],
+  [
+   "relaxing",
+   "relaxing music"
+  ],
+  [
+   "jazz",
+   "jazz"
+  ],
+  [
+   "classica",
+   "musica classica"
+  ]
+ ]
+}

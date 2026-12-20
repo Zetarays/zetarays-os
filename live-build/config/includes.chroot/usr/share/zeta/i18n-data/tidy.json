@@ -1,6 +1,6 @@
 {
  "_comment": "Language data of intelligence/tidy.py and agent/cap_tidy.py (5.0, «metti in ordine i Download»). Patterns are matched on the normalized text understanding.py gives: lowercase, no accents, single spaces, polite words removed, ’ written as '. 'tidy' and 'duplicates' capture the folder in (?P<place>...), 'photos' may capture the folder the photos come from; 'articles' are stripped from the front of a place, again and again ('i download' -> 'download'); 'folder_words' name a folder ('la cartella prove' -> 'prove'); 'this' are the words for the folder open in the file manager; 'yes' and 'no' answer a plan just shown (read only while one is fresh). 'folders' are the names of the subfolders a tidy makes, per language (an existing subfolder with the name of any language is used again). 'copy_mark' recognizes a copy's name ('fattura (1).pdf', 'foto - copia.jpg'): the copy goes to the Trash, the original stays.",
- "tidy": "^(?:(?:ri)?metti(?:mi)? (?:un po' )?in ordine|riordina(?:re|mi)?|fai (?:un po' (?:di )?)?ordine (?:in|nei|negli|nelle|nella|nel|sulla|sul)|sistema(?:re|mi)?|organizza(?:re|mi)?|tidy(?: up)?|organi[sz]e|sort(?: out)?|declutter|put (?:some )?order in)\\s+(?P<place>.+)$",
+ "tidy": "^(?:(?:ri)?metti(?:mi)? (?:un po' )?in ordine|(?:ri)?ordina(?:re|mi)?|fai (?:un po' (?:di )?)?ordine (?:in|nei|negli|nelle|nella|nel|sulla|sul)|sistema(?:re|mi)?|organizza(?:re|mi)?|tidy(?: up)?|organi[sz]e|sort(?: out)?|declutter|put (?:some )?order in)\\s+(?P<place>.+)$",
  "duplicates": "^(?:(?:trova(?:mi)?|cerca(?:mi)?|mostra(?:mi)?|ci sono|elimina|togli|rimuovi|butta(?: via)?|sposta nel cestino|find|look for|search for|show(?: me)?|are there(?: any)?|remove|delete|get rid of|trash)\\s+(?:(?:i|gli|dei|degli|delle|le|the|any|my)\\s+)?(?:file\\s+|files\\s+)?(?:doppioni|duplicati|copie doppie|duplicates|duplicate files|doubles)(?:\\s+(?:in|nei|negli|nelle|nella|nel|sulla|sul|dentro|from|on)\\s+(?P<place>.+))?|(?:doppioni|duplicati|duplicates|duplicate files)\\s+(?:in|nei|negli|nelle|nella|nel|sulla|sul|on)\\s+(?P<place2>.+))$",
  "photos": "^(?:sposta(?:mi)?|metti(?:mi)?|porta(?:mi)?|trasferisci|move|put|transfer)\\s+(?:(?:tutte\\s+)?(?:le\\s+)?|(?:all\\s+)?(?:the\\s+|my\\s+)?)(?:(?:vecchie|old|older)\\s+)?(?:foto(?:grafie)?|photos|pictures)(?:\\s+(?:piu\\s+)?(?:vecchie|old|older))?(?:\\s+(?:da|dai|dagli|dalle|dalla|dal|from)\\s+(?P<place>.+?))?\\s+(?:in|nelle|nella|tra le|to|into)\\s+(?:(?:la\\s+cartella\\s+|the\\s+|my\\s+))?(?:immagini|foto|pictures|photos)(?:\\s+folder)?$",
  "old_words": "\\b(?:vecchie|old|older)\\b",
@@ -27,5 +27,34 @@
   "installers": ["deb", "rpm", "appimage", "flatpakref", "flatpak", "flatpakrepo", "run", "exe", "msi", "apk"]
  },
  "photo_extensions": ["jpg", "jpeg", "heic", "heif", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf"],
- "partial_extensions": ["part", "partial", "crdownload", "download", "opdownload", "aria2", "!ut", "!qb", "tmp", "temp", "filepart"]
+ "partial_extensions": ["part", "partial", "crdownload", "download", "opdownload", "aria2", "!ut", "!qb", "tmp", "temp", "filepart"],
+ "_comment_content": "«By content» (6.0): 'by_content' at the end of a tidy request ('metti in ordine i download per argomento', 'organize my documents by topic') makes the tidy sort documents by topic and photos by month and place. 'topics' are matched on a document's text folded like understanding.py does (lowercase, no accents): 'words' is one regex of the words that tell the topic, 'names' the subfolder in each language (an existing one with the name of any language is used again), 'label' the word put at the start of a suggested file name. 'suggest_name' asks a name for one file from its content, the file in (?P<item>...) (or item2... item6); 'this_file' are the words for the file open in the window in front; 'rename_yes' accepts the name just suggested.",
+ "by_content": "\\s+(?:per (?:argomento|argomenti|contenuto|tema|temi)|in base al(?: loro)? (?:contenuto|argomento)|secondo (?:il )?(?:loro )?contenuto|by (?:their )?(?:content|contents|topic|topics|subject)|according to (?:their )?content)$",
+ "suggest_name": "^(?:(?:suggeriscimi|suggerisci|proponimi|proponi|trovami|trova|dammi|dai)\\s+(?:un )?(?:(?:buon|bel|nuovo) )?(?:nome|titolo)\\s+(?:per|a|al|alla|all')\\s*(?P<item>.+)|come (?:potrei|posso|dovrei) (?:chiamare|rinominare)\\s+(?P<item2>.+)|(?:suggest|propose|find|give me|think of)\\s+(?:a |an )?(?:(?:better|good|new) )?(?:name|title)\\s+for\\s+(?P<item3>.+)|what (?:should|could|can) i (?:call|name|rename)\\s+(?P<item4>.+)|rinomina\\s+(?P<item5>.+?)\\s+in base al (?:suo )?contenuto|rename\\s+(?P<item6>.+?)\\s+(?:by|from|based on|according to) (?:its )?contents?)$",
+ "this_file": "^(?:questo file|questo documento|questa foto|questa immagine|il file aperto|il documento aperto|this file|this document|this photo|this picture|this image|the open file|the open document|it|this)$",
+ "rename_yes": "^(?:(?:si|ok|okay|va bene|yes|sure)[ ,!.]*)?(?:rinominalo|rinominala|rinominalo cosi|rinominala cosi|usa (?:questo|quel) nome|chiamalo cosi|chiamala cosi|rename it|use (?:this|that|the) name|call it that|go with that)$",
+ "topics": {
+  "bills": {"names": {"en": "Bills and Invoices", "it": "Bollette e fatture"}, "label": {"en": "Invoice", "it": "Fattura"},
+   "words": "\\b(?:fattura|fatture|bolletta|bollette|ricevuta|scontrino|importo da pagare|totale da pagare|scadenza (?:del )?pagamento|partita iva|invoice|invoices|bill|billing|receipt|amount due|total due|vat number|payment due)\\b"},
+  "bank": {"names": {"en": "Bank", "it": "Banca"}, "label": {"en": "Bank", "it": "Banca"},
+   "words": "\\b(?:banca|bancario|conto corrente|estratto conto|bonifico|iban|mutuo|carta di credito|bank|bank statement|account statement|wire transfer|mortgage|credit card)\\b"},
+  "taxes": {"names": {"en": "Taxes", "it": "Tasse"}, "label": {"en": "Taxes", "it": "Tasse"},
+   "words": "\\b(?:tasse|imposta|imposte|irpef|f24|modello 730|dichiarazione dei redditi|agenzia delle entrate|codice fiscale|tax|taxes|tax return|income tax|irs|hmrc|withholding)\\b"},
+  "insurance": {"names": {"en": "Insurance", "it": "Assicurazioni"}, "label": {"en": "Insurance", "it": "Assicurazione"},
+   "words": "\\b(?:assicurazione|assicurazioni|polizza|sinistro|massimale|insurance|insurer|policy number|claim number|coverage)\\b"},
+  "health": {"names": {"en": "Health", "it": "Salute"}, "label": {"en": "Medical", "it": "Referto"},
+   "words": "\\b(?:medico|ricetta medica|referto|analisi del sangue|esami del sangue|ospedale|asl|ticket sanitario|diagnosi|vaccino|farmaco|doctor|medical|prescription|hospital|diagnosis|blood test|vaccine|patient|clinic)\\b"},
+  "work": {"names": {"en": "Work", "it": "Lavoro"}, "label": {"en": "Work", "it": "Lavoro"},
+   "words": "\\b(?:busta paga|cedolino|contratto di lavoro|curriculum|offerta di lavoro|datore di lavoro|colloquio di lavoro|payslip|pay slip|salary|employment contract|employer|job offer|resume|curriculum vitae|cover letter|job interview)\\b"},
+  "school": {"names": {"en": "School", "it": "Scuola"}, "label": {"en": "School", "it": "Scuola"},
+   "words": "\\b(?:scuola|universita|esame|tesi di laurea|lezione|lezioni|compiti|pagella|iscrizione|corso di laurea|school|university|college|exam|thesis|lecture|homework|semester|enrollment|student)\\b"},
+  "home": {"names": {"en": "Home", "it": "Casa"}, "label": {"en": "Home", "it": "Casa"},
+   "words": "\\b(?:affitto|locazione|condominio|amministratore di condominio|proprietario|inquilino|rogito|caparra|rent|lease|tenancy|landlord|tenant|homeowners association)\\b"},
+  "car": {"names": {"en": "Car", "it": "Auto"}, "label": {"en": "Car", "it": "Auto"},
+   "words": "\\b(?:automobile|bollo auto|patente|libretto di circolazione|tagliando|revisione auto|targa|rc auto|car|vehicle|driving licen[cs]e|driver'?s license|license plate)\\b"},
+  "travel": {"names": {"en": "Travel", "it": "Viaggi"}, "label": {"en": "Booking", "it": "Prenotazione"},
+   "words": "\\b(?:biglietto|volo|prenotazione|albergo|hotel|itinerario|carta d'imbarco|check-in|treno|traghetto|ticket|flight|booking|reservation|itinerary|boarding pass|train)\\b"},
+  "manuals": {"names": {"en": "Manuals", "it": "Manuali"}, "label": {"en": "Manual", "it": "Manuale"},
+   "words": "\\b(?:manuale|istruzioni per l'uso|guida rapida|avvertenze di sicurezza|manual|user guide|instructions for use|quick start|safety instructions|troubleshooting)\\b"}
+ }
 }

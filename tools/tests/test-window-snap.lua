@@ -115,12 +115,16 @@ local function snap_of(w)
     s.ref = w
     return s
 end
+local area_monitor      -- the screen the snapper last asked the usable area of
 local adapter = {
     window = function(addr)
         local w = wins[addr or active]
         return w and snap_of(w) or nil
     end,
-    area = function() return A end,
+    area = function(_s, monitor)
+        area_monitor = monitor
+        return A
+    end,
     resize = function(s, W, H)
         local w = s.ref
         w.w, w.h = math.max(W, w.min_w or 0), math.max(H, w.min_h or 0)
@@ -261,6 +265,249 @@ do
     wins["0xa"] = nil
     snapper.snap("left", "0xd")
     check("closed window forgotten", snapper.saved["0xa"] == nil)
+end
+
+do
+    -- dropped at an edge after a drag: restore goes back to where the drag started
+    local w = add { address = "0xf", x = 0, y = 300, w = 700, h = 500 }
+    check("snap after a drag", snapper.snap("left", "0xf",
+          { from = { x = 500, y = 200, w = 700, h = 500 }, monitor = 1 }))
+    eq("snap after a drag: on the screen it was dropped on", area_monitor, 1)
+    run_timers()
+    check("restore after a drag", snapper.snap("restore", "0xf"))
+    check("restore after a drag: where the drag started", w.x == 500 and w.y == 200 and w.w == 700, rect_s(w))
+end
+
+---------------------------------------------------------------- drag zones
+do
+    local M1 = { id = 1, name = "DP-1", x0 = 0, y0 = 0, x1 = 1920, y1 = 1080 }
+    local M2 = { id = 2, name = "DP-2", x0 = 1920, y0 = 0, x1 = 3200, y1 = 720 }
+    local one, two = { M1 }, { M1, M2 }
+    local function z(x, y, ms) return (S.drag_zone({ x = x, y = y }, ms or one)) end
+    eq("zone: left edge", z(0, 540), "left")
+    eq("zone: right edge", z(1919, 540), "right")
+    eq("zone: top edge", z(960, 0), "maximize")
+    eq("zone: top left corner, left edge", z(0, 100), "top-left")
+    eq("zone: bottom left corner", z(2, 1000), "bottom-left")
+    eq("zone: top right corner, top edge", z(1800, 1), "top-right")
+    eq("zone: top left corner, top edge", z(200, 0), "top-left")
+    eq("zone: middle of the screen", z(960, 540), nil)
+    eq("zone: near the edge is not at the edge", z(40, 540), nil)
+    eq("zone: the bottom edge (the bar) gives nothing", z(960, 1079), nil)
+    eq("zone: pointer on no screen", z(-50, 540), nil)
+    -- two screens side by side: the shared edge is crossed, not snapped
+    eq("zone: shared edge, left screen", z(1919, 300, two), nil)
+    eq("zone: shared edge, right screen", z(1920, 300, two), nil)
+    eq("zone: right edge of the right screen", z(3199, 300, two), "right")
+    eq("zone: right edge below the smaller screen", z(1919, 900, two), "bottom-right")
+    local _, m = S.drag_zone({ x = 3199, y = 300 }, two)
+    eq("zone: its screen", m and m.id, 2)
+
+    local p, l = S.preview_rect("left", A, BAR), S.zone_rect("left", A, BAR)
+    check("preview: the zone with its title bar", p.x == l.x and p.y == l.y - BAR and p.w == l.w
+          and p.h == l.h + BAR, rect_s(p))
+    local mx = S.preview_rect("maximize", A, BAR)
+    check("preview: maximize fills the usable area", mx.x == G and mx.y == G and mx.w == 1920 - 2 * G
+          and mx.h == 1008 - 2 * G, rect_s(mx))
+    check("preview: unknown zone", S.preview_rect("diagonal", A, BAR) == nil)
+end
+
+---------------------------------------------------------------- the dragger
+do
+    local order, cursor = {}, { x = 0, y = 0 }
+    local shown, snapped, ticking = {}, {}, false
+    local screens = { { id = 1, name = "DP-1", x0 = 0, y0 = 0, x1 = 1920, y1 = 1080 } }
+    local function dwin(t)
+        local w = { address = t.address, x = t.x, y = t.y, w = t.w, h = t.h, mapped = true,
+                    floating = t.floating ~= false, fullscreen = 0, has_workspace = true, special = false }
+        order[#order + 1] = w
+        return w
+    end
+    local D = S.dragger({
+        cursor = function() return { x = cursor.x, y = cursor.y } end,
+        monitors = function() return screens end,
+        areas = function() return { A } end,
+        windows = function()
+            local out = {}
+            for _, w in ipairs(order) do out[#out + 1] = w end
+            return out
+        end,
+        preview = function(r, m) shown[#shown + 1] = r and (rect_s(r) .. " @" .. m.name) or "hide" end,
+        ticking = function(on) ticking = on end,
+        snap = function(name, addr, opts)
+            snapped[#snapped + 1] = { name = name, addr = addr, opts = opts }
+            return true
+        end,
+    }, BAR)
+    -- Hyprland moves the dragged window with the pointer (w nil: it does not)
+    local function drag_to(w, x, y)
+        if w then w.x, w.y = w.x + x - cursor.x, w.y + y - cursor.y end
+        cursor.x, cursor.y = x, y
+        D.tick()
+    end
+    local LEFT = rect_s(S.preview_rect("left", A, BAR)) .. " @DP-1"
+
+    -- two windows under the pointer: the one on top is dragged to the left edge
+    dwin { address = "0x10", x = 300, y = 200, w = 900, h = 600 }
+    local top = dwin { address = "0x11", x = 400, y = 250, w = 800, h = 500 }
+    cursor.x, cursor.y = 600, 400
+    check("drag: begins on a free window", D.begin())
+    check("drag: watching", ticking == true and D.active())
+    drag_to(top, 400, 380)
+    drag_to(top, 100, 400)
+    eq("drag: no preview away from the edges", #shown, 0)
+    drag_to(top, 0, 500)
+    eq("drag: preview at the left edge", shown[1], LEFT)
+    drag_to(top, 0, 520)
+    eq("drag: along the same edge, drawn once", #shown, 1)
+    check("drag: dropped at the edge", D.finish())
+    check("drag: watching stops", ticking == false and not D.active())
+    local s1 = snapped[1] or { opts = { from = {} } }
+    check("drag: the dragged window snaps, not the one under it", s1.addr == "0x11" and s1.name == "left",
+          tostring(s1.addr) .. " " .. tostring(s1.name))
+    check("drag: restore goes to the place before the drag",
+          s1.opts.from.x == 400 and s1.opts.from.y == 250 and s1.opts.from.w == 800 and s1.opts.from.h == 500)
+    eq("drag: on the screen of the pointer", s1.opts.monitor, 1)
+
+    -- the top edge maximizes; leaving it hides the preview; dropped in the middle: nothing
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 600, 400
+    D.begin()
+    drag_to(top, 960, 3)
+    eq("drag: the top edge shows the whole screen", shown[1],
+       rect_s(S.preview_rect("maximize", A, BAR)) .. " @DP-1")
+    drag_to(top, 900, 300)
+    eq("drag: away from the edge, the preview goes", shown[2], "hide")
+    check("drag: dropped in the middle, no snap", not D.finish() and #snapped == 0)
+
+    -- a corner, reached fast: the drop itself finds the window and the zone
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 600, 400
+    D.begin()
+    top.x, top.y, cursor.x, cursor.y = 400 + (1919 - 600), 250 + (0 - 400), 1919, 0
+    check("drag: dropped in a corner before any tick", D.finish())
+    eq("drag: top right quarter", snapped[1] and snapped[1].name, "top-right")
+
+    -- the drag ended elsewhere (a key): the pointer moves, the window stays
+    snapped = {}
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 600, 400
+    D.begin()
+    drag_to(top, 500, 400)
+    drag_to(nil, 0, 500)
+    check("drag: ended without the button, watching stops", ticking == false and not D.active())
+    check("drag: a later button up does nothing", not D.finish() and #snapped == 0)
+
+    -- Hyprland keeps a dragged floating window inside its screen: grabbed
+    -- in the middle and pulled to the left edge, the window stops at the
+    -- edge while the pointer goes on (VM run of 19 Dec: no snap before)
+    local function clamp_to(w, x, y)
+        local nx, ny = w.x + x - cursor.x, w.y + y - cursor.y
+        w.x = math.max(1, math.min(nx, 1920 - 1 - w.w))
+        w.y = math.max(BAR + 1, math.min(ny, 1008 - w.h))
+        cursor.x, cursor.y = x, y
+        D.tick()
+    end
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 900, 400
+    D.begin()
+    clamp_to(top, 700, 400)
+    clamp_to(top, 450, 400)
+    eq("drag held back: the window stops at the edge", top.x, 1)
+    clamp_to(top, 200, 400)
+    check("drag held back: still watched while the pointer goes on", ticking == true and D.active())
+    clamp_to(top, 2, 400)
+    eq("drag held back: preview at the left edge", shown[1], LEFT)
+    check("drag held back: dropped at the edge snaps", D.finish())
+    eq("drag held back: the left half", snapped[1] and snapped[1].name, "left")
+    check("drag held back: restore goes to the place before the drag",
+          snapped[1] and snapped[1].opts.from.x == 400 and snapped[1].opts.from.y == 250)
+
+    -- a window already against the left edge, pulled further left: it does
+    -- not move at all, and it is the only one under the pointer at an edge
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 1, 250, 300, 400
+    D.begin()
+    clamp_to(top, 150, 400)
+    clamp_to(top, 3, 400)
+    D.tick()                       -- the pointer rests at the edge for a moment
+    eq("drag from the edge: preview at the left edge", shown[1], LEFT)
+    check("drag from the edge: dropped there snaps", D.finish() and snapped[1] and snapped[1].name == "left")
+
+    -- a title-bar drag (hyprbars): the window starts to follow only after
+    -- the first motion, so it lags the pointer by that first step
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 900, 260
+    D.begin()
+    drag_to(nil, 820, 260)
+    drag_to(top, 700, 260)
+    drag_to(top, 500, 300)
+    clamp_to(top, 2, 300)
+    eq("title-bar drag: preview at the left edge", shown[1], LEFT)
+    check("title-bar drag: dropped at the edge snaps", D.finish() and snapped[1] and snapped[1].name == "left")
+
+    -- dragged on a slant while held back at the bottom: it follows the
+    -- pointer only sideways (VM run of 19 Dec: never found before)
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 400, 1008 - 500, 900, 600
+    D.begin()
+    drag_to(nil, 980, 640)
+    for _, p in ipairs({ { 1080, 660 }, { 1300, 680 }, { 1600, 690 }, { 1918, 700 } }) do
+        clamp_to(top, p[1], p[2])
+    end
+    eq("slanted drag held back below: preview at the right edge", shown[1],
+       rect_s(S.preview_rect("right", A, BAR)) .. " @DP-1")
+    check("slanted drag held back below: dropped there snaps", D.finish() and snapped[1] and snapped[1].name == "right")
+
+    -- a window resting against the left edge lies under the pointer too;
+    -- the first motion is only 2 px and the dragged window, held back
+    -- below, moves only sideways: the resting one is not taken for it
+    -- (VMware run of 19 Dec: the window under the dragged one snapped)
+    shown, snapped = {}, {}
+    local rest = dwin { address = "0x13", x = 8, y = BAR + 8, w = 700, h = 900 }
+    top.x, top.y, cursor.x, cursor.y = 400, 1008 - 500, 600, 600
+    D.begin()
+    clamp_to(top, 598, 602)
+    for _, p in ipairs({ { 500, 610 }, { 300, 620 }, { 100, 630 }, { 2, 640 } }) do
+        clamp_to(top, p[1], p[2])
+    end
+    eq("resting window below: preview at the left edge", shown[1], LEFT)
+    check("resting window below: the dragged window snaps, not the resting one",
+          D.finish() and snapped[1] and snapped[1].addr == "0x11" and snapped[1].name == "left",
+          snapped[1] and snapped[1].addr)
+    table.remove(order)
+    check("resting window below: removed again", order[#order] ~= rest)
+
+    -- held back at the edge, but the pointer comes back inside: no snap
+    shown, snapped = {}, {}
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 900, 400
+    D.begin()
+    clamp_to(top, 2, 400)
+    clamp_to(top, 600, 400)
+    check("drag held back: dropped away from the edge, no snap", not D.finish() and #snapped == 0)
+    top.x, top.y = 400, 250
+
+    -- no free window follows the pointer (a tiled one is being moved)
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 600, 400
+    D.begin()
+    for i = 1, S.DRAG_FIND do drag_to(nil, 600 + 10 * i, 400) end
+    check("drag: nothing follows the pointer, watching stops", ticking == false and not D.active())
+
+    -- nothing to drag: not watched at all
+    cursor.x, cursor.y = 1700, 900
+    check("drag: nothing under the pointer", not D.begin() and ticking == false)
+    dwin { address = "0x12", x = 1300, y = 100, w = 500, h = 400, floating = false }
+    cursor.x, cursor.y = 1500, 300
+    check("drag: a tiled window is not watched", not D.begin() and ticking == false)
+
+    -- a tick that comes after the end stops the timer
+    ticking = true
+    D.tick()
+    eq("drag: a late tick stops the timer", ticking, false)
+
+    -- watched one minute at most
+    top.x, top.y, cursor.x, cursor.y = 400, 250, 600, 400
+    D.begin()
+    for _ = 1, S.DRAG_LIMIT + 1 do D.tick() end
+    check("drag: never watched longer than a minute", not D.active() and ticking == false)
 end
 
 print(string.format("window snap: %d passed, %d failed", passed, failed))

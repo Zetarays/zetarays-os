@@ -42,7 +42,6 @@ The English request patterns are below; the Italian ones are language data
 """
 from __future__ import annotations
 
-import bisect
 import json
 import os
 import re
@@ -525,12 +524,6 @@ def passages_of(content: str, stems, width: int = PASSAGE_CHARS, limit: int = PE
     return out
 
 
-def page_at(offset: int, breaks) -> int:
-    """The page (from 1) of the character at offset, given the offsets
-    where the pages end (the form feeds of pdftotext)."""
-    return bisect.bisect_right(list(breaks), offset) + 1
-
-
 def page_in_text(raw: str, passage: str) -> int:
     """The page (from 1) of a passage in the output of pdftotext, where
     every page ends with a form feed; 0 when the passage is not there
@@ -576,7 +569,7 @@ def locate_pages(passages, breaks=None, runner=None) -> None:
         if not p.path.lower().endswith(".pdf"):
             continue
         if breaks.get(p.path):
-            p.page = page_at(p.offset, breaks[p.path])
+            p.page = _index().page_of(p.offset, breaks[p.path])
             continue
         if p.path not in read:
             real = os.path.realpath(p.path)

@@ -2,18 +2,29 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the ZETA RAYS Debian packages (no dpkg needed: plain Python).
 
-    tools/make-zeta-debs.py [--version 3.0] [--out out/debs] [--release-only]
+    tools/make-zeta-debs.py [--version 6.0] [--out out/debs-VERSION] [--release-only]
+                            [--desktop-dep] [--arch amd64|arm64 ...] [--built out]
 
-  zeta-rays-release_V_all.deb   the package source of the ZETA RAYS updates:
-                                the ZETA RAYS source (active only while
-                                https://zetarays.org/apt/ answers) and the
-                                public signing key. Installed in the image
-                                (hook 9993) and by the 2.5 -> 3.0 upgrade.
-  zeta-rays-desktop_V_all.deb   the ZETA RAYS files, the same ones the image
-                                gets from includes.chroot (tools/upgrade/zeta_files.py
-                                decides which). Published in the repository;
-                                the 3.0 image does NOT install it yet (see
-                                docs/UPDATES.md).
+  zeta-rays-release_V_all.deb    the package source of the ZETA RAYS updates:
+                                 the ZETA RAYS source (active only while
+                                 https://zetarays.org/apt/ answers) and the
+                                 public signing key. Installed in the image
+                                 (hook 9993) and by the upgrade file.
+                                 With --desktop-dep (the repository's copy)
+                                 it also depends on zeta-rays-desktop and is
+                                 version V~update: a different package needs
+                                 a different version, and this one sorts
+                                 below V, so a computer with the image's V
+                                 never swaps it for the repository's.
+  zeta-rays-desktop_V_ARCH.deb   the ZETA RAYS files, the same ones the image
+                                 gets from includes.chroot, and the programs
+                                 its build compiles (the title bars plugin and
+                                 ZETA's pointer helper, from --built: build.sh
+                                 leaves them in out/). It brings the computers
+                                 of the releases in make_bundle.RELEASED_CONFIGS
+                                 (6.0: 5.0 and 5.1) to this release through
+                                 Settings > Software Update, the way the
+                                 upgrade file does (docs/UPDATES.md, B).
 
 The version comes from the VERSION file. The public key must exist
 (tools/apt/gen-repo-key.py); without it nothing is built.
@@ -27,21 +38,24 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(HERE, "upgrade"))
+UPGRADE = os.path.join(HERE, "upgrade")
+sys.path.insert(0, UPGRADE)
+import make_bundle as MB  # noqa: E402
 import zeta_files as zf  # noqa: E402
 
 APT = os.path.join(HERE, "apt")
 KEYRING = os.path.join(APT, "zeta-rays-archive-keyring.gpg")
 SOURCES = os.path.join(APT, "zeta-rays.sources")
 KNOWN_ETC = os.path.join(APT, "known-etc.json")
-# the configuration of the last release, as published (read-only reference)
-RELEASE_INCLUDES = os.path.join(ROOT, ".cache", "published-5.0-config", "includes.chroot")
-INCLUDES = os.path.join(ROOT, "live-build", "config", "includes.chroot")
-OLD_INCLUDES = os.path.join(ROOT, ".cache", "src-2.5-release-config", "includes.chroot")
+ARCHES = ("amd64", "arm64")
+DESKTOP_DIR = "/usr/share/zeta-rays-desktop"
+# the upgrade engine of the .run file and its entry point for this package
+ENGINE = ("zeta_upgrade.py", "deb_apply.py")
 MAINTAINER = "ZETA RAYS OS <info@zetarays.org>"
 COPYRIGHT = """Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ZETA RAYS OS
@@ -98,15 +112,20 @@ def ar(members):
     return b"".join(out)
 
 
-def build(out_dir, package, version, description, files, conffiles=(), scripts=None, depends=""):
-    """files: {"/abs/path": ("file", mode, bytes) | ("link", target)}"""
+def build(out_dir, package, version, description, files, conffiles=(), scripts=None, depends="",
+          arch="all", protected=False):
+    """files: {"/abs/path": ("file", mode, bytes) | ("link", target)}.
+    protected: "Protected: yes" (dpkg, apt): never removed as a side effect
+    (autoremove), only when asked for by name and confirmed."""
     entries = {"." + p: e for p, e in files.items()}
     doc = "./usr/share/doc/%s/copyright" % package
     entries.setdefault(doc, ("file", 0o644, COPYRIGHT.encode()))
     size_kb = sum(len(e[2]) for e in entries.values() if e[0] == "file") // 1024 + 1
-    control = ["Package: " + package, "Version: " + version, "Architecture: all",
+    control = ["Package: " + package, "Version: " + version, "Architecture: " + arch,
                "Maintainer: " + MAINTAINER, "Installed-Size: %d" % size_kb,
                "Section: admin", "Priority: optional", "Homepage: https://zetarays.org/"]
+    if protected:
+        control.append("Protected: yes")
     if depends:
         control.append("Depends: " + depends)
     summary, long = description
@@ -121,11 +140,20 @@ def build(out_dir, package, version, description, files, conffiles=(), scripts=N
     for name, text in (scripts or {}).items():
         cfiles["./" + name] = ("file", 0o755, text.encode())
     deb = ar([("debian-binary", b"2.0\n"), ("control.tar.xz", tar_xz(cfiles)), ("data.tar.xz", tar_xz(entries))])
-    path = os.path.join(out_dir, "%s_%s_all.deb" % (package, version))
+    path = os.path.join(out_dir, "%s_%s_%s.deb" % (package, version, arch))
     with open(path, "wb") as f:
         f.write(deb)
     print("%s (%d files, %.1f KB)" % (path, len(entries), len(deb) / 1024.0))
     return path
+
+
+RELEASE_WITH_DESKTOP = "~update"
+
+
+def release_version(version, desktop_dep):
+    """The version of zeta-rays-release: V for the image and the upgrade
+    file, V~update for the repository's copy with the dependency."""
+    return version + RELEASE_WITH_DESKTOP if desktop_dep else version
 
 
 def release_package(out_dir, version, desktop_dep=False):
@@ -142,7 +170,7 @@ def release_package(out_dir, version, desktop_dep=False):
         "/etc/apt/apt.conf.d/50zeta-rays-source": ("file", 0o644, RELEASE_APT_CONF.encode()),
         "/usr/share/keyrings/zeta-rays-archive-keyring.gpg": ("file", 0o644, keyring),
     }
-    return build(out_dir, "zeta-rays-release", version,
+    return build(out_dir, "zeta-rays-release", release_version(version, desktop_dep),
                  ("ZETA RAYS OS updates: package source and signing key",
                   "The package source of the ZETA RAYS components (https://zetarays.org/apt/)\n"
                   "and the public key their updates are signed with. Software Update\n"
@@ -179,69 +207,40 @@ exit 0
 """
 
 
-POSTINST = r'''#!/bin/sh
-# ZETA RAYS: files that Debian packages may also ship are copied by this
-# script instead of being owned by the package; then the caches the build
-# hooks prepare. Settings files changed on this computer are kept: the new
-# version goes next to them as FILE.dpkg-dist.
+PREINST = r'''#!/bin/sh
+# ZETA RAYS: refuses the releases this package does not upgrade (they use the
+# upgrade file; apt normally never gets here on them: the Hyprland this
+# package needs keeps it back), then a restore point of the system before
+# anything changes.
 set -e
-D=/usr/share/zeta-rays-desktop
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    sys=$(. "$DPKG_ROOT/etc/os-release" 2>/dev/null; echo "${VERSION_ID:-}")
+    case " @ACCEPTS@ " in
+        *" $sys "*) ;;
+        *)
+            if ! dpkg --compare-versions "$sys" ge @LOWEST@ 2>/dev/null; then
+                echo "ZETA RAYS @TO@ comes through Software Update to ZETA RAYS @LOWEST@ and later only." >&2
+                echo "This computer has ${sys:-another system}: use zetarays-@TO@-upgrade-@ARCH@.run instead." >&2
+                exit 1
+            fi ;;
+    esac
+    # the rules of the APT hook, which usually made it a moment ago: then
+    # this one skips; it never stops the update
+    if [ -z "$DPKG_ROOT" ] && [ -x /usr/libexec/zeta-restore-point ]; then
+        /usr/libexec/zeta-restore-point apt </dev/null || true
+    fi
+fi
+exit 0
+'''
+
+POSTINST = r'''#!/bin/sh
+# ZETA RAYS: the files dpkg does not own (/etc judged by this computer's own
+# release, still in os-release until the end), files only an earlier release
+# shipped, what the image build does for what changed, the system version
+# (only upwards): deb_apply.py, with the engine of the upgrade file.
+set -e
 if [ "$1" = configure ]; then
-    while IFS='	' read -r path policy known; do
-        src="$D/files$path"
-        [ -e "$src" ] || [ -L "$src" ] || continue
-        if [ "$policy" = conffile ] && { [ -e "$path" ] || [ -L "$path" ]; }; then
-            cur=$(sha256sum < "$path" 2>/dev/null | cut -c1-64)
-            new=$(sha256sum < "$src" | cut -c1-64)
-            [ "$cur" = "$new" ] && continue
-            case ",$known," in
-                *",$cur,"*) ;;
-                *) cp -a "$src" "$path.dpkg-dist"; continue ;;
-            esac
-        fi
-        mkdir -p "$(dirname "$path")"
-        rm -f "$path.zeta-new"
-        cp -a "$src" "$path.zeta-new"
-        mv -f "$path.zeta-new" "$path"
-    done < "$D/managed.list"
-    glib-compile-schemas /usr/share/glib-2.0/schemas || true
-    for t in /usr/share/icons/zeta /usr/share/icons/hicolor; do
-        [ -f "$t/index.theme" ] && gtk-update-icon-cache -q -f "$t" || true
-    done
-    update-desktop-database -q /usr/share/applications || true
-    python3 -m compileall -q -j0 /usr/lib/zeta >/dev/null 2>&1 || true
-    if [ -d /run/systemd/system ]; then
-        systemctl daemon-reload || true
-        # 5.1: the folder where users ask for an alarm wake-up, and the
-        # root unit that reads it (enabled by the shipped wants links; on an
-        # updated system it must also be started now, not at the next boot)
-        if [ -f /etc/tmpfiles.d/zeta-alarm-wake.conf ]; then
-            systemd-tmpfiles --create /etc/tmpfiles.d/zeta-alarm-wake.conf || true
-            systemctl start zeta-alarm-wake.path || true
-        fi
-    fi
-    # The system takes the version of this package (a 5.0 computer becomes
-    # 5.1), only upwards: what the image build wrote (os-release, the login
-    # banners, /usr/share/zeta/version), as tools/upgrade did for .run files
-    new=@OS_VERSION@
-    old=$(. /etc/os-release 2>/dev/null; echo "${VERSION_ID:-}")
-    if [ -n "$old" ] && dpkg --compare-versions "$new" gt "$old"; then
-        for f in /usr/lib/os-release /etc/os-release; do
-            [ -f "$f" ] && [ ! -L "$f" ] || continue
-            sed -i -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"ZETA RAYS OS $new\"/" \
-                   -e "s/^VERSION_ID=.*/VERSION_ID=\"$new\"/" \
-                   -e "s/^VERSION=.*/VERSION=\"$new\"/" "$f"
-        done
-        for f in /etc/issue /etc/issue.net /etc/motd; do
-            [ -f "$f" ] && [ ! -L "$f" ] || continue
-            sed -i "s/ZETA RAYS OS $old/ZETA RAYS OS $new/" "$f"
-        done
-        if [ -f /usr/share/zeta/version ] && [ ! -L /usr/share/zeta/version ]; then
-            echo "$new" > /usr/share/zeta/version
-        fi
-    fi
-    # new or changed udev rules apply without a restart
-    if command -v udevadm >/dev/null 2>&1; then udevadm control --reload || true; fi
+    python3 -I -B "$DPKG_ROOT@DIR@/deb_apply.py" configure --root "${DPKG_ROOT:-/}"
 fi
 exit 0
 '''
@@ -256,78 +255,151 @@ def _os_version(version):
     return v
 
 
-def _unchanged_since_release(path, sha, known_etc):
-    """True when this /etc file is the same as in the last release (its
-    source, or the copy its image installed): the update leaves it alone."""
-    rel_copy = RELEASE_INCLUDES + path
-    if os.path.isfile(rel_copy) and hashlib.sha256(open(rel_copy, "rb").read()).hexdigest() == sha:
-        return True
-    return sha in known_etc.get(path, [])
+def maintainer_scripts(to, accepts, arch):
+    """preinst and postinst of the desktop package."""
+    pre = (PREINST.replace("@ACCEPTS@", " ".join(accepts)).replace("@LOWEST@", accepts[0])
+           .replace("@TO@", to).replace("@ARCH@", arch))
+    return {"preinst": pre, "postinst": POSTINST.replace("@DIR@", DESKTOP_DIR)}
 
 
-def desktop_package(out_dir, version):
-    new = zf.collect(INCLUDES, version)
-    old = zf.collect(OLD_INCLUDES, "2.5") if os.path.isdir(OLD_INCLUDES) else {}
-    # sha256 of every /etc file as the released images installed it
-    # (tools/apt/known-etc.json, measured on untouched installed systems):
-    # such a copy was never changed by the owner and is replaced
-    known_etc = {}
-    if os.path.exists(KNOWN_ETC):
-        known_etc = json.load(open(KNOWN_ETC, encoding="utf-8"))
-    files, conffiles, managed = {}, [], []
-    for path, e in sorted(new.items()):
-        rel = path[1:]
-        item = ("link", e["target"]) if e["type"] == "link" else ("file", e["mode"], e["data"])
-        # Everything under /etc is copied by postinst, never owned as a dpkg
-        # conffile: the first time this package arrives on an installed
-        # system those files are already there (put by the image), and dpkg
-        # would stop to ask about every one the owner changed (protected
-        # folders, firewall, SSH...). postinst replaces a file only when it
-        # is still exactly as a release shipped it; otherwise the new
-        # version goes next to it as FILE.dpkg-dist.
-        own = not rel.startswith("etc/") and (zf.is_zeta_named(rel) or rel.startswith("usr/local/"))
-        if rel.startswith("etc/") and e["type"] == "link":
-            rel_copy = RELEASE_INCLUDES + path
-            if os.path.islink(rel_copy) and os.readlink(rel_copy) == e["target"]:
-                continue
-        if rel.startswith("etc/") and e["type"] == "file" and _unchanged_since_release(path, e["sha256"], known_etc):
-            # not touched at all: some /etc files are completed by the image
-            # build (the firewall rules of ufw, for one) and differ from the
-            # source; writing the source copy back would undo that
+def owned_by_package(rel):
+    """True for a file dpkg owns: ZETA's own, outside /etc. Every /etc file
+    (and the few files a Debian package may also ship) is copied by
+    postinst instead, never a dpkg conffile: the first time this package
+    arrives on an installed system those files are already there (put by
+    the image), and dpkg would stop to ask about every one the owner changed
+    (protected folders, firewall, SSH...)."""
+    return not rel.startswith("etc/") and (zf.is_zeta_named(rel) or rel.startswith("usr/local/"))
+
+
+def hyprland_needed(releases):
+    """The patched Hyprland the title bars plugin of this package is built
+    for: the one every accepted release installed, with hook 0350 unchanged
+    since. A computer with another one (4.5: +zeta2) cannot install the
+    package, so apt keeps it back there, and the upgrade file is the way."""
+    versions = {MB.HYPRLAND_RELEASED.get(v) for v, _c in releases}
+    if len(versions) != 1 or None in versions or \
+            not MB.same_hook(releases[-1][1], "0350-zeta-hyprland-patched.hook.chroot"):
+        MB.die("the accepted releases %s do not all have this release's Hyprland: Software Update "
+               "cannot bring it (make_bundle.HYPRLAND_RELEASED, hook 0350)" % ", ".join(v for v, _c in releases))
+    return versions.pop()
+
+
+def desktop_depends(arch, releases):
+    """python3 (postinst), the patched Hyprland, and every package of this
+    release's lists for ARCH that the lists of an accepted release lacked
+    (6.0: cryptsetup, python3-sympy...; their own dependencies come along)."""
+    tree = zf.packages(os.path.join(MB.CONFIG, "package-lists"), arch)
+    new = set()
+    for _v, config in releases:
+        new |= tree - zf.packages(os.path.join(config, "package-lists"), arch)
+    return ["python3", "hyprland (>= %s)" % hyprland_needed(releases)] + sorted(new - {"python3", "hyprland"})
+
+
+def desktop_plan(to, arch, built):
+    """(files of the package, manifest of deb_apply.py, Depends), from
+    make_bundle.compute against every release in RELEASED_CONFIGS older than
+    TO: the oldest is FROM, the others later releases. built: {"hyprbars":
+    path, "pointer": path}, the programs of the new image for ARCH."""
+    releases = MB.released_configs("0", to)
+    if not releases:
+        MB.die("no released configuration older than %s (make_bundle.RELEASED_CONFIGS)" % to)
+    extra = {MB.HYPRBARS_SO: MB.built_entry(built["hyprbars"], arch, 0o644, "library"),
+             MB.POINTER_BIN: MB.built_entry(built["pointer"], arch, 0o755, "program")}
+    # sha256 of /etc files as the released images installed them, measured on
+    # untouched installed systems (tools/apt/known-etc.json): never the owner's
+    known_etc = json.load(open(KNOWN_ETC, encoding="utf-8")) if os.path.exists(KNOWN_ETC) else None
+    (from_, old_config), later = releases[0], releases[1:]
+    plan = MB.compute(MB.CONFIG, old_config, arch, to, from_, extra, MB.earlier_builds(), later, known_etc)
+    touching = sorted(p for p in list(plan["files"]) + list(plan["remove"]) if MB.under_protected(p))
+    if touching:
+        MB.die("the package would write under a protected folder: %s" % ", ".join(touching[:5]))
+    accepts, shas = plan["accepts"], plan["shas"]
+    files, managed, owned = {}, {}, []
+    for path, e in sorted(plan["new"].items()):
+        if e["policy"] == "conffile" and all(shas[v].get(path) == e["sha256"] for v in accepts):
+            # the same on every computer this package upgrades: left alone
+            # (some are completed by the image build, the ufw rules for one:
+            # writing the source copy back would undo that)
             continue
-        if own:
-            files[path] = item
+        if owned_by_package(path[1:]):
+            files[path] = ("link", e["target"]) if e["type"] == "link" else ("file", e["mode"], e["data"])
+            owned.append(path)
         else:
-            files["/usr/share/zeta-rays-desktop/files" + path] = item
-            known = [old[path]["sha256"]] if path in old else []
-            known += [h for h in known_etc.get(path, []) if h not in known]
-            if e["policy"] == "skel":
-                kind = "replace"           # the template for new users
-            elif rel.startswith("etc/"):
-                kind = "conffile"
-            else:
-                kind = "replace"
-            managed.append("%s\t%s\t%s" % (path, kind, ",".join(known)))
-    files["/usr/share/zeta-rays-desktop/managed.list"] = ("file", 0o644, ("\n".join(managed) + "\n").encode())
+            managed[path] = e
+    manifest = {
+        "format": 1, "from": from_, "to": to, "arch": arch, "accepts": accepts,
+        "files": {p: plan["files"][p] for p in managed}, "remove": plan["remove"],
+        "packages": {"retired": plan["packages"]["retired"]}, "units": plan["units"],
+        # what dpkg itself replaces, per release: the steps that depend on it
+        # (icon and font caches, languages, boot screen) run only when needed
+        "owned_changed": {v: [p for p in owned if shas[v].get(p) != plan["new"][p]["sha256"]] for v in accepts},
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        MB.write_files_tar(os.path.join(tmp, "files.tar.gz"), managed)
+        files[DESKTOP_DIR + "/files.tar.gz"] = ("file", 0o644, open(os.path.join(tmp, "files.tar.gz"), "rb").read())
+    files[DESKTOP_DIR + "/manifest.json"] = (
+        "file", 0o644, json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=False).encode())
+    for name in ENGINE:
+        files[DESKTOP_DIR + "/" + name] = ("file", 0o644, open(os.path.join(UPGRADE, name), "rb").read())
+    return files, manifest, desktop_depends(arch, releases)
+
+
+def desktop_package(out_dir, version, arch, built):
+    to = _os_version(version)
+    files, manifest, depends = desktop_plan(to, arch, built)
+    print("zeta-rays-desktop %s: upgrades %s; %d files for postinst, %d removed where present; Depends: %s" % (
+        arch, ", ".join(manifest["accepts"]), len(manifest["files"]), len(manifest["remove"]), ", ".join(depends)))
     return build(out_dir, "zeta-rays-desktop", version,
                  ("ZETA RAYS OS desktop, assistant and system tools",
                   "The ZETA RAYS components: desktop session, Settings, ZETA (the local\n"
                   "assistant), security center, themes, icons and default settings."),
-                 files, conffiles=conffiles, scripts={"postinst": POSTINST.replace("@OS_VERSION@", _os_version(version))})
+                 files, scripts=maintainer_scripts(to, manifest["accepts"], arch),
+                 depends=", ".join(depends), arch=arch,
+                 # it owns every ZETA RAYS file: brought in as a dependency it is
+                 # "automatic", and removing zeta-rays-release would otherwise let
+                 # autoremove delete the whole desktop
+                 protected=True)
+
+
+def debs_dir(version):
+    """Where the packages of a version are built, delivered from and read
+    by make-apt-repo.py: one folder name everywhere."""
+    return os.path.join(ROOT, "out", "debs-" + version)
+
+
+def built_programs(built_dir, arches):
+    """{arch: {"hyprbars": path, "pointer": path}}: what build.sh leaves in
+    out/ for each architecture. A missing one stops everything."""
+    out, missing = {}, []
+    for arch in arches:
+        out[arch] = {"hyprbars": os.path.join(built_dir, "hyprbars-%s.so" % arch),
+                     "pointer": os.path.join(built_dir, "zeta-pointer-%s" % arch)}
+        missing += [p for p in out[arch].values() if not os.path.isfile(p) or not os.path.getsize(p)]
+    if missing:
+        MB.die("built by the %s image build and missing: %s (build.sh %s)" % (
+            "/".join(arches), ", ".join(missing), " / ".join(arches)))
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default="")
-    ap.add_argument("--out", default=os.path.join(ROOT, "out", "debs"))
+    ap.add_argument("--out", default="", help="default: out/debs-VERSION (what make-apt-repo.py reads)")
     ap.add_argument("--release-only", action="store_true")
     ap.add_argument("--desktop-dep", action="store_true",
                     help="zeta-rays-release depends on zeta-rays-desktop of the same version")
+    ap.add_argument("--arch", action="append", choices=ARCHES,
+                    help="the desktop package for this architecture only (default: both)")
+    ap.add_argument("--built", default=os.path.join(ROOT, "out"),
+                    help="where the image builds left hyprbars-ARCH.so and zeta-pointer-ARCH")
     a = ap.parse_args()
     version = a.version or open(os.path.join(ROOT, "VERSION")).read().strip()
+    a.out = a.out or debs_dir(version)
     if not os.path.exists(KEYRING):
         print("make-zeta-debs: the repository key does not exist yet: run tools/apt/gen-repo-key.py", file=sys.stderr)
         return 1
+    built = {} if a.release_only else built_programs(a.built, a.arch or ARCHES)
     os.makedirs(a.out, exist_ok=True)
     release_package(a.out, version, a.desktop_dep)
     if not a.release_only:
@@ -340,7 +412,8 @@ def main():
         if subprocess.run([sys.executable, i18n, "compile"], capture_output=True).returncode != 0:
             print("make-zeta-debs: tools/i18n.py compile failed", file=sys.stderr)
             return 1
-        desktop_package(a.out, version)
+        for arch in sorted(built):
+            desktop_package(a.out, version, arch, built[arch])
     return 0
 
 

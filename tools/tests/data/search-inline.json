@@ -1,0 +1,123 @@
+{
+  "_comment": "Phrases of tools/tests/test_search_panel.py and test_search_answer.py (Italian and English). questions: typed text -> is it a question ZETA answers inside the search panel. tasks: typed text -> does it read like a task on the computer (the panel offers «Do it for me»).",
+  "questions": [
+    [
+      "what is the capital of France",
+      true
+    ],
+    [
+      "How do I share my screen",
+      true
+    ],
+    [
+      "is it going to rain tomorrow?",
+      true
+    ],
+    [
+      "chi ha scritto la Divina Commedia",
+      true
+    ],
+    [
+      "Perché il computer è lento",
+      true
+    ],
+    [
+      "come si cambia lo sfondo",
+      true
+    ],
+    [
+      "qual è la capitale della Francia",
+      true
+    ],
+    [
+      "quanto è alto il Monte Bianco?",
+      true
+    ],
+    [
+      "fattura gennaio?",
+      true
+    ],
+    [
+      "meteo?",
+      false
+    ],
+    [
+      "fattura gennaio",
+      false
+    ],
+    [
+      "quote windows",
+      false
+    ],
+    [
+      "chiamata con Marco",
+      false
+    ],
+    [
+      "whatsapp desktop",
+      false
+    ],
+    [
+      "",
+      false
+    ]
+  ],
+  "screen": "cosa c'è sullo schermo?",
+  "time": "che ore sono?",
+  "open_app": "puoi aprire Firefox?",
+  "tasks": [
+    [
+      "prenotami un tavolo da Mario per stasera",
+      true
+    ],
+    [
+      "usa il computer per attivare la luce notturna",
+      true
+    ],
+    [
+      "compila il modulo con nome Mario Rossi",
+      true
+    ],
+    [
+      "prenota un volo per Roma",
+      true
+    ],
+    [
+      "fallo tu: rinomina le foto del viaggio",
+      true
+    ],
+    [
+      "fallo tu",
+      false
+    ],
+    [
+      "come si cambia lo sfondo",
+      false
+    ],
+    [
+      "fattura gennaio",
+      false
+    ],
+    [
+      "chiamata con Marco",
+      false
+    ],
+    [
+      "prenotazioni gennaio",
+      false
+    ],
+    [
+      "compilazione del kernel",
+      false
+    ],
+    [
+      "riempimento del disco",
+      false
+    ],
+    [
+      "riempi il form della banca",
+      true
+    ]
+  ],
+  "task_question": "puoi compilare il modulo dell'iscrizione?"
+}

@@ -33,6 +33,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import time
 from urllib.parse import unquote
 
@@ -44,7 +45,7 @@ from . import state as S
 from .capabilities import Outcome, capabilities
 
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 RUN = S.run                     # the commands run here (tests replace it)
 WALLPAPER_CONF = os.path.join(S.HOME, ".config", "zeta", "wallpaper.json")
 CONFIG_DIR = os.path.join(S.HOME, ".config", "zeta")
@@ -96,12 +97,12 @@ def _question_open() -> bool:
         from ..sources import places
         if places.pending() is not None:
             return True
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no place question pending
         pass
     try:
         from . import cap_reminders as CR
         return CR._pending(CR.NOW())[0] is not None
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no reminder question pending
         return False
 
 
@@ -505,14 +506,12 @@ def _check_bluetooth(left):
 
 
 # --- the wallpaper: zeta-wallpaper copies a chosen image over its single
-# copy, so the earlier custom image is kept aside for Undo (a few at most)
+# copy, so the earlier custom image is kept aside for Undo (a few at most).
+# A color, a gradient or the accent color (6.0) is kept as its one-line spec.
 def _wallpaper() -> str:
-    try:
-        with open(WALLPAPER_CONF, encoding="utf-8") as f:
-            d = json.load(f)
-        return str(d.get("path") or "") if isinstance(d, dict) else ""
-    except (OSError, ValueError):
-        return ""
+    """The saved choice: an image path ("" = the release wallpaper) or a color spec."""
+    from system import wallpaper_choice
+    return wallpaper_choice.spec(wallpaper_choice.read(WALLPAPER_CONF))
 
 
 def _keep_aside(path: str) -> str:
@@ -530,7 +529,8 @@ def _keep_aside(path: str) -> str:
 
 def _before_wallpaper(args):
     path = _wallpaper()
-    if path and os.path.realpath(path).startswith(os.path.realpath(CONFIG_DIR) + os.sep) and os.path.isfile(path):
+    if os.path.isabs(path) and os.path.realpath(path).startswith(os.path.realpath(CONFIG_DIR) + os.sep) \
+            and os.path.isfile(path):
         return {"previous": _keep_aside(path), "copy": True}
     return {"previous": path}
 
@@ -544,19 +544,17 @@ def _after_wallpaper(args, outcome, state):
 
 
 def _op_wallpaper(u):
-    now, previous = _wallpaper(), u.get("previous") or ""
+    from system import wallpaper_choice
+    now, previous = _wallpaper(), wallpaper_choice.canonical(u.get("previous") or "")
     if now != u.get("left"):
         return _changed(tr("the wallpaper was changed again after that"))
-    if not previous:
-        rc, _o, e = RUN(["zeta-wallpaper", "reset"], timeout=30)
-        ok = rc == 0 and _wallpaper() == ""
-    else:
-        if not os.path.isfile(previous):
-            return _changed(tr("the previous image is gone"))
-        rc, _o, e = RUN(["zeta-wallpaper", "set", previous], timeout=30)
-        after = _wallpaper()
-        ok = rc == 0 and (after == previous or (os.path.isfile(after) and
-                                                 os.path.getsize(after) == os.path.getsize(previous)))
+    argv = wallpaper_choice.argv(previous)
+    if argv[0] == "set" and not os.path.isfile(previous):
+        return _changed(tr("the previous image is gone"))
+    rc, _o, e = RUN(["zeta-wallpaper"] + argv, timeout=30)
+    after = _wallpaper()
+    ok = rc == 0 and (after == previous or (argv[0] == "set" and os.path.isfile(after) and
+                                            os.path.getsize(after) == os.path.getsize(previous)))
     return Outcome(ok, tr("The previous wallpaper is back.") if ok else
                    tr("That didn't work: {error}").format(error=e or tr("the wallpaper didn't change")))
 
@@ -629,8 +627,6 @@ def _op_window_restore(u):
         return _changed(tr("{app} has been closed").format(app=u.get("app")))
     if not _minimized(w):
         return _changed(tr("{app} is no longer minimized").format(app=u.get("app")))
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import windows
     windows.restore(u["address"])
     ok = S.wait(lambda: not _minimized(_window(u["address"]) or {"workspace": {"name": "special:"}}), 3)
@@ -729,7 +725,8 @@ def before(name: str, args: dict):
         return None
     try:
         return fn(args)
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - logged: the action runs, without Undo
+        print("zeta: no undo state for %s: %r" % (name, e), file=sys.stderr)
         return None
 
 
@@ -745,7 +742,8 @@ def attach(name: str, args: dict, outcome, state) -> None:
         if "undo" in outcome.data:
             return
         undo = fn(args, outcome, state)
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - logged: the action is done, without Undo
+        print("zeta: no undo for %s: %r" % (name, e), file=sys.stderr)
         return
     if undo:
         outcome.data["undo"] = undo

@@ -39,7 +39,29 @@ Alternatively, from the ZETA RAYS USB stick:  sudo zeta-repair-boot" >&2
     exit 1
 }
 
+# The EFI/BOOT fallback (Calamares installEFIFallback) is a copy of Debian's
+# signed GRUB, which looks for grub.cfg in the folder it was started from:
+# with none there it stops at the "grub>" prompt whenever the firmware boots
+# the fallback (boot entries lost after a firmware reset, a disk moved to
+# another computer, many VMs; seen in QEMU, VM-F 20 Dec). The small grub.cfg
+# of EFI/zetarays (it finds /boot/grub by UUID) is copied next to it, only
+# when that fallback is our own GRUB. Never fatal.
+fallback_config() {
+    local esp="${ZETA_ESP:-/boot/efi}" grub fb
+    [ -f "$esp/EFI/zetarays/grub.cfg" ] || return 0
+    for grub in "$esp"/EFI/zetarays/grub*.efi; do
+        [ -f "$grub" ] || continue
+        for fb in "$esp"/EFI/BOOT/[Bb][Oo][Oo][Tt]*.[Ee][Ff][Ii]; do
+            [ -f "$fb" ] && cmp -s "$fb" "$grub" || continue
+            cp "$esp/EFI/zetarays/grub.cfg" "$(dirname "$fb")/grub.cfg" 2>/dev/null \
+                && echo "  EFI/BOOT/grub.cfg"
+        done
+    done
+    return 0
+}
+
 echo "$(gettext "ZETA RAYS: checking the boot loader…")"
+fallback_config
 
 # The GRUB modules must be in the freshly installed root. This is the file
 # missing in the "normal.mod not found" error.

@@ -1,0 +1,5 @@
+# ZETA RAYS Security > Disk encryption: reading the state (is there a recovery
+# key, is the chip unlock on) needs the LUKS headers, which only root can read.
+# The "status" command only reads and prints yes/no answers; every change goes
+# through pkexec with an administrator's password.
+%sudo ALL=(root) NOPASSWD: /usr/libexec/zeta-disk-encryption status

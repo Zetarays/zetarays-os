@@ -39,7 +39,7 @@ patch only what a user changed), each applied once per user:
              that are not in "base", the file of the earlier release) are
              added at the end in a marked block, each one inside pcall so a
              mistake cannot stop the configuration; keys the user already
-             bound are left alone
+             bound (also in the block of an earlier release) are left alone
 
 Nothing is ever deleted except a file whose content was moved to its new
 name. A copy of every file changed is kept in
@@ -334,6 +334,20 @@ def _balanced(line):
     return depth == 0 and not quote
 
 
+PCALL = "pcall(function() "
+
+
+def _bind_lines(text):
+    """The hl.bind(...) lines of a hyprland.lua, also those an earlier
+    lua-append step wrapped in pcall (so a key is never bound twice)."""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith(PCALL):
+            line = line[len(PCALL):]
+        if line.startswith("hl.bind("):
+            yield line
+
+
 def _bind_key(line):
     """The key part of hl.bind(KEY, ...): the text before the first comma
     at the outer level."""
@@ -388,7 +402,7 @@ def step_lua_append(s):
     if mine == fresh or s["marker"] in mine:
         return
     before = set(base.splitlines())
-    mine_keys = {_bind_key(l.strip()) for l in mine.splitlines() if l.strip().startswith("hl.bind(")}
+    mine_keys = {_bind_key(line) for line in _bind_lines(mine)}
     # commands that only work with functions of the new hyprland.lua
     # (e.g. zeta-snap calls zeta_snap() through hyprctl eval)
     exclude = s.get("exclude", [])
@@ -409,7 +423,7 @@ def step_lua_append(s):
         return
     block = ["", "-- >>> %s: new shortcuts, added when the system was upgraded." % s["marker"],
              "-- Your own settings above are unchanged; delete this block to remove them."]
-    block += ["pcall(function() %s end)" % l for l in added]
+    block += ["%s%s end)" % (PCALL, line) for line in added]
     block += ["-- <<< %s" % s["marker"], ""]
     log.append("lua-append %s: %d new shortcut lines" % (path, len(added)))
     write(path, mine.rstrip("\n") + "\n" + "\n".join(block))

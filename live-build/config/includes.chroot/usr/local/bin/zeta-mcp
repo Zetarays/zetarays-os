@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-mcp: other apps on this computer may use ZETA's hands (off by default).
+
+  zeta-mcp           the MCP server on stdin/stdout, for a local app that
+                     starts it (the app passes the token as ZETA_MCP_TOKEN)
+  zeta-mcp --http    the MCP server on http://127.0.0.1:47823/mcp, started by
+                     zeta-mcp.socket when an app connects; it exits after two
+                     minutes without requests
+  zeta-mcp --status  on or off, where to connect and who listens on the port
+                     ("ours", "none", or "other": another account took it, so
+                     do not connect there; JSON)
+
+Settings › AI › ZETA uses the computer turns it on and off; the protocol,
+the tools and the safety rules are in intelligence/agent/mcp_server.py.
+"""
+import glob
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence.agent import mcp_server  # noqa: E402
+
+
+def _wayland():
+    """A unit started by systemd may lack WAYLAND_DISPLAY: the typing hands need it."""
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    found = sorted(p for p in glob.glob(os.path.join(runtime, "wayland-*")) if not p.endswith(".lock"))
+    if found:
+        os.environ["WAYLAND_DISPLAY"] = os.path.basename(found[0])
+
+
+def main(args):
+    if args == ["--status"]:
+        print(json.dumps({"on": mcp_server.enabled(),
+                          "url": "http://127.0.0.1:%d%s" % (mcp_server.PORT, mcp_server.ENDPOINT),
+                          "listener": mcp_server.listener()}))
+        return 0
+    if args == ["--http"]:
+        if not mcp_server.enabled():
+            print("zeta-mcp: off (Settings › AI › ZETA uses the computer)", file=sys.stderr)
+            return 1
+        _wayland()
+        mcp_server.serve_http()
+        return 0
+    if not args:
+        _wayland()
+        mcp_server.serve_stdio(sys.stdin, sys.stdout)
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

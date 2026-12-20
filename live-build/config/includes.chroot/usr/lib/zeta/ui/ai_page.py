@@ -15,19 +15,21 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from i18n import tr  # noqa: E402
+from i18n import fmt_number, tr  # noqa: E402
 from ui import memory_page  # noqa: E402
+from ui import brain_group, gpu_settings  # noqa: E402
 from intelligence import engines, models, ollama_manager as og, planner  # noqa: E402
 from intelligence import resources, store, websearch  # noqa: E402
 from intelligence import memory as M  # noqa: E402
 from intelligence.memory import Memory  # noqa: E402
 from intelligence.registry import (DEFAULT_SYSTEM, LOCAL, Registry,  # noqa: E402
                                    load_settings, save_settings)
+from intelligence import brain  # noqa: E402
 from ui.page_tools import bg as _in_thread  # noqa: E402
 
 
 def _gb(x):
-    return ("%.1f GB" % x) if x >= 0.1 else ("%.0f MB" % (x * 1000))
+    return (fmt_number(x) + " GB") if x >= 0.1 else (fmt_number(x * 1000, 0) + " MB")
 
 
 def _abilities(info):
@@ -49,7 +51,7 @@ def _abilities(info):
 
 def _size(n_bytes):
     """A file size: KB below a megabyte (a new memory store is ~70 KB)."""
-    return "%.0f KB" % (n_bytes / 1e3) if n_bytes < 1e6 else _gb(n_bytes / 1e9)
+    return fmt_number(n_bytes / 1e3, 0) + " KB" if n_bytes < 1e6 else _gb(n_bytes / 1e9)
 
 
 class AIPage:
@@ -57,13 +59,17 @@ class AIPage:
         self.w = window
         self.reg = Registry()
         self.page = Adw.PreferencesPage()
+        self.page.add(brain_group.build_group(self.toast))
         self._choice_group()
         self._engine_group()
+        self.page.add(gpu_settings.build_group(self.toast))
         self._ollama_group()
         self._vision_group()
+        self._computer_group()
         self._semantic_group()
         self._memory_group()
         self._web_group()
+        self._encyclopedia_group()
         self._language_group()
         self._behavior_group()
         self._voice_group()
@@ -126,6 +132,14 @@ class AIPage:
         except Exception as e:  # noqa: BLE001 - the optional model must not bring the page down
             print("ai_page: vision section: %s" % e)
 
+    def _computer_group(self):
+        """Settings › AI › ZETA uses the computer (ui/computer_use_group.py, 6.0)."""
+        try:
+            from ui import computer_use_group
+            self.page.add(computer_use_group.build_group(self.toast, self._download_model))
+        except Exception as e:  # noqa: BLE001 - this section must not bring the page down
+            print("ai_page: computer section: %s" % e)
+
     def _semantic_group(self):
         """Settings › AI › Search by meaning (ui/semantic_settings.py, 5.0)."""
         try:
@@ -133,6 +147,14 @@ class AIPage:
             self.page.add(semantic_settings.build_group(self.toast))
         except Exception as e:  # noqa: BLE001 - the optional model must not bring the page down
             print("ai_page: semantic section: %s" % e)
+
+    def _encyclopedia_group(self):
+        """Settings › AI › Offline Encyclopedia (ui/encyclopedia_group.py, 6.0)."""
+        try:
+            from ui import encyclopedia_group
+            self.page.add(encyclopedia_group.build_group(self.toast))
+        except Exception as e:  # noqa: BLE001 - this section must not bring the page down
+            print("ai_page: encyclopedia section: %s" % e)
 
     def toast(self, t):
         self.w.toast(t)
@@ -154,38 +176,52 @@ class AIPage:
         g.add(self.effective_row)
         m = models.machine()
         profile = (tr("low-power processor ({cpu})").format(cpu=m.cpu or "?") if m.profile == "low-power"
-                   else tr("{gb} GB of RAM").format(gb="%.0f" % m.ram_gb))
+                   else tr("{gb} GB of RAM").format(gb=fmt_number(m.ram_gb, 0)))
         row = Adw.ActionRow(title=tr("Chosen for this computer"),
                             subtitle=tr("{profile}: {models}").format(
                                 profile=profile, models=", ".join(models.preferred())))
         row.set_subtitle_lines(0)
         g.add(row)
-        # the first choice for this computer, when it is not installed yet:
+        # the first choice for this computer, why, and its speed measured here;
         # downloaded only if the user asks (size, disk and memory are checked)
         self.recommend_row = Adw.ActionRow(title=tr("Recommended for this computer"), visible=False)
         self.recommend_row.set_subtitle_lines(0)
-        get = Gtk.Button(label=tr("Download"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
-        get.connect("clicked", lambda _b: self._download_recommended())
-        self.recommend_row.add_suffix(get)
+        self.recommend_get = Gtk.Button(label=tr("Download"), valign=Gtk.Align.CENTER,
+                                        css_classes=["suggested-action"])
+        self.recommend_get.connect("clicked", lambda _b: self._download_recommended())
+        self.recommend_row.add_suffix(self.recommend_get)
         g.add(self.recommend_row)
         self.page.add(g)
         self._update_effective()
-        _in_thread(og.models, self._show_recommendation)
+        _in_thread(self._recommendation, self._show_recommendation)
 
-    def _show_recommendation(self, installed):
-        if isinstance(installed, Exception):
+    @staticmethod
+    def _recommendation():
+        rec = models.recommendation()
+        return og.models(), rec, brain.fits(rec["model"])
+
+    def _show_recommendation(self, result):
+        if isinstance(result, Exception) or not og.installed():
             return
-        best = models.preferred()[0]
-        names = [m["name"] for m in installed]
-        if not og.installed() or any(n == best or n.startswith(best + "-") for n in names):
+        installed, rec, fits = result
+        self._recommended = rec["model"]
+        missing = not models.installed_as(rec["model"], [m["name"] for m in installed])
+        if missing and not fits:
+            # a 4 GB computer: the model would not fit in memory (brain.fits), and
+            # ZETA's Brain above already says so; no "Download" for it here (VM-B)
+            self.recommend_row.set_visible(False)
             return
-        self._recommended = best
-        self.recommend_row.set_subtitle(tr("{model}: {why}").format(
-            model=best, why=models.reason(models.machine().profile)))
+        text = tr("{model}: {why}").format(model=rec["model"], why=rec["why"])
+        level = tr("AI level for this computer: {level}").format(level=rec["level_name"]) \
+            if rec.get("level_name") else ""
+        self.recommend_row.set_subtitle("\n".join(filter(None, (level, text, rec["measured"]))))
+        self.recommend_get.set_visible(missing)
         self.recommend_row.set_visible(True)
 
     def _download_recommended(self):
-        name = getattr(self, "_recommended", "")
+        self._download_model(getattr(self, "_recommended", ""))
+
+    def _download_model(self, name):
         if name:
             self.o_download.set_text(name)
             self._o_download(self.o_download)
@@ -287,7 +323,9 @@ class AIPage:
             self.engine_row.set_subtitle(sub)
             est = p.get("estimate") or {}
             self.plan_row.set_subtitle(
-                planner.speed_words(est["tok_s"]) if est.get("tok_s") else tr("no model installed"))
+                tr("Speed: {speed}, {source}.").format(speed=planner.speed_words(est["tok_s"]),
+                                                       source=planner._source_words(est.get("source", "")))
+                if est.get("tok_s") else tr("no model installed"))
             for line in p.get("reasons") or []:
                 r = Adw.ActionRow(subtitle=line)
                 r.set_subtitle_lines(0)
@@ -566,13 +604,13 @@ class AIPage:
             p, need, service, loaded = r
             text = tr("{total} GB of RAM, {free} GB free; the model needs about {need} GB. "
                       "Kept in memory {keep} after the last question.").format(
-                total="%.0f" % p["nominal_gb"], free="%.1f" % p["available_gb"],
-                need="%.1f" % (need or resources.MODEL_GB), keep=p["keep_alive"])
+                total=fmt_number(p["nominal_gb"], 0), free=fmt_number(p["available_gb"]),
+                need=fmt_number(need or resources.MODEL_GB), keep=p["keep_alive"])
             if service.get("memory_max_gb"):
                 # the limit of ollama.service for this memory tier (zeta-ai-tier)
                 text += "\n" + tr("The AI service may use at most {limit} GB, so that the "
                                    "desktop stays responsive.").format(
-                    limit="%.1f" % service["memory_max_gb"])
+                    limit=fmt_number(service["memory_max_gb"]))
             if p["advice"]:
                 text += "\n" + p["advice"]         # about the RAM of this computer
             elif loaded:
@@ -684,9 +722,9 @@ class AIPage:
                            "results) ZETA can look up public sources first, and shows them under "
                            "the answer."))
         on = Adw.SwitchRow(title=tr("Search the web for current information"),
-                           subtitle=tr("Only for questions about current facts. Only the question, "
-                                       "shortened, is sent to Wikipedia: never the chat, never "
-                                       "your files."))
+                           subtitle=tr("Only the question, shortened, goes to the public sources "
+                                       "named under the answer (Wikipedia, Wikidata, Wiktionary, "
+                                       "Open Library and others): never the chat, never your files."))
         on.set_active(websearch.enabled(s))
         ddg = Adw.SwitchRow(title=tr("Also ask DuckDuckGo"),
                             subtitle=tr("Instant answers (api.duckduckgo.com): the shortened "
@@ -726,10 +764,10 @@ class AIPage:
         """ZETA answers in the language the user writes or speaks in (the
         system language when that is unclear), or always in the system
         language chosen in Language & Region."""
-        from i18n import language
+        from i18n import system_language
         from intelligence.registry import REPLY_LANGUAGE, language_label
         g = Adw.PreferencesGroup(title=tr("Language"))
-        system_name = language_label(language())
+        system_name = language_label(system_language())
         modes = ["auto", "system"]
         row = Adw.ComboRow(
             title=tr("Reply language"),

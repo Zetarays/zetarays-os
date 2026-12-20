@@ -25,9 +25,9 @@ SYNE = os.path.join(HERE, "free-font", "Syne.woff2")
 SYNE_OFL = os.path.join(HERE, "free-font", "OFL-Syne.txt")
 
 
-# Pages that embed Clash Display: index.html must, the others may (the
-# screenshots page has no display font).
-PAGES = ("index.html", "release-notes.html")
+# Pages that embed Clash Display: index.html must, the others may. Since
+# 20 December 2026 the screenshots page has the home page's look and fonts.
+PAGES = ("index.html", "release-notes.html", "whats-new.html", "screenshots/index.html")
 
 
 def free_font(page, name):
@@ -69,11 +69,11 @@ def main(site, out):
         "index-original.html", ".DS_Store", "ClashDisplay-*", "LICENSE-ClashDisplay.txt")
 
     def ignore(folder, names):
-        # the pages above are written below, only at the top: an index.html
-        # in a subfolder (screenshots/) is copied as it is
+        # the pages above are written below, not copied
         skipped = set(skip(folder, names))
-        if os.path.samefile(folder, site):
-            skipped.update(n for n in names if n in pages)
+        rel = os.path.relpath(folder, site)
+        skipped.update(n for n in names
+                       if os.path.normpath(os.path.join(rel, n)) in map(os.path.normpath, pages))
         return skipped
 
     shutil.copytree(site, out, ignore=ignore)

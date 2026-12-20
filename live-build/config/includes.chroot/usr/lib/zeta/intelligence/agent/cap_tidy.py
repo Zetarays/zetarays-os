@@ -6,7 +6,10 @@
                                this folder» (what "all"),
                                «find the duplicates in Downloads» ("duplicates"),
                                «move the old photos to Pictures»
-                               ("old_photos"; "photos" without «old»). The
+                               ("old_photos"; "photos" without «old»),
+                               «organize my documents by topic» ("content":
+                               documents by topic, photos by month and
+                               place). The
                                folder: downloads by default, a well-known
                                place, a name or a path, or "this" (the folder
                                open in the file manager).
@@ -14,12 +17,17 @@
                                the local rule picks it, when the user answers
                                «yes» while the plan is fresh. ONE journal
                                entry with ONE Undo for the whole tidy.
-  tidy_cancel()                read: «no» while the plan is fresh: it is
-                               dropped, nothing is done.
+  tidy_cancel()                read: «no» while the plan (or a suggested
+                               name) is fresh: it is dropped, nothing is done.
   tidy_undo(record)            normal: the inverse, run by the journal's Undo
                                (agent/cap_undo.revert); never chosen otherwise.
+  suggest_name(item?)          read: «suggest a name for this file»: a name
+                               from the file's content (tidy.suggest_name);
+                               renames nothing. For two minutes «rename it»
+                               (or «yes») is rename_item with that name, with
+                               its own Undo.
 
-All four refuse in guest mode (they would move the owner's files, and the
+All five refuse in guest mode (they would move the owner's files, and the
 journal that makes the Undo possible is closed then). The logic and the
 safety rules are in intelligence/tidy.py; the words in i18n-data/tidy.json.
 Only tidy_folder has model words (agent.json): the model may prepare a plan,
@@ -47,8 +55,16 @@ _FOLDER = re.compile(_W["folder_words"])
 _THIS = re.compile(_W["this"])
 _YES = re.compile(_W["yes"])
 _NO = re.compile(_W["no"])
+_BY_CONTENT = re.compile(_W["by_content"])
+_SUGGEST = re.compile(_W["suggest_name"])
+_THIS_FILE = re.compile(_W["this_file"])
+_RENAME_YES = re.compile(_W["rename_yes"])
 RUN = S.run                      # the commands run here (tests replace it)
-MODES = ("all", "duplicates", "photos", "old_photos")
+MODES = ("all", "duplicates", "photos", "old_photos", "content")
+SUGGESTION_SECONDS = 120         # how long «rename it» takes the name just suggested
+RECENT_DAYS = 7                  # the file in front: one used in the last week
+# the name suggested last: {"at", "path", "name"} (in memory only)
+_suggested = {"at": 0.0, "path": "", "name": "", "said": ""}
 
 
 def _T():
@@ -123,6 +139,35 @@ def _waiting_plan(now=None):
     return plan
 
 
+def _fresh_suggestion(now=None):
+    """The name suggested in the last SUGGESTION_SECONDS when nothing was
+    done since (the rename itself, or any other action in the journal), or
+    None."""
+    s = _suggested
+    now = time.time() if now is None else now
+    if not s["path"] or not 0 <= now - s["at"] <= SUGGESTION_SECONDS:
+        return None
+    try:
+        from . import journal
+        newest = journal.recent(1)
+        if newest and newest[0].time > s["at"] + 0.001:
+            return None
+    except Exception:  # noqa: BLE001 - no journal: the suggestion's own time is enough
+        pass
+    return s
+
+
+def _last_said(text: str) -> bool:
+    """ZETA's last saved answer is `text`: a plain «yes» answers the name
+    suggested only right after it, not a question asked in between."""
+    try:
+        from .. import store
+        turns = store.recent_turns(1)
+    except Exception:  # noqa: BLE001 - no conversation store: only «rename it» renames
+        return False
+    return bool(text) and any(role == "assistant" and text in content for role, content, _a in turns)
+
+
 def understand(t):
     """(capability, arguments) or None. `t` as understanding.py gives it:
     lowercase, no accents, polite words removed."""
@@ -130,10 +175,19 @@ def understand(t):
     if not t:
         return None
     yes, no = _YES.fullmatch(t), _NO.fullmatch(t)
+    named = _fresh_suggestion()
+    if named and (_RENAME_YES.fullmatch(t) or (yes and _last_said(named["said"]))):
+        return "rename_item", {"item": named["path"], "new_name": named["name"]}
+    if named and no:
+        return "tidy_cancel", {}
     if yes or no:
         if _waiting_plan() is None:
             return None
         return ("tidy_run", {}) if yes else ("tidy_cancel", {})
+    m = _SUGGEST.fullmatch(t)
+    if m:
+        item = next((g for g in m.groups() if g), "").strip()
+        return "suggest_name", {"item": "this" if _THIS_FILE.fullmatch(item) else item}
     m = _PHOTOS.fullmatch(t)
     if m:
         what = "old_photos" if _OLD.search(t) else "photos"
@@ -148,8 +202,10 @@ def understand(t):
         return ("tidy_folder", {"folder": place, "what": "duplicates"}) if place else None
     m = _TIDY.fullmatch(t)
     if m:
-        place = _place_arg(m.group("place"))
-        return ("tidy_folder", {"folder": place, "what": "all"}) if place else None
+        said = m.group("place")
+        by_content = _BY_CONTENT.search(said)
+        place = _place_arg(said[:by_content.start()] if by_content else said)
+        return ("tidy_folder", {"folder": place, "what": "content" if by_content else "all"}) if place else None
     return None
 
 
@@ -202,7 +258,8 @@ def _trash(path: str) -> bool:
               "shows the plan: nothing moves until the user says yes.",
               {"folder": "downloads, desktop, a folder name or path, or this (the folder open in Files); "
                          "default downloads",
-               "what": "all, duplicates, photos or old_photos (default all)"},
+               "what": "all, duplicates, photos, old_photos or content (documents by topic, photos by "
+                       "month and place; default all)"},
               risk="read", check=_not_for_guests)
 def tidy_folder(args):
     T = _T()
@@ -222,9 +279,18 @@ def tidy_folder(args):
         return Outcome(False, tr("I can't find your Pictures folder."))
     if mode == "photos" and T.folder_problem(xdg["images"], roots=roots) == "network":
         return Outcome(False, T.folder_problem_text("network"))
-    plan = T.build_plan(folder, mode, lang=language(), xdg=xdg, opened=T.open_paths(),
-                        refs=T.reference_text(), roots=roots,
-                        old_days=T.OLD_DAYS if what == "old_photos" else 0)
+    read_text = place = None
+    if mode == "content":
+        read_text, place = T.DocumentText(), T.PhotoPlace(T.zone_cities(), _home_position())
+    try:
+        plan = T.build_plan(folder, mode, lang=language(), xdg=xdg, opened=T.open_paths(),
+                            refs=T.reference_text(), roots=roots,
+                            old_days=T.OLD_DAYS if what == "old_photos" else 0,
+                            read_text=read_text, place=place)
+    finally:
+        if read_text is not None:
+            read_text.close()
+    _suggested["path"] = ""                      # a newer request: «yes» is about this plan
     if T.has_work(plan):
         T.save_plan(plan)
     else:
@@ -261,10 +327,11 @@ def tidy_run(args):
     return Outcome(ok, text, data)
 
 
-@capabilities("tidy_cancel", "Drops the tidy plan just shown (the user said no).", {}, risk="read",
-              check=_not_for_guests)
+@capabilities("tidy_cancel", "Drops the tidy plan or the file name just shown (the user said no).", {},
+              risk="read", check=_not_for_guests)
 def tidy_cancel(args):
     _T().drop_plan()
+    _suggested["path"] = ""
     return Outcome(True, tr("OK, I left everything as it was."))
 
 
@@ -284,3 +351,101 @@ def tidy_undo(args):
         except (OSError, TypeError):
             pass
     return Outcome(ok, text, {"log": "tidy undo: " + ("done" if ok else "refused")})
+
+
+# ================================================================ a name from the content
+def _home_position():
+    """(latitude, longitude) of the town saved for the weather, or None."""
+    try:
+        from ..sources import places
+        p = places.load()
+    except Exception:  # noqa: BLE001 - no saved town: no place is skipped as "home"
+        return None
+    return (p.latitude, p.longitude) if p else None
+
+
+def file_in_front(now=None):
+    """The file open in the window in front: a file used in the last
+    RECENT_DAYS (recently-used.xbel) whose name is in that window's title."""
+    from .. import reading, resume
+    w = reading.target_window()
+    title = (w or {}).get("title") or ""
+    if not title:
+        return None
+    since = (time.time() if now is None else now) - RECENT_DAYS * 86400
+    for f in resume.recent_files(since):
+        if resume._in_title(f["path"], [title]):
+            return f["path"]
+    return None
+
+
+def _photo_facts(path: str, mtime: float):
+    """(caption written by the vision model, day taken «YYYY-MM-DD»): from
+    the Photos index when the photo is in it, else from its EXIF and date."""
+    import sqlite3
+    from system import photos
+    caption, taken = "", None
+    try:
+        db = sqlite3.connect("file:%s?mode=ro" % photos.DB, uri=True, timeout=5)
+        try:
+            row = db.execute("SELECT caption, taken FROM photos WHERE path = ?", (path,)).fetchone()
+        finally:
+            db.close()
+        if row:
+            caption, taken = row[0] or "", row[1]
+    except sqlite3.Error:
+        pass
+    if not taken:
+        taken = photos.parse_exif_date(photos.read_exif(path).get("taken", "")) or mtime
+    return caption, time.strftime("%Y-%m-%d", time.localtime(taken))
+
+
+def _suggestion(path: str) -> str | None:
+    T = _T()
+    name = os.path.basename(path)
+    ext = T.split_name(name)[1]
+    st = os.stat(path)
+    if T.kind_of(name) == "images":
+        caption, taken = _photo_facts(path, st.st_mtime)
+        city = T.PhotoPlace(T.zone_cities(), _home_position())(path)
+        return T.photo_name(caption, taken, city or "", ext)
+    reader = T.DocumentText()
+    try:
+        text = reader(path, st.st_mtime, st.st_size)
+    finally:
+        reader.close()
+    return T.document_name(text, ext, language())
+
+
+@capabilities("suggest_name",
+              "Suggests a name for one file from its content (a document's topic, title and date; a photo's "
+              "day, place and description). It renames nothing: the user then says «rename it».",
+              {"item": "the file: a name, a path, or this (the file open in the window in front)"},
+              risk="read", check=_not_for_guests)
+def suggest_name(args):
+    from . import capabilities as C
+    item = (args.get("item") or "this").strip()
+    if item == "this" or _THIS_FILE.fullmatch(S.norm(item)):
+        path = file_in_front()
+        if not path:
+            return Outcome(False, tr("Which file? Tell me its name, or open it and ask me again."))
+    else:
+        path, err = C._single_item(item)
+        if err:
+            return err
+    if not os.path.isfile(path) or not C._inside_home(path):
+        return Outcome(False, tr("I only suggest names for files in your home folder or on external drives."))
+    if _T().is_protected(path, _T().protected_roots()):
+        return Outcome(False, tr("That file is protected: I don't read it."))
+    old = os.path.basename(path)
+    new = _suggestion(path)
+    if not new:
+        return Outcome(False, tr("I couldn't tell a name from the content of “{name}”.").format(name=old),
+                       {"log": "suggest name: nothing found"})
+    if new == old:
+        return Outcome(True, tr("“{name}” already says what it is: I'd keep it.").format(name=old),
+                       {"log": "suggest name: same"})
+    _T().drop_plan()                             # a newer request: «yes» is about this name
+    said = tr("I'd call “{old}” “{new}”. Say “rename it” to use this name.").format(old=old, new=new)
+    _suggested.update(at=time.time(), path=path, name=new, said=said)
+    return Outcome(True, said, {"log": "suggest name", "form": "folder"})

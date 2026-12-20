@@ -20,7 +20,13 @@ agent/cap_tidy.py, i18n-data/tidy.json):
     folders it made removed only when empty) and refusal when files changed;
   - the phrases (Italian and English) and the capabilities with the journal:
     plan, «yes», one entry with one Undo, «no», a stale plan, guest mode,
-    the folder open in the file manager. Never a permanent delete.
+    the folder open in the file manager. Never a permanent delete;
+  - 6.0, by content: the topic of a document (its words, its name, ties
+    not guessed), the content index's text or the file within a budget,
+    documents into topic folders and photos by month and city (the time
+    zone database's cities, the home town left out), the name suggested
+    for one file, «rename it» with its Undo, «no», the file in front,
+    protected files and guest mode.
 
     python3 tools/tests/test_tidy.py
 """
@@ -63,7 +69,14 @@ from intelligence.agent.understanding import understanding  # noqa: E402
 
 with open(os.path.join(HERE, "data", "tidy.json"), encoding="utf-8") as _f:
     DATA = json.load(_f)
-IT = {k: T.folder_name(k, "it") for k in T.KINDS}       # the subfolders a tidy makes in Italian
+
+
+def folder_name(kind, lang):
+    """The subfolder a tidy makes for `kind` in an empty folder."""
+    return T.kind_folder("", kind, lang, ())
+
+
+IT = {k: folder_name(k, "it") for k in T.KINDS}       # the subfolders a tidy makes in Italian
 passed = failed = 0
 
 
@@ -218,8 +231,10 @@ check("launcher: ~ form", T.referenced(os.path.join(HOME, "Apps", "x.AppImage"),
 check("launcher: $HOME form", T.referenced(os.path.join(HOME, "x.AppImage"), 'Exec="$HOME/x.AppImage"', HOME))
 check("launcher: other file", not T.referenced(os.path.join(HOME, "y.AppImage"), "Exec=~/x.AppImage", HOME))
 check("libreoffice lock", T.lock_open("cv.odt", {".~lock.cv.odt#", "cv.odt"}))
-check("folder name it", T.folder_name("documents", "it") == IT["documents"] != "Documents")
-check("folder name en / unknown lang", T.folder_name("images", "en") == T.folder_name("images", "xx") == "Pictures")
+check("folder name it", folder_name("documents", "it") == IT["documents"] != "Documents")
+check("folder name en / unknown lang", folder_name("images", "en") == folder_name("images", "xx") == "Pictures")
+check("an existing folder in another language is reused",
+      T.kind_folder("/d", "documents", "en", [IT["documents"].upper()]) == "/d/" + IT["documents"].upper())
 check("existing subfolder in other language reused",
       T.kind_folder("/f", "documents", "it", ["documents", "Zeta"]) == "/f/documents")
 check("new subfolder in the user's language", T.kind_folder("/f", "music", "it", ["Other"]) == "/f/" + IT["music"])
@@ -780,6 +795,201 @@ T.drop_plan()
 # the undo of a record that is gone
 es = agent.execute("tidy_undo", {"record": "ffffffffffff"})
 check("record gone", not es.ok and es.message == "I can't undo it: the list of what I moved is gone.", es.message)
+
+# ================================================================== by content (6.0)
+check("topic: an Italian bill", T.topic_of(DATA["bill_text"]) == "bills", T.topic_of(DATA["bill_text"]))
+check("topic: a bank statement", T.topic_of(DATA["bank_text"]) == "bank", T.topic_of(DATA["bank_text"]))
+check("topic: a recipe has none", T.topic_of(DATA["recipe_text"]) is None)
+check("topic: one word is not enough", T.topic_of("see the attached invoice") is None)
+check("topic: the file name counts", T.topic_of("", "invoice_march.pdf") == "bills")
+check("topic: a tie is not guessed", T.topic_of("invoice receipt bank iban") is None, T.topic_of("invoice receipt bank iban"))
+check("topic folder: an existing one in another language is used",
+      T.topic_folder(DOCS, "bank", "en", [DATA["bank_folder_it"]]) == os.path.join(DOCS, DATA["bank_folder_it"]))
+check("topic folder: else in the user's language", T.topic_folder(DOCS, "bank", "en", []) == os.path.join(DOCS, "Bank"))
+
+ZONES = "# comment\nIT\t+4154+01229\tEurope/Rome\nFR\t+4852+00220\tEurope/Paris\n" \
+        "AR\t-3436-05827\tAmerica/Argentina/Buenos_Aires\nXX\tbad\tNowhere/Bad\n"
+CITIES = T.parse_zone_tab(ZONES)
+check("zone tab: cities and positions", [c[0] for c in CITIES] == ["Rome", "Paris", "Buenos Aires"] and
+      abs(CITIES[0][1] - 41.9) < 0.01 and abs(CITIES[2][2] + 58.45) < 0.01, CITIES)
+check("distance Rome-Milan about 477 km", 470 < T.distance_km(41.9, 12.48, 45.46, 9.19) < 485)
+check("near Paris", T.nearest_city(48.85, 2.35, CITIES) == "Paris")
+check("far from every city", T.nearest_city(45.46, 9.19, CITIES) is None)
+GPS = {}
+where = T.PhotoPlace(CITIES, home=(41.89, 12.5), read=lambda p: GPS.get(p, {}))
+GPS.update({"a.jpg": {"lat": 48.86, "lon": 2.34}, "b.jpg": {"lat": 41.9, "lon": 12.49}, "c.jpg": {}})
+check("photo place: Paris", where("a.jpg") == "Paris")
+check("photo place: home needs no name", where("b.jpg") is None)
+check("photo place: no position", where("c.jpg") is None)
+check("photo place: no cities, no reading", T.PhotoPlace([], read=lambda p: 1 / 0)("a.jpg") is None)
+
+# the content index's copy is used when it is up to date, else the file (within a budget)
+import sqlite3  # noqa: E402
+INDEX = os.path.join(ROOT, "index.db")
+db = sqlite3.connect(INDEX)
+db.execute("CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE, mtime REAL, content TEXT)")
+db.executemany("INSERT INTO files (path, mtime, content) VALUES (?, ?, ?)",
+               [("/x/indexed.pdf", 100.0, "from the index"), ("/x/stale.pdf", 50.0, "old text")])
+db.commit()
+db.close()
+READS = []
+reader = T.DocumentText(INDEX, budget=1, read=lambda p: READS.append(p) or "from the file")
+check("indexed text used", reader("/x/indexed.pdf", 100.4) == "from the index" and not READS)
+check("stale index: the file is read", reader("/x/stale.pdf", 99.0) == "from the file" and READS == ["/x/stale.pdf"])
+check("budget spent: nothing more read", reader("/x/other.pdf", 1.0) == "" and len(READS) == 1)
+reader.close()
+check("no index: the file", T.DocumentText(os.path.join(ROOT, "none.db"), read=lambda p: "t")("/x/a.txt", 1.0) == "t")
+check("a huge document is not read", T.DocumentText(os.path.join(ROOT, "none.db"), read=lambda p: "t")(
+    "/x/a.pdf", 1.0, T.READ_BYTES + 1) == "")
+
+TEXTS = {}
+
+
+def by_text(path, mtime, size):
+    return TEXTS.get(os.path.basename(path), "")
+
+
+reset(DL)
+write(os.path.join(DL, "scan1.pdf"), b"pdf-1")
+write(os.path.join(DL, "scan2.pdf"), b"pdf-2")
+write(os.path.join(DL, "recipe.txt"), b"recipe")
+write(os.path.join(DL, "IMG_0001.jpg"), jpeg_with_date())
+write(os.path.join(DL, "IMG_0002.jpg"), jpeg_with_date(b"2019:07:15 10:00:00"))
+write(os.path.join(DL, "song.mp3"), b"mp3")
+TEXTS.update({"scan1.pdf": DATA["bill_text"], "scan2.pdf": DATA["bank_text"], "recipe.txt": DATA["recipe_text"]})
+places = {os.path.join(DL, "IMG_0002.jpg"): "Paris"}
+plan = T.build_plan(DL, "content", now=time.time(), lang="en", xdg={"documents": DOCS, "images": PICS},
+                    read_text=by_text, place=places.get)
+moves = {os.path.basename(m["from"]): os.path.relpath(m["to"], DL) for m in plan["moves"]}
+check("content: a bill into Documents/Bills and Invoices",
+      moves.get("scan1.pdf") == os.path.join("Documents", "Bills and Invoices", "scan1.pdf"), moves)
+check("content: a bank statement into Documents/Bank", moves.get("scan2.pdf") == os.path.join("Documents", "Bank", "scan2.pdf"))
+check("content: no topic, into Documents as usual", moves.get("recipe.txt") == os.path.join("Documents", "recipe.txt"))
+check("content: a photo by month", moves.get("IMG_0001.jpg") == os.path.join("Pictures", "2019-07", "IMG_0001.jpg"))
+check("content: a photo by month and place",
+      moves.get("IMG_0002.jpg") == os.path.join("Pictures", "2019-07 Paris", "IMG_0002.jpg"), moves)
+check("content: other kinds as usual", moves.get("song.mp3") == os.path.join("Music", "song.mp3"))
+check("content: the topic is in the move", [m.get("topic") for m in plan["moves"] if m["from"].endswith("scan1.pdf")] == ["bills"])
+said = T.describe(plan, HOME)
+check("content: the plan names the topic folders", "into Bank" in said and "into Bills and Invoices" in said and
+      "2019-07 Paris (1)" in said, said)
+check("content: nothing moved yet", os.path.isfile(os.path.join(DL, "scan1.pdf")))
+plan = T.build_plan(DL, "all", now=time.time(), lang="en", xdg={"documents": DOCS, "images": PICS},
+                    read_text=by_text, place=places.get)
+check("«all» never reads the content", all("topic" not in m and "Paris" not in m["to"] for m in plan["moves"]))
+
+reset(DOCS)
+write(os.path.join(DOCS, "scan1.pdf"), b"pdf-1")
+write(os.path.join(DOCS, "recipe.txt"), b"recipe")
+write(os.path.join(DOCS, "statement.pdf"), b"pdf-3")
+write(os.path.join(DOCS, DATA["bank_folder_it"], "old.pdf"), b"old")
+TEXTS["statement.pdf"] = DATA["bank_text"]
+plan = T.build_plan(DOCS, "content", now=time.time(), lang="en", xdg={"documents": DOCS, "images": PICS},
+                    read_text=by_text, place=places.get)
+moves = {os.path.basename(m["from"]): os.path.relpath(m["to"], DOCS) for m in plan["moves"]}
+check("in Documents: by topic, inside Documents", moves.get("scan1.pdf") == os.path.join("Bills and Invoices", "scan1.pdf"), moves)
+check("in Documents: the existing Italian topic folder is used",
+      moves.get("statement.pdf") == os.path.join(DATA["bank_folder_it"], "statement.pdf"), moves)
+check("in Documents: no topic, it stays", "recipe.txt" not in moves and plan["stay"] == 1)
+check("subfolders are not touched", os.path.isfile(os.path.join(DOCS, DATA["bank_folder_it"], "old.pdf")) and
+      all("old.pdf" not in m["from"] for m in plan["moves"]))
+
+# a name from the content
+from datetime import datetime  # noqa: E402
+NOW = datetime(2024, 6, 1).timestamp()
+check("date: dd/mm/yyyy", T.text_date("del 15/03/2024", NOW) == "2024-03-15")
+check("date: mm/dd/yyyy when only that can be", T.text_date("on 03/15/2024", NOW) == "2024-03-15")
+check("date: ISO first in the text wins", T.text_date("2024-01-02 then 15/03/2024", NOW) == "2024-01-02")
+check("date: never in the future", T.text_date("due 01/01/2030", NOW) is None)
+check("date: impossible dates skipped", T.text_date("31/02/2024 and 1.2.2024", NOW) == "2024-02-01")
+check("title: the first line that reads as one", T.title_line("12345\n\n  Contratto di locazione  \nart. 1") ==
+      "Contratto di locazione")
+check("title: all capitals made readable", T.title_line("ACME POWER LTD") == "Acme power ltd")
+check("clean name: no slashes or quotes", T.clean_name('a/b: "c"?') == "A b c")
+check("clean name: at most NAME_CHARS", len(T.clean_name("word " * 40)) <= T.NAME_CHARS)
+got = T.document_name(DATA["bill_text"], ".pdf", "it", NOW)
+check("document name: label, title, date", got == "%s %s.pdf" % (DATA["bill_label_it"], DATA["bill_name_it_tail"]), got)
+check("document name: in English", T.document_name(DATA["bill_text"], ".pdf", "en", NOW) ==
+      DATA["bill_name_en"] + ".pdf")
+check("document name: the label is not repeated", T.document_name("INVOICE 12\npaid", ".pdf", "en", NOW) ==
+      "Invoice 12.pdf", T.document_name("INVOICE 12\npaid", ".pdf", "en", NOW))
+check("document name: nothing readable", T.document_name("1234 5678\n----", ".pdf", "en", NOW) is None)
+check("photo name", T.photo_name("A dog running on the beach.", "2024-08-15", "Paris", ".jpg") ==
+      "2024-08-15 Paris A dog running on the beach.jpg")
+check("photo name: no caption, no place", T.photo_name("", "2024-08-15", "", ".jpg") is None)
+
+for said, want in DATA["content_phrases"]:
+    got = understanding(said)
+    check("by content: " + said, got == [("tidy_folder", want)], got)
+for said, want in DATA["suggest_phrases"]:
+    got = understanding(said)
+    check("suggest: " + said, got == [("suggest_name", want)], got)
+
+# the capability, «rename it», and the Undo
+T.drop_plan()
+BILL = write(os.path.join(DOCS, "scan0001.txt"), DATA["bill_text"])
+es = agent.execute("suggest_name", {"item": BILL})
+NEW_NAME = DATA["bill_name_en"] + ".txt"
+check("suggest: the name, nothing renamed", es.ok and "“%s”" % NEW_NAME in es.message and
+      os.path.isfile(BILL), es.message)
+check("suggest: a read-only action, no journal entry", J.recent(1) == [] or J.recent(1)[0].capability != "suggest_name")
+check("suggest: the log keeps no content", "Enel" not in es.data["log"])
+from intelligence import store  # noqa: E402
+store.save_turn("suggest a name", es.message)      # what the assistant saves after the answer
+for said in DATA["rename_yes"]:
+    got = understanding(said)
+    check("rename yes: " + said, got == [("rename_item", {"item": BILL, "new_name": NEW_NAME})], got)
+es = agent.execute(*understanding(DATA["rename_yes"][0])[0])
+NEW = os.path.join(DOCS, NEW_NAME)
+check("renamed", es.ok and os.path.isfile(NEW) and not os.path.exists(BILL), es.message)
+check("the rename has its Undo", J.recent(1)[0].capability == "rename_item" and J.recent(1)[0].undo_label)
+check("once renamed, «rename it» is not the old suggestion again", understanding("rename it") != [("rename_item", {
+    "item": BILL, "new_name": NEW_NAME})])
+r = agent.execute("undo_last", {})
+check("undo puts the old name back", r.ok and os.path.isfile(BILL) and not os.path.exists(NEW), r.message)
+cap_tidy._suggested["at"] -= cap_tidy.SUGGESTION_SECONDS + 1
+check("an old suggestion is not «rename it»", understanding("rename it") != [("rename_item", {
+    "item": BILL, "new_name": NEW_NAME})])
+agent.execute("suggest_name", {"item": BILL})
+fill_downloads()
+agent.execute("tidy_folder", {"folder": "downloads"})
+check("a newer tidy plan takes «yes»", understanding(DATA["yes"][0]) == [("tidy_run", {})])
+es = agent.execute("suggest_name", {"item": BILL})
+store.save_turn("suggest a name", es.message)
+check("a newer suggestion takes «yes» and drops the plan", understanding(DATA["yes"][0])[0][0] == "rename_item" and
+      T.pending_plan() is None)
+store.save_turn("tell me a story", "Once upon a time... Shall I tell another one?")
+got = understanding(DATA["yes"][0])
+check("F3: «yes» to another question asked in between renames nothing", not got or got[0][0] != "rename_item", got)
+check("F3: «rename it» still takes the name", understanding(DATA["rename_yes"][0])[0][0] == "rename_item")
+agent.execute("suggest_name", {"item": BILL})
+check("«no» drops the suggested name", understanding(DATA["no"][0]) == [("tidy_cancel", {})])
+agent.execute("tidy_cancel", {})
+check("then «yes» renames nothing", not understanding(DATA["yes"][0]) or understanding(DATA["yes"][0])[0][0] != "rename_item")
+
+# «this file»: the document open in the window in front
+from intelligence import resume  # noqa: E402
+os.makedirs(os.path.dirname(resume.XBEL), exist_ok=True)
+with open(resume.XBEL, "w", encoding="utf-8") as f:
+    f.write('<?xml version="1.0"?><xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/'
+            'desktop-bookmarks"><bookmark href="file://%s" added="%s" modified="%s" visited="%s"/></xbel>'
+            % (quote(BILL), *[time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())] * 3))
+WINDOWS[:] = [{"class": "org.gnome.TextEditor", "title": "scan0001.txt - Text Editor", "size": [800, 600],
+               "workspace": {"id": 1}, "focusHistoryID": 0, "mapped": True}]
+es = agent.execute("suggest_name", {"item": "this"})
+check("this file: the one in the window in front", es.ok and "scan0001.txt" in es.message, es.message)
+WINDOWS[:] = []
+es = agent.execute("suggest_name", {"item": "this"})
+check("this file: none in front, it asks", not es.ok and es.message.startswith("Which file?"), es.message)
+cap_tidy._suggested["path"] = ""
+os.makedirs(os.path.join(HOME, "Secret"), exist_ok=True)
+SECRET = write(os.path.join(HOME, "Secret", "s.txt"), DATA["bill_text"])
+es = agent.execute("suggest_name", {"item": SECRET})
+check("a protected file is not read", not es.ok and "protected" in es.message, es.message)
+guest.start()
+es = agent.execute("suggest_name", {"item": BILL})
+check("guest refuses suggest_name", not es.ok and es.message.startswith("I'm in guest mode"), es.message)
+guest.stop()
 
 # ================================================================== language data
 d = json.load(open(os.path.join(os.environ["ZETA_I18N_DATA"], "tidy.json"), encoding="utf-8"))

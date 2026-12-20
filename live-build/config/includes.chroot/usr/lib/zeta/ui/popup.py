@@ -11,7 +11,23 @@ import glob
 import os
 import sys
 
+from ui.theme import FALLBACK as DEFAULT_COLORS   # the one fallback palette
+
 MARK = "ZETA_LAYER_PRELOADED"
+
+
+def self_command(argv=None):
+    """(path, argv) that start this program again under its own name.
+
+    The script itself when it can be run (its #! line picks the
+    interpreter): /proc/PID/comm then stays the program's name, which
+    earlyoom's --avoid list and `pgrep -x` match. "python3 SCRIPT" would be
+    named just "python3". Falls back to the interpreter otherwise."""
+    argv = list(sys.argv if argv is None else argv)
+    path = os.path.abspath(argv[0]) if argv and argv[0] else ""
+    if path and os.path.isfile(path) and os.access(path, os.X_OK):
+        return path, [path] + argv[1:]
+    return sys.executable, [sys.executable] + argv
 
 
 def preload_layer_shell():
@@ -22,7 +38,8 @@ def preload_layer_shell():
         return
     env = dict(os.environ, **{MARK: "1"})
     env["LD_PRELOAD"] = (libs[0] + " " + os.environ.get("LD_PRELOAD", "")).strip()
-    os.execve(sys.executable, [sys.executable] + sys.argv, env)
+    path, argv = self_command()
+    os.execve(path, argv, env)
 
 
 # Resident panels: "ZETA_PANEL_HIDDEN=1 zeta-power-menu" starts it and
@@ -44,6 +61,24 @@ def show_action(app, toggle):
     app.add_action(a)
 
 
+def command_socket(path, on_ready):
+    """The private socket a resident panel reads its one-line commands from:
+    a datagram socket at `path` (0600, any stale one replaced), non-blocking,
+    `on_ready` called on the main loop when a command arrives."""
+    import socket
+    from gi.repository import GLib
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    sock.bind(path)
+    os.chmod(path, 0o600)
+    sock.setblocking(False)
+    GLib.io_add_watch(sock.fileno(), GLib.PRIORITY_HIGH, GLib.IO_IN, on_ready)
+    return sock
+
+
 def clean_env():
     """Call after GTK has started: child processes start with the normal environment."""
     pre = os.environ.get("LD_PRELOAD", "")
@@ -54,24 +89,6 @@ def clean_env():
         os.environ.pop("LD_PRELOAD", None)
     os.environ.pop(MARK, None)
 
-
-DEFAULT_COLORS = """
-@define-color accent #3A8DFF;
-@define-color accent_ink #FFFFFF;
-@define-color accent_soft rgba(58,141,255,0.14);
-@define-color accent_line rgba(58,141,255,0.35);
-@define-color surface rgba(18,18,20,0.94);
-@define-color surface_2 rgba(255,255,255,0.04);
-@define-color ink #EDEDEA;
-@define-color ink_2 #C8C8CC;
-@define-color ink_dim #8A8A8E;
-@define-color line rgba(255,255,255,0.08);
-@define-color hover rgba(255,255,255,0.07);
-@define-color hover_2 rgba(255,255,255,0.14);
-@define-color glass rgba(18,18,20,0.78);
-@define-color scrim rgba(0,0,0,0.45);
-@define-color scrim_strong rgba(0,0,0,0.74);
-"""
 
 # Shared style of the ZETA RAYS panels: dark glass, Roboto, soft corners.
 # The colors come from the chosen theme (~/.config/zeta/colors.css,
@@ -267,8 +284,11 @@ def reload():
     _refresh_icons()
 
 
-def make_overlay(window, namespace, keyboard=True):
-    """Full-screen, transparent window above everything (layer shell)."""
+def make_overlay(window, namespace, keyboard=True, clicks=True):
+    """Full-screen, transparent window above everything (layer shell).
+    clicks=False: the pointer goes through it to what lies underneath."""
+    if not clicks:
+        window.connect("realize", _click_through)
     try:
         import gi
         gi.require_version("Gtk4LayerShell", "1.0")
@@ -288,19 +308,41 @@ def make_overlay(window, namespace, keyboard=True):
         window.fullscreen()
 
 
+def _click_through(window):
+    try:
+        import cairo
+        window.get_surface().set_input_region(cairo.Region())
+    except Exception:  # noqa: BLE001 - no pycairo or no surface yet: the overlay takes the clicks
+        pass
+
+
+def on_monitor(window, name):
+    """Put a layer-shell window on the display with that connector name."""
+    if not name:
+        return
+    try:
+        import gi
+        gi.require_version("Gtk4LayerShell", "1.0")
+        from gi.repository import Gdk, Gtk4LayerShell as LS
+        monitors = Gdk.Display.get_default().get_monitors()
+        for i in range(monitors.get_n_items()):
+            m = monitors.get_item(i)
+            if m.get_connector() == name:
+                LS.set_monitor(window, m)
+                return
+    except (ValueError, ImportError, AttributeError):
+        pass
+
+
 def _cursor_monitor():
     """(cursor x relative to its monitor, logical monitor width, monitor
     name). With several monitors "hyprctl cursorpos" returns global
     coordinates: without subtracting the monitor position a menu ended up
     off screen."""
-    import json
-    import subprocess
-    try:
-        cur = json.loads(subprocess.run(["hyprctl", "-j", "cursorpos"], capture_output=True,
-                                        text=True, timeout=2).stdout)
-        mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True,
-                                         text=True, timeout=2).stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
+    from system import hypr_ipc             # the socket: no hyprctl process per menu
+    cur = hypr_ipc.query_json("cursorpos", timeout=2)
+    mons = hypr_ipc.query_json("monitors", timeout=2)
+    if not isinstance(cur, dict) or not isinstance(mons, list):
         return 0, None, None
     cx, cy = cur.get("x", 0), cur.get("y", 0)
     chosen = None

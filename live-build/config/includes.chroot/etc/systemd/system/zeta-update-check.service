@@ -1,0 +1,17 @@
+[Unit]
+Description=ZETA RAYS: quick check after a package change
+Documentation=file:/usr/lib/zeta/system/update_check.py
+# Started by the APT hook /etc/apt/apt.conf.d/81zeta-update-check after dpkg
+# ran (apt, Software Update, the automatic security updates); nothing starts
+# it otherwise. It waits for apt to finish, checks the essentials for a few
+# seconds and ends. Not on the live system: nothing there survives a restart.
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-update-check run
+# a check, not a workload
+Nice=10
+IOSchedulingClass=idle
+# the wait for a long apt transaction, then a check of a few seconds
+TimeoutStartSec=50min

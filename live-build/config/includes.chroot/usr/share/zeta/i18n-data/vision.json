@@ -1,8 +1,8 @@
 {
- "_comment": "Italian request patterns of intelligence/vision.py (the English ones are in the code). 'look', 'window_words', 'screen_words', 'text_verbs' and 'image' are matched on the normalized text (lowercase, no accents, apostrophes as '); 'image_file' on the text as written, ignoring case (paths keep their case). 'look': requests to look at the screen that intelligence/reading.py does not already recognize.",
+ "_comment": "Italian request patterns of intelligence/vision.py (the English ones are in the code). 'look', 'window_words', 'screen_words', 'text_verbs' and 'image' are matched on the normalized text (lowercase, no accents, apostrophes as '); 'image_file' on the text as written, ignoring case (paths keep their case). 'look': requests to look at the screen that intelligence/reading.py does not already recognize. 'area': requests about a part of the screen the user selects with the mouse (6.0: «guarda qui», «cosa c'e' in quest'area»), matched like 'look'.",
  "look": [
   "^(?:e )?(?:dimmi )?(?:che )?cosa (?:vedi|riesci a vedere)(?: adesso| ora| qui)?\\s*[?.!]?$",
-  "^(?:zeta,? )?(?:guarda|dai un'occhiata a|dai un occhio a) (?:lo schermo|il mio schermo|questa finestra|questa pagina|qui)\\b",
+  "^(?:zeta,? )?(?:guarda|dai un'occhiata a|dai un occhio a) (?:lo schermo|il mio schermo|questa finestra|questa pagina)\\b",
   "\\b(?:spiega(?:mi)?|descrivi(?:mi)?|dimmi) (?:cosa (?:fa|mostra|c'e in|vedi in) )?(?:questa|la) (?:finestra|app|applicazione|schermata)\\b",
   "\\b(?:cosa|a cosa) serve (?:questa|la) (?:finestra|app|applicazione|schermata)\\b",
   "\\b(?:che )?cos(?:a|') ?(?:e|e') (?:questa|la) (?:finestra|app|applicazione|schermata) (?:aperta|davanti)\\b"
@@ -16,5 +16,9 @@
  "clipboard_words": "\\b(?:appunti|copiat[ao]|che ho copiato|incollat[ao])\\b",
  "image_file": [
   "^(?:per favore\\s+)?(?:puoi\\s+|potresti\\s+)?(?:descrivi(?:mi)?|leggi(?:mi)?|spiega(?:mi)?|guarda|cosa c'[eè] (?:in|nel(?:la|l')?)|dimmi cosa c'[eè] (?:in|nel(?:la|l')?)|cosa (?:mostra|rappresenta))\\s*(?:quest[ao']?|l'|la|il|lo)?\\s?(?:immagine|foto(?:grafia)?|figura|disegno|grafico|screenshot|file)?\\s*[“\"«']?(?P<path>[~/][^“”\"«»]*?)[”\"»']?\\s*[.?!]?$"
+ ],
+ "area": [
+  "^(?:zeta,? )?(?:guarda|dai un'occhiata|dai un occhio)(?: a)? (?:qui|qua|quest'area|questa area|questa zona|questa parte dello schermo)\\b",
+  "^(?:(?:dimmi )?(?:che )?cosa c'e|spiega(?:mi)?|descrivi(?:mi)?|leggi(?:mi)?|traduci(?:mi)?)(?: in| nel(?:la)?)? (?:quest'area|questa area|questa zona|questa parte dello schermo|l'area selezionata)\\b"
  ]
 }

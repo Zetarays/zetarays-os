@@ -242,6 +242,11 @@ class ZetaMode(Gtk.Overlay):
         # a question that needs a click (confirm an action, search the web)
         self.slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER, margin_top=12)
         stage.append(self.slot)
+        # zeta-core adds and removes the questions itself: the face makes
+        # room while one is open (screen.stage_heights)
+        self._slot_kids = self.slot.observe_children()
+        self._slot_kids.connect("items-changed", lambda *_: self._fit())
+        self._height = 0
         stage.append(Gtk.Box(vexpand=True))
 
         # --- bottom: the field, the voice, and the way back
@@ -331,17 +336,32 @@ class ZetaMode(Gtk.Overlay):
         if lay == self._layout:
             return False
         self._layout = lay
-        self.area.set_size_request(-1, lay.pyramid_height)
+        self._height = h
+        self._fit()
         if lay.compact:
             self.add_css_class("compact")
         else:
             self.remove_css_class("compact")
-        self.answer_scroll.set_max_content_height(max(120, int(h * 0.24)))
         self.answer.set_max_width_chars(40 if lay.columns else 56)
         self.left.set_size_request(lay.column_width, -1)
         self.right.set_size_request(lay.column_width, -1)
         self._sides()
         return False
+
+    def _fit(self):
+        """The face, the answer and an open question share the height."""
+        if self._layout is None:
+            return
+        asking = self.slot.get_first_child() is not None
+        face, answer, _question = screen.stage_heights(self._height, self._layout, asking)
+        self.area.set_size_request(-1, face)
+        self.answer_scroll.set_max_content_height(answer)
+
+    def question_height(self):
+        """How tall the text of a question under the answer may be before
+        it scrolls (its buttons stay below it, always visible)."""
+        lay = self._layout or screen.layout(1280, 800)
+        return screen.stage_heights(self._height or 800, lay, True)[2]
 
     def _sides(self):
         columns = self._layout.columns if self._layout else False
@@ -370,8 +390,8 @@ class ZetaMode(Gtk.Overlay):
         adj = self.answer_scroll.get_vadjustment()
         GLib.idle_add(lambda: (adj.set_value(adj.get_upper()), False)[1])
 
-    def set_network(self, site):
-        text, kind = screen.network_chip(site)
+    def set_network(self, site, used=None):
+        text, kind = screen.network_chip(site, used)
         self.net_label.set_text(text)
         for w in (self.net_chip, self.net_dot):
             if kind == "online":

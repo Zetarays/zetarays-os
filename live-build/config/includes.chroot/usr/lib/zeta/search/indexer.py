@@ -73,7 +73,7 @@ DB = CACHE / "index.db"
 LOCK = CACHE / "index.lock"
 STATE = CACHE / "index-state.json"          # progress of the first build (progress.py)
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 EXCLUDE_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "zeta" / "search-exclude"
 NOINDEX = ".noindex"
 SCHEMA = 2

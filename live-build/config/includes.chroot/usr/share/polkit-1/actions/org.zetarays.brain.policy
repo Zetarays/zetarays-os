@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <!-- The lite image: ZETA's brain, downloaded by the user after a click
+       (intelligence/brain.py), goes into Ollama's store. The helper takes
+       only names of the models pinned in /usr/share/zeta/ai-models and
+       copies only bytes whose SHA-256 matches the pinned manifest: it can
+       install the system's own model and nothing else. It still runs as
+       root and restarts Ollama for every user, so it needs an
+       administrator, as every other ZETA RAYS helper does (a guest or a
+       child account can't restart Ollama at will). The password is asked
+       when the download ends; closing that window leaves the files
+       downloaded, and Resume installs them. -->
+  <action id="org.zetarays.brain-install">
+    <description>Install ZETA's brain</description>
+    <description xml:lang="it">Installare il cervello di ZETA</description>
+    <message>Enter your password to install ZETA's brain.</message>
+    <message xml:lang="it">Inserisci la password per installare il cervello di ZETA.</message>
+    <icon_name>zeta</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-brain-install</annotate>
+  </action>
+</policyconfig>

@@ -14,15 +14,12 @@ answers it (agent/cap_mail.py).
 """
 from __future__ import annotations
 
-import email
-import email.policy
 import glob
 import html
 import os
 import re
 import time
 from dataclasses import dataclass
-from email.utils import getaddresses, parsedate_to_datetime
 
 from i18n_data import load
 
@@ -99,6 +96,8 @@ def _text(msg) -> str:
 
 def parse(chunk: bytes, account: str = "") -> Mail | None:
     """One message of an mbox, or None for a deleted or broken one."""
+    import email.policy                      # only when the mail is read
+    from email.utils import getaddresses, parsedate_to_datetime
     try:
         msg = email.message_from_bytes(chunk, policy=email.policy.default)
     except (ValueError, TypeError, IndexError):

@@ -1,0 +1,38 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: downloads ZETA's brain for this user (6.0, lite image).
+
+    /usr/libexec/zeta-brain
+
+Started detached by the welcome or Settings › AI (intelligence/brain.start)
+after the user's click; one at a time per user, it ends when the download is
+done, paused or failed (intelligence/brain.run explains the steps). It then
+says how it went in a notification, unless the user paused it.
+"""
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+
+from i18n import tr  # noqa: E402
+from intelligence import brain  # noqa: E402
+from system import notify  # noqa: E402
+
+
+def main():
+    started = int(time.time())
+    code = brain.run()
+    state = brain.read_state()
+    if state.get("time", 0) < started:      # another download was already running
+        return code
+    if state.get("state") == "done":
+        notify(tr("ZETA's brain is ready"), tr("You can talk with ZETA now: press Super + J."),
+               icon="zeta", wait=True)
+    elif state.get("state") == "failed":
+        notify(tr("ZETA's brain wasn't downloaded"), brain.status_text(state), icon="zeta",
+               wait=True)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

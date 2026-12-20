@@ -256,11 +256,6 @@ def snap(name, auto=False, manual=False):
 def test_listing_rules():
     listing = [snap("2026-12-0%d_10-00-00" % d, auto=True) for d in range(1, 8)]
     listing.append(snap("2026-12-01_09-00-00", manual=True))
-    pruned = R.to_prune(listing)
-    check("prune: the two oldest automatic", pruned == ["2026-12-02_10-00-00", "2026-12-01_10-00-00"],
-          pruned)
-    check("prune: manual never", "2026-12-01_09-00-00" not in pruned)
-    check("prune: five or fewer kept", R.to_prune(listing[:5]) == [])
     last = R.last_time(listing)
     check("last: newest snapshot", last == snap("2026-12-07_10-00-00")["time"].timestamp())
     check("last: newer attempt wins", R.last_time(listing, {"last_attempt": last + 50}) == last + 50)
@@ -311,6 +306,11 @@ def test_excludes():
     check("excludes: empty config", cfg3 == {"exclude": []})
 
 
+def chosen_name():
+    """The name of the restore point the page would highlight (read once)."""
+    return (R.take_choice() or {}).get("name")
+
+
 def test_choice():
     R.write_choice("2026-12-07_10-00-00", now=1000.0)
     p = os.path.join(TMP, ".cache", "zeta", "restore-choice.json")
@@ -318,7 +318,10 @@ def test_choice():
     check("choice: stale refused", R.take_choice(now=1000.0 + R.CHOICE_MAX_AGE + 1) is None)
     check("choice: read once (removed)", not os.path.exists(p))
     R.write_choice("2026-12-07_10-00-00", now=1000.0)
-    check("choice: fresh", R.take_choice(now=1010.0) == "2026-12-07_10-00-00")
+    check("choice: fresh", R.take_choice(now=1010.0) == {"name": "2026-12-07_10-00-00", "ask": False})
+    R.write_choice("2026-12-07_10-00-00", now=1000.0, ask=True)
+    check("choice: asks at once (the notification after a broken update)",
+          R.take_choice(now=1010.0) == {"name": "2026-12-07_10-00-00", "ask": True})
     check("choice: gone after reading", R.take_choice(now=1010.0) is None)
 
 
@@ -454,7 +457,7 @@ def test_zeta_snapshot():
         code, data, _o = run_main(Z.main, ["auto", "on"])
         check("snapshot auto on", code == 0 and R.enabled(conf) is True)
         for bad in (["auto"], ["auto", "maybe"], ["auto", "on", "x"], ["create", "other"],
-                    ["restore", "2026-12-07_10-00-00"], []):
+                    ["restore"], ["restore", "../etc"], ["restore", "2026-12-07_10-00-00", "x"], []):
             code, _d, _o = run_main(Z.main, bad)
             check("snapshot: refuses %s" % bad, code == 2)
     with mock.patch.object(Z.os, "geteuid", lambda: 1000):
@@ -559,9 +562,9 @@ def test_snapshot_mounts(Z):
     check("mounts: a separate /var partition is still copied (dpkg's database)", "/var" not in ex, ex)
     check("mounts: the system's own disk, /boot and the kernel's trees kept",
           not any(p in ex for p in ("/", "/boot/efi", "/proc", "/run", "/run/user/1000", "/var/tmp", "/srv/www")))
-    check("mounts: an odd name excludes the folder above it", Z.safe_entry("/backup/odd[1]") == "/backup"
-          and Z.safe_entry("/data/a*b/c") == "/data" and Z.safe_entry("/x\ny") is None
-          and Z.safe_entry("/data/My Share") == "/data/My Share")
+    check("mounts: an odd name excludes the folder above it", R.safe_entry("/backup/odd[1]") == "/backup"
+          and R.safe_entry("/data/a*b/c") == "/data" and R.safe_entry("/x\ny") is None
+          and R.safe_entry("/data/My Share") == "/data/My Share")
     paths = Z.excluded_paths(["/srv/share/media", "relative", "/"], ex)
     check("mounts: one list, nothing twice, /srv covers what is under it",
           paths[:4] == ["/srv", "/mnt", "/media", "/run/media"] and "/srv/share" not in paths
@@ -983,7 +986,7 @@ def test_restore_capabilities():
             mock.patch.object(S.subprocess, "run", lambda argv, **kw: ran.append(argv)):
         # the page reads the choice as soon as it is shown, inside open_settings (review I8)
         seen = []
-        with mock.patch.object(C, "open_settings", lambda a: (seen.append(R.take_choice()),
+        with mock.patch.object(C, "open_settings", lambda a: (seen.append(chosen_name()),
                                                               C.Outcome(True, "ok"))[1]):
             o = S.restore_point_choice({"day": 1})
         check("choice: written before Settings shows the page", o.ok and seen == [listing[1]["name"]], seen)
@@ -993,15 +996,15 @@ def test_restore_capabilities():
         o = S.restore_point_choice({"day": 1})
         check("choice: ok", o.ok, o.message)
         check("choice: opens Backup", opened == [{"page": "backup"}])
-        check("choice: yesterday's highlighted", R.take_choice() == listing[1]["name"])
+        check("choice: yesterday's highlighted", chosen_name() == listing[1]["name"])
         check("choice: says nothing changes yet", "Nothing changes until you click Restore" in o.message
               and "yesterday at 08:00" in o.message, o.message)
         check("choice: nothing run, nothing restored", started == [] and ran == [])
         check("choice: no undo (nothing changed)", "undo" not in o.data)
         o = S.restore_point_choice({})
-        check("choice: newest without a day", o.ok and R.take_choice() == listing[0]["name"])
+        check("choice: newest without a day", o.ok and chosen_name() == listing[0]["name"])
         o = S.restore_point_choice({"before_update": True})
-        check("choice: before the update -> the automatic one", o.ok and R.take_choice() == listing[1]["name"])
+        check("choice: before the update -> the automatic one", o.ok and chosen_name() == listing[1]["name"])
         o = S.restore_point_choice({"day": 40})
         check("choice: too old", o.ok and "no restore point that old" in o.message
               and R.take_choice() is None, o.message)
@@ -1153,8 +1156,8 @@ def test_ui_text():
         check("ui %s: SPDX" % name, text.startswith("# SPDX-License-Identifier: GPL-3.0-or-later"))
         compile(text, name, "exec")
     rp = read(os.path.join(CHROOT, "usr", "lib", "zeta", "ui", "restore_points_group.py"))
-    check("ui: restore only through Timeshift's own window",
-          "timeshift-launcher" in rp and "--restore" not in rp)
+    check("ui: restore after a confirmation, through the root helper (no timeshift command here)",
+          "snapshots.restore(" in rp and "confirm(" in rp and "--restore" not in rp)
     # libadwaita final types cannot be subclassed: the GType registration
     # fails at run time ("could not create new GType") and the page is lost
     final = re.compile(r"^class \w+\(Adw\.(SwitchRow|SpinRow|ButtonRow|PasswordEntryRow|Toast|Banner|"

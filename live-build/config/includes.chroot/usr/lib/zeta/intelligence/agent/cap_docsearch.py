@@ -20,10 +20,9 @@ import re
 from i18n import tr
 from i18n_data import load
 
-from .. import guest
 from . import capabilities as C
 from . import state as S
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_check
 
 _W = load("docsearch")
 _WHERE = [re.compile(p) for p in _W["where"]]
@@ -82,17 +81,11 @@ def by_name(words: list[str]) -> list[str]:
     return [p for n, _l, p in sorted(scored) if -n >= need][:NAME_RESULTS]
 
 
-def _check(args):
-    if guest.active():
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
-    return None
-
-
 @capabilities("find_document", "Finds a document the user saved somewhere («where did I put the insurance "
                                 "letter?»): files whose name has the words and files whose text has them.",
-              {"text": "the words that describe the file"}, ["text"], risk="read", check=_check)
+              {"text": "the words that describe the file"}, ["text"], risk="read", check=guest_check)
 def find_document(args):
-    stop = _check(args)
+    stop = guest_check(args)
     if stop:
         return stop
     text = " ".join(str(args.get("text") or "").split()).strip(" ?.,«»\"'“”")

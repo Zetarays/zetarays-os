@@ -1,0 +1,30 @@
+{
+ "plausible": [
+  "Zeta, usa il computer per prenotare un tavolo da Mario",
+  "usa il pc e apri le impostazioni del bluetooth",
+  "prendi il controllo del computer e iscrivimi alla newsletter",
+  "please use the computer to find the cheapest flight to Rome",
+  "take control and turn on dark mode in Firefox",
+  "compila il modulo di iscrizione",
+  "compilami questo questionario",
+  "prenotami un tavolo per due stasera",
+  "prenota una camera a Firenze per sabato",
+  "fill in this form with my address",
+  "book me a table for four tomorrow",
+  "fallo tu",
+  "cerca il treno per Milano, fallo tu",
+  "do it yourself",
+  "rename the slides and send them, take over",
+  "usa il mouse per aprire il menu",
+  "do it for me",
+  "you do it",
+  "pensaci tu, cerca il volo"
+ ],
+ "not_plausible": [
+  "add a bookmark",
+  "apri firefox",
+  "che ore sono",
+  "open the bookmarks",
+  "fill the bottle"
+ ]
+}

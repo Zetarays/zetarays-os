@@ -47,9 +47,13 @@ _INTO = re.compile(_W["into"])
 _THIS = set(_W["this_archive"])
 FORMATS = _W["formats"]
 
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 SUFFIXES = (".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar",
             ".zip", ".7z", ".rar", ".jar", ".cpio", ".iso", ".cab", ".xpi", ".apk", ".epub")
+# tar and its compressed forms: GNU tar (always installed) opens them when
+# bsdtar is missing; 7z would only strip the outer gzip/xz layer and leave
+# "name.tar" instead of the files (the GitHub runner, 20 Dec)
+TAR_SUFFIXES = SUFFIXES[:10]
 LISTED = 25                      # lines of «what's in this zip?»
 TIMEOUT = 900                    # seconds for a big folder
 LATEST = "latest"                # the item «this zip»: the newest archive in Downloads
@@ -257,6 +261,8 @@ def extract_commands(archive: str, folder: str) -> list[list[str]]:
     out = []
     if WHICH("bsdtar"):
         out.append(["bsdtar", "-xf", archive, "-C", folder])
+    if archive.lower().endswith(TAR_SUFFIXES) and WHICH("tar"):
+        out.append(["tar", "-xf", archive, "-C", folder])
     if archive.lower().endswith(".zip") and WHICH("unzip"):
         out.append(["unzip", "-q", "-n", archive, "-d", folder])
     if WHICH("7z"):
@@ -351,6 +357,8 @@ def list_commands(archive: str) -> list[list[str]]:
     out = []
     if WHICH("bsdtar"):
         out.append(["bsdtar", "-tf", archive])
+    if archive.lower().endswith(TAR_SUFFIXES) and WHICH("tar"):
+        out.append(["tar", "-tf", archive])
     if archive.lower().endswith(".zip") and WHICH("unzip"):
         out.append(["unzip", "-Z1", archive])
     if WHICH("7z"):

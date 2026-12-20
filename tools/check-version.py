@@ -12,7 +12,8 @@ Checks:
   must use the version in VERSION (most files read it at build or run time
   and contain no number at all);
 - the website links point to releases/<VERSION>/.../zetarays-<VERSION>-*:
-  the four images and the two upgrade files (ARCH/upgrade/).
+  the four images and the two upgrade files (ARCH/upgrade/); the two lite
+  ISOs (zetarays-<VERSION>-<arch>-lite.iso, 6.0) when the site offers them.
 
 Not checked (history, not the current release):
 - CHANGELOG.md below the first section;
@@ -35,6 +36,8 @@ import json
 import os
 import re
 import sys
+
+import zeta_version
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(ROOT, "tools", "data", "check-version.json"), encoding="utf-8") as _f:
@@ -102,17 +105,6 @@ PAGES = re.compile(r"^(site-zetarays/[^/]+\.html|live-build/config/includes\.chr
 MIGRATION = re.compile(r"english-2\.0\.json|migrated-english-2\.0")
 
 
-def read_version():
-    path = os.path.join(ROOT, "VERSION")
-    try:
-        text = open(path, encoding="ascii").read().strip()
-    except (OSError, UnicodeDecodeError):
-        return None, "VERSION is missing or unreadable"
-    if not re.fullmatch(r"\d+\.\d+(\.\d+)?", text):
-        return None, "VERSION does not hold a version number: %r" % text
-    return text, None
-
-
 def text_files(current=""):
     for base, dirs, files in os.walk(ROOT):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
@@ -147,7 +139,7 @@ def allowed(rel, line):
 
 def main(argv):
     verbose = "-v" in argv
-    version, err = read_version()
+    version, err = zeta_version.read()
     if err:
         print("version: %s" % err)
         print("version: FAILED (1 problem(s))", file=sys.stderr)
@@ -180,7 +172,10 @@ def main(argv):
                              r"zetarays-%s-upgrade-\1\.run$" % (v, v))
         manual = re.compile(r"https://download\.zetarays\.org/releases/%s/manual/"
                             r"zetarays-%s-manual(e-it|-en)\.pdf$" % (v, v))   # Italian spelling adds an e
+        lite = re.compile(r"https://download\.zetarays\.org/releases/%s/(amd64|arm64)/iso/"
+                          r"zetarays-%s-\1-lite\.iso$" % (v, v))
         images = [link for link in links if image.match(link)]
+        lites = [link for link in links if lite.match(link)]
         upgrades = [link for link in links if upgrade.match(link)]
         manuals = [link for link in links if manual.match(link)]
         if len(set(manuals)) != 2:
@@ -188,11 +183,14 @@ def main(argv):
                             % len(set(manuals)))
         if len(set(images)) != 4:
             problems.append("site-zetarays/index.html: expected 4 image download links, found %d" % len(images))
+        if len(set(lites)) not in (0, 2):
+            problems.append("site-zetarays/index.html: expected 0 or 2 lite image download links, found %d"
+                            % len(set(lites)))
         if len(set(upgrades)) != 2:
             problems.append("site-zetarays/index.html: expected 2 upgrade download links, found %d"
                             % len(upgrades))
         for link in links:
-            if link not in images and link not in upgrades and link not in manuals:
+            if link not in images and link not in lites and link not in upgrades and link not in manuals:
                 problems.append("site-zetarays/index.html: download link not for %s: %s" % (version, link))
 
     per_file = {}

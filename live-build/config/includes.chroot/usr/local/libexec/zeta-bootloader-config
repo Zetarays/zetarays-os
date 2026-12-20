@@ -67,7 +67,18 @@ if [ -d /sys/firmware/efi/efivars ]; then
     install_packages "grub-efi-$ARCH" || status=1
 else
     echo " * grub-pc (BIOS)"
-    install_packages grub-pc || status=1
+    # The image carries grub-pc-bin (the i386-pc modules) next to grub-efi-ARCH,
+    # and the medium has no package pool: "apt-get install grub-pc" could
+    # only fail ("no installation candidate") and stopped every BIOS
+    # installation (VM-B, 19 Dec). grub-install --target=i386-pc (the
+    # bootloader step) needs only grub-pc-bin and grub2-common; grub-efi-ARCH
+    # stays and its updates leave a BIOS disk alone (they reinstall GRUB only
+    # where /boot/grub/*-efi/core.efi exists).
+    if installed grub-pc || { installed grub-pc-bin && installed grub2-common; }; then
+        echo " * already in the image: grub-pc-bin, grub2-common"
+    else
+        install_packages grub-pc || status=1
+    fi
 fi
 rm -rf "${CHROOT:?}$MEDIA_ONLY"
 

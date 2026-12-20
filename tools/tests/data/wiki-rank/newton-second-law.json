@@ -1,0 +1,104 @@
+{
+ "lang": "it",
+ "query": "seconda legge Newton",
+ "pages": [
+  {
+   "index": 5,
+   "title": "Isaac Newton",
+   "fullurl": "https://it.wikipedia.org/wiki/Isaac_Newton",
+   "description": "matematico, fisico, filosofo naturale, astronomo, teologo ed alchimista inglese (1642–1726)",
+   "pageviews": {
+    "2026-12-11": 218,
+    "2026-12-12": 186,
+    "2026-12-13": 186,
+    "2026-12-14": 191,
+    "2026-12-15": 265,
+    "2026-12-16": 317,
+    "2026-12-17": null
+   },
+   "extract": "Sir Isaac Newton, talvolta italianizzato in Isacco Newton (Woolsthorpe-by-Colsterworth, 25 dicembre 1642 – Londra, 20 marzo 1726), è stato un matematico, fisico, astronomo, filosofo naturale, alchimista, teologo e cronologo inglese.\nConsiderato uno dei più grandi scienziati di tutti i tempi, ha anche ricoperto i ruoli di presidente della Royal Society (1703-1726), direttore della Zecca inglese (1699-1701) e membro del Parlamento (1689-1690 e 1701).\n\nNoto soprattutto per la fondazione della meccanica classica, la teoria della gravitazione universale e l'invenzione del calcolo differenziale, contribuì significativamente a più branche del sapere, occupando una posizione di preminente rilievo nella storia della scienza e della cultura. Il suo nome è associato a leggi e teorie ancora oggi insegnate: si parla di dinamica newtoniana, di leggi newtoniane del moto, di legge di gravitazione universale. Più in generale, ci si riferisce al newtonianesimo come concezione del mondo, che ha influenzato la cultura europea per tutto il XVIII secolo.\nNella sua opera Philosophiae Naturalis Principia Mathematica (nota anche come Principia) del 1687, che segna il culmine della prima rivoluzione scientifica, definì le regole fondamentali della meccanica classica attraverso le sue leggi del moto. Contribuì inoltre al progresso della teoria eliocentrica: a lui si deve la dimostrazione delle leggi di Keplero sul movimento dei pianeti. Oltre a dedurle matematicamente dalla soluzione del problema della"
+  },
+  {
+   "index": 3,
+   "title": "Leggi di Keplero",
+   "fullurl": "https://it.wikipedia.org/wiki/Leggi_di_Keplero",
+   "description": "leggi scientifiche che descrivono il moto dei pianeti intorno al Sole",
+   "pageviews": {
+    "2026-12-11": 61,
+    "2026-12-12": 35,
+    "2026-12-13": 57,
+    "2026-12-14": 60,
+    "2026-12-15": 76,
+    "2026-12-16": 38,
+    "2026-12-17": null
+   },
+   "extract": "Le leggi di Keplero sono tre leggi sul movimento dei pianeti. Sono il principale contributo di Giovanni Keplero all'astronomia e alla meccanica.\nL'astronomo tedesco le derivò studiando le osservazioni di Tycho Brahe. Isaac Newton, successivamente, dedusse dalle leggi di Keplero la spiegazione dinamica dei moti planetari introducendo, quale causa del moto, una forza, detta forza di gravitazione universale. Newton dimostrò anche il teorema inverso, ossia che dalla sua legge generale del moto e dalla forza di gravità si ottengono, nella stessa maniera, le leggi di Keplero."
+  },
+  {
+   "index": 4,
+   "title": "Legge di gravitazione universale",
+   "fullurl": "https://it.wikipedia.org/wiki/Legge_di_gravitazione_universale",
+   "description": "legge fisica formulata da Newton",
+   "pageviews": {
+    "2026-12-11": 30,
+    "2026-12-12": 30,
+    "2026-12-13": 32,
+    "2026-12-14": 43,
+    "2026-12-15": 32,
+    "2026-12-16": 34,
+    "2026-12-17": 30
+   },
+   "extract": "In fisica, la legge di gravitazione universale afferma che nell'Universo due corpi si attraggono con una forza direttamente proporzionale (G) alle loro masse e inversamente proporzionale al quadrato della loro distanza (r):\n\nF=Gm1m2r2 \nFormulata nel 1687 da Isaac Newton nell'opera Philosophiae Naturalis Principia Mathematica (\"Principia\"), fa parte della meccanica classica ed è una legge fisica generale derivata per induzione da osservazioni empiriche."
+  },
+  {
+   "index": 2,
+   "title": "Legge di Newton",
+   "fullurl": "https://it.wikipedia.org/wiki/Legge_di_Newton",
+   "description": "pagina di disambiguazione di un progetto Wikimedia",
+   "pageprops": {
+    "disambiguation": ""
+   },
+   "pageviews": {
+    "2026-12-11": 0,
+    "2026-12-12": 1,
+    "2026-12-13": 1,
+    "2026-12-14": 1,
+    "2026-12-15": 1,
+    "2026-12-16": 0,
+    "2026-12-17": 0
+   },
+   "extract": "Con legge di Newton ci si può riferire a:\n\nSecondo principio della dinamica\nLegge di gravitazione universale\nlegge di Newton-Stokes – la legge costitutiva lineare che definisce i fluidi newtoniani.\nLegge di Newton del raffreddamento – la legge costitutiva lineare della convezione termica"
+  },
+  {
+   "index": 1,
+   "title": "Principi della dinamica",
+   "fullurl": "https://it.wikipedia.org/wiki/Principi_della_dinamica",
+   "description": "base della meccanica classica",
+   "pageviews": {
+    "2026-12-11": 36,
+    "2026-12-12": 34,
+    "2026-12-13": 41,
+    "2026-12-14": 34,
+    "2026-12-15": 47,
+    "2026-12-16": 55,
+    "2026-12-17": 52
+   },
+   "extract": "I principi della dinamica sono le leggi fisiche su cui si fonda la dinamica newtoniana, che descrive le relazioni tra il moto di un corpo e gli enti che lo modificano.\nSono validi in sistemi di riferimento inerziali e descrivono accuratamente il comportamento dei corpi che si muovono a velocità molto minori della velocità della luce, condizione in cui sono assimilabili con buona approssimazione ai principi più generali della relatività ristretta.\nSono anche chiamati principi di Newton perché furono enunciati come assiomi da Isaac Newton nel suo trattato Philosophiae Naturalis Principia Mathematica, pur essendo il frutto di una lunga evoluzione da parte di numerosi scienziati che ne ha preceduto e seguito la pubblicazione; in particolare sono stati riformulati storicamente in vari modi, tra cui la formulazione lagrangiana e la formulazione hamiltoniana."
+  },
+  {
+   "index": 6,
+   "title": "Legge del raffreddamento di Newton",
+   "fullurl": "https://it.wikipedia.org/wiki/Legge_del_raffreddamento_di_Newton",
+   "pageviews": {
+    "2026-12-11": 3,
+    "2026-12-12": 1,
+    "2026-12-13": 0,
+    "2026-12-14": 2,
+    "2026-12-15": 4,
+    "2026-12-16": 3,
+    "2026-12-17": 2
+   },
+   "extract": "Nello studio della trasmissione del calore, la legge del raffreddamento di Newton è una legge fisica che stabilisce che la velocità di perdita di calore di un corpo è direttamente proporzionale alla differenza di temperatura tra il corpo e il suo ambiente.\nLa legge è spesso qualificata includendo la condizione che la differenza di temperatura sia piccola e che la natura del meccanismo di trasmissione del calore rimanga la stessa. In quanto tale, essa equivale ad affermare che il coefficiente di scambio termico, che regola il rapporto tra perdite di calore e differenze di temperatura, è una costante.\nNella conduzione termica, la legge di Newton è generalmente rispettata come conseguenza della legge di Fourier. La conduttività termica della maggior parte dei materiali dipende solo debolmente dalla temperatura, pertanto la condizione di coefficiente di scambio termico costante è generalmente soddisfatta. Nella trasmissione di calore per convezione, la legge di Newton è valida per il raffreddamento ad aria forzata o a fluido pompato, in cui le proprietà del fluido non variano fortemente con la temperatura, mentre è solo approssimativamente vera per la convezione naturale, in cui la velocità del flusso aumenta con la differenza di temperatura. Nel caso della trasmissione di calore per irraggiamento termico, la legge del raffreddamento di Newton vale soltanto per differenze di temperatura molto piccole.\nQuando è formulata in termini di differenze di temperatura, la legge di Newton "
+  }
+ ]
+}

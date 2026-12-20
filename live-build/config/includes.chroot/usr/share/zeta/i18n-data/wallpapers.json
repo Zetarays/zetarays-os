@@ -1,5 +1,35 @@
 {
   "search_names": {
+    "zeta-obsidian-black.jpg": [
+      "obsidian black",
+      "black obsidian",
+      "ossidiana nera",
+      "obsidian",
+      "ossidiana",
+      "6.0",
+      "sfondo 6.0",
+      "wallpaper 6.0"
+    ],
+    "zeta-obsidian-blue.jpg": [
+      "obsidian blue",
+      "blue obsidian",
+      "ossidiana blu"
+    ],
+    "zeta-obsidian-purple.jpg": [
+      "obsidian purple",
+      "purple obsidian",
+      "ossidiana viola"
+    ],
+    "zeta-obsidian-green.jpg": [
+      "obsidian green",
+      "green obsidian",
+      "ossidiana verde"
+    ],
+    "zeta-obsidian-red.jpg": [
+      "obsidian red",
+      "red obsidian",
+      "ossidiana rossa"
+    ],
     "zeta-pyramid-black.jpg": [
       "black pyramid",
       "piramide nera",
@@ -30,28 +60,6 @@
       "red pyramid",
       "piramide rossa"
     ],
-    "zeta-goddess.jpg": [
-      "goddess",
-      "zeta goddess",
-      "dea",
-      "dea cosmica"
-    ],
-    "zeta-blue-waves.jpg": [
-      "blue waves",
-      "onde blu"
-    ],
-    "zeta-green-circuits.jpg": [
-      "green circuits",
-      "circuiti verdi"
-    ],
-    "zeta-red-waves.jpg": [
-      "red waves",
-      "onde rosse"
-    ],
-    "zeta-terminal.jpg": [
-      "terminal",
-      "terminale"
-    ],
     "zeta-blue.jpg": [
       "blue logo",
       "logo blu"
@@ -60,85 +68,25 @@
       "green logo",
       "logo verde"
     ],
-    "zeta-purple.jpg": [
-      "purple logo",
-      "logo viola"
-    ],
     "zeta-red.jpg": [
       "red logo",
       "logo rosso"
+    ],
+    "zeta-purple.jpg": [
+      "purple logo",
+      "logo viola"
     ],
     "zeta-white.jpg": [
       "white logo",
       "logo bianco"
     ],
-    "zeta-rays.jpg": [
-      "rays",
-      "raggi",
-      "prism",
-      "prisma",
-      "rainbow",
-      "arcobaleno"
+    "zeta-blue-waves.jpg": [
+      "blue waves",
+      "onde blu"
     ],
-    "zeta-circuit-core.jpg": [
-      "circuit core",
-      "core",
-      "3.5",
-      "nucleo",
-      "nucleo luminoso",
-      "sfondo 3.5"
-    ],
-    "zeta-solid-black.jpg": [
-      "solid black",
-      "plain black",
-      "black",
-      "tinta unita nera",
-      "nero tinta unita",
-      "nero",
-      "nera"
-    ],
-    "zeta-solid-blue.jpg": [
-      "solid blue",
-      "plain blue",
-      "blue",
-      "tinta unita blu",
-      "blu tinta unita",
-      "blu"
-    ],
-    "zeta-solid-red.jpg": [
-      "solid red",
-      "plain red",
-      "red",
-      "tinta unita rossa",
-      "rosso tinta unita",
-      "rosso",
-      "rossa"
-    ],
-    "zeta-solid-green.jpg": [
-      "solid green",
-      "plain green",
-      "green",
-      "tinta unita verde",
-      "verde tinta unita",
-      "verde"
-    ],
-    "zeta-solid-purple.jpg": [
-      "solid purple",
-      "plain purple",
-      "purple",
-      "violet",
-      "tinta unita viola",
-      "viola tinta unita",
-      "viola"
-    ],
-    "zeta-solid-white.jpg": [
-      "solid white",
-      "plain white",
-      "white",
-      "tinta unita bianca",
-      "bianco tinta unita",
-      "bianco",
-      "bianca"
+    "zeta-green-circuits.jpg": [
+      "green circuits",
+      "circuiti verdi"
     ]
   },
   "prefixes": [

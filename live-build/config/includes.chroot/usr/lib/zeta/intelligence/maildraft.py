@@ -32,13 +32,14 @@ import os
 import re
 import shutil
 import sqlite3
-import subprocess
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from i18n_data import load
+from system import run, spawn as system_spawn
 
 from . import texts as T
+from .agent.state import norm
 
 _W = load("mail")
 SUBJECT_LABELS = re.compile(_W["subject_labels"])
@@ -54,11 +55,6 @@ MAX_NAME_WORDS = 3
 MAX_SUBJECT = 200
 MAX_URI = 64 * 1024           # far more than a draft of DRAFT_TOKENS; argv limit is 128 KB
 QUERY_SECONDS = 3
-
-
-def _norm(text: str) -> str:
-    from .agent import state as S
-    return S.norm(text or "")
 
 
 # ============================================================ the request
@@ -151,7 +147,7 @@ def _original_words(name: str, original: str) -> str:
     original sentence; else with a capital letter."""
     want = name.split()
     tokens = re.findall(r"[^\W_][\w'-]*", original or "")
-    normed = [_norm(t) for t in tokens]
+    normed = [norm(t) for t in tokens]
     for i in range(len(tokens) - len(want) + 1):
         if normed[i:i + len(want)] == want:
             return " ".join(tokens[i:i + len(want)])
@@ -290,10 +286,10 @@ def address_books(profile: str) -> tuple[list, list]:
 def _card_words(card: dict) -> set:
     words = set()
     for key in ("DisplayName", "FirstName", "LastName", "NickName"):
-        words.update(_norm(card.get(key, "")).replace(",", " ").split())
+        words.update(norm(card.get(key, "")).replace(",", " ").split())
     if not words:
         local = (card.get("PrimaryEmail") or "").split("@")[0]
-        words.update(w for w in re.split(r"[._+-]+", _norm(local)) if w)
+        words.update(w for w in re.split(r"[._+-]+", norm(local)) if w)
     return words
 
 
@@ -304,7 +300,7 @@ def _card_name(card: dict) -> str:
 
 
 def _matches(books: list, name: str, collected: bool) -> list:
-    want = _norm(name).split()
+    want = norm(name).split()
     found: dict = {}
     for path in books:
         for card in _cards(path):
@@ -360,19 +356,11 @@ class Program:
     account: bool | None = None   # Thunderbird has an email account
 
 
-def _run(cmd: list) -> str:
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=QUERY_SECONDS,
-                           stdin=subprocess.DEVNULL)
-        return r.stdout.strip() if r.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
 def mailto_handler() -> str:
     """The .desktop id of the default program for mailto: links (the same
     answer xdg-open and gio use; Settings › Default Apps writes it)."""
-    out = _run(["xdg-mime", "query", "default", "x-scheme-handler/mailto"])
+    out = (run(["xdg-mime", "query", "default", "x-scheme-handler/mailto"], QUERY_SECONDS, check=True,
+               c_locale=False) or "").strip()
     return out.splitlines()[0].strip() if out else ""
 
 
@@ -469,7 +457,7 @@ def _label(line: str) -> tuple[str, str]:
     head, colon, value = plain.partition(":")
     if not colon or len(head) > 30:
         return "", ""
-    head = _norm(head).strip()
+    head = norm(head).strip()
     value = value.strip().strip("\"“”«»'").strip()
     if SUBJECT_LABELS.fullmatch(head):
         return "subject", value
@@ -521,7 +509,7 @@ def original(message: str) -> Original:
         head, colon, value = plain.partition(":")
         if not colon or len(head) > 30:
             continue
-        head = _norm(head).strip()
+        head = norm(head).strip()
         if not out.subject and SUBJECT_LABELS.fullmatch(head) and value.strip():
             out.subject = one_line(value)
         elif not out.sender and FROM_LABELS.fullmatch(head):
@@ -570,13 +558,7 @@ def compose_command(program: Program, uri: str) -> list:
 def spawn(cmd: list) -> bool:
     """Start the mail program and let it go (Thunderbird already running
     gets the draft from the new process, which then exits)."""
-    try:
-        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True,
-                         cwd=os.path.expanduser("~"))
-        return True
-    except OSError:
-        return False
+    return system_spawn(cmd, cwd=os.path.expanduser("~"))
 
 
 @dataclass

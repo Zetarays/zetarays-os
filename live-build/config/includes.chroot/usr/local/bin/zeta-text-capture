@@ -3,6 +3,8 @@
 """ZETA RAYS — text inside images, the screen and PDFs (OCR, fully local).
 
   zeta-text-capture                 select an area of the screen (Super+Shift+T)
+  zeta-text-capture --zeta          select an area, then ZETA's card: Explain,
+                                    Translate, Copy text (Super+Shift+Space)
   zeta-text-capture FILE            an image or a PDF
   zeta-text-capture --languages     the installed languages
 
@@ -13,8 +15,17 @@ straight to the clipboard. "Document photo" cleans a photographed page
 first (grey levels, straightened, contrast, small pictures enlarged); the
 layout choice helps with columns or scattered text. "Add Language…"
 installs more recognition languages from the system's software sources.
-Recognition is done by tesseract, on the computer: nothing goes over the
-network.
+"Ask ZETA" answers a question about the text (or explains it) and
+"Translate" translates it into the system language, below the text.
+
+ZETA's card (--zeta) is small: the area, its text, and three buttons.
+Explain reads the text first (intelligence/vision.py answer_area): an area
+that is mostly text is explained from its text; the optional model that
+sees looks at the picture only when it is installed and the area is not
+mostly text. Translate and Copy text work on the text.
+
+Recognition is done by tesseract and the answers by the local model, on the
+computer: nothing goes over the network.
 """
 import os
 import shutil
@@ -56,22 +67,21 @@ def languages():
 
 def capture_area():
     """Screen area chosen with the mouse, captured at double resolution: small
-    UI text is recognized much better that way. None = canceled."""
-    try:
-        r = subprocess.run(["slurp", "-d"], capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
+    UI text is recognized much better that way. (path, (width, height) in
+    screen pixels), None = canceled. The file is in the runtime folder
+    (memory, private) and deleted when the window closes."""
+    from system import capture
+    geometry = capture.select_region()
+    rect = capture.parse_geometry(geometry or "")
+    if not rect:
         return None
-    if r.returncode != 0 or not r.stdout.strip():
-        return None
-    fd, dest = tempfile.mkstemp(prefix="zeta-text-", suffix=".png")
+    fd, dest = tempfile.mkstemp(prefix="zeta-text-", suffix=".png", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
     os.close(fd)
-    c = subprocess.run(["grim", "-s", "2", "-g", r.stdout.strip(), dest], capture_output=True)
-    if c.returncode != 0:
-        c = subprocess.run(["grim", "-g", r.stdout.strip(), dest], capture_output=True)
-    if c.returncode != 0:
-        os.unlink(dest)
-        return None
-    return dest
+    for scale in (["-s", "2"], []):
+        if subprocess.run(["grim"] + scale + ["-g", geometry, dest], capture_output=True).returncode == 0:
+            return dest, (rect[2], rect[3])
+    os.unlink(dest)
+    return None
 
 
 def copy(text):
@@ -95,12 +105,15 @@ if not shutil.which("tesseract"):
     notify(tr("Text recognition is not installed (tesseract)."))
     sys.exit(1)
 
-SOURCE = next((a for a in sys.argv[1:] if not a.startswith("-")), None)
+CARD = "--zeta" in sys.argv[1:]
+SOURCE = None if CARD else next((a for a in sys.argv[1:] if not a.startswith("-")), None)
+SIZE = (0, 0)                         # of the selected area, in screen pixels
 TEMPORARY = False
 if SOURCE is None:
-    SOURCE = capture_area()           # before loading GTK: the crosshair is ready at once
-    if SOURCE is None:
+    shot = capture_area()             # before loading GTK: the crosshair is ready at once
+    if shot is None:
         sys.exit(0)
+    SOURCE, SIZE = shot
     TEMPORARY = True
 elif not os.path.isfile(SOURCE):
     notify(tr("File not found: {path}").format(path=SOURCE))
@@ -110,18 +123,242 @@ IS_PDF = SOURCE.lower().endswith(".pdf")
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 from ui import theme  # noqa: E402
+from ui.page_tools import bg  # noqa: E402
 
 CSS = """
 .text-status { color: @ink_dim; }
 .text-stage { background: alpha(@ink, 0.04); border-radius: 10px; }
 .text-note { color: @ink_dim; font-size: 11px; }
+.text-answer-title { font-weight: bold; }
+.text-answer { font-size: 13px; }
 textview, textview text { font-size: 13px; }
 """
+EXPLAIN = tr("Explain what this shows, in a few plain sentences.")
 
 LAYOUTS = ((3, tr("Automatic layout")), (4, tr("One column")), (6, tr("One block of text")),
            (11, tr("Scattered text")))
+
+
+# ------------------------------------------------------------------ ZETA
+# The jobs below run in a thread (bg) and return (text, ok); on_text gets the
+# answer while it is written. The local model only: nothing leaves the computer.
+def _with_cut_note(result):
+    """The text of a texts.Result, and how much of the text it covers."""
+    if not result.cut:
+        return result.text
+    return result.text + "\n\n" + tr("(I worked only on the first part of the text: {shown} of {total} "
+                                      "characters. Select a shorter part for the rest.)").format(
+        shown=result.shown, total=result.total)
+
+
+def translate(text, on_text):
+    from i18n import system_language
+    from intelligence import texts
+    target = system_language()
+    if texts.text_language(text) == target:
+        return tr("The text is already in {language}.").format(language=texts.language_label(target)), False
+    try:
+        return _with_cut_note(texts.work("translate", text, language=target, on_text=on_text)), True
+    except texts.TextError as e:
+        return str(e), False
+
+
+def ask(text, question, on_text):
+    """`question` about the text; without one, ZETA explains it (in the
+    system language: the request is ZETA's own)."""
+    from i18n import system_language
+    from intelligence import texts
+    from intelligence.registry import reply_language_code
+    language = reply_language_code(question) if question else system_language()
+    try:
+        return _with_cut_note(texts.work("ask", text, question=question or EXPLAIN,
+                                         reply_language=language, on_text=on_text)), True
+    except texts.TextError as e:
+        return str(e), False
+
+
+def explain_area(text, on_text):
+    from i18n import system_language
+    from intelligence import vision
+    with open(SOURCE, "rb") as f:
+        raw = f.read()
+    result = vision.answer_area(EXPLAIN, on_text=on_text, shot=(raw, tr("the area you selected"), SIZE),
+                                text=text, reply_language=system_language())
+    return result["text"], not result["error"]
+
+
+class AnswerView(Gtk.Box):
+    """Where ZETA's answer is written while it arrives: a title, the text
+    (it can be selected), Stop while it is written and Copy. Hidden until
+    the first question."""
+
+    def __init__(self, max_height):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
+        head = Gtk.Box(spacing=8)
+        self.title = Gtk.Label(xalign=0, hexpand=True, css_classes=["text-answer-title"])
+        self.copy_button = Gtk.Button(label=tr("Copy"), css_classes=["flat"], sensitive=False)
+        self.copy_button.connect("clicked", self._copy)
+        self.stop_button = Gtk.Button(label=tr("Stop"), css_classes=["flat"], visible=False)
+        self.stop_button.connect("clicked", lambda *_: self.stop())
+        head.append(self.title)
+        head.append(self.stop_button)
+        head.append(self.copy_button)
+        self.append(head)
+        self.body = Gtk.Label(xalign=0, yalign=0, wrap=True, selectable=True, css_classes=["text-answer"])
+        self.max_height = max_height
+        self.scroll = Gtk.ScrolledWindow(child=self.body, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                         propagate_natural_height=True, max_content_height=max_height)
+        self.append(self.scroll)
+        self.written = ""
+        self.final = ""
+        self.token = None
+
+    def run(self, title, job, done):
+        """job(on_text) in a thread, its answer written here; done() after.
+        The job runs as one turn (providers.base.turn): Stop closes the
+        connection to the model, as ZETA's own Stop does."""
+        from intelligence.providers.base import CancelToken, turn
+        self.set_visible(True)
+        self.title.set_text(title)
+        self.body.set_text(tr("ZETA is thinking…"))
+        self.written = self.final = ""
+        self.copy_button.set_sensitive(False)
+        self.stop_button.set_visible(True)
+        token = self.token = CancelToken()
+
+        def write(chunk):
+            self.written += chunk
+            self.body.set_text(self.written)
+            self._fit()
+            return False
+
+        def finished(result):
+            text, ok = (str(result), False) if isinstance(result, Exception) else result
+            if token.canceled:          # stopped: what was written so far stays
+                text, ok = self.written.strip(), bool(self.written.strip())
+                text = text or tr("Request canceled.")
+            self.body.set_text(text)
+            self._fit()
+            self.final = text if ok else ""
+            self.copy_button.set_sensitive(ok)
+            self.stop_button.set_visible(False)
+            self.token = None
+            done()
+
+        def work():
+            with turn(token):
+                return job(lambda chunk: GLib.idle_add(write, chunk))
+        bg(work, finished)
+
+    def stop(self):
+        if self.token is not None:
+            self.token.cancel()
+
+    def _fit(self):
+        """The card grows with the answer. Once on screen a window grows only
+        to its minimum size, and a scrolled window's minimum is small: the
+        last line stayed hidden until scrolled (VM-S, 19 Dec). The answer's
+        height, up to max_height, becomes the scrolled window's minimum."""
+        width = self.scroll.get_width()
+        if width <= 0:
+            return
+        need = self.body.measure(Gtk.Orientation.VERTICAL, width)[1]
+        self.scroll.set_min_content_height(min(max(need, 0), self.max_height))
+
+    def _copy(self, _b):
+        if copy(self.final):
+            self.copy_button.set_label(tr("Copied ✓"))
+            GLib.timeout_add(1500, lambda: (self.copy_button.set_label(tr("Copy")), False)[1])
+
+
+class ZetaCard(Gtk.ApplicationWindow):
+    """Super+Shift+Space: the area just selected and what ZETA can do with
+    it. Its text is recognized at once; Esc closes the card."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title="ZETA", default_width=460)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14,
+                      margin_bottom=14, margin_start=14, margin_end=14)
+        self.set_child(box)
+        top = Gtk.Box(spacing=12)
+        picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN,
+                              alternative_text=tr("The picture being read"), css_classes=["text-stage"])
+        picture.set_filename(SOURCE)
+        picture.set_size_request(140, 96)
+        top.append(picture)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True, valign=Gtk.Align.CENTER)
+        self.state = Gtk.Label(label=tr("Reading…"), xalign=0, wrap=True, css_classes=["text-status"])
+        self.excerpt = Gtk.Label(xalign=0, wrap=True, lines=4, ellipsize=Pango.EllipsizeMode.END,
+                                 css_classes=["text-note"], visible=False)
+        side.append(self.state)
+        side.append(self.excerpt)
+        top.append(side)
+        box.append(top)
+        buttons = Gtk.Box(spacing=8, homogeneous=True)
+        self.b_explain = Gtk.Button(label=tr("Explain"), css_classes=["zeta-primary"], sensitive=False)
+        self.b_explain.connect("clicked", lambda *_: self._run(tr("ZETA explains"),
+                                                              lambda out: explain_area(self.text, out)))
+        self.b_translate = Gtk.Button(label=tr("Translate"), sensitive=False)
+        self.b_translate.connect("clicked", lambda *_: self._run(tr("Translation"),
+                                                                lambda out: translate(self.text, out)))
+        self.b_copy = Gtk.Button(label=tr("Copy text"), sensitive=False)
+        self.b_copy.connect("clicked", self._copy)
+        for b in (self.b_explain, self.b_translate, self.b_copy):
+            buttons.append(b)
+        box.append(buttons)
+        self.answer = AnswerView(320)
+        box.append(self.answer)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._key)
+        self.add_controller(keys)
+        self.connect("close-request", lambda *_: (_discard(SOURCE), False)[1])
+        self.text = ""
+        self.busy = False
+        bg(lambda: ocr.recognize(SOURCE, DEFAULT_LANGUAGES), self._read)
+
+    def _key(self, _controller, keyval, _code, _state):
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return False
+
+    def _read(self, result):
+        self.text = "" if isinstance(result, Exception) else result.strip()
+        self.b_explain.set_sensitive(True)
+        has_text = bool(self.text)
+        self.b_translate.set_sensitive(has_text)
+        self.b_copy.set_sensitive(has_text)
+        self.excerpt.set_text(" ".join(self.text.split()))
+        self.excerpt.set_visible(has_text)
+        self.state.set_text(tr("What should ZETA do with this area?") if has_text
+                            else tr("No text found in this area."))
+
+    def _run(self, title, job):
+        if self.busy:
+            return
+        self.busy = True
+        for b in (self.b_explain, self.b_translate):
+            b.set_sensitive(False)
+
+        def done():
+            self.busy = False
+            self.b_explain.set_sensitive(True)
+            self.b_translate.set_sensitive(bool(self.text))
+        self.answer.run(title, job, done)
+
+    def _copy(self, _b):
+        if copy(self.text):
+            self.b_copy.set_label(tr("Copied ✓"))
+            GLib.timeout_add(1500, lambda: (self.b_copy.set_label(tr("Copy text")), False)[1])
+
+
+def _discard(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 class LanguageDialog(Gtk.Window):
@@ -267,6 +504,15 @@ class MainWindow(Gtk.ApplicationWindow):
         paned.set_position(500)
         box.append(paned)
 
+        # ---- ZETA: a question about the text, or its translation
+        self.question = Gtk.Entry(visible=False, placeholder_text=tr("Ask ZETA about this text, or press "
+                                                                     "Enter to have it explained"))
+        self.question.connect("activate", lambda *_: self._ask())
+        box.append(self.question)
+        self.answer = AnswerView(220)
+        box.append(self.answer)
+        self.busy = False
+
         # ---- bottom: copy, save, export
         lines = Gtk.Box(spacing=8)
         self.b_copy = Gtk.Button(label=tr("Copy All"), sensitive=False)
@@ -277,10 +523,15 @@ class MainWindow(Gtk.ApplicationWindow):
                                 tooltip_text=tr("The picture with the text over it: the text "
                                                 "can be selected and found by search"))
         self.b_pdf.connect("clicked", self._export_pdf)
+        self.b_ask = Gtk.Button(label=tr("Ask ZETA"), sensitive=False)
+        self.b_ask.connect("clicked", lambda *_: self._show_question())
+        self.b_translate = Gtk.Button(label=tr("Translate"), sensitive=False,
+                                      tooltip_text=tr("Into the language of the system, with the local model"))
+        self.b_translate.connect("clicked", lambda *_: self._run(tr("Translation"), translate))
         close_window = Gtk.Button(label=tr("Close"), css_classes=["zeta-primary"], halign=Gtk.Align.END,
                                   hexpand=True)
         close_window.connect("clicked", lambda *_: self.close())
-        for b in (self.b_copy, self.b_save, self.b_pdf, close_window):
+        for b in (self.b_copy, self.b_save, self.b_pdf, self.b_ask, self.b_translate, close_window):
             lines.append(b)
         box.append(lines)
         buffer = self.text_view.get_buffer()
@@ -350,7 +601,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self._request += 1
         n, lang, psm, photo = self._request, self._language_code(), self._psm(), self.photo.get_active()
         self.state.set_text(tr("Reading…"))
-        for b in (self.b_copy, self.b_save, self.b_pdf):
+        for b in (self.b_copy, self.b_save, self.b_pdf, self.b_ask, self.b_translate):
             b.set_sensitive(False)
 
         def step(i, total):
@@ -385,6 +636,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.text_view.get_buffer().set_text(text)
         self.b_copy.set_sensitive(True)
         self.b_save.set_sensitive(True)
+        self.b_ask.set_sensitive(not self.busy)
+        self.b_translate.set_sensitive(not self.busy)
         if copy(text):
             self.state.set_text(tr("Text copied to the clipboard: paste it wherever you like. "
                                    "You can also select just part of it."))
@@ -399,6 +652,31 @@ class MainWindow(Gtk.ApplicationWindow):
         else:
             a, b = buf.get_bounds()
         return buf.get_text(a, b, False)
+
+    # ---- ZETA
+    def _show_question(self):
+        self.question.set_visible(True)
+        self.question.grab_focus()
+
+    def _ask(self):
+        question = " ".join(self.question.get_text().split())
+        self._run("ZETA", lambda text, out: ask(text, question, out))
+
+    def _run(self, title, job):
+        """job(text, on_text) on the selected text (else all of it)."""
+        text = self._text().strip()
+        if self.busy or not text:
+            return
+        self.busy = True
+        for b in (self.b_ask, self.b_translate):
+            b.set_sensitive(False)
+
+        def done():
+            self.busy = False
+            readable = self.b_copy.get_sensitive()
+            self.b_ask.set_sensitive(readable)
+            self.b_translate.set_sensitive(readable)
+        self.answer.run(title, lambda out: job(text, out), done)
 
     def _copy(self, _b):
         if copy(self._text()):
@@ -481,7 +759,7 @@ class App(Gtk.Application):
 
     def do_activate(self):
         theme.apply(CSS)
-        MainWindow(self).present()
+        (ZetaCard if CARD else MainWindow)(self).present()
 
 
 sys.exit(App().run([sys.argv[0]]))

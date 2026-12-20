@@ -135,6 +135,10 @@ if $is_vm; then
     export ZETA_VM=1                 # read by the wrappers (e.g. mpv)
     export GSK_RENDERER=cairo        # GTK4: render to wl_shm
     export XWAYLAND_NO_GLAMOR=1      # Xwayland: no GPU buffers
+    # Flutter apps (LocalSend): their GPU buffers are refused as well, and
+    # the first start died before its first frame (VM run of 19 Dec; the
+    # app switches to software drawing only from its second start)
+    export FLUTTER_LINUX_RENDERER=software
 fi
 
 # --- graphics test settings (docs/FLICKER-TESTS.md) --------------------------

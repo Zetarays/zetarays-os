@@ -62,14 +62,8 @@ USAGE = tr("""ZETA RAYS — “Paste Here as Administrator” and “Open as Adm
 
 
 def notify(title, text="", error=False):
-    cmd = ["notify-send", "-a", tr("File Manager"), "-i",
-           "dialog-error" if error else "system-file-manager", title]
-    if text:
-        cmd.append(text)
-    try:
-        subprocess.run(cmd, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    from system import notify as show
+    show(title, text, "dialog-error" if error else "system-file-manager", wait=True, app=tr("File Manager"))
 
 
 def local_path(arg):
@@ -683,14 +677,9 @@ def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):
     except OSError:
         text = None                 # no custom actions file: Thunar's defaults, left alone
     if text is not None and "<actions>" in text:
-        blocks = ""
-        for uid in NEW_ACTIONS:
-            if "<unique-id>%s</unique-id>" % uid in text:
-                continue
-            m = re.search(r"<action>(?:(?!</action>).)*<unique-id>%s</unique-id>.*?</action>\n" % re.escape(uid),
-                          fresh, re.S)
-            if m:
-                blocks += m.group(0)
+        from system import context_menu
+        blocks = "".join(context_menu.action_block(fresh, uid) or "" for uid in NEW_ACTIONS
+                         if "<unique-id>%s</unique-id>" % uid not in text)
         if blocks:
             anchor = re.search(r"<action>(?:(?!</action>).)*<unique-id>zeta-admin-open</unique-id>.*?</action>\n",
                                text, re.S)

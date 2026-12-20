@@ -17,7 +17,7 @@
   ["radice quadrata di 144", "radice quadrata di 144 = 12"],
   ["10 miglia in km", "10 mi = 16.0934 km"],
   ["100 f in c", "100 °F = 37.7778 °C"],
-  ["1 gb in mb", "1 GB = 1024 MB"]
+  ["1 gb in mb", "1 GB = 1000 MB. Counted in powers of 1000, as disk makers do. In powers of 1024, as many programs count: 1 GiB = 1024 MiB."]
  ],
  "answers_it": [
   ["3,5 per 2", "7"],

@@ -1,0 +1,102 @@
+{
+ "lang": "en",
+ "query": "first computer programmer",
+ "pages": [
+  {
+   "index": 3,
+   "title": "Ada Lovelace",
+   "fullurl": "https://en.wikipedia.org/wiki/Ada_Lovelace",
+   "description": "English mathematician (1815–1852)",
+   "pageviews": {
+    "2026-12-11": 3977,
+    "2026-12-12": 2911,
+    "2026-12-13": 3105,
+    "2026-12-14": 3784,
+    "2026-12-15": 4618,
+    "2026-12-16": 5881,
+    "2026-12-17": null
+   },
+   "extract": "Augusta Ada King, Countess of Lovelace (née Byron; 10 December 1815 – 27 November 1852), also known as Ada Lovelace, was an English mathematician and writer chiefly known for work on Charles Babbage's proposed mechanical general-purpose computer, the analytical engine. She was the first to recognise the machine had applications beyond pure calculation. Lovelace is often considered the first computer programmer.\nLovelace was the only legitimate child of poet Lord Byron and reformer Anne Isabella Milbanke. Lord Byron separated from his wife a month after Ada was born, and died when she was eight. Although often ill in childhood, Lovelace pursued her studies assiduously. She married William King in 1835. King was a baron, and was created Viscount Ockham and 1st Earl of Lovelace in 1838. The name Lovelace was chosen because Ada was descended from the extinct Baron Lovelaces. The title given to her husband thus made Ada the Countess of Lovelace.\nLovelace's educational and social exploits brought her into contact with scientists such as Andrew Crosse, Charles Babbage, David Brewster, Charles Wheatstone and Michael Faraday, and the author Charles Dickens, contacts which she used to further her education. Lovelace described her approach as \"poetical science\" and herself as an \"Analyst (& Metaphysician)\".\nAt age 18, Lovelace's mathematical talents led her to a long working relationship and friendship with fellow British mathematician Charles Babbage. She was particularly interested in"
+  },
+  {
+   "index": 5,
+   "title": "History of computing hardware",
+   "fullurl": "https://en.wikipedia.org/wiki/History_of_computing_hardware",
+   "description": "",
+   "pageviews": {
+    "2026-12-11": 153,
+    "2026-12-12": 168,
+    "2026-12-13": 229,
+    "2026-12-14": 134,
+    "2026-12-15": 196,
+    "2026-12-16": 192,
+    "2026-12-17": 136
+   },
+   "extract": "The history of computing hardware spans developments from early devices used for simple calculations to today's complex computers, encompassing advances in both analog and digital technology.\nThe first aids to computation were purely mechanical devices which required the operator to set up the initial values of an elementary arithmetic operation, then manipulate the device to obtain the result. In later stages, computing devices began representing numbers in continuous forms, such as by distance along a scale, rotation of a shaft, or a specific voltage level. Numbers could also be represented in the form of digits, automatically manipulated by a mechanism. Although this approach generally required more complex mechanisms, it greatly increased the precision of results. The development of transistor technology, followed by the invention of integrated circuit chips, led to revolutionary breakthroughs.\nTransistor-based computers and, later, integrated circuit-based computers enabled digital systems to gradually replace analog systems, increasing both efficiency and processing power. Metal-oxide-semiconductor (MOS) large-scale integration (LSI) then enabled semiconductor memory and the microprocessor, leading to another key breakthrough, the miniaturized personal computer (PC), in the 1970s. The cost of computers gradually became so low that personal computers by the 1990s, and then mobile computers (smartphones and tablets) in the 2000s, became ubiquitous.\n\n"
+  },
+  {
+   "index": 1,
+   "title": "Programmer",
+   "fullurl": "https://en.wikipedia.org/wiki/Programmer",
+   "description": "Person who writes computer software",
+   "pageviews": {
+    "2026-12-11": 680,
+    "2026-12-12": 586,
+    "2026-12-13": 1133,
+    "2026-12-14": 706,
+    "2026-12-15": 724,
+    "2026-12-16": 810,
+    "2026-12-17": null
+   },
+   "extract": "A programmer, computer programmer or coder is an author of computer source code, or someone with skill in computer programming. The professional titles software developer and software engineer may be used for jobs that require a programmer."
+  },
+  {
+   "index": 6,
+   "title": "Jim Hall (computer programmer)",
+   "fullurl": "https://en.wikipedia.org/wiki/Jim_Hall_(computer_programmer)",
+   "description": "American programmer and FreeDOS founder",
+   "pageviews": {
+    "2026-12-11": 7,
+    "2026-12-12": 2,
+    "2026-12-13": 9,
+    "2026-12-14": 5,
+    "2026-12-15": 3,
+    "2026-12-16": 3,
+    "2026-12-17": 2
+   },
+   "extract": "Jim Hall (James F. Hall) is a computer programmer and advocate of free software, best known for his work on FreeDOS. Hall began writing the free replacement for the MS-DOS operating system in 1994 when he was still a physics student at the University of Wisconsin-River Falls. He remains active with FreeDOS, and is currently the coordinator for the project.\nHall created FreeDOS in response to Microsoft announcing end of support for MS-DOS in 1994, a year before Windows 95 was released. Prompted by a March 31, 1994 post on comp.os.msdos.misc asking if \"anyone, for example GNU et al. ever considered writing a Public Domain DOS\", Hall decided to garner support for a free version of DOS, written under a free or public domain model. In a June 29, 1994 post, Hall announced an effort to create a free DOS, called PD-DOS, writing:\n\nA few months ago, I posted articles relating to starting a public domain version of DOS.  The general support for this at the time was ong, and many people agreed with the statement, \"start writing!\" So, I have …\nAnnouncing the first effort to produce a PD-DOS. I have written up a \"manifest\" describing the goals of such a project and an outline of the work, as well as a \"task list\" that shows exactly what needs to be written. I'll post those here, and let discussion follow.\nIf you are thinking about developing, or have ideas or suggestions for PD-DOS, I would appreciate direct email to me. If you just want to discuss the merits or morals of writing a PD-DOS,"
+  },
+  {
+   "index": 4,
+   "title": "Note G",
+   "fullurl": "https://en.wikipedia.org/wiki/Note_G",
+   "description": "Computer algorithm",
+   "pageviews": {
+    "2026-12-11": 77,
+    "2026-12-12": 65,
+    "2026-12-13": 75,
+    "2026-12-14": 115,
+    "2026-12-15": 77,
+    "2026-12-16": 75,
+    "2026-12-17": 71
+   },
+   "extract": "Note G is a computer algorithm traditionally attributed to Ada Lovelace that was designed to calculate Bernoulli numbers using the hypothetical analytical engine designed by Charles Babbage.\nThe algorithm was the last note in a series labelled \"A\" to \"G\", which were employed as visual aids to accompany Lovelace's English translation of Luigi Menabrea's 1842 French transcription of Charles Babbage's only lecture on the analytical engine. Her translation, along with her substantial notes on the possibilities of the analytical engine, were published in 1843.\nIn Babbage's 1864 memoir he discusses the creation of the various notes with Lovelace, including note \"G\". He provided the mathematical formulas for the calculation of the Bernoulli numbers, which Ada converted into a step-by-step table of instructions for the analytical engine; she also spotted a bug for him:\n\nWe discussed together the various illustrations that might be introduced: I suggested several, but the selection was entirely her own. So also was the algebraic working out of the different problems, except, indeed, that relating to the numbers of Bernoulli, which I had offered to do to save Lady Lovelace the trouble. This she sent back to me for an amendment, having detected a grave mistake which I had made in the process.\nHistorians like Allan G. Bromley have noted several dozen sample programs prepared by Babbage between 1837 and 1840 (all substantially predating the illustrative notes), though they were never publ"
+  },
+  {
+   "index": 2,
+   "title": "Md. Hanifuddin Miah",
+   "fullurl": "https://en.wikipedia.org/wiki/Md._Hanifuddin_Miah",
+   "description": "Bangladeshi physicist and mathematician",
+   "pageviews": {
+    "2026-12-11": 0,
+    "2026-12-12": 1,
+    "2026-12-13": 5,
+    "2026-12-14": 9,
+    "2026-12-15": 3,
+    "2026-12-16": 3,
+    "2026-12-17": 1
+   },
+   "extract": "Md. Hanifuddin Miah (1 November 1929 – 11 March 2007) was a Bangladeshi physicist and mathematician. He is recognized as the first computer programmer of Bangladesh (then East Pakistan). In 1964, he was one of the few experts trained to operate the country's first computer, an IBM 1620, installed at the Atomic Energy Centre, Dhaka, and served as its chief programmer."
+  }
+ ]
+}

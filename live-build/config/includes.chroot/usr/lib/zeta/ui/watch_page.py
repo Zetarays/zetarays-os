@@ -21,6 +21,7 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 from i18n import tr  # noqa: E402
 from security import watch_text  # noqa: E402
 from ui.page_tools import bg, confirm, run_quiet, spawn, toast  # noqa: E402
+from system import load_json, save_json  # noqa: E402
 
 WATCH = "/usr/libexec/zeta-watch"
 EVENTS = "/var/log/zeta-watch/events.jsonl"
@@ -38,20 +39,13 @@ def system_status():
 
 def notify_prefs():
     p = {"desktop": True, "spoken": False, "level": "warning"}
-    try:
-        with open(NOTIFY, encoding="utf-8") as f:
-            saved = json.load(f)
-        p.update({k: v for k, v in saved.items() if k in p and type(v) is type(p[k])})
-    except (OSError, ValueError, AttributeError):
-        pass
+    saved = load_json(NOTIFY, {})
+    p.update({k: v for k, v in saved.items() if k in p and type(v) is type(p[k])})
     return p
 
 
 def save_notify(p):
-    os.makedirs(os.path.dirname(NOTIFY), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(NOTIFY) as f:
-        json.dump(p, f)
+    save_json(NOTIFY, p)
 
 
 def history():

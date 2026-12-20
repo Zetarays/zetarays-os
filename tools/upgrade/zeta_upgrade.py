@@ -70,6 +70,7 @@ class Ctx:
     log = None
     bundle = ""
     m = {}
+    system = ""          # the release this computer had before the upgrade
 
 
 C = Ctx()
@@ -173,6 +174,28 @@ def os_release():
     except OSError:
         pass
     return data
+
+
+def accepted():
+    """The releases whose computers this file upgrades (FROM first)."""
+    return C.m.get("accepts") or [C.m["from"]]
+
+
+def system_version():
+    """The release the computer had before this upgrade: os-release, or,
+    once the upgrade wrote the new number (a resumed or repeated run), the
+    one the first run recorded."""
+    have = os_release().get("VERSION_ID", "")
+    if have == C.m["to"]:
+        have = load_state().get("system_from", have)
+    return have
+
+
+def version_key(v):
+    try:
+        return tuple(int(x) for x in v.split("."))
+    except ValueError:
+        return ()
 
 
 def human(n):
@@ -593,9 +616,9 @@ def checks(args):
     have = rel.get("VERSION_ID", "")
     if rel.get("ID") != "zeta":
         problems.append(_("This is not ZETA RAYS OS (/etc/os-release)."))
-    elif have not in (m["from"], m["to"]):
+    elif have not in accepted() + [m["to"]]:
         problems.append(_("This upgrade is for ZETA RAYS {old}: this system is {have}.").format(
-            old=m["from"], have=have or "?"))
+            old=", ".join(accepted()), have=have or "?"))
     say("   " + _("System: ZETA RAYS {version}").format(version=have or "?"))
 
     arch = capture(["dpkg", "--print-architecture"]).strip() or args.arch or m["arch"]
@@ -692,9 +715,9 @@ def plan_files():
         else:
             # /etc: like dpkg with a conffile. When the release did not
             # change the file, whatever this computer has stays as it is.
-            unchanged = e["sha256"] in e.get("old", [])
+            shipped_before, unchanged = conffile_history(e)
             if cur is None:
-                act = "new" if not e.get("shipped_before") else ("keep" if unchanged else "kept-deleted")
+                act = "new" if not shipped_before else ("keep" if unchanged else "kept-deleted")
             elif cur in e.get("old", []):
                 act = "replace"
             else:
@@ -707,11 +730,38 @@ def plan_files():
         cur = file_sha(R(path))
         if cur is None:
             continue
-        if (e["policy"] == "zeta" or cur in e.get("old", [])) and not is_kept(path, kept):
+        owned = e["policy"] == "zeta" and ("shipped" not in e or C.system not in accepted()
+                                           or C.system in e["shipped"])
+        if (owned or cur in e.get("old", [])) and not is_kept(path, kept):
             removals[path] = "remove"
         else:
             removals[path] = "keep"
     return actions, removals
+
+
+def conffile_history(e):
+    """(shipped before, unchanged by this release) for an /etc file, judged
+    by the release of this computer when the manifest records each
+    release's copy ("shipped"), else by FROM. A computer of this very
+    release (a repair, a reinstalled package) shipped it as it is."""
+    if C.system and C.system == C.m.get("to"):
+        return True, True
+    shipped = e.get("shipped")
+    if shipped is not None and C.system in accepted():
+        was = shipped.get(C.system)
+        return was is not None, was == e["sha256"]
+    return bool(e.get("shipped_before")), e["sha256"] in e.get("old", [])
+
+
+def plan_retired():
+    """Packages the lists of this computer's release had and this release
+    no longer has, that are installed and not held: removed after the
+    update when nothing else needs them (packages_step)."""
+    names = C.m["packages"].get("retired", {}).get(C.system, [])
+    if C.test or not names:
+        return list(names)
+    out = capture(["dpkg-query", "-W", "-f=${Package} ${db:Status-Abbrev}\n"] + names)
+    return [l.split()[0] for l in out.splitlines() if len(l.split()) > 1 and l.split()[1].startswith("ii")]
 
 
 def plan_packages():
@@ -743,7 +793,7 @@ def plan_hyprland():
 
 # ------------------------------------------------------------ output of the plan
 
-def show_plan(actions, removals, missing, already, ollama, hypr, upgradable):
+def show_plan(actions, removals, missing, already, ollama, hypr, upgradable, retired):
     m = C.m
     count = {}
     for a in actions.values():
@@ -788,6 +838,9 @@ def show_plan(actions, removals, missing, already, ollama, hypr, upgradable):
         say("   " + _("New packages: {names}").format(names=" ".join(missing)))
     else:
         say("   " + _("New packages: none missing"))
+    if retired:
+        say("   " + _("Packages no longer part of ZETA RAYS (removed if nothing else needs them): {names}").format(
+            names=" ".join(retired)))
     if upgradable is not None:
         say("   " + _("Pending Debian updates: {n}").format(n=upgradable))
     if hypr:
@@ -1070,12 +1123,25 @@ def media_services():
     return states
 
 
-def packages_step(missing, hypr):
+def packages_step(missing, hypr, retired):
     held = media_hold()
     try:
         _packages_step(missing, hypr)
+        retire_packages(retired)
     finally:
         media_release(held)
+
+
+def retire_packages(names):
+    """Removes (not purges) each retired package whose removal takes
+    nothing else with it; the others stay, as before. Never stops the
+    upgrade."""
+    alone = [n for n in names if removed_by(["remove", n]) == [n]]
+    if alone and apt("remove", *alone) == 0:
+        say("   " + _("No longer part of ZETA RAYS and needed by nothing else, removed: {names}").format(
+            names=" ".join(alone)))
+    for n in sorted(set(names) - set(alone)):
+        log_line("kept %s: other packages need it" % n)
 
 
 def _packages_step(missing, hypr):
@@ -1208,12 +1274,39 @@ def files_step(bk, actions, removals, fail_at):
             done += 1
             if fail_at and done >= fail_at:
                 raise Failure("test failure after %d files (ZETA_UPGRADE_FAIL_AT)" % done)
+    repair_modes(actions)
     for path, a in removals.items():
         if a == "remove" and os.path.lexists(R(path)):
             os.unlink(R(path))
             prune_empty_dirs(path)
     say("   " + _("{n} files installed").format(n=done))
     return conflicts, skipped
+
+
+def repair_modes(actions=None):
+    """ZETA's sudo rules with the wrong mode get the image's (0440). The 5.1
+    and 6.0 OVAs had /etc/sudoers.d/zeta-* at 0644 (make-ova.sh copied the
+    source tree over the image after hook 0100): sudo reads them, but
+    `visudo -c` fails, and unchanged content is never rewritten (19 Dec).
+    Every zeta-* file there, not only the manifest's: the Software Update
+    package lists only the files changed since 5.1, and zeta-monitor is not
+    one of them. 0440 is the only mode visudo accepts."""
+    folder = R("/etc/sudoers.d")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith("zeta-"):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode) and stat.S_IMODE(st.st_mode) != 0o440:
+            os.chmod(path, 0o440)
+            log_line("mode %o -> 440 /etc/sudoers.d/%s" % (stat.S_IMODE(st.st_mode), name))
 
 
 def ollama_step(bk, o):
@@ -1239,9 +1332,18 @@ def ollama_step(bk, o):
         raise Failure(_("The AI engine was not installed correctly."))
     if not C.test:
         os.chown(R("/usr/bin/ollama"), 0, 0)
-        version = capture(["/usr/bin/ollama", "--version"]).strip().splitlines()
-        say("   " + _("AI engine: {version}").format(version=(version or ["?"])[-1]))
+        version = ollama_version(capture(["/usr/bin/ollama", "--version"]))
+        say("   " + _("AI engine: {version}").format(version=version))
     return was_active
+
+
+def ollama_version(text):
+    """The version number in `ollama --version`. With the service stopped (as
+    here) the client prints "Warning: could not connect to a running Ollama
+    instance" and "Warning: client version is X": the last line alone showed
+    the owner a warning (seen 19 Dec in a 5.1 -> 6.0 run)."""
+    found = re.findall(r"\b(\d+\.\d+\.\d+\S*)", text or "")
+    return found[-1] if found else "?"
 
 
 def write_version():
@@ -1278,14 +1380,17 @@ def _write_text(p, text):
 
 
 def units_step(bk):
+    """The systemctl lines of the hooks new since FROM; recorded in the
+    backup for rollback.sh (no backup: the Software Update package)."""
     done = []
     for verb in ("enable", "disable", "global-enable", "global-disable"):
         for unit in C.m.get("units", {}).get(verb, []):
             cmd = ["systemctl"] + (["--global"] if verb.startswith("global") else []) + [verb.split("-")[-1], unit]
             if run(cmd, quiet=True) == 0:
                 done.append("%s %s" % (verb, unit))
-    with open(os.path.join(bk.real, "units.txt"), "a", encoding="utf-8") as f:
-        f.write("".join(x + "\n" for x in done))
+    if bk:
+        with open(os.path.join(bk.real, "units.txt"), "a", encoding="utf-8") as f:
+            f.write("".join(x + "\n" for x in done))
 
 
 def rollback(bk):
@@ -1387,7 +1492,20 @@ def post_steps(bk, changed, ollama_was_active, ollama_new):
     if deb:
         say("   " + _("Package source for ZETA RAYS updates"))
         step(["dpkg", "-i", os.path.join(C.bundle, deb)], deb)
+        keep_desktop_package()
     return warnings
+
+
+def keep_desktop_package():
+    """zeta-rays-desktop stays until Software Update replaces it. On 5.0 and
+    5.1, apt pulls it in as a dependency of the repository's zeta-rays-release
+    (Software Update, or step 4 here). The release package of this file does
+    not depend on it, so apt then lists it as "no longer required", and
+    "apt autoremove" would delete every file it owns: by now the files of this
+    release (seen 19 Dec, 5.1 -> 6.0 in QEMU). Marked as installed by hand."""
+    status = capture(["dpkg-query", "-W", "-f=${db:Status-Abbrev}", "zeta-rays-desktop"])
+    if status.startswith("ii"):
+        run(["apt-mark", "manual", "zeta-rays-desktop"], quiet=True)
 
 
 # What the replayed hooks write outside the bundle's files (hook 0600: the
@@ -1530,9 +1648,11 @@ def restore_points_step(bk):
     """5.0: the APT hook makes restore points by itself, on by default on a
     new installation. An upgraded computer keeps what its user chose in 4.5:
     on only when the old switch was on. Written once (a re-run keeps it);
-    only one small file per home is read, never inside a protected path."""
+    only one small file per home is read, never inside a protected path.
+    A computer of 5.0 or later already has the switch of Settings > Backup
+    (no file there means on): left as it is."""
     path = RESTORE_POINTS_CONF
-    if os.path.lexists(R(path)):
+    if os.path.lexists(R(path)) or version_key(C.system) >= (5, 0):
         return
     protected = protected_paths()
     values = []
@@ -1550,6 +1670,89 @@ def restore_points_step(bk):
     os.chmod(R(path), 0o644)
     say("   " + (_("Automatic restore points: on, as you had chosen (Settings > Backup)") if on else
                  _("Automatic restore points: off, as before; you can turn them on in Settings > Backup")))
+
+
+RESTORE_POINT_HELPER = "/usr/libexec/zeta-restore-point"
+
+
+def restore_point_step(actions):
+    """5.0 and later: a restore point of the whole system (Settings >
+    Backup) before anything changes, as the APT hook makes before packages:
+    the same helper, so the same rules (the switch on, at most one every 6
+    hours, room on the disk, battery). It never stops the upgrade; the
+    upgrade's own backup of the files it changes is made in any case."""
+    if not os.path.isfile(R(RESTORE_POINT_HELPER)):
+        return
+    say("   " + _("Restore point of the system (Settings > Backup): one is made now if it is on and due"))
+    fix_snapshot_helper(actions)
+    started = int(time.time()) - 1
+    run([RESTORE_POINT_HELPER, "apt"])
+    if C.test:
+        return
+    # The helper always exits 0 and only writes its decision to the journal:
+    # read it back, so the user knows whether a restore point exists (seen
+    # 20 Dec: a 5.1 OVA disk had no room for the first copy, and the upgrade
+    # said nothing).
+    try:
+        p = subprocess.run(["journalctl", "-t", "zeta-restore-point", "--since", "@%d" % started,
+                            "-o", "cat", "--no-pager", "-q"], capture_output=True, text=True, timeout=20)
+        lines = p.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        lines = []
+    text = restore_point_text(restore_point_outcome(lines))
+    if text:
+        say("   " + text)
+
+
+def restore_point_outcome(lines):
+    """The helper's decision for this run, from its journal lines: "created",
+    a reason of system/restore_points.decide() ("off", "disk-first", ...),
+    "failed", or None when nothing was logged."""
+    for line in reversed(lines):
+        if "restore point created" in line:
+            return "created"
+        m = re.search(r"no restore point before this package change: ([a-z-]+)", line)
+        if m:
+            return m.group(1)
+        if "restore point failed" in line or "restore point skipped after an error" in line:
+            return "failed"
+    return None
+
+
+def restore_point_text(outcome):
+    """One line for the user about the restore point, or "" (nothing logged)."""
+    if outcome is None:
+        return ""
+    if outcome == "created":
+        return _("Restore point created: you find it in Settings > Backup.")
+    why = {
+        "off": _("No restore point now: automatic restore points are off in Settings > Backup."),
+        "recent": _("No restore point now: one was made in the last 6 hours."),
+        "disk": _("No restore point now: there is not enough free space on the disk."),
+        "disk-first": _("No restore point now: the first copy needs more free space than the disk has."),
+        "battery": _("No restore point now: the battery is low and the charger is not connected."),
+        "no-timeshift": _("No restore point now: Timeshift is not installed."),
+    }.get(outcome, _("No restore point was made now (see journalctl -t zeta-restore-point)."))
+    return why + " " + _("The upgrade keeps its own copy of every file it changes (rollback.sh).")
+
+
+SNAPSHOT_HELPER = "/usr/libexec/zeta-snapshot"
+REFUSED_TAGS = '"--tags", "O",'
+
+
+def fix_snapshot_helper(actions):
+    """The helper of 4.5 to 5.1 asks Timeshift for "--tags O", which Timeshift
+    24.06 (Debian 13) refuses: none of their restore points was ever made
+    (seen 19 Dec, 5.1 in QEMU). This computer's copy loses that argument
+    before the restore point of the upgrade is asked for; it is in the
+    backup already (this release changes the file: "replace"), and step 5
+    puts this release's helper in its place."""
+    if actions.get(SNAPSHOT_HELPER) != "replace":
+        return
+    text = _read(R(SNAPSHOT_HELPER))
+    if REFUSED_TAGS in text:
+        _write_text(R(SNAPSHOT_HELPER), text.replace(REFUSED_TAGS, ""))
+        log_line("%s: without --tags O for this restore point" % SNAPSHOT_HELPER)
 
 
 def enable_locales():
@@ -1634,8 +1837,10 @@ def main(argv):
         os.makedirs(R("/var/log"), exist_ok=True)
         C.log = open(R("/var/log/zeta-rays-upgrade.log"), "a", encoding="utf-8")
 
+    C.system = system_version()
     say()
-    say(_("ZETA RAYS {old} -> {new} upgrade ({arch})").format(old=m["from"], new=m["to"], arch=m["arch"]))
+    say(_("ZETA RAYS {old} -> {new} upgrade ({arch})").format(
+        old=C.system if C.system in accepted() else m["from"], new=m["to"], arch=m["arch"]))
     if C.dry:
         say(_("Test run (--dry-run): nothing is changed."))
     if C.test:
@@ -1651,11 +1856,12 @@ def main(argv):
 
     actions, removals = plan_files()
     missing, already = (list(m["packages"]["new"]), []) if args.no_apt else plan_packages()
+    retired = [] if args.no_apt else plan_retired()
     ollama = plan_ollama()
     hypr = None if args.no_apt else plan_hyprland()
     upgradable = None if args.no_apt else count_upgradable()
     head(2, _("What will change"))
-    show_plan(actions, removals, missing, already, ollama, hypr, upgradable)
+    show_plan(actions, removals, missing, already, ollama, hypr, upgradable, retired)
     try:
         guard_plan(actions, removals)
         records = resumed_records()
@@ -1685,7 +1891,7 @@ def main(argv):
     head(3, _("Backup"))
     bk = new_backup()
     save_state(status="in-progress", backup=bk.dir, started=time.strftime("%Y-%m-%d %H:%M:%S"),
-               bundle=m.get("bundle_id", ""), stage="backup")
+               bundle=m.get("bundle_id", ""), stage="backup", system_from=C.system)
     make_backup(bk, actions, removals, ollama)
     save_records(bk, records)
     say("   " + _("Copies of the files that will change: {dir}").format(dir=bk.dir))
@@ -1693,11 +1899,12 @@ def main(argv):
     settings_before = settings_record()
     head(4, _("Packages"))
     save_state(stage="packages")
+    restore_point_step(actions)
     try:
         if args.no_apt:
             say("   " + _("Skipped (--no-apt)"))
         else:
-            packages_step(missing, hypr)
+            packages_step(missing, hypr, retired)
     except Failure as e:
         say("   ! " + str(e))
         save_state(status="failed", stage="packages")

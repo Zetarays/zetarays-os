@@ -52,7 +52,6 @@ KIND_EXTS = {
         "zip", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "zst", "7z", "rar",
         "iso", "deb", "rpm", "cab", "lz", "lzma", "lz4", "cpio", "img"}),
 }
-KINDS = ("document", "image", "video", "audio", "archive", "folder")
 
 # English words for the filter prefixes and the families; other languages
 # are added from the language data
@@ -82,7 +81,7 @@ _EXT_RX = re.compile(r"^\.?([a-z0-9][a-z0-9+_-]{0,9})$", re.I)
 @dataclass(frozen=True)
 class Query:
     text: str = ""
-    kinds: frozenset = field(default_factory=frozenset)    # family names (KINDS)
+    kinds: frozenset = field(default_factory=frozenset)    # families: document, image, video, audio, archive, folder
     exts: frozenset = field(default_factory=frozenset)     # lowercase, no dot
     after: float | None = None                              # mtime >= after
     before: float | None = None                             # mtime < before

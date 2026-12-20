@@ -494,5 +494,53 @@
  {
   "en": "Optional: ZETA can also look at the screen and at pictures with {models}; Settings > AI offers it, nothing is downloaded by itself.",
   "it": "Facoltativo: ZETA può anche guardare lo schermo e le immagini con {models}; lo trovi in Impostazioni > AI, niente viene scaricato da solo."
+ },
+ {
+  "en": "Restore point of the system (Settings > Backup): one is made now if it is on and due",
+  "it": "Punto di ripristino del sistema (Impostazioni > Backup): viene creato ora, se è attivo e se è il momento"
+ },
+ {
+  "en": "Packages no longer part of ZETA RAYS (removed if nothing else needs them): {names}",
+  "it": "Pacchetti che non fanno più parte di ZETA RAYS (rimossi se niente altro li usa): {names}"
+ },
+ {
+  "en": "No longer part of ZETA RAYS and needed by nothing else, removed: {names}",
+  "it": "Non fanno più parte di ZETA RAYS e niente altro li usa, rimossi: {names}"
+ },
+ {
+  "en": "Restore point created: you find it in Settings > Backup.",
+  "it": "Punto di ripristino creato: lo trovi in Impostazioni > Backup."
+ },
+ {
+  "en": "No restore point now: automatic restore points are off in Settings > Backup.",
+  "it": "Nessun punto di ripristino ora: quelli automatici sono spenti in Impostazioni > Backup."
+ },
+ {
+  "en": "No restore point now: one was made in the last 6 hours.",
+  "it": "Nessun punto di ripristino ora: ne è stato creato uno nelle ultime 6 ore."
+ },
+ {
+  "en": "No restore point now: there is not enough free space on the disk.",
+  "it": "Nessun punto di ripristino ora: sul disco non c'è abbastanza spazio libero."
+ },
+ {
+  "en": "No restore point now: the first copy needs more free space than the disk has.",
+  "it": "Nessun punto di ripristino ora: la prima copia richiede più spazio libero di quello che c'è sul disco."
+ },
+ {
+  "en": "No restore point now: the battery is low and the charger is not connected.",
+  "it": "Nessun punto di ripristino ora: la batteria è scarica e il caricatore non è collegato."
+ },
+ {
+  "en": "No restore point now: Timeshift is not installed.",
+  "it": "Nessun punto di ripristino ora: Timeshift non è installato."
+ },
+ {
+  "en": "No restore point was made now (see journalctl -t zeta-restore-point).",
+  "it": "Nessun punto di ripristino creato ora (vedi journalctl -t zeta-restore-point)."
+ },
+ {
+  "en": "The upgrade keeps its own copy of every file it changes (rollback.sh).",
+  "it": "L'aggiornamento conserva comunque una copia di ogni file che cambia (rollback.sh)."
  }
 ]

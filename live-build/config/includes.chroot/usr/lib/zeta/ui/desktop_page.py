@@ -21,17 +21,8 @@ from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from i18n import ntr, tr  # noqa: E402
 from system import desktop_look  # noqa: E402
-from ui.page_tools import bg, confirm, run_quiet, toast  # noqa: E402
-
-APPEARANCE = os.path.expanduser("~/.config/zeta")
-
-
-def _appearance(key, default):
-    try:
-        with open(os.path.join(APPEARANCE, key), encoding="utf-8") as f:
-            return f.read().strip() or default
-    except OSError:
-        return default
+from ui.page_tools import appearance_value, bg, confirm, run_quiet, toast  # noqa: E402
+from ui import context_menu_group  # noqa: E402
 
 
 class DesktopPage(Adw.PreferencesPage):
@@ -48,7 +39,7 @@ class DesktopPage(Adw.PreferencesPage):
         self.show = Adw.SwitchRow(
             title=tr("Show desktop icons"),
             subtitle=tr("Files and folders of the Desktop folder, Home and Trash on the wallpaper"),
-            active=_appearance("desktop-icons", "1") == "1")
+            active=appearance_value("desktop-icons", "1") == "1")
         self.show.connect("notify::active", self._on_show)
         g.add(self.show)
         self._switch(g, "show_home", tr("Show Home"), "")
@@ -125,6 +116,7 @@ class DesktopPage(Adw.PreferencesPage):
         reset.add_suffix(b)
         g.add(reset)
         self.add(g)
+        self.add(context_menu_group.group())
         self._update_hidden()
         self._sensitivity()
 

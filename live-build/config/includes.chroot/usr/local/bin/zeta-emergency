@@ -219,15 +219,7 @@ class App(Gtk.Application):
         os.environ.pop("ZETA_EMERGENCY_PRELOADED", None)
         popup.load_css(CSS)
         self.hold()
-        try:
-            os.unlink(SOCK)
-        except FileNotFoundError:
-            pass
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self.sock.bind(SOCK)
-        os.chmod(SOCK, 0o600)
-        self.sock.setblocking(False)
-        GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_HIGH, GLib.IO_IN, self._receive)
+        self.sock = popup.command_socket(SOCK, self._receive)
 
     def do_activate(self):
         if self.panel is None:

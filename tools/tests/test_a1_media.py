@@ -201,8 +201,25 @@ with mock.patch.object(S, "run", no_players_run):
         check("playlist: only the matching songs", sorted(os.path.basename(x) for x in lines) ==
               ["Morning.mp3", "chill-vibes.ogg"], str(lines))
         check("playlist private", oct(os.stat(playlist).st_mode & 0o777) == "0o600")
-        es = M.play_music({"mood": "metal"})
-        check("no match: nothing plays, it says why", not es.ok and "metal" in es.message, es.message)
+        es = M.play_music({"mood": "metal", "source": "local"})
+        check("no match, Music folder only: nothing plays, it says why",
+              not es.ok and "metal" in es.message and "Say" in es.message, es.message)
+        # 6.0: without «only my folder», the service the user named before
+        # (tools/tests/test_music_streaming.py tests the service itself);
+        # never one the user did not choose (tools/tests/test_fixg_fixes.py)
+        streamed = []
+        with mock.patch.object(M.streaming, "play",
+                               lambda service, query="", search=False: streamed.append((service, query)) or
+                               C.Outcome(True, "streamed")):
+            with mock.patch.object(M.streaming, "chosen", lambda: None):
+                es = M.play_music({"mood": "metal"})
+            check("no match, no service chosen yet: nothing online, it says how to name one",
+                  not streamed and not es.ok and "metal" in es.message and "YouTube Music" in es.message,
+                  str((streamed, es.message)))
+            with mock.patch.object(M.streaming, "chosen", lambda: "deezer"):
+                es = M.play_music({"mood": "metal"})
+        check("no match: the service the user named before", streamed == [("deezer", "metal")] and
+              es.message == "Nothing in your Music folder matches “metal”. streamed", str((streamed, es.message)))
         STATE["pause"] = True
         es = M.play_music({})
         check("no mood and ZETA's mpv paused: resumed", es.ok and STATE["pause"] is False, es.message)

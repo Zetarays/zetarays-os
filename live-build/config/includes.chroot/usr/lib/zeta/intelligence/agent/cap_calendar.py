@@ -36,11 +36,12 @@ from datetime import date, datetime, timedelta
 from i18n import ntr, tr
 from i18n_data import load
 
-from .. import agenda as A
 from .. import timeparse as T
+from ..lazy import lazy_module
 from . import state as S
 from .capabilities import REGISTRY, Outcome, capabilities
 
+A = lazy_module("..agenda", __package__)  # loaded at the first use
 _W = load("apps")
 _R = load("reminders")
 

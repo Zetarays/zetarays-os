@@ -85,6 +85,12 @@ with mock.patch.object(AR, "WHICH", lambda n: "/usr/bin/" + n):
     check("a name starting with a dash is never an option", cmds[0][0][-1] == "./-odd", str(cmds[0]))
     ex = AR.extract_commands("/home/u/p.zip", "/home/u/.zeta-extract-x")
     check("extract: bsdtar, unzip -n, 7z", [c[0] for c in ex] == ["bsdtar", "unzip", "7z"] and "-n" in ex[1], str(ex))
+    with mock.patch.object(AR, "WHICH", lambda p: None if p == "bsdtar" else "/usr/bin/" + p):
+        ex = AR.extract_commands("/home/u/b.tar.gz", "/home/u/.zeta-extract-x")
+        check("extract without bsdtar: GNU tar before 7z for a .tar.gz", [c[0] for c in ex] == ["tar", "7z"], str(ex))
+        ls = AR.list_commands("/home/u/b.tar.xz")
+        check("list without bsdtar: GNU tar before 7z", [c[0] for c in ls] == ["tar", "7z"], str(ls))
+        check("a zip never goes to tar", "tar" not in [c[0] for c in AR.extract_commands("/home/u/p.zip", "/x")])
     check("list: 7z names", AR.names_of(["7z"], "Path = a/b.txt\nSize = 3\nPath = c\n") == ["a/b.txt", "c"])
 
 check("archive names", AR.is_archive("x.tar.gz") and AR.is_archive("X.ZIP") and not AR.is_archive("x.txt"))

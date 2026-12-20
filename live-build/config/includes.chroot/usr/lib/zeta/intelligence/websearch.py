@@ -16,7 +16,9 @@ Privacy rules (also in PRIVACY.md):
   • Only public APIs without a key: Wikipedia (search + page extract), the
     ArchWiki (title search + page introduction) and, if the user also turns
     it on, DuckDuckGo Instant Answer. No scraping of search result pages.
-    The manual pages come from this computer and need no network.
+    The manual pages come from this computer and need no network. Since
+    6.0 also Wikidata, Wiktionary and Open Library for the questions
+    sources/lookup.py recognizes (facts, words, books).
   • The answer shows its sources; with none found, the model is told so and
     says that it could not check.
   • 5-second limit, size limit, no cookies, a clear User-Agent.
@@ -33,6 +35,7 @@ the same topic (followup).
 from __future__ import annotations
 
 import contextlib
+import math
 import re
 import threading
 import time
@@ -45,6 +48,7 @@ from datetime import date, datetime, timezone
 from i18n import tr
 from i18n_data import load
 
+from .agent.state import fold
 from .providers.base import CancelToken, Canceled, get_json
 
 # The Italian and English words and patterns below are language data:
@@ -74,7 +78,8 @@ def _user_agent() -> str:
 
 
 USER_AGENT = _user_agent()
-_HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+# every request for JSON to a public source (here and in sources/)
+JSON_HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
 
 
 @dataclass
@@ -213,6 +218,48 @@ def is_time_sensitive(text: str, today: date | None = None) -> bool:
 _STOP = set(_DATA["stop_words"])
 
 
+# 6.0 a sentence about the user's own life is never looked up online, not
+# even reduced to its key words (lookup.json: personal, personal_event)
+_LOOKUP = load("lookup")
+_POSSESSIVE = re.compile(_LOOKUP["personal"], re.IGNORECASE)
+
+
+def _personal_event(data: dict):
+    """One pattern of all lookup.json personal_event patterns, {part}
+    names filled in."""
+    parts = data["parts"]
+    patterns = []
+    for p in data["patterns"]:
+        for name, value in parts.items():
+            p = p.replace("{%s}" % name, value)
+        patterns.append("(?:%s)" % p)
+    return re.compile("|".join(patterns), re.IGNORECASE)
+
+
+_PERSONAL_EVENT = _personal_event(_LOOKUP["personal_event"])
+
+
+def _plain(text: str) -> str:
+    """One kind of apostrophe and no accents, capitals kept (fold() letter
+    by letter): the markers ignore capitals except where they tell a name
+    from a pronoun («Elizabeth I was born» against «bank I owe»)."""
+    letters = []
+    for c in str(text or "").replace("’", "'"):
+        plain = fold(c)
+        letters.append(plain.upper() if c.isupper() else plain)
+    return "".join(letters)
+
+
+def about_the_user(text: str) -> bool:
+    """The words speak of the user: a possessive («my doctor», «my son») or
+    a personal event, relation or place («where I had chemotherapy», «the
+    bank I owe», «the hospital that treated me»), in every language of
+    lookup.json. A first-person pronoun alone is not one: «where can I go
+    skiing?» and the title «let me be» are public."""
+    text = _plain(text)
+    return bool(_POSSESSIVE.search(text) or _PERSONAL_EVENT.search(text))
+
+
 def make_query(text: str, max_words: int = 8) -> str:
     """The question reduced to its key words: shorter, and nothing personal
     beyond what the user asked."""
@@ -242,13 +289,111 @@ def clear_language(text: str) -> str:
 
 def question_language(text: str, default: str = "en") -> str:
     """"it" or "en" (the two Wikipedias used); other languages: the default
-    if it is one of them, else English."""
+    if it is one of them, else English. With no hint word either way, the
+    shape of the words decides when it is clear (word_shape_language)."""
     it, en = len(_IT_HINT.findall(text or "")), len(_EN_HINT.findall(text or ""))
     if it > en:
         return "it"
     if en > it:
         return "en"
-    return default if default in ("it", "en") else "en"
+    return word_shape_language(text) or (default if default in ("it", "en") else "en")
+
+
+# ANS 20 Dec: «holidays in Germany in 2027» has no hint word of either
+# language, so no reply language was set and the model followed the Italian
+# exchange before it (VM-F). Italian words end in a vowel almost always;
+# English words often end in a consonant or "y" and use w, k, "th".
+_SHAPE_WORD = re.compile(r"[^\W\d_]{4,}")
+_IT_END = re.compile(r"[aiouàèéìíòóù]$")
+_EN_MARK = re.compile(r"(?:[bcdfghjklmnpqrstvwxyz]$|[wk]|th|sh|ck|ee|oo)")
+
+
+def word_shape_language(text: str) -> str:
+    """"it" or "en" from the shape of the words, when they agree clearly;
+    "" for a word or two, numbers, names alone («John Smith», «ok»): at
+    least one lowercase word must speak."""
+    words = _SHAPE_WORD.findall(text or "")
+    it = en = 0
+    lowercase = False
+    for w in words:
+        low = w.lower()
+        vote = "it" if _IT_END.search(low) else "en" if _EN_MARK.search(low) else ""
+        if not vote:
+            continue
+        lowercase = lowercase or w == low
+        if vote == "it":
+            it += 1
+        else:
+            en += 1
+    if not lowercase:
+        return ""
+    if en >= 2 and it == 0 or en >= 3 and en >= 3 * it:
+        return "en"
+    if it >= 2 and en == 0 or it >= 3 and it >= 3 * en:
+        return "it"
+    return ""
+
+
+def reply_language(text: str) -> str:
+    """The language the answer to `text` must be in: clear_language, else
+    the shape of the words; "" when the question does not show it (then
+    the conversation's language goes on)."""
+    lang = clear_language(text)
+    if lang:
+        return lang
+    it, en = len(_IT_HINT.findall(text or "")), len(_EN_HINT.findall(text or ""))
+    return word_shape_language(text) if it == en else ""
+
+
+# ANS 20 Dec: explanations and the encyclopedia. «Explain in two sentences
+# why the sky is blue» searched Wikipedia for the whole phrase and got
+# "Copula (linguistics)" (its lead quotes "The sky is blue") and "Nebra sky
+# disc"; the model then said "the sources found do not say". An article is
+# kept for an explanation only when its title shares a key word of the
+# question and its title and excerpt hold all of them.
+_EXPLAIN = re.compile(_DATA["explain_ask"])
+_REQUEST_WORDS = set(_DATA["request_words"])
+ENCYCLOPEDIA_SITES = ("wikipedia.org", "encyclopedia")      # the offline one: encyclopedia.SITE
+
+
+def is_explanation(text: str) -> bool:
+    """«why …», «how does …», «explain …» (websearch.json explain_ask)."""
+    return bool(_EXPLAIN.search(text or ""))
+
+
+def key_stems(text: str) -> set:
+    """The words that say what the question is about, as stems: no
+    question words, no words of the request's form («in two sentences»)."""
+    t = re.sub(r"\b([A-Za-z]{1,3})['’]", r"\1 ", text or "")
+    words = [w.lower() for w in _WORD.findall(t)]
+    return {w[:5] for w in words
+            if len(w) > 2 and not w.isdigit() and w not in _STOP and w not in _REQUEST_WORDS}
+
+
+def encyclopedia_sources(sources, sites=ENCYCLOPEDIA_SITES) -> list:
+    """The sources that are encyclopedia articles (Wikipedia, the offline one)."""
+    return [s for s in sources or []
+            if any((getattr(s, "site", "") or "").lower().endswith(x) for x in sites)]
+
+
+def related_sources(text: str, sources, sites=ENCYCLOPEDIA_SITES) -> list:
+    """The sources that are about the question: those of other sites stay
+    as they are; an encyclopedia article stays when its title shares a key
+    word and title and excerpt hold all of them."""
+    stems = key_stems(text)
+    if not stems:
+        return list(sources or [])
+    kept = []
+    for s in sources or []:
+        site = (getattr(s, "site", "") or "").lower()
+        if not any(site.endswith(x) for x in sites):
+            kept.append(s)
+            continue
+        title = (getattr(s, "title", "") or "").lower()
+        body = title + " " + (getattr(s, "snippet", "") or "").lower()
+        if any(st in title for st in stems) and all(st in body for st in stems):
+            kept.append(s)
+    return kept
 
 
 # ------------------------------------------------------------- the lookup
@@ -275,7 +420,7 @@ def best_excerpt(extract: str, query: str, limit: int = SNIPPET_CHARS) -> str:
     sents = _sentences(extract)
     if not sents:
         return ""
-    stems = {w.lower()[:5] for w in query.split() if len(w) > 2}
+    stems = word_stems(query)
     scored = []
     for i, s in enumerate(sents[1:], 1):
         low = s.lower()
@@ -306,6 +451,12 @@ def best_excerpt(extract: str, query: str, limit: int = SNIPPET_CHARS) -> str:
 
 _LANG_OK = re.compile(r"^[a-z]{2,3}$")
 
+
+def language_code(lang) -> str:
+    """`lang` when it is a plain language code ("it", "en", "fur"), else "":
+    the one check before a language goes into an address."""
+    return lang if isinstance(lang, str) and _LANG_OK.match(lang) else ""
+
 # Wikipedia's rules for API clients: a descriptive User-Agent (above), few
 # requests at a time, and when the servers answer "later" (429 or 503 with
 # Retry-After) no new request before that time.
@@ -313,7 +464,6 @@ WIKI_PARALLEL = 3
 RETRY_AFTER_DEFAULT = 60.0        # "later" without saying when
 RETRY_AFTER_MAX = 86400.0
 _wiki_slots = threading.BoundedSemaphore(WIKI_PARALLEL)
-_wiki_wait_until = 0.0            # time.monotonic() before which nothing is sent
 
 
 def retry_after_seconds(value, now: datetime | None = None) -> float:
@@ -335,15 +485,46 @@ def retry_after_seconds(value, now: datetime | None = None) -> float:
     return max(0.0, min(wait, RETRY_AFTER_MAX))
 
 
+class Pauses:
+    """How long each service asked to be left alone: a 429 or 503 with
+    Retry-After (a missing or unreadable value: RETRY_AFTER_DEFAULT). The one
+    record for Wikipedia and the keyless sources (sources/keyless.py)."""
+
+    def __init__(self):
+        self._until: dict = {}             # site -> time.monotonic() before which nothing is sent
+        self._lock = threading.Lock()
+
+    def left(self, site: str) -> float:
+        """Seconds `site` still asked to be left alone (0: it can be asked)."""
+        with self._lock:
+            return max(0.0, self._until.get(site, 0.0) - time.monotonic())
+
+    def note(self, site: str, error: Exception) -> None:
+        """Remember the wait an error asked for, when it asked one."""
+        if isinstance(error, urllib.error.HTTPError) and error.code in (429, 503):
+            wait = retry_after_seconds(error.headers.get("Retry-After") if error.headers else "")
+            with self._lock:
+                self._until[site] = max(self._until.get(site, 0.0), time.monotonic() + wait)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._until.clear()
+
+
+PAUSES = Pauses()
+WIKIMEDIA = "wikipedia.org"       # one pause for every Wikimedia site (one budget)
+
+
 def wiki_paused() -> float:
     """Seconds Wikipedia still asked to be left alone (0 = it can be asked)."""
-    return max(0.0, _wiki_wait_until - time.monotonic())
+    return PAUSES.left(WIKIMEDIA)
 
 
-def _wiki_json(url: str, token: CancelToken | None, max_bytes: int = MAX_BYTES):
+def _wiki_json(url: str, token: CancelToken | None, max_bytes: int = MAX_BYTES, site: str = "wikipedia.org"):
     """One request to a Wikipedia API, inside its rules. One retry for a
-    broken connection or a gateway error, none after "later"."""
-    global _wiki_wait_until
+    broken connection or a gateway error, none after "later". Since 6.0 the
+    other Wikimedia sites (Wikidata, Wiktionary: sources/) share the same
+    budget and the same pause; `site` is the name the screen shows."""
     if wiki_paused() > 0:
         raise OSError("Wikipedia asked to wait")
     if not _wiki_slots.acquire(timeout=TIMEOUT):
@@ -351,13 +532,12 @@ def _wiki_json(url: str, token: CancelToken | None, max_bytes: int = MAX_BYTES):
     try:
         for attempt in (0, 1):
             try:
-                with network("wikipedia.org"):
-                    return get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=max_bytes, token=token,
+                with network(site):
+                    return get_json(url, JSON_HEADERS, timeout=TIMEOUT, max_bytes=max_bytes, token=token,
                                     retries=0)
             except urllib.error.HTTPError as e:
                 if e.code in (429, 503):
-                    wait = retry_after_seconds(e.headers.get("Retry-After") if e.headers else "")
-                    _wiki_wait_until = max(_wiki_wait_until, time.monotonic() + wait)
+                    PAUSES.note(WIKIMEDIA, e)
                     raise
                 if e.code in (502, 504) and attempt == 0:
                     continue
@@ -372,27 +552,83 @@ def _wiki_json(url: str, token: CancelToken | None, max_bytes: int = MAX_BYTES):
         _wiki_slots.release()
 
 
+# Which article answers: the search's first hit is often weak («first emperor
+# of Rome» gave a baseball team called Rome Emperors). Among a few candidates
+# (one request) the one with most of the words wins, then the one titled
+# exactly so, an article about a person when the subject is a role, the one
+# with the words nearest each other, and last the most read.
+WIKI_CANDIDATES = 6
+_RANK = _DATA["article_rank"]
+_RX_PERSON = re.compile(_RANK["person"], re.IGNORECASE)
+_RX_PERSON_INTRO = re.compile(_RANK["person_intro"])
+_WORD = re.compile(r"\w+")
+
+
+def _rank_key(page: dict, stems: set, words_asked: set, person: bool):
+    """Sort key of a candidate article (smaller is better)."""
+    extract = str(page.get("extract") or "")
+    text = " ".join((str(page.get("title", "")), str(page.get("description") or ""), extract[:3000])).lower()
+    words = _WORD.findall(text)
+    found = sum(1 for st in stems if st in text)
+    near = max((len({st for st in stems for w in words[i:i + 6] if w.startswith(st)})
+                for i in range(max(1, len(words) - 5))), default=0)
+    full_title = str(page.get("title", ""))
+    title = re.sub(r"\s*\(.*\)$", "", full_title)                      # «Mercury (planet)»
+    # the article named just like the question: not «Mercury 7», nor a
+    # qualified one («Beethoven (film)»), which only the views order
+    exact = title == full_title and set(_WORD.findall(title.lower())) == words_asked
+    in_title = sum(1 for w in _WORD.findall(title.lower()) if any(w.startswith(st) for st in stems))
+    is_person = bool(_RX_PERSON_INTRO.search(extract))
+    views = sum(v or 0 for v in (page.get("pageviews") or {}).values())
+    return (-found, -exact, -(person and is_person), -near, -in_title, -int(math.log10(views + 1)),
+            page.get("index", 99))
+
+
+def word_stems(query: str) -> set:
+    """The first five letters of each word of more than two: a word also
+    finds its other endings (also for the offline encyclopedia)."""
+    return {w.lower()[:5] for w in query.split() if len(w) > 2}
+
+
+def _words(text: str) -> set:
+    return {w for w in _WORD.findall(text.lower()) if len(w) > 2}
+
+
+def rank_articles(pages: list, query: str) -> list:
+    """The search's pages, best first, without disambiguation pages. Short
+    stems: a word also finds its other endings («Rome», «Roman»), in Italian
+    too (singular and plural)."""
+    stems = {w[:max(3, min(4, len(w) - 1))] for w in _words(query)}
+    person = bool(_RX_PERSON.search(query))
+    pages = [p for p in pages if "disambiguation" not in (p.get("pageprops") or {})]
+    asked = set(_WORD.findall(query.lower()))
+    return sorted(pages, key=lambda p: _rank_key(p, stems, asked, person))
+
+
 def _wikipedia(query: str, lang: str, token: CancelToken | None, limit: int,
                snippet: int = SNIPPET_CHARS) -> list[Source]:
-    if not _LANG_OK.match(lang):
-        lang = "en"
+    lang = language_code(lang) or "en"
     params = {"action": "query", "format": "json", "formatversion": "2", "generator": "search",
-              "gsrsearch": query, "gsrlimit": str(limit), "prop": "extracts|info", "exintro": "1",
-              "explaintext": "1", "exlimit": str(limit), "inprop": "url", "redirects": "1"}
+              "gsrsearch": query, "gsrlimit": str(WIKI_CANDIDATES),
+              "prop": "extracts|info|description|pageprops|pageviews", "ppprop": "disambiguation",
+              "pvipdays": "7", "exintro": "1", "explaintext": "1", "exlimit": str(WIKI_CANDIDATES),
+              "inprop": "url", "redirects": "1"}
     url = "https://%s.wikipedia.org/w/api.php?%s" % (lang, urllib.parse.urlencode(params))
     data = _wiki_json(url, token)
     pages = (data.get("query") or {}).get("pages") or [] if isinstance(data, dict) else []
     today = date.today().isoformat()
-    stems = {w.lower()[:5] for w in query.split() if len(w) > 2}
+    stems_asked = word_stems(query)
     out = []
-    for p in sorted(pages, key=lambda p: p.get("index", 99)):
+    for p in rank_articles(pages, query):
+        if len(out) >= limit:
+            break
         title, link = str(p.get("title", ""))[:200], str(p.get("fullurl", ""))
         if not title or not link.startswith("https://"):
             continue
         # after the top result, only pages that share most of the key words
         # (a search for the president also returns unrelated US articles)
         text = (title + " " + p.get("extract", "")[:3000]).lower()
-        if out and stems and sum(1 for st in stems if st in text) < 0.6 * len(stems):
+        if out and stems_asked and sum(1 for st in stems_asked if st in text) < 0.6 * len(stems_asked):
             continue
         out.append(Source(title=title, url=link, snippet=best_excerpt(p.get("extract", ""), query, snippet),
                           retrieved=today, site="%s.wikipedia.org" % lang))
@@ -404,7 +640,7 @@ def _duckduckgo(query: str, token: CancelToken | None) -> list[Source]:
               "no_redirect": "1", "t": "zetarays"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(params)
     with network("duckduckgo.com"):
-        data = get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+        data = get_json(url, JSON_HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
     if not isinstance(data, dict):
         return []
     text = str(data.get("AbstractText") or data.get("Answer") or "").strip()
@@ -503,7 +739,7 @@ def _archwiki(text: str, token: CancelToken | None) -> list[Source]:
     if not title and words:
         params = {"action": "opensearch", "format": "json", "search": words[0], "limit": "5", "namespace": "0"}
         with network("wiki.archlinux.org"):
-            data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
+            data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), JSON_HEADERS,
                             timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
         titles = data[1] if isinstance(data, list) and len(data) > 1 else []
         title = next((t for t in titles if "(" not in t), "")
@@ -512,7 +748,7 @@ def _archwiki(text: str, token: CancelToken | None) -> list[Source]:
     params = {"action": "parse", "format": "json", "page": title, "prop": "wikitext", "section": "0",
               "redirects": "1"}
     with network("wiki.archlinux.org"):
-        data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), _HEADERS,
+        data = get_json("https://wiki.archlinux.org/api.php?" + urllib.parse.urlencode(params), JSON_HEADERS,
                         timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
     parse = data.get("parse", {}) if isinstance(data, dict) else {}
     intro = _wikitext_intro(str((parse.get("wikitext") or {}).get("*", "")))
@@ -540,14 +776,15 @@ def technical_lookup(text: str, settings: dict, token: CancelToken | None = None
 def lookup(text: str, settings: dict, lang: str = "en",
            token: CancelToken | None = None, compact: bool = False) -> tuple[list[Source], bool]:
     """(sources, reachable). reachable False = every service failed (offline,
-    timeout): the caller says that current facts can't be verified.
+    timeout): the caller says that current facts can't be verified. A
+    sentence about the user (about_the_user) is not sent: ([], True).
 
     compact: for a model running on this computer, fewer and shorter
     excerpts (LOCAL_SOURCES of LOCAL_SNIPPET_CHARS): every character is
     text the processor must read before the first word of the answer."""
     max_sources, snippet = (LOCAL_SOURCES, LOCAL_SNIPPET_CHARS) if compact else (MAX_SOURCES, SNIPPET_CHARS)
     query = make_query(text)
-    if not query:
+    if not query or about_the_user(text):
         return [], True
     lang = question_language(text, lang)
     use_ddg = bool(settings.get(SETTING_DDG))
@@ -733,8 +970,7 @@ def page_excerpt(text: str, question: str, limit: int = PAGE_CHARS) -> str:
 
 def page_text(title: str, lang: str, token: CancelToken | None = None) -> str:
     """The plain text of a Wikipedia article (cached for TOPIC_SECONDS)."""
-    if not _LANG_OK.match(lang or ""):
-        lang = "en"
+    lang = language_code(lang) or "en"
     key = (lang, title)
     hit = _page_cache.get(key)
     if hit and time.monotonic() - hit[0] < TOPIC_SECONDS:

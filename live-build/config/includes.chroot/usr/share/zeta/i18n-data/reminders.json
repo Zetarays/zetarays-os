@@ -30,6 +30,7 @@
   "(?P<verb>quanto)\\b.*\\b(?:manca|resta|rimane)\\b.*\\b(?P<key>timer|sveglia)\\b.*",
   "(?:(?P<verb>show|list|tell|read|give|check)(?: me)? )?(?:all )?(?:my |the |me my )?(?P<key>reminders|agenda|schedule|appointments|timers|alarms)(?: (?:for|on|of))?(?: (?P<day>.+))?",
   "(?P<verb>what|which|how many) (?P<key>reminders|appointments|timers|alarms)(?: (?:do i have|have i got|are there|are set|are active|are running))?(?: (?:set ))?(?: (?:for|on))?(?: (?P<day>.+))?",
+  "(?P<verb>what|which) (?:are|is) (?:all )?(?:my |the )?(?P<key>reminders|appointments|timers|alarms)(?: (?:for|on))?(?: (?P<day>.+))?",
   "(?P<verb>what)(?:'s| is) on (?:my |the )?(?P<key>agenda|schedule|calendar)(?: (?:for|on))?(?: (?P<day>.+))?",
   "(?P<verb>do i have|have i got|are there|is there) (?:any |some |a |an )?(?P<key>reminders?|appointments?|timers?|alarms?)(?: (?:set|running|active|planned|scheduled))?(?: (?:for|on))?(?: (?P<day>.+))?",
   "(?P<verb>how) (?:much time|much longer|long)\\b.*\\b(?P<key>timer|alarm)\\b.*"

@@ -43,6 +43,7 @@ TITLES = {
     "capture": tr("Screenshots and screen recording"),
     "performance": tr("Performance (memory, processes, services)"),
     "five": tr("New in 5.0 (wallpaper, hotspot, memory, privacy, voices)"),
+    "core": tr("Essentials (checked after every update)"),
 }
 
 
@@ -468,6 +469,7 @@ def snapshots_listed_and_helpers_strict():
     problems = []
     for helper, argv in (("/usr/libexec/zeta-snapshot", ["create", "everything"]),
                          ("/usr/libexec/zeta-snapshot", ["create", "manual"]),
+                         ("/usr/libexec/zeta-snapshot-restore", ["../etc"]),
                          ("/usr/libexec/zeta-storage", ["rm", "-rf", "/"])):
         if not os.access(helper, os.X_OK):
             problems.append(_missing([helper]))
@@ -475,7 +477,7 @@ def snapshots_listed_and_helpers_strict():
         c, _out, _e = _sh([helper] + argv)
         if c == 0:
             problems.append("%s %s accepted" % (os.path.basename(helper), " ".join(argv)))
-    for policy in ("org.zetarays.snapshot", "org.zetarays.storage"):
+    for policy in ("org.zetarays.snapshot", "org.zetarays.snapshot-restore", "org.zetarays.storage"):
         if not os.path.isfile("/usr/share/polkit-1/actions/%s.policy" % policy):
             problems.append(_missing([policy]))
     return not problems, "; ".join(problems) or "2 snapshots read, helpers refuse other arguments"
@@ -2558,8 +2560,9 @@ def safe_downloads():
 
 @test("system")
 def zeta_rays_wallpapers():
-    """The official wallpapers (24) with thumbnails, found by name, really applied
-    to the desktop (the lock screen stays black); then the previous wallpaper is restored."""
+    """The official wallpapers with thumbnails, found by name, colors found by
+    name (6.0), really applied to the desktop (the lock screen stays black);
+    then the previous wallpaper is restored."""
     from system import wallpapers
     from intelligence.agent.understanding import understanding
     entries = wallpapers.listing()
@@ -2575,6 +2578,10 @@ def zeta_rays_wallpapers():
         found = wallpapers.search(t)
         if (os.path.basename(found) if found else None) != f:
             return False, tr("“{text}” -> {found}").format(text=t, found=found)
+    for t, spec in data["colors"].items():
+        found = wallpapers.color_request(t)
+        if (found.spec if found else None) != spec:
+            return False, tr("“{text}” -> {found}").format(text=t, found=found and found.spec)
     for phrase in data["phrases"]:
         r = understanding(phrase)
         if not r or r[0][0] != "set_wallpaper" or wallpapers.search(r[0][1].get("image", "")) is None:
@@ -4770,11 +4777,11 @@ def admin_files_trash_delete_restore():
 
 # ---------------------------------------------------------------- 5.0
 @test("five")
-def default_wallpaper_black_pyramid():
-    """The wallpaper of this release is the black pyramid, and it is on disk."""
+def default_wallpaper_obsidian_black():
+    """The wallpaper of this release (6.0) is Obsidian black, and it is on disk."""
     from system import wallpapers
     name = os.path.basename(wallpapers.DEFAULT)
-    if name != "zeta-pyramid-black.jpg":
+    if name != "zeta-obsidian-black.jpg":
         return False, tr("default wallpaper: {name}").format(name=name)
     if not os.path.isfile(wallpapers.DEFAULT):
         return False, _missing([wallpapers.DEFAULT])
@@ -4916,6 +4923,18 @@ def wake_word_only_when_chosen():
     if running and not wake.enabled():
         return False, tr("{unit} running while turned off").format(unit=wake.UNIT)
     return True, tr("on") if running else tr("off")
+
+
+# ---------------------------------------------------------------- core
+@test("core")
+def essentials_after_update():
+    """The quick check run after every package change (system/update_check.py):
+    packages complete, kernels with their boot files, the desktop's programs
+    with their libraries, ZETA's code with GTK, the core services up."""
+    from system import update_check
+    failed = update_check.failures()
+    return not failed, "; ".join("%s: %s" % (key, detail) for key, detail in failed) \
+        or update_check.passed_text()
 
 
 def _usage():

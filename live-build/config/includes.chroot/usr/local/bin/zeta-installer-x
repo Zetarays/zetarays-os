@@ -5,6 +5,9 @@
 #    installation works anyway.
 #  - On the installed system: explains how to enable 3D (zeta-no3d).
 # matchbox keeps the window full screen and gives it keyboard focus.
+# -theme takes one word, the folder in /usr/share/themes ("ZETA RAYS",
+# two words, made matchbox print its usage and exit: no window manager,
+# the installer window small and without keyboard focus; VM-A, 19 Dec).
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export LIBGL_ALWAYS_SOFTWARE=1
 mkdir -p "$HOME/.local/share/zeta"
@@ -15,7 +18,7 @@ if [ -d /run/live/medium ]; then
 #!/bin/sh
 xset s off -dpms 2>/dev/null
 xhost +si:localuser:root >/dev/null 2>&1
-matchbox-window-manager -use_titlebar no -use_cursor yes -theme ZETA RAYS &
+matchbox-window-manager -use_titlebar no -use_cursor yes -theme ZetaRays &
 sleep 1   # the window manager must be running before the first window
 # Once the installer closes, a screen lets the user reopen it, shut down or reboot.
 while :; do
@@ -28,7 +31,7 @@ else
     cat > "$CLIENT" <<'CL'
 #!/bin/sh
 xset s off -dpms 2>/dev/null
-matchbox-window-manager -use_titlebar no -use_cursor yes -theme ZETA RAYS &
+matchbox-window-manager -use_titlebar no -use_cursor yes -theme ZetaRays &
 sleep 1   # the window manager must be running before the first window
 zeta-no3d
 CL

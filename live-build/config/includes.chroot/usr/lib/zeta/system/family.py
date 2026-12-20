@@ -10,14 +10,20 @@ An administrator sets them for a STANDARD account in Settings › Users
   daily limit      minutes per day of logged-in time (0 = no limit);
   blocked apps     desktop entries hidden for the child and their program
                    file closed to that account (a POSIX ACL entry);
+  app time limits  minutes per day an app may be in front (6.0);
   web filter       the child's DNS questions go to a family DNS service
-                   (nftables, matched by the user id of the program asking).
+                   (nftables, matched by the user id of the program asking);
+                   while any filter is on, Firefox's own secure DNS (DNS
+                   over HTTPS) is off and locked for everybody (a system
+                   policy: Firefox has no per-account policies).
 
 Files:
   /etc/zeta/family.json                  the rules (root, 0644)
   /var/lib/zeta/family/<user>.json       today's logged-in time (root, 0644)
   /var/lib/zeta/family/acl.json          the files closed to each child
   /etc/nftables.d/zeta-family.nft        the web filter
+  /etc/firefox/policies/policies.json    Firefox's policies while a filter is on
+  /var/lib/zeta/family/firefox.json      whether that file is ours
   /usr/share/pam-configs/zeta-family     the PAM profile (pam-auth-update)
 
 Enforcement (the helper): at login PAM's account step asks the helper, which
@@ -26,6 +32,12 @@ it schedules one transient root timer that warns five minutes and one
 minute before the end and then logs the child out (loginctl terminate-user).
 Members of the group "zeta-family" are the controlled accounts: the PAM
 lines skip everybody else before starting anything.
+
+App time limits count the time the app is in front, from the child's screen
+time (system/screentime.py): the recorder that already runs in the session
+checks the limit when a limited app gets the focus and keeps one timer only
+while it stays in front; at the end the app's windows close, with a warning
+five minutes and one minute before (the same steps as the logout).
 
 Everything here is pure (tested in tools/tests/test_family.py) except
 load()/save helpers that only read and write the files above.
@@ -37,6 +49,8 @@ import json
 import os
 import shlex
 
+from system import load_json
+
 CONF = "/etc/zeta/family.json"
 STATE_DIR = "/var/lib/zeta/family"
 NFT_FILE = "/etc/nftables.d/zeta-family.nft"
@@ -44,6 +58,14 @@ PAM_PROFILE = "/usr/share/pam-configs/zeta-family"
 APT_HOOK = "/etc/apt/apt.conf.d/80zeta-family"
 GROUP = "zeta-family"
 HELPER = "/usr/libexec/zeta-family"
+APPS_DIRS = ("/usr/share/applications", "/usr/local/share/applications",
+             "/var/lib/flatpak/exports/share/applications")
+# Firefox reads this system file in place of its distribution policies
+# (/usr/lib/firefox-esr/distribution, the start page): ours is a copy of
+# those plus DNS over HTTPS turned off and locked.
+FIREFOX_POLICIES = "/etc/firefox/policies/policies.json"
+FIREFOX_DIST = "/usr/lib/firefox-esr/distribution/policies.json"
+DOH_OFF = {"Enabled": False, "Locked": True}
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 MAX_LIMIT = 24 * 60
@@ -85,8 +107,9 @@ Session:
 
 APT_HOOK_TEXT = """\
 // ZETA RAYS parental controls: an update replaces program files, and a new
-// file is open to everybody again. Close the blocked apps again afterwards.
-// Written by /usr/libexec/zeta-family, removed when no app is blocked.
+// file is open to everybody again. Close the blocked apps again afterwards,
+// and rebuild Firefox's policies from its new distribution ones. Written by
+// /usr/libexec/zeta-family, removed when no app is blocked and no filter is on.
 DPkg::Post-Invoke { "if [ -x /usr/libexec/zeta-family ]; then /usr/libexec/zeta-family reapply >/dev/null 2>&1 || true; fi"; };
 """
 
@@ -109,7 +132,8 @@ def hm(minutes: int) -> str:
 
 def clean_rules(raw) -> dict:
     """The rules of one child, checked and normalized. ValueError(key) on a
-    bad value: "hours", "limit", "apps", "dns"."""
+    bad value: "hours", "limit", "apps", "app_limits", "dns". A blocked app
+    has no time limit."""
     if not isinstance(raw, dict):
         raise ValueError("rules")
     hours = {}
@@ -136,7 +160,24 @@ def clean_rules(raw) -> dict:
     if dns and dns not in DNS:
         raise ValueError("dns")
     return {"hours": {d: hours[d] for d in DAYS if d in hours}, "limit_minutes": limit,
-            "apps": sorted(set(apps)), "dns": dns}
+            "apps": sorted(set(apps)), "app_limits": _clean_app_limits(raw.get("app_limits"), apps),
+            "dns": dns}
+
+
+def _clean_app_limits(raw, blocked) -> dict:
+    """{app id: minutes (1 to MAX_LIMIT)}, without the blocked apps."""
+    if not raw:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("app_limits")
+    out = {}
+    for app_id, minutes in raw.items():
+        if not (isinstance(app_id, str) and valid_app_id(app_id)) or isinstance(minutes, bool) or \
+                not isinstance(minutes, int) or not 1 <= minutes <= MAX_LIMIT:
+            raise ValueError("app_limits")
+        if app_id not in blocked:
+            out[app_id] = minutes
+    return dict(sorted(out.items()))
 
 
 def valid_app_id(app_id: str) -> bool:
@@ -145,16 +186,13 @@ def valid_app_id(app_id: str) -> bool:
 
 
 def is_empty(rules: dict) -> bool:
-    return not (rules.get("hours") or rules.get("limit_minutes") or rules.get("apps") or rules.get("dns"))
+    return not (rules.get("hours") or rules.get("limit_minutes") or rules.get("apps") or
+                rules.get("app_limits") or rules.get("dns"))
 
 
 def load(path: str | None = None) -> dict:
     """{"version": 1, "users": {name: rules}}; a damaged or missing file is empty."""
-    try:
-        with open(path or CONF, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return {"version": 1, "users": {}}
+    data = load_json(path or CONF)
     users = {}
     for name, rules in (data.get("users") or {}).items() if isinstance(data, dict) else ():
         try:
@@ -348,6 +386,40 @@ def nft_rules(entries) -> str:
     return "\n".join(lines) + "\n"
 
 
+def filter_on(conf: dict) -> bool:
+    """Some account has the web filter."""
+    return any(r.get("dns") for r in (conf.get("users") or {}).values())
+
+
+def firefox_policies(dist, current, on: bool, state: dict):
+    """(policies to write or None to delete the file, new state) for
+    FIREFOX_POLICIES. `dist`: Firefox's distribution policies; `current`:
+    the system file now (None when missing); `state`: {"ours": the file is
+    ours, "saved": the administrator's own DNSOverHTTPS, put back later}.
+
+    Firefox has no per-account policies, so while a filter is on secure DNS
+    is off for every account: with it on, a child's browser would send its
+    questions over HTTPS to a public resolver and skip the filter. A file
+    the administrator wrote keeps everything else."""
+    ours = bool(state.get("ours")) or current is None
+    if on:
+        source = dist if ours else current
+        data = json.loads(json.dumps(source)) if isinstance(source, dict) else {}
+        policies = data.get("policies") if isinstance(data.get("policies"), dict) else {}
+        saved = None if ours else state.get("saved", policies.get("DNSOverHTTPS"))
+        data["policies"] = dict(policies, DNSOverHTTPS=dict(DOH_OFF))
+        return data, {"ours": ours, "saved": saved}
+    if ours:
+        return None, {}
+    data = json.loads(json.dumps(current))
+    policies = data.get("policies") if isinstance(data.get("policies"), dict) else {}
+    if policies.get("DNSOverHTTPS") == DOH_OFF:
+        del policies["DNSOverHTTPS"]
+        if state.get("saved") is not None:
+            policies["DNSOverHTTPS"] = state["saved"]
+    return data, {}
+
+
 def resolver_note(resolv_conf_text: str) -> str:
     """"" when the filter can work; "resolved" when the system resolver
     (systemd-resolved, 127.0.0.53) asks in place of the programs, so the
@@ -416,6 +488,35 @@ def entry_targets(desktop_text: str, which, realpath=os.path.realpath, exists=os
             not real.startswith(ALLOWED_ROOTS) or not exists(real):
         return []
     return [real]
+
+
+def app_classes(app_id: str, desktop_text: str) -> frozenset:
+    """The window classes (lowercase) of an app's windows: its desktop id,
+    the last part of it (org.gnome.Nautilus: nautilus), its program and
+    StartupWMClass, as agent/state.py matches windows to apps. An
+    interpreter or "flatpak" is not a class of the app."""
+    f = _desktop_fields(desktop_text)
+    try:
+        argv = shlex.split(f.get("Exec", ""))
+    except ValueError:
+        argv = []
+    while argv and (argv[0] == "env" or ("=" in argv[0] and not argv[0].startswith("/"))):
+        argv = argv[1:]
+    program = os.path.basename(argv[0]) if argv else ""
+    if program in NEVER or _interpreter(program):
+        program = ""
+    names = {app_id, app_id.rsplit(".", 1)[-1], program, f.get("StartupWMClass", "")}
+    return frozenset(n.lower() for n in names if n)
+
+
+def is_app_window(window_class: str, classes) -> bool:
+    c = (window_class or "").strip().lower()
+    return bool(c) and (c in classes or c.rsplit(".", 1)[-1] in classes)
+
+
+def app_seconds(apps: dict, classes) -> int:
+    """Seconds of use of one app, from screentime's {class: seconds}."""
+    return int(sum(s for c, s in (apps or {}).items() if is_app_window(c, classes)))
 
 
 def hidden_entry(name: str) -> str:

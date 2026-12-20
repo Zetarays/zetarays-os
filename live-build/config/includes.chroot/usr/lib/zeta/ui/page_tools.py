@@ -5,11 +5,9 @@ Date & Time, Accessibility, Storage, Backup, Users, Firewall, ZETA WATCH…).
 They stay light on purpose: a page imports this module, not the larger
 settings_pages module with the network and audio code.
 """
-import json
 import os
 import subprocess
 import threading
-import traceback
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -18,7 +16,10 @@ gi.require_version("Adw", "1")
 # bg() from here and does not need libadwaita loaded.
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
-from i18n import language, tr  # noqa: E402
+from i18n import tr  # noqa: E402
+# the one way to run a /usr/libexec/zeta-* helper (through pkexec), for every page
+from system.root_helper import call as pkexec_helper  # noqa: E402,F401
+from system import appearance_value  # noqa: E402,F401  (pages import it from here)
 
 
 def bg(work, done=None, pass_errors=True):
@@ -33,6 +34,7 @@ def bg(work, done=None, pass_errors=True):
             res = work()
         except Exception as e:  # noqa: BLE001 - reported to the page, never lost
             if not pass_errors:
+                import traceback
                 traceback.print_exc()
                 return
             res = e
@@ -41,31 +43,44 @@ def bg(work, done=None, pass_errors=True):
     threading.Thread(target=runner, daemon=True).start()
 
 
+def whole_text_factory():
+    """A list item factory for an Adw.ComboRow of strings that shows each
+    string whole, on one line. The default one ellipsizes at about 20
+    characters: the Italian mode name and the edition size were cut off; a
+    wrapped label lost its second line in the row (FX-UI, 19 Dec)."""
+    factory = Gtk.SignalListItemFactory()
+    factory.connect("setup", lambda _f, item: item.set_child(Gtk.Label(xalign=0)))
+    factory.connect("bind", lambda _f, item: item.get_child().set_label(item.get_item().get_string()))
+    return factory
+
+
+def bar_progress(bar):
+    """progress(text, fraction) for a download running in a thread: shows it
+    on the Gtk.ProgressBar (fraction None: the bar pulses)."""
+    def progress(text, fraction):
+        def ui():
+            bar.set_text(text[:60])
+            if fraction is not None:
+                bar.set_fraction(fraction)
+            else:
+                bar.pulse()
+            return False
+        GLib.idle_add(ui)
+    return progress
+
+
 def toast(widget, text):
     root = widget.get_root()
     if hasattr(root, "toast"):
         root.toast(text)
 
 
-_CHILDREN = set()
-
-
 def spawn(*cmd):
     """Start a program detached from Settings; False when it is missing.
     The program is reaped when it exits, so a closed window never stays
     behind as a zombie process while Settings is open."""
-    try:
-        p = subprocess.Popen(list(cmd), start_new_session=True, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        return False
-    _CHILDREN.add(p)                 # kept so Python does not reap it a second time
-
-    def finished(_pid, state, proc=p):
-        proc.returncode = state
-        _CHILDREN.discard(proc)
-    GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, p.pid, finished)
-    return True
+    from system import spawn_reaped
+    return spawn_reaped(list(cmd), stdin=subprocess.DEVNULL) is not None
 
 
 def run_quiet(cmd, timeout=30):
@@ -76,27 +91,26 @@ def run_quiet(cmd, timeout=30):
         return False
 
 
-def pkexec_helper(helper, *argv, timeout=900):
-    """Run a /usr/libexec/zeta-* helper through pkexec (in a thread).
+def helper_result(res):
+    """pkexec_helper's (ok, outcome) as bg() hands it to done(): an
+    exception raised by the work becomes (False, {"error": text})."""
+    return res if isinstance(res, tuple) else (False, {"error": str(res)})
 
-    Returns (ok, outcome dict); outcome is None when the user closed the
-    password window. The helpers print one JSON line."""
-    try:
-        r = subprocess.run(["pkexec", helper, "--lang=%s" % language()] + list(argv),
-                           capture_output=True, text=True, timeout=timeout)
-    except (OSError, subprocess.SubprocessError) as e:
-        return False, {"error": str(e)}
-    if r.returncode == 126:
-        return False, None
-    try:
-        outcome = json.loads(r.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        outcome = {}
-    if r.returncode == 127 and not r.stdout.strip():
-        return False, {"error": tr("The change needs an administrator's password, and it was not accepted.")}
-    if r.returncode != 0 and not outcome.get("error"):
-        outcome["error"] = tr("Not changed.")
-    return r.returncode == 0, outcome
+
+_BUSY = {}
+
+
+def set_busy(key, text=None):
+    """Work that goes on after Settings closes, told before the window
+    closes (zeta-settings): text while it runs, None once it ended."""
+    if text:
+        _BUSY[key] = text
+    else:
+        _BUSY.pop(key, None)
+
+
+def busy_texts():
+    return list(_BUSY.values())
 
 
 def full_value(row):
@@ -166,22 +180,6 @@ def gsettings(schema):
 
 def size_text(n):
     return GLib.format_size(max(0, int(n or 0)))
-
-
-def write_if_changed(path, text):
-    """Write a file atomically, only when its content changes. Hyprland
-    reloads its configuration whenever a file it read changes: an
-    identical rewrite would cost a reload for nothing."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            if f.read() == text:
-                return False
-    except OSError:
-        pass
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_write
-    atomic_write(path, text)
-    return True
 
 
 def lua_literal(value):

@@ -3,6 +3,8 @@
 # Builds the ZETA RAYS ISO inside a Debian 13 container.
 # Usage:  ./build.sh            -> amd64 ISO (Intel/AMD PCs)
 #         ./build.sh arm64      -> arm64 ISO (to test it quickly on the Mac in a VM)
+#         LITE=1 ./build.sh ARCH -> the lite ISO: no chat model inside, ZETA
+#                                  downloads it at the first start (docs/BUILD.md)
 # Requires Docker (on the Mac: Colima with Rosetta).
 set -euo pipefail
 
@@ -18,7 +20,15 @@ if ! [[ "$ZETA_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
   echo "ERROR: VERSION is missing or not a version number (e.g. 2.1): '$ZETA_VERSION'" >&2
   exit 1
 fi
-ISO_NAME="zetarays-$ZETA_VERSION-$ARCH.iso"
+# The lite image (6.0): everything but the chat models, about 4.7 GB less
+LITE="${LITE:-0}"
+case "$LITE" in
+  0) IMAGE="$ARCH"; EDITION=full ;;
+  1) IMAGE="$ARCH-lite"; EDITION=lite ;;
+  *) echo "ERROR: LITE must be 0 or 1, not '$LITE'" >&2; exit 1 ;;
+esac
+ISO_NAME="zetarays-$ZETA_VERSION-$IMAGE.iso"
+LOG="$OUT/build-$IMAGE.log"
 
 python3 "$ROOT/tools/gen-assets.py"
 # ZETA translations: every string shown by ZETA must have its translation,
@@ -29,7 +39,19 @@ python3 "$ROOT/tools/i18n.py" compile
 
 
 # --- Local AI models (tools/download-ai-model.sh): not stored in the repository ---
-"$ROOT/tools/download-ai-model.sh" || { echo "ERROR: AI model not available" >&2; exit 1; }
+CHAT_MODELS=$(sed -n 's/^MODELS="\(.*\)"$/\1/p' "$ROOT/tools/download-ai-model.sh")
+LITE_DROP=""
+if [ "$LITE" = 1 ]; then
+  # the files only the chat models use stay out of the image (the container
+  # deletes them from its copy of the sources); their pinned manifests stay in
+  # /usr/share/zeta/ai-models for the download at the first start
+  # shellcheck disable=SC2086
+  LITE_DROP=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ROOT/live-build/config/includes.chroot/usr/lib/zeta" \
+              python3 -m intelligence.model_store exclusive $CHAT_MODELS | tr '\n' ' ') \
+    || { echo "ERROR: the pinned AI models can't be read" >&2; exit 1; }
+else
+  "$ROOT/tools/download-ai-model.sh" || { echo "ERROR: AI model not available" >&2; exit 1; }
+fi
 # Search by meaning (5.0): its model goes into the image unless ZETA_SEMANTIC_MODEL=no (from models-dl, checked)
 "$ROOT/tools/download-embedding-model.sh" || { echo "ERROR: embedding model not available" >&2; exit 1; }
 
@@ -131,10 +153,10 @@ fi
 # once into cache/ and checked against the SHA-256 checksum published on
 # GitHub before every build. Hook 0360 installs it (with apt, which pulls in
 # the dependencies).
-LOCALSEND_VER=1.19.0
+LOCALSEND_VER=1.19.1
 case "$ARCH" in
-  arm64) LS_NAME=arm-64; LS_SHA=8a54f1dc0f70ef4d9fa3037a29e8713d5580c461675fae9a5ba59b39010513c3 ;;
-  amd64) LS_NAME=x86-64; LS_SHA=f2cc2d1f8a2542799576e4c1cc61ed1f35c6a7dba2f375870e8500eab6fbfe66 ;;
+  arm64) LS_NAME=arm-64; LS_SHA=de0d03fa5d00d2769009cb9f5457e25bb5268b4ba721cb55327ba965184d6095 ;;
+  amd64) LS_NAME=x86-64; LS_SHA=18b5973b332144b75470f1a28d51321da33ba698e286211226fe5278a0181ef8 ;;
 esac
 LS_FILE="LocalSend-$LOCALSEND_VER-linux-$LS_NAME.deb"
 LS_CACHE="$ROOT/cache/localsend/$LS_FILE"
@@ -169,10 +191,11 @@ fi
 # make-ova.sh copied it into the OVA disk.
 RESTORE_BINFMT=0
 VERSION_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/version"
+EDITION_DEST="$ROOT/live-build/config/includes.chroot/usr/share/zeta/edition"
 cleanup() {
   rm -f "$OLLAMA_DEST"
   rm -f "${COLI_DEST:-}"
-  rm -f "$VERSION_DEST"
+  rm -f "$VERSION_DEST" "$EDITION_DEST"
   rm -rf "$PIPER_DEST" "$VOSK_DEST"
   rm -rf "$HYPR_DEST"
   rm -rf "$LS_DEST"
@@ -221,11 +244,15 @@ fi
 # by cleanup()); hook 0100 turns it into /etc/os-release, which is what the
 # running system reads. auto/config and the container get it as ZETA_VERSION.
 printf '%s\n' "$ZETA_VERSION" > "$VERSION_DEST"
+# "full" or "lite": hook 0300 accepts an image without chat models only in lite
+printf '%s\n' "$EDITION" > "$EDITION_DEST"
 
 docker run --rm --privileged \
   --platform "linux/$ARCH" \
   -e ZETA_ARCH="$ARCH" \
   -e ZETA_VERSION="$ZETA_VERSION" \
+  -e ZETA_IMAGE="$IMAGE" \
+  -e ZETA_LITE_DROP="$LITE_DROP" \
   -v "$ROOT/live-build:/src:ro" \
   -v "$OUT:/out" \
   -v "zetarays-cache-$ARCH:/build/cache" \
@@ -233,6 +260,8 @@ docker run --rm --privileged \
     apt-get update
     apt-get install -y --no-install-recommends live-build debootstrap ca-certificates xorriso squashfs-tools dosfstools mtools grub-common
     cp -a /src/. /build/ && cd /build
+    # a lite image: the files only the chat models use stay out
+    for f in $ZETA_LITE_DROP; do rm -f "config/includes.chroot/usr/share/ollama/.ollama/models/$f"; done
     # Bytecode left over from tests on the development computer: it must not
     # end up in the image. It is compiled for a different Python version, is
     # useless, takes up space and confuses anyone reading the system.
@@ -256,17 +285,17 @@ docker run --rm --privileged \
     # from where it stopped (the stages already done stay marked in
     # .build/). Real errors (nonexistent package, broken hook) show up again
     # the same way and make it fail anyway.
-    if ! lb build 2>&1 | tee /out/build-$ZETA_ARCH.log; then
+    if ! lb build 2>&1 | tee /out/build-$ZETA_IMAGE.log; then
       for attempt in 1 2 3; do
-        echo "=== ZETA RAYS: build interrupted, resume no. $attempt ===" | tee -a /out/build-$ZETA_ARCH.log
+        echo "=== ZETA RAYS: build interrupted, resume no. $attempt ===" | tee -a /out/build-$ZETA_IMAGE.log
         mount -t proc proc chroot/proc 2>/dev/null || true
         mount -t sysfs sys chroot/sys 2>/dev/null || true
         mount --bind /dev chroot/dev 2>/dev/null || true
         mount --bind /dev/pts chroot/dev/pts 2>/dev/null || true
         for round in 1 2 3 4 5; do
           chroot chroot env DEBIAN_FRONTEND=noninteractive dpkg --configure -a \
-            >> /out/build-$ZETA_ARCH.log 2>&1 && break
-          echo "=== dpkg --configure -a: round $round failed, retrying ===" | tee -a /out/build-$ZETA_ARCH.log
+            >> /out/build-$ZETA_IMAGE.log 2>&1 && break
+          echo "=== dpkg --configure -a: round $round failed, retrying ===" | tee -a /out/build-$ZETA_IMAGE.log
         done
         umount chroot/dev/pts chroot/dev chroot/sys chroot/proc 2>/dev/null || true
         # The hooks delete what they install from (speech and voice caches,
@@ -276,43 +305,61 @@ docker run --rm --privileged \
         # in hook 0210, then "Vosk is not in the image" three times). Only
         # while the hooks stage is unfinished, so nothing stays in the image.
         if [ ! -e .build/chroot_hooks ] && [ -d chroot/usr/share/zeta ]; then
-          for p in vosk-cache piper-cache ollama-runtime.tar.zst colibri-runtime.tar.zst localsend hyprland-patched apt-release; do
+          for p in vosk-cache piper-cache ollama-runtime.tar.zst colibri-runtime.tar.zst localsend hyprland-patched apt-release pointer-src; do
             [ -e "config/includes.chroot/usr/share/zeta/$p" ] || continue
             rm -rf "chroot/usr/share/zeta/$p"
             cp -a "config/includes.chroot/usr/share/zeta/$p" "chroot/usr/share/zeta/$p"
-            echo "=== hook input restored: $p ===" | tee -a /out/build-$ZETA_ARCH.log
+            echo "=== hook input restored: $p ===" | tee -a /out/build-$ZETA_IMAGE.log
           done
         fi
-        if lb build 2>&1 | tee -a /out/build-$ZETA_ARCH.log; then break; fi
+        if lb build 2>&1 | tee -a /out/build-$ZETA_IMAGE.log; then break; fi
         [ "$attempt" = 3 ] && { echo "=== ZETA RAYS: build failed after 3 resumes ==="; exit 1; }
       done
     fi
-    cp -v *.iso /out/zetarays-$ZETA_VERSION-$ZETA_ARCH.iso
+    cp -v *.iso /out/zetarays-$ZETA_VERSION-$ZETA_IMAGE.iso
     # the title bars plugin of this image: the upgrade file carries it built
-    # (tools/upgrade/make_bundle.py --hyprbars-so)
-    cp -v chroot/usr/lib/zeta/hypr/hyprbars.so /out/hyprbars-$ZETA_ARCH.so
+    # (tools/upgrade/make_bundle.py --hyprbars-so; the full image gives it)
+    if [ "$ZETA_IMAGE" = "$ZETA_ARCH" ]; then
+      cp -v chroot/usr/lib/zeta/hypr/hyprbars.so /out/hyprbars-$ZETA_ARCH.so
+      # and the pointer helper of ZETA (hook 0410; make_bundle.py --pointer-bin)
+      cp -v chroot/usr/libexec/zeta-pointer /out/zeta-pointer-$ZETA_ARCH
+    fi
   '
 
 # --- Final check: the version from VERSION is the one in the image ---
-if ! grep -q "ZETA RAYS: version $ZETA_VERSION written to os-release" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "ZETA RAYS: version $ZETA_VERSION written to os-release" "$LOG" 2>/dev/null; then
   echo "ERROR: hook 0100 did not write version $ZETA_VERSION into the $ARCH image." >&2
   exit 1
 fi
 
-# --- Final check: the title bars carry the fix for overlapping windows ---
-# (hook 0400: without it a covered title bar steals the clicks meant for the
-# window in front of it)
-if ! grep -q "fix for covered title bars applied" "$OUT/build-$ARCH.log" 2>/dev/null; then
-  echo "ERROR: the $ARCH title bars were built without the overlapping windows fix." >&2
+# --- Final check: the title bars carry both hook 0400 patches ---
+# (without the first a covered title bar steals the clicks meant for the
+# window in front of it; without the second a title-bar drag never snaps)
+if ! grep -q "covered title bars fix and snap while dragging applied" "$LOG" 2>/dev/null; then
+  echo "ERROR: the $ARCH title bars were built without the overlapping windows fix or the drag snap." >&2
   exit 1
 fi
-[ -s "$OUT/hyprbars-$ARCH.so" ] || { echo "ERROR: out/hyprbars-$ARCH.so missing (the upgrade file needs it)." >&2; exit 1; }
+if [ "$LITE" = 0 ] && [ ! -s "$OUT/hyprbars-$ARCH.so" ]; then
+  echo "ERROR: out/hyprbars-$ARCH.so missing (the upgrade file needs it)." >&2
+  exit 1
+fi
+
+# --- Final check: ZETA's pointer helper was built (hook 0410) ---
+# (without it ZETA cannot drag, hold a button or a key, or middle-click)
+if ! grep -q "zeta-pointer built (drag, hold and release, virtual keyboard)" "$LOG" 2>/dev/null; then
+  echo "ERROR: the $ARCH image has no zeta-pointer (hook 0410)." >&2
+  exit 1
+fi
+if [ "$LITE" = 0 ] && [ ! -s "$OUT/zeta-pointer-$ARCH" ]; then
+  echo "ERROR: out/zeta-pointer-$ARCH missing (the upgrade file needs it)." >&2
+  exit 1
+fi
 
 # --- Final check: the installer must be able to start ---
 # Without the branding logo, Calamares exits immediately with an error and the
 # user clicks "Install" with nothing happening. It really happened: the path in
 # the hook had been left at the old name. Here we check that the file is there.
-if ! grep -q "ZETA RAYS: installer logo generated" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "ZETA RAYS: installer logo generated" "$LOG" 2>/dev/null; then
   echo "ERROR: installer logo missing from the $ARCH image." >&2
   echo "       Calamares would not start: «Install» would do nothing." >&2
   exit 1
@@ -325,7 +372,7 @@ fi
 # live-build installs the signed packages by itself in the final stage, uses
 # them and removes them; shim ends up in EFI/boot/boot<arch>.efi, so there is
 # NO «shim*.efi» file to look for: the reliable signal is the line it prints.
-if ! grep -q "UEFI Secure Boot support enabled" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "UEFI Secure Boot support enabled" "$LOG" 2>/dev/null; then
   echo "ERROR: secure boot not enabled in the $ARCH image." >&2
   echo "       On computers with Secure Boot enabled the ISO would not boot." >&2
   exit 1
@@ -334,20 +381,35 @@ echo "Secure boot: enabled (signed shim as boot loader)"
 
 # --- Final check: the image must contain the AI engine ---
 # Better a build that fails than an image shipped with a mute ZETA.
-if ! grep -q "ZETA RAYS: Ollama runtime installed" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "ZETA RAYS: Ollama runtime installed" "$LOG" 2>/dev/null; then
   echo "ERROR: the Ollama runtime does not appear to be installed in the $ARCH image." >&2
   echo "       The AI would not work. Build considered failed." >&2
   exit 1
 fi
-for model in $(sed -n 's/^MODELS="\(.*\)"$/\1/p' "$ROOT/tools/download-ai-model.sh"); do
-  if ! grep -q "ZETA RAYS: model $model present in the image" "$OUT/build-$ARCH.log" 2>/dev/null; then
+# (lite: none of them may be there, and the hook must have said it is lite)
+for model in $CHAT_MODELS; do
+  if grep -q "ZETA RAYS: model $model present in the image" "$LOG" 2>/dev/null; then where=in; else where=out; fi
+  if [ "$LITE" = 0 ] && [ "$where" = out ]; then
     echo "ERROR: the AI model $model is not in the $ARCH image." >&2
     exit 1
   fi
+  if [ "$LITE" = 1 ] && [ "$where" = in ]; then
+    echo "ERROR: the AI model $model is in the lite $ARCH image." >&2
+    exit 1
+  fi
 done
+if [ "$LITE" = 1 ] && ! grep -q "ZETA RAYS: lite image" "$LOG" 2>/dev/null; then
+  echo "ERROR: hook 0300 did not build the $ARCH image as lite." >&2
+  exit 1
+fi
+# (lite: the installer warns below 3.5 GiB of RAM, not below the AI's 7)
+if [ "$LITE" = 1 ] && ! grep -q "ZETA RAYS: lite installer asks for 3.5 GiB of RAM" "$LOG" 2>/dev/null; then
+  echo "ERROR: hook 0100 did not set the lite installer's memory requirement in $ARCH." >&2
+  exit 1
+fi
 
 # --- Final check: the installer installs GRUB from the medium only ---
-if ! grep -q "ZETA RAYS: installer boot loader step uses the installation medium only" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "ZETA RAYS: installer boot loader step uses the installation medium only" "$LOG" 2>/dev/null; then
   echo "ERROR: the installer's boot loader step was not replaced in $ARCH (installs would fail with the network up)." >&2
   exit 1
 fi
@@ -356,14 +418,14 @@ fi
 for line in "ZETA RAYS: natural voice (Piper) installed" "ZETA RAYS: natural voices (Kokoro" "if_sara (" \
             "ZETA RAYS: vosk (python) installed" \
             "ZETA RAYS: speech model model-it installed" "ZETA RAYS: speech model model-en installed"; do
-  if ! grep -q "$line" "$OUT/build-$ARCH.log" 2>/dev/null; then
+  if ! grep -q "$line" "$LOG" 2>/dev/null; then
     echo "ERROR: «$line» not found in the $ARCH log: ZETA would not speak or listen." >&2
     exit 1
   fi
 done
 
 # --- Final check: no packages left to upgrade (apt update + upgrade) ---
-if ! grep -q "ZETA RAYS: packages upgraded, still upgradable: 0" "$OUT/build-$ARCH.log" 2>/dev/null; then
+if ! grep -q "ZETA RAYS: packages upgraded, still upgradable: 0" "$LOG" 2>/dev/null; then
   echo "ERROR: the package upgrade (hook 9990) does not appear to have completed in $ARCH." >&2
   exit 1
 fi

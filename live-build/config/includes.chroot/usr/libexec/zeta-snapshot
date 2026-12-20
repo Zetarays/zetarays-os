@@ -11,6 +11,12 @@
     zeta-snapshot [--lang=CODE] auto on|off
         the switch "Automatic restore points" of Settings > Backup
         (/etc/zeta/restore-points.conf, read by the APT hook)
+    zeta-snapshot [--lang=CODE] restore NAME
+        bring the system files back to the snapshot NAME, then restart the
+        computer. Only through /usr/libexec/zeta-snapshot-restore (its own
+        PolicyKit action, the password asked every time): refused when
+        started by pkexec directly, whose kept authorization of a recent
+        snapshot must not be enough to go back.
 
 Nothing else is accepted: the description of the snapshot is fixed here, no
 text from the caller reaches Timeshift. The snapshot is refused on the live
@@ -48,20 +54,18 @@ if len(sys.argv) > 1 and sys.argv[1].startswith("--lang="):
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
 from system import restore_points  # noqa: E402
+from system.restore_points import NAME_RE, excluded_paths, under  # noqa: E402
 
 C = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C")
-TIMESHIFT = "/usr/bin/timeshift"
-SNAPSHOT_DIR = "/timeshift/snapshots"
+TIMESHIFT = restore_points.TIMESHIFT
+SNAPSHOT_DIR = "/" + restore_points.SNAPSHOTS
 COMMENTS = {"manual": "ZETA RAYS: created in Settings",
             "before-update": "ZETA RAYS: before update"}
 KEEP_AUTOMATIC = restore_points.KEEP
-NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")
 TIMESHIFT_CONF = "/etc/timeshift/timeshift.json"
 TIMESHIFT_DEFAULT = "/etc/timeshift/default.json"
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = restore_points.PROTECTED_LIST
 MOUNTINFO = "/proc/self/mountinfo"
-# where shares and the user's own disks are mounted: never copied, never restored
-ALWAYS_EXCLUDED = ("/srv", "/mnt", "/media", "/run/media")
 # filesystems of the kernel and of memory: Timeshift skips their trees itself
 VIRTUAL_FS = {"proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "ramfs", "cgroup", "cgroup2", "securityfs",
               "pstore", "efivarfs", "bpf", "debugfs", "tracefs", "configfs", "fusectl", "mqueue",
@@ -75,7 +79,6 @@ SKIPPED_TREES = ("/proc", "/sys", "/dev", "/run", "/boot")
 # /var). A network or FUSE filesystem there is excluded all the same.
 SYSTEM_MOUNTS = ("/usr", "/usr/local", "/var", "/var/lib", "/var/log", "/var/cache", "/var/spool",
                  "/var/tmp", "/opt")
-EXCLUDE_LIST = "exclude.list"       # inside each snapshot: what Timeshift skipped
 UUID_RE = re.compile(r"^[0-9A-Fa-f-]{4,64}$")
 GB = 1024 ** 3
 
@@ -148,33 +151,34 @@ def prune():
                        capture_output=True, text=True, env=C, timeout=1800)
 
 
-def device_args():
-    """Timeshift's own choice when it has one (set in its window); otherwise
-    the system partition. Without a choice Timeshift takes the first Linux
-    partition it finds, which on a computer with two systems may be the
-    other one, and the snapshots would not be in /timeshift/snapshots
+def snapshot_device():
+    """None when Timeshift has its own choice (set in its window); otherwise
+    the system partition ("UUID=..."). Without a choice Timeshift takes the
+    first Linux partition it finds, which on a computer with two systems may
+    be the other one, and the snapshots would not be in /timeshift/snapshots
     (where Settings reads them) nor on the disk whose space was checked."""
     try:
         with open(TIMESHIFT_CONF, encoding="utf-8") as f:
             if str(json.load(f).get("backup_device_uuid") or "").strip():
-                return []
+                return None
     except (OSError, ValueError, AttributeError):
         pass
     try:
         r = subprocess.run(["findmnt", "-n", "-o", "UUID", "/"], capture_output=True, text=True,
                            env=C, timeout=30)
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
     uuid = r.stdout.strip()
-    return ["--snapshot-device", "UUID=" + uuid] if UUID_RE.match(uuid) else []
+    return "UUID=" + uuid if UUID_RE.match(uuid) else None
+
+
+def device_args():
+    device = snapshot_device()
+    return ["--snapshot-device", device] if device else []
 
 
 def protected_paths():
-    try:
-        with open(PROTECTED_LIST, encoding="utf-8") as f:
-            return [line.strip() for line in f if line.strip().startswith("/")]
-    except OSError:
-        return []
+    return restore_points.read_protected(PROTECTED_LIST)
 
 
 def _unescape(field):
@@ -197,10 +201,6 @@ def parse_mountinfo(text):
     return found
 
 
-def _under(path, tree):
-    return path == tree or path.startswith(tree.rstrip("/") + "/")
-
-
 def mount_excludes(mounts):
     """The mount points a snapshot must never enter (see the module doc). Pure."""
     root_dev = None
@@ -209,38 +209,13 @@ def mount_excludes(mounts):
             root_dev = dev                      # the last one: what is visible at /
     out = []
     for point, fs, dev in mounts:
-        if point == "/" or fs in VIRTUAL_FS or any(_under(point, t) for t in SKIPPED_TREES):
+        if point == "/" or fs in VIRTUAL_FS or any(under(point, t) for t in SKIPPED_TREES):
             continue
         network = fs in NETWORK_FS or fs == "fuse" or fs.startswith(("fuse.", "nfs"))
         other_disk = root_dev is not None and dev != root_dev and point not in SYSTEM_MOUNTS
         if network or other_disk:
             if point not in out:
                 out.append(point)
-    return out
-
-
-def safe_entry(path):
-    """`path`, or the nearest folder above it that Timeshift's patterns can
-    name (no wildcard, newline or backslash): excluding a little more is
-    fine, excluding nothing is not. None when only "/" would do."""
-    path = os.path.normpath(str(path))
-    while path not in ("/", "") and any(c in path for c in "\n*?[]\\"):
-        path = os.path.dirname(path)
-    return None if path in ("/", "", ".") else path
-
-
-def excluded_paths(protected, mounts):
-    """Everything a snapshot must skip, as paths. ValueError when one of them
-    cannot be named without excluding the whole system. Pure."""
-    out = []
-    for path in list(ALWAYS_EXCLUDED) + list(protected) + list(mounts):
-        if not str(path).startswith("/") or os.path.normpath(str(path)) == "/":
-            continue
-        entry = safe_entry(path)
-        if entry is None:
-            raise ValueError("cannot exclude %r from the snapshots" % path)
-        if not any(_under(entry, e) for e in out):
-            out = [e for e in out if not _under(e, entry)] + [entry]
     return out
 
 
@@ -252,28 +227,11 @@ def read_mounts():
         return []
 
 
-def exclude_lines(paths):
-    """The lines of exclude.list for `paths` (the same form as merge_excludes)."""
-    return [p.rstrip("/") + "/***" for p in paths]
-
-
 def protect_old_snapshots(paths):
     """Add the entries to the exclusion list kept in each existing snapshot,
     so restoring it never writes over a share or a protected folder."""
-    lines = exclude_lines(paths)
     for name, _comment in snapshots():
-        listed = os.path.join(SNAPSHOT_DIR, name, EXCLUDE_LIST)
-        if os.path.islink(listed) or not os.path.isfile(listed):
-            continue
-        with open(listed, encoding="utf-8", errors="surrogateescape") as f:
-            text = f.read()
-        have = set(text.splitlines())
-        missing = [l for l in lines if l not in have]
-        if not missing:
-            continue
-        from system import atomic_file      # keeps the permissions of the list
-        with atomic_file(listed, errors="surrogateescape") as f:
-            f.write(text + ("" if not text or text.endswith("\n") else "\n") + "\n".join(missing) + "\n")
+        restore_points.protect_snapshot(os.path.join(SNAPSHOT_DIR, name), paths)
 
 
 def exclude_protected():
@@ -324,7 +282,10 @@ def create(kind):
         exclude_protected()
     except (OSError, ValueError) as e:
         out(1, error=tr("The snapshot could not be created."), detail=str(e)[:300])
-    r = subprocess.run([TIMESHIFT, "--create", "--comments", COMMENTS[kind], "--tags", "O",
+    # no --tags: an on-demand snapshot ("O") is what --create makes without
+    # them, and Timeshift 24.06 (Debian 13) refuses "--tags O" ("Unknown value
+    # specified for option --tags (O)"): every restore point failed (19 Dec)
+    r = subprocess.run([TIMESHIFT, "--create", "--comments", COMMENTS[kind],
                         "--scripted"] + device_args(),
                        capture_output=True, text=True, env=C, timeout=3 * 3600)
     if r.returncode != 0:
@@ -335,6 +296,34 @@ def create(kind):
     out(0, created=kind)
 
 
+def restore(name):
+    """Timeshift brings the system files back to the snapshot `name` (the
+    protected folders, shares and other disks excluded as for a snapshot),
+    then the computer restarts: the running programs now see other files."""
+    if os.environ.get("PKEXEC_UID"):
+        out(2, error="restore only through /usr/libexec/zeta-snapshot-restore")
+    if not NAME_RE.match(name):
+        out(2, error="not a snapshot name")
+    if os.path.exists("/run/live/medium"):
+        out(2, error=tr("Snapshots need ZETA RAYS installed on the computer."))
+    if not os.access(TIMESHIFT, os.X_OK):
+        out(2, error=tr("Timeshift is not installed."))
+    if not os.path.isfile(os.path.join(SNAPSHOT_DIR, name, "info.json")):
+        out(1, error=tr("This restore point no longer exists."))
+    try:
+        exclude_protected()
+    except (OSError, ValueError) as e:
+        out(1, error=tr("The system could not be restored."), detail=str(e)[:300])
+    r = subprocess.run(restore_points.restore_command(name, snapshot_device=snapshot_device()),
+                       capture_output=True, text=True, env=C, stdin=subprocess.DEVNULL,
+                       timeout=restore_points.RESTORE_TIMEOUT)
+    if r.returncode != 0:
+        out(1, error=tr("The system could not be restored."),
+            detail=(r.stdout[-600:] + r.stderr[-600:]).strip())
+    subprocess.run(["systemctl", "--no-block", "reboot"], capture_output=True, timeout=60)
+    out(0, restored=name)
+
+
 def main(argv):
     if os.geteuid() != 0:
         out(2, error="must run through pkexec")
@@ -342,12 +331,15 @@ def main(argv):
         create(argv[1])
     if len(argv) == 2 and argv[0] == "auto" and argv[1] in ("on", "off"):
         set_auto(argv[1] == "on")
-    out(2, error="usage: zeta-snapshot [--lang=CODE] create manual|before-update | auto on|off")
+    if len(argv) == 2 and argv[0] == "restore":
+        restore(argv[1])
+    out(2, error="usage: zeta-snapshot [--lang=CODE] create manual|before-update | auto on|off"
+                 " | restore NAME")
 
 
 if __name__ == "__main__":
-    if shutil.which("ionice"):
-        # the copy must not make the desktop sluggish
+    if shutil.which("ionice") and sys.argv[1:2] != ["restore"]:
+        # the copy must not make the desktop sluggish (a restore is waited for)
         try:
             subprocess.run(["ionice", "-c", "3", "-p", str(os.getpid())], capture_output=True, timeout=10)
         except (OSError, subprocess.SubprocessError):

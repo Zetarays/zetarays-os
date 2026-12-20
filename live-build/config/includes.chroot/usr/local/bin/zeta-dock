@@ -37,10 +37,8 @@ def _spawn(argv):
 
 
 def _notify(text):
-    try:
-        _spawn(["notify-send", "-a", "Dock", "-i", "zeta-dock", tr("Dock"), text])
-    except OSError:
-        pass
+    from system import notify
+    notify(tr("Dock"), text, "zeta-dock", app="Dock")
 
 
 def _app_of_entry(entry):

@@ -3,11 +3,21 @@
 
   now_playing             «what song is this?»: title and artist from the
                           player (MPRIS Metadata), or from ZETA's own mpv
-  play_music(mood?)       «play some music», «play relaxing music»: the
+  play_music(mood?, query?, service?, search?, source?)
+                          «play some music», «play relaxing music»: the
                           user's Music folder (XDG_MUSIC_DIR) in mpv,
                           shuffled; a mood word is matched only against
                           folder and file names (never the audio). Without
                           a mood, a paused player is resumed first.
+                          (6.0) «play Bohemian Rhapsody on Spotify»: a
+                          named streaming service (music_streaming.py);
+                          «play something by Queen» or a mood with no
+                          matching song: the Music folder first, then the
+                          service the user named the last time (music.json),
+                          when looking online is on. Never a service the
+                          user did not choose: without one, the reply says
+                          how to name it. source "local": the Music folder
+                          only.
   media_volume(change?, level?)
                           «turn down just the music»: the volume of the
                           player alone (MPRIS Volume), not the system's;
@@ -33,12 +43,16 @@ from i18n import ntr, tr
 from i18n_data import load
 
 from system import protected as _prot
+from .. import sources
 from . import capabilities as C
+from . import music_streaming as streaming
 from . import state as S
 from .capabilities import REGISTRY, Outcome, capabilities
 
 _W = load("media")
 _PAUSE = re.compile(_W["pause"])
+_STOP_MUSIC = re.compile(_W["stop_music"])
+_STOP_BARE = re.compile(_W["stop_bare"])
 _RESUME = re.compile(_W["resume"])
 _NOW = re.compile(_W["now_playing"])
 _PLAY = [re.compile(p) for p in _W["play_music"]]
@@ -47,7 +61,7 @@ _VOLUME = re.compile(_W["music_volume"])
 _MY_MUSIC = set(_W["my_music"])
 MOODS = _W["moods"]
 
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 AUDIO = (".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wav", ".wma", ".ape", ".mka",
          ".aif", ".aiff", ".alac", ".mpc", ".wv")
 MAX_SONGS = 5000                 # a playlist longer than this is cut (shuffled first)
@@ -70,7 +84,7 @@ def understand(t: str):
     t = " ".join((t or "").replace("’", "'").split()).strip(" .,:;!?")
     if not t:
         return None
-    if _PAUSE.fullmatch(t):
+    if _PAUSE.fullmatch(t) or _STOP_MUSIC.fullmatch(t) or (_STOP_BARE.fullmatch(t) and _playing()):
         return "media_control", {"action": "pause"}
     if _RESUME.fullmatch(t):
         return "media_control", {"action": "play"}
@@ -84,12 +98,19 @@ def understand(t: str):
             return "media_volume", {"level": min(100, int(level))}
         down = any(k.startswith("down") for k in g)
         return "media_volume", {"change": -STEP if down else STEP}
+    got = streaming.understand(t)
+    if got:
+        return got
     for rx in _PLAY:
         m = rx.fullmatch(t)
         if m:
             mood = _mood(m.groupdict().get("mood"))
             if mood and _NOT_MOOD.search(mood):
                 return None              # «put the music louder» is the volume
+            rest, local = streaming.local_source(mood)
+            if local:                    # «the music in my folder»
+                rest = _mood(rest)
+                return "play_music", ({"mood": rest, "source": "local"} if rest else {"source": "local"})
             return "play_music", ({"mood": mood} if mood else {})
     return None
 
@@ -139,6 +160,11 @@ def _mpv_get(prop: str):
 
 def _mpv_alive() -> bool:
     return isinstance(mpv_command(["get_property", "pid"]), dict)
+
+
+def _playing() -> bool:
+    """Some player is playing now: ZETA's mpv, or an MPRIS player."""
+    return _mpv_get("pause") is False or any(s == "Playing" for _n, s in C._players())
 
 
 # ================================================================ MPRIS
@@ -261,14 +287,51 @@ def player_command(playlist: str) -> list[str]:
             "--playlist=" + playlist]
 
 
-@capabilities("play_music", "Plays the user's own music (the Music folder) shuffled, optionally only the "
-                            "songs whose folder or file name matches a mood or genre (relaxing, jazz...); "
-                            "without one, resumes a paused player.",
-              {"mood": "a mood or genre word, as the user said it (optional)"})
+def _elsewhere(local: bool, query: str, why: str = "") -> Outcome | None:
+    """No song of the Music folder fits: the service the user named the last
+    time, when looking online is on. None when the user asked for the Music
+    folder itself, chose no service yet, or turned looking online off: the
+    caller then says what is missing (with _online_hint)."""
+    service = None if local else streaming.chosen()
+    if not service or not sources.online():
+        return None
+    r = streaming.play(service, query)
+    return Outcome(r.ok, (why + " " if why else "") + r.message, r.data)
+
+
+def _online_hint(local: bool, text: str) -> str:
+    """`text`, and how to listen online, unless the user asked for the Music
+    folder itself."""
+    if local:
+        return text
+    return text + " " + tr("To listen online, name the service: “play lofi on YouTube Music”.")
+
+
+@capabilities("play_music", "Plays music. With a service (Spotify, YouTube Music, Apple Music, Amazon Music, "
+                            "Deezer, TIDAL) named by the user: opens it on the query and starts the first "
+                            "result. Otherwise the user's own Music folder shuffled, optionally only the songs "
+                            "whose folder or file name matches a mood, genre or artist; when none matches, the "
+                            "service the user named before, if any. Without anything, resumes a paused player.",
+              {"mood": "a mood or genre word, as the user said it (optional)",
+               "query": "a song, artist, album or genre to play (optional)",
+               "service": "spotify, youtube_music, apple_music, amazon_music, deezer or tidal: only when the "
+                          "user names it (optional)",
+               "search": "true to only show the results, without pressing Play (optional)",
+               "source": "local: only the Music folder, never a streaming service (optional)"})
 def play_music(args):
     mood = _mood(str(args.get("mood") or ""))
+    query = streaming.clean_query(args.get("query"))
+    local = str(args.get("source") or "").strip().lower() == "local"
+    service = None if local else streaming.service_key(args.get("service"))
+    if service:
+        search = args.get("search") in (True, "true", "True", "1", 1, "yes")
+        return streaming.play(service, query or (streaming.stream_query(mood) if mood else ""), search)
+    if query and not mood:
+        mood = query                     # «play something by Queen»: names in the Music folder first
+    wanted = streaming.stream_query(mood) if mood and mood != query else (query or mood)
     if not mood:
-        paused = [n for n, s in C._players() if s == "Paused"]
+        # «play the music of my folder» never resumes a browser tab
+        paused = [] if local else [n for n, s in C._players() if s == "Paused"]
         if paused:
             return REGISTRY["media_control"].execute({"action": "play"})
         if _mpv_alive() and _mpv_get("pause"):
@@ -276,18 +339,21 @@ def play_music(args):
             return Outcome(True, tr("Playing again: {app}.").format(app=PLAYER))
     folder = C.folder_of("music")
     if not folder or not os.path.isdir(folder):
-        return Outcome(False, tr("I can't find your Music folder."))
+        return _elsewhere(local, wanted) or Outcome(False, _online_hint(local, tr("I can't find your Music folder.")))
     if _prot.inside(folder, _protected_roots()):
         return Outcome(False, tr("Your Music folder is in a protected place: I don't look inside it."))
     files = music_files(folder)
     if not files:
-        return Outcome(False, tr("There are no songs in your Music folder ({folder}).").format(
-            folder=C._short(folder)))
+        return _elsewhere(local, wanted, tr("There are no songs in your Music folder.")) or Outcome(
+            False, _online_hint(local, tr("There are no songs in your Music folder ({folder}).").format(
+                folder=C._short(folder))))
     if mood:
         files = matching(files, folder, mood)
         if not files:
-            return Outcome(False, tr("No folder or song name in your Music folder matches “{mood}”. "
-                                     "Say “play some music” to hear everything.").format(mood=mood))
+            return _elsewhere(local, wanted, tr("Nothing in your Music folder matches “{mood}”.").format(
+                mood=mood)) or Outcome(False, _online_hint(local, tr(
+                    "No folder or song name in your Music folder matches “{mood}”. "
+                    "Say “play some music” to hear everything.").format(mood=mood)))
     random.shuffle(files)
     files = files[:MAX_SONGS]
     if _mpv_alive():
@@ -391,16 +457,35 @@ def _extend_media_control() -> None:
 
     def execute(args):
         action = str(args.get("action") or "play_pause").strip().lower()
-        if C._players() or action not in ("play_pause", "play", "pause") or not _mpv_alive():
+        if action not in ("play_pause", "play", "pause") or not _mpv_alive():
             return inner(args)
+        players = C._players()
+        states = {state for _name, state in players}
         paused = bool(_mpv_get("pause"))
-        if action == "pause" and paused:
-            return Outcome(True, tr("Nothing is playing."))
-        want = {"pause": True, "play": False}.get(action, not paused)
+        # (6.0) an open browser tab is an MPRIS player too: ZETA's mpv is
+        # still the one to pause when it plays, and to resume when it is
+        # the only one paused
+        if action == "pause":
+            if paused:
+                return inner(args) if players else Outcome(True, tr("Nothing is playing."))
+            want = True
+        elif action == "play":
+            if not paused or "Paused" in states:
+                return inner(args) if players else Outcome(True, tr("Playing again: {app}.").format(app=PLAYER))
+            want = False
+        else:
+            if paused and players:
+                return inner(args)
+            want = not paused
         r = mpv_command(["set_property", "pause", want])
         if not isinstance(r, dict) or r.get("error") != "success":
             return Outcome(False, tr("The player didn't accept the command: {error}").format(error=PLAYER))
-        return Outcome(True, (tr("Paused: {app}.") if want else tr("Playing again: {app}.")).format(app=PLAYER))
+        said = (tr("Paused: {app}.") if want else tr("Playing again: {app}.")).format(app=PLAYER)
+        if action == "pause" and "Playing" in states:
+            if inner(args).ok:           # the others that play are paused too
+                apps = [PLAYER] + [_app(n) for n, state in players if state == "Playing"]
+                said = tr("Paused: {app}.").format(app=", ".join(dict.fromkeys(apps)))
+        return Outcome(True, said)
 
     execute.zeta_mpv = True
     execute.__wrapped__ = inner

@@ -29,7 +29,6 @@ _W = load("airplane")
 _RULES = {k: [re.compile(p.replace("{mode}", _W["mode"])) for p in _W[k]] for k in ("status", "on", "off")}
 RFKILL = "/sys/class/rfkill"     # the tests point it at a temporary folder
 RUN = S.run
-TYPES = ("wlan", "bluetooth", "wwan")
 
 
 def understand(t: str):

@@ -18,16 +18,12 @@ from __future__ import annotations
 
 from i18n import tr
 
-from ..sources import news, off_text, online, places, reply_language, weather, webpage
+from ..sources import news, off_text, online, places, reply_language, sun, weather, webpage
 from .capabilities import Outcome, capabilities
+from .state import norm_request
 
 _WHENS = ("now", "today", "tomorrow", "day_after", "week", "weekend", "0", "1", "2", "3", "4", "5", "6")
 _ASPECTS = ("rain", "wind", "sun", "temperature")
-
-
-def _norm(text) -> str:
-    from . import state as S
-    return S.norm(str(text or "")).replace("’", "'").strip(" .,:;!?")
 
 
 def _find_place(name: str) -> places.Place:
@@ -39,11 +35,14 @@ def _find_place(name: str) -> places.Place:
               {"place": "name of the town (optional: the user's own town)",
                "when": "now, today, tomorrow, a weekday, weekend or week (optional)"}, risk="read")
 def weather_report(args):
+    if str(args.get("aspect") or "").lower() == "sun":
+        # 6.0 sunrise and sunset are worked out on this computer (sources/sun.py)
+        return Outcome(*sun.answer(args, online(), reply_language()))
     if not online():
         return Outcome(False, off_text())
     when = str(args.get("when") or "").lower()
     if when not in _WHENS:
-        when = weather.when_of(_norm(when))            # the model's own words («tomorrow»), in any language
+        when = weather.when_of(norm_request(when))            # the model's own words («tomorrow»), in any language
     aspect = str(args.get("aspect") or "").lower()
     aspect = aspect if aspect in _ASPECTS else ""
     asked, keep = str(args.get("place") or "").strip(), bool(args.get("save"))
@@ -188,7 +187,7 @@ def understand(t: str):
     town = weather.set_place_request(t)
     if town:
         return "set_place", {"place": town}
-    asked = weather.request(t)
+    asked = sun.request(t) or weather.request(t)          # 6.0 a day named for the sun («June 21»)
     if asked is not None:
         return "weather", asked
     asked = news.request(t)

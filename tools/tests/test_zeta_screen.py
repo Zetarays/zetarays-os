@@ -50,6 +50,14 @@ check("network chip online names the site", kind == "online" and text.endswith("
 check("a blank site is not online", screen.network_chip("  ")[1] == "local")
 check("the compact chip is shorter", len(screen.network_chip_short(None)[0]) < len(screen.network_chip(None)[0]))
 check("the compact chip names the site too", screen.network_chip_short("example.org")[1] == "online")
+# the answer on screen came from a site: the chip names it until the next question
+text, kind = screen.network_chip(None, "wikidata.org")
+check("after a lookup the chip stays online", kind == "online" and "wikidata.org" in text, text)
+text, kind = screen.network_chip_short(None, "wikidata.org")
+check("the compact chip names the site used", kind == "online" and "wikidata.org" in text, text)
+check("a lookup running wins over the site used",
+      "example.org" in screen.network_chip("example.org", "wikidata.org")[0])
+check("no site used: local again", screen.network_chip(None, None)[1] == "local")
 check("a quick lookup stays visible a moment", 0.5 <= screen.NETWORK_HOLD <= 3)
 
 MIC = [  # talking, state, duplex, recording -> on

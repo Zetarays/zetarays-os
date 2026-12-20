@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the signed APT repository of ZETA RAYS from .deb files.
 
-    tools/make-apt-repo.py [--debs out/debs] [--out out/apt] [--keep-old DIR]
+    tools/make-apt-repo.py [--debs out/debs-VERSION] [--out out/apt] [--keep-old DIR]
 
 Result (upload the whole folder to https://zetarays.org/apt/, see
 docs/UPDATES.md):
@@ -74,10 +74,12 @@ def field(control, key):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--debs", default=os.path.join(ROOT, "out", "debs"))
+    ap.add_argument("--debs", default="",
+                    help="default: out/debs-VERSION, where make-zeta-debs.py and build-all.sh put them")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "apt"))
     ap.add_argument("--keep-old", default="")
     a = ap.parse_args()
+    a.debs = a.debs or os.path.join(ROOT, "out", "debs-" + open(os.path.join(ROOT, "VERSION")).read().strip())
     meta = json.load(open(os.path.join(KEY_DIR, "key.json")))
     key = Key(open(os.path.join(KEY_DIR, "private-ed25519.pem"), "rb").read(), meta["created"])
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ZETA RAYS</vendor>
+  <action id="org.zetarays.reinstall-image">
+    <description>Prepare the reinstall of ZETA RAYS</description>
+    <description xml:lang="it">Preparare la reinstallazione di ZETA RAYS</description>
+    <message>Enter your password to download ZETA RAYS and start the reinstall tool at the next restart.</message>
+    <message xml:lang="it">Inserisci la password per scaricare ZETA RAYS e avviare lo strumento di reinstallazione al prossimo riavvio.</message>
+    <icon_name>system-software-install</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zeta-reinstall-image</annotate>
+  </action>
+</policyconfig>

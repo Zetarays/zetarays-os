@@ -1,0 +1,12 @@
+# ZETA RAYS: the quick check after a package change found a problem
+# (zeta-update-check.service rewrites /run/zeta-events/update).
+# systemd watches the file (inotify): no process of ours waits.
+[Unit]
+Description=ZETA RAYS: problems found after an update
+
+[Path]
+PathChanged=/run/zeta-events/update
+Unit=zeta-update-notice.service
+
+[Install]
+WantedBy=default.target

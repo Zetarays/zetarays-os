@@ -129,6 +129,7 @@ def fake_run_all(actions, confirm=None, origin="local", on_text=None, stop=None)
     return "RAN"
 
 
+REAL_RUN_ALL = agent.run_all
 agent.run_all = fake_run_all
 
 
@@ -156,6 +157,27 @@ for said in DATA["chat_steps"]:
 reply = turn(DATA["full_plan"][0])
 check(len(RAN) == 1 and [n for n, _a in RAN[0]] == ["create_folder", "set_volume"],
       "assistant: a plan understood whole runs whole (%r)" % RAN)
+
+# ---- 6.0: the plan's card. A plan understood whole shows its card before
+# anything runs (refused here: nothing runs); a half plan never gets a card
+agent.run_all = REAL_RUN_ALL
+CARDS = []
+
+
+def turn_with_card(said):
+    CARDS.clear()
+    a = A.Assistant(provider=FakeProvider())
+    a.ask = lambda text, **kw: CHATS.append(text) or "CHAT"
+    a.memory.save_turn = lambda *x, **kw: None
+    return a.respond(said, confirm=lambda r: CARDS.append(r.preview) or False)
+
+
+reply = turn_with_card(DATA["full_plan"][0])
+check(len(CARDS) == 1 and CARDS[0].startswith("A plan of 2 steps:") and "nothing was done" in reply,
+      "assistant: the whole plan is shown on one card first, and refused it does nothing (%r)" % CARDS)
+for said, _missing in DATA["partial"]:
+    turn_with_card(said)
+    check(not CARDS, "assistant: %r, a half plan, never shows a card" % said)
 
 print("\n%d failed" % len(FAILS) if FAILS else "\nall passed")
 sys.exit(1 if FAILS else 0)

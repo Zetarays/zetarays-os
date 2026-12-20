@@ -79,6 +79,8 @@ if os.path.isfile(OLD_STORE):
                            [(ts(when), "user", asked), (ts(when), "assistant", answered)])
     made_by = "the 5.0 store"
 else:
+    # the tables of a 5.0 file; facts_fts has been next to facts since 2.5,
+    # and deleting a fact its index lacks makes FTS5 report a damaged file
     con = sqlite3.connect(OLD_DB)
     con.executescript("""
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -89,6 +91,8 @@ else:
                             uses INTEGER DEFAULT 0);
         INSERT INTO facts(text, key, created, slot, auto) VALUES ('My daughter is called Giulia', 'k1', 1, 'rel:daughter', 1);
         INSERT INTO facts(text, key, created) VALUES ('I like tea', 'k2', 2);
+        CREATE VIRTUAL TABLE facts_fts USING fts5(text, content='facts', content_rowid='id', tokenize='trigram');
+        INSERT INTO facts_fts(facts_fts) VALUES ('rebuild');
     """)
     for when, asked, answered in DATA["turns"]:
         con.executemany("INSERT INTO turns(t, role, content, action) VALUES (?,?,?,0)",

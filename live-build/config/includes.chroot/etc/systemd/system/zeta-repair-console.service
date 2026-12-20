@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: the repair tool of the live USB on its own console, before the
+# desktop starts. Only when the boot menu entry «Repair an installed ZETA
+# RAYS» (kernel word zeta-repair) or the image downloaded by Settings >
+# Recovery (zeta-reinstall) started the computer; any other start skips it.
+# It works without 3D graphics too. When the tool ends, the desktop of the
+# USB stick starts as usual (or the computer restarts, if the person asks).
+[Unit]
+Description=ZETA RAYS - repair an installed ZETA RAYS
+ConditionPathExists=/run/live/medium
+ConditionKernelCommandLine=|zeta-repair
+ConditionKernelCommandLine=|zeta-reinstall
+After=live-config.service systemd-user-sessions.service plymouth-start.service zeta-live-password.service
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStartPre=-/usr/libexec/zeta-vt-text
+ExecStart=/usr/local/bin/zeta-reinstall --boot
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty9
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+Environment=TERM=linux
+
+[Install]
+WantedBy=multi-user.target

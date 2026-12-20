@@ -1,0 +1,162 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: the image for «Reinstall ZETA RAYS keeping my files» (run
+through pkexec only, from Settings > Recovery).
+
+    zeta-reinstall-image [--lang=CODE] prepare [--full]
+        download this release's image (the lite one unless --full) into
+        /var/lib/zeta/recovery, check its SHA-256 against the published
+        SHA256SUMS (refused unless gpgv accepts its signature, SHA256SUMS.gpg,
+        against the ZETA RAYS archive key), add the one-time GRUB entry that
+        starts it and make it the next start only (grub-reboot)
+    zeta-reinstall-image [--lang=CODE] cancel
+        remove the image and the entry (the next start is the usual one)
+
+Nothing on the system changes until the person confirms in the reinstall
+tool the image opens. Progress: one JSON line per percent ({"progress":
+0.42}); the outcome is the last JSON line ({"ok": true} or {"error": ...}).
+The image is refused when the disk it would be on is encrypted (GRUB could
+not read it before the system is unlocked).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+# the caller's language for the messages (pkexec resets the environment)
+if len(sys.argv) > 1 and sys.argv[1].startswith("--lang="):
+    _code = sys.argv.pop(1)[len("--lang="):]
+    if re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", _code):
+        os.environ["LANGUAGE"] = _code
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import tr  # noqa: E402
+from system import recovery_image as image  # noqa: E402
+
+C = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C")
+ENCRYPTED = ("cryptodisk", "luks", "luks2", "geli")
+
+
+class Refused(Exception):
+    pass
+
+
+def say(**data):
+    print(json.dumps(data), flush=True)
+
+
+def run(*cmd, timeout=600):
+    r = subprocess.run(list(cmd), capture_output=True, text=True, env=C, timeout=timeout)
+    if r.returncode != 0:
+        raise Refused(tr("{command} failed: {detail}").format(command=cmd[0],
+                                                             detail=(r.stderr or r.stdout).strip()[-300:]))
+    return r.stdout.strip()
+
+
+def images():
+    try:
+        return [n for n in os.listdir(image.STAGE_DIR)
+                if image.NAME_RE.match(n) or n.endswith(".iso.partial")]
+    except OSError:
+        return []
+
+
+def cancel():
+    had_entry = os.path.exists(image.ENTRY_FILE)
+    for name in images() + [os.path.basename(image.ENTRY_FILE)]:
+        try:
+            os.unlink(os.path.join(image.STAGE_DIR, name))
+        except OSError:
+            pass
+    if had_entry:
+        run("update-grub")
+    env = subprocess.run(["grub-editenv", "list"], capture_output=True, text=True, env=C).stdout
+    if "next_entry=%s" % image.ENTRY_ID in env.splitlines():
+        run("grub-editenv", "-", "unset", "next_entry")
+
+
+def inspect(iso):
+    """(kernel, initrd, args) of the image, after checking it is a ZETA RAYS
+    live image for this computer."""
+    folder = tempfile.mkdtemp(prefix="zeta-reinstall-image.", dir="/run")
+    try:
+        run("mount", "-o", "loop,ro", iso, folder)
+        try:
+            with open(os.path.join(folder, "boot/grub/grub.cfg"), encoding="utf-8", errors="replace") as f:
+                boot = image.live_boot(f.read(256 * 1024))
+            if not boot or not os.path.isfile(os.path.join(folder, "live/filesystem.squashfs")):
+                raise Refused(tr("The downloaded image is not a ZETA RAYS image."))
+            for path in boot[:2]:
+                if not os.path.isfile(os.path.join(folder, path.lstrip("/"))):
+                    raise Refused(tr("The downloaded image is not a ZETA RAYS image."))
+            return boot
+        finally:
+            subprocess.run(["umount", folder], capture_output=True, env=C)
+    finally:
+        os.rmdir(folder)
+
+
+def prepare(full):
+    if os.path.exists("/run/live/medium"):
+        raise Refused(tr("This works on ZETA RAYS installed on the computer."))
+    cancel()
+    try:
+        info = image.check(lite=not full)
+    except image.Unsigned:
+        raise Refused(tr("The list of images is not signed by ZETA RAYS: nothing was downloaded.")) from None
+    os.makedirs(image.STAGE_DIR, mode=0o755, exist_ok=True)
+    st = os.statvfs(image.STAGE_DIR)
+    if not image.space_ok(st.f_bavail * st.f_frsize, info["size"]):
+        raise Refused(tr("Not enough free space: the image needs {size} GB and 2 GB more.")
+                      .format(size=round((info["size"] or 0) / 1024 ** 3, 1)))
+    iso = os.path.join(image.STAGE_DIR, info["name"])
+    last = [-1]
+
+    def progress(fraction):
+        percent = int(fraction * 100)
+        if percent != last[0]:
+            last[0] = percent
+            say(progress=round(fraction, 2))
+    failure = image.download(info["url"], iso, info["sha256"], info["size"], progress)
+    if failure:
+        raise Refused(tr("The download did not succeed: {detail}").format(detail=failure))
+    kernel, initrd, args = inspect(iso)
+    abstraction = run("grub-probe", "--target=abstraction", iso).split()
+    if any(a in ENCRYPTED for a in abstraction):
+        raise Refused(tr("The system disk is encrypted: the computer cannot start the image from it. "
+                         "Make a ZETA RAYS USB stick and choose «Repair an installed ZETA RAYS»."))
+    modules = abstraction + run("grub-probe", "--target=fs", iso).split()
+    entry = image.grub_entry(run("grub-probe", "--target=fs_uuid", iso), modules,
+                             run("grub-mkrelpath", iso), kernel, initrd, args)
+    from system import atomic_write
+    atomic_write(image.ENTRY_FILE, entry, 0o644)
+    run("update-grub")
+    run("grub-reboot", image.ENTRY_ID)
+    say(ok=True, name=info["name"], size=info["size"])
+
+
+def main(argv):
+    if os.geteuid() != 0 or not argv or argv[0] not in ("prepare", "cancel"):
+        say(error=__doc__.strip().splitlines()[0])
+        return 2
+    try:
+        if argv[0] == "cancel":
+            cancel()
+            say(ok=True)
+        else:
+            prepare("--full" in argv[1:])
+        return 0
+    except (Refused, OSError, ValueError, subprocess.SubprocessError) as e:
+        if argv[0] == "prepare":
+            try:
+                cancel()
+            except (Refused, OSError, subprocess.SubprocessError):
+                pass
+        say(error=str(e) if isinstance(e, Refused) else tr("Not prepared: {detail}").format(detail=e))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

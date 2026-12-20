@@ -8,7 +8,6 @@ tools/gen-emoji-data.py from Unicode's emoji-test.txt).
 The grid is a Gtk.GridView: only the visible cells exist as widgets, so the
 1,900 emoji do not slow down opening or searching.
 """
-import json
 import os
 
 import gi
@@ -16,6 +15,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 
 from i18n import tr  # noqa: E402
+from system import load_json  # noqa: E402
 
 DATA = "/usr/share/zeta/emoji.json"
 RECENT = os.path.expanduser("~/.local/share/zeta/emoji-recent")
@@ -53,11 +53,7 @@ button.emoji-cat.on { background: @accent_soft; }
 def load_emoji(path=DATA):
     """[(emoji, name, group key)] in the file's order."""
     items = []
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return items
+    data = load_json(path, {})
     for group, block in data.get("groups", []):
         for line in block.split("\n"):
             emoji, _sp, name = line.partition(" ")

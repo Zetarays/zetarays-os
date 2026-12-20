@@ -9,8 +9,6 @@ broken file is never generated.
 """
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import locale
 import re
@@ -18,12 +16,10 @@ import shlex
 import os
 import signal
 import subprocess
-import sys
 from pathlib import Path
 
-if "/usr/lib/zeta" not in sys.path:
-    sys.path.insert(0, "/usr/lib/zeta")
-from i18n import tr  # noqa: E402
+from i18n import tr
+from system import load_json, run, save_json, spawn_reaped
 
 HOME = Path(os.path.expanduser("~"))
 CFG = HOME / ".config" / "zeta"
@@ -73,9 +69,6 @@ DEFAULT = [
 
 
 def _app_registry():
-    import sys
-    if "/usr/lib/zeta" not in sys.path:
-        sys.path.insert(0, "/usr/lib/zeta")
     from system import applications
     return applications
 
@@ -103,31 +96,24 @@ def entry_from_app(app) -> dict:
 
 
 def load_dock() -> list[dict]:
-    try:
-        with open(DOCK_FILE) as f:
-            data = json.load(f)
-        if isinstance(data, list) and data:
-            entries = [e for e in data if isinstance(e, dict) and e.get("cmd")]
-            for e in entries:
-                # docks saved by the earlier 1.7: Mail's own menu became an
-                # entry of the shared menu
-                if e.pop("menu", None) == "zeta-mail menu":
-                    e.setdefault("actions", [[tr("New Message"), "zeta-mail new"]])
-                # docks saved before the Software Update icon got its tile:
-                # the bare glyph looked larger than the other icons
-                if e.get("icon") == "zeta-update":
-                    e["icon"] = "zeta-software-update"
-            return entries
-    except (OSError, ValueError):
-        pass
+    data = load_json(DOCK_FILE)
+    if isinstance(data, list) and data:
+        entries = [e for e in data if isinstance(e, dict) and e.get("cmd")]
+        for e in entries:
+            # docks saved by the earlier 1.7: Mail's own menu became an
+            # entry of the shared menu
+            if e.pop("menu", None) == "zeta-mail menu":
+                e.setdefault("actions", [[tr("New Message"), "zeta-mail new"]])
+            # docks saved before the Software Update icon got its tile:
+            # the bare glyph looked larger than the other icons
+            if e.get("icon") == "zeta-update":
+                e["icon"] = "zeta-software-update"
+        return entries
     return list(DEFAULT)
 
 
 def save_dock(entries: list[dict]) -> None:
-    CFG.mkdir(parents=True, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(DOCK_FILE) as f:
-        json.dump(entries, f, indent=2, ensure_ascii=False)
+    save_json(DOCK_FILE, entries, indent=2, ensure_ascii=False)
 
 
 def entry_from_desktop(app: dict) -> dict:
@@ -153,7 +139,14 @@ def present() -> set:
 
 
 def position() -> str:
-    """Bar at the bottom or at the top (Settings › Dock)."""
+    """Bar at the bottom or at the top (Settings › Dock).
+
+    Left and right are refused on purpose. The bar is one Waybar row with the
+    launcher, workspaces, Dock, minimized thumbnails (16:10), status icons and
+    a two-line clock, and several programs place things against a horizontal
+    bar: the minimize animation and the right-click menus (zeta-minimize,
+    zeta-dock), the clipboard and mail popups. A side bar would need all of
+    them redone and checked on screen, or it would be a half feature."""
     try:
         v = (CFG / "dock-position").read_text().strip()
     except OSError:
@@ -344,6 +337,7 @@ def dot_template(icon: str) -> str | None:
         if ext == ".svg":
             inner = _nested_svg(Path(icon).read_text(encoding="utf-8", errors="replace"))
         elif ext in (".png", ".jpg", ".jpeg"):
+            import base64          # imported here: zeta-minimize keeps this module resident
             data = base64.b64encode(Path(icon).read_bytes()).decode("ascii")
             inner = ('<image x="0" y="0" width="64" height="64" '
                      'preserveAspectRatio="xMidYMid meet" xlink:href="data:%s;base64,%s"/>'
@@ -367,6 +361,7 @@ def dot_template_path(icon: str) -> Path:
         version = "%d-%d" % (st.st_mtime_ns, st.st_size)
     except OSError:
         version = ""
+    import hashlib             # OpenSSL: loaded only when the bar is generated
     key = hashlib.sha1(("%s\0%s" % (icon, version)).encode()).hexdigest()[:16]
     return DOT_DIR / ("%s.in" % key)
 
@@ -669,13 +664,14 @@ def render_config(dock: list[dict]) -> dict:
 def reload_waybar() -> None:
     """Hot-reload Waybar through zeta-bar: one reload at a time, then a
     check that only one bar is left (back-to-back SIGUSR2 reloads sometimes
-    duplicated it). Does not wait: returns immediately."""
+    duplicated it). Does not wait: returns immediately; GLib reaps the exit,
+    so zeta-panels keeps no zeta-bar zombie."""
     try:
-        subprocess.Popen(["zeta-bar", "reload"], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+        if spawn_reaped(["zeta-bar", "reload"]) is None:
+            raise OSError("zeta-bar")
     except OSError:
         try:   # zeta-bar missing (old system): reload directly
-            out = subprocess.run(["pgrep", "-x", "waybar"], capture_output=True, text=True)
+            out = subprocess.run(["pgrep", "-x", "waybar"], capture_output=True, text=True, timeout=5)
             for pid in out.stdout.split()[:1]:
                 os.kill(int(pid), signal.SIGUSR2)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -716,11 +712,7 @@ def write_style() -> bool:
 def write_clock_colors() -> None:
     """The calendar "today" in the accent: zeta-dock-state writes it (zeta-accent
     calls it too, so a new accent reaches the clock without regenerating the bar)."""
-    try:
-        subprocess.run(["zeta-dock-state", "clock"], timeout=5, check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    run(["zeta-dock-state", "clock"], timeout=5)
 
 
 def apply(dock: list[dict] | None = None, reload: bool = True) -> bool:

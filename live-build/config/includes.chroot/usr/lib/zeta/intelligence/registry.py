@@ -17,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-from i18n import language, tr
+from i18n import LANGUAGE_NAMES, language_code, system_language, tr
 
 from . import engines, models
 from .providers.base import Provider, ProviderConfig
@@ -37,8 +37,6 @@ CATALOG = {LOCAL: (OllamaProvider, "Ollama", "local")}
 # before. In English (small models follow them better), with the reply
 # language left to whoever writes; the system language is used when the
 # request has no clear language.
-_LANGUAGE_NAMES = {"it": "Italian", "en": "English", "de": "German", "fr": "French",
-                   "es": "Spanish", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish"}
 
 
 # Settings › AI › "Reply language": "auto" (the language the user writes in,
@@ -49,18 +47,9 @@ LANGUAGES_FILE = "/usr/share/zeta/languages.json"
 
 
 def language_name(code: str) -> str:
-    """English name of a system language ("de" -> "German"), from the list of
-    the 35 languages offered in Language & Region."""
-    if code in _LANGUAGE_NAMES:
-        return _LANGUAGE_NAMES[code]
-    try:
-        with open(LANGUAGES_FILE, encoding="utf-8") as f:
-            for entry in json.load(f):
-                if entry.get("locale", "").split("_")[0] == code:
-                    return entry.get("name", code).split(" (")[0]
-    except (OSError, ValueError):
-        pass
-    return code
+    """English name of a system language ("de" -> "German"), one of the 35
+    languages offered in Language & Region (i18n.LANGUAGE_NAMES)."""
+    return LANGUAGE_NAMES.get(language_code(code), code)
 
 
 def language_label(code: str) -> str:
@@ -69,7 +58,7 @@ def language_label(code: str) -> str:
     try:
         with open(LANGUAGES_FILE, encoding="utf-8") as f:
             for entry in json.load(f):
-                if entry.get("locale", "").split("_")[0] == code:
+                if language_code(entry.get("locale", "")) == code:
                     return entry.get("name", code)
     except (OSError, ValueError):
         pass
@@ -81,8 +70,7 @@ def language_label(code: str) -> str:
 # model as her maker. Every token is read at each turn by a 4B model: the
 # growth over 4.5 is measured by tools/tests/test_character.py (under 80).
 def _default_prompt() -> str:
-    lang = language()
-    name = language_name(lang)
+    name = language_name(system_language())
     return (
         "You are ZETA, the assistant of ZETA RAYS OS, private by design. Always reply in the "
         "language the user writes in (if unclear, use %s), briefly and clearly: no filler, no "
@@ -122,8 +110,21 @@ def current_system_prompt(settings: dict | None = None) -> str:
 
 def always_language(settings: dict) -> str:
     """English name of the language every reply must use, or "" when the
-    reply follows the language of the question (Settings › AI)."""
-    return language_name(language()) if settings.get(REPLY_LANGUAGE) == "system" else ""
+    reply follows the language of the question (Settings › AI). It is the
+    language chosen for the system, also one ZETA's own texts are not
+    translated into (Czech replies on a Czech system)."""
+    return language_name(system_language()) if settings.get(REPLY_LANGUAGE) == "system" else ""
+
+
+def reply_language_code(question: str, settings: dict | None = None) -> str:
+    """Code of the language an answer about `question` is written in: the
+    system language when Settings › AI › Reply language says so, else the
+    language of the question, else the system language."""
+    settings = load_settings() if settings is None else settings
+    if settings.get(REPLY_LANGUAGE) == "system":
+        return system_language()
+    from .websearch import clear_language
+    return clear_language(question) or system_language()
 
 
 def load_settings() -> dict:

@@ -16,6 +16,7 @@ from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
+from system import spawn_reaped  # noqa: E402
 from ui import theme  # noqa: E402
 
 LOGO = "/usr/share/zeta/brand/zeta-logo-white.svg"
@@ -59,10 +60,15 @@ class Welcome(Adw.ApplicationWindow):
         # language and keyboard of this session, before trying or installing
         language_button = Gtk.Button(label=tr("Language & Keyboard…"), css_classes=["flat"],
                             halign=Gtk.Align.CENTER)
-        language_button.connect("clicked", lambda *_: subprocess.Popen(
-            ["zeta-settings", "language"], start_new_session=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-        box.append(language_button)
+        # reaped when they exit: no zombie stays while the welcome window lives
+        language_button.connect("clicked", lambda *_: spawn_reaped(["zeta-settings", "language"]))
+        # is this computer ready, and which AI can it run (zeta-check)
+        check_button = Gtk.Button(label=tr("Check This Computer…"), css_classes=["flat"])
+        check_button.connect("clicked", lambda *_: spawn_reaped(["zeta-check"]))
+        links = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        links.append(check_button)
+        links.append(language_button)
+        box.append(links)
         # title bar (draggable, with the X to close)
         view = Adw.ToolbarView()
         header = Adw.HeaderBar(show_title=False)

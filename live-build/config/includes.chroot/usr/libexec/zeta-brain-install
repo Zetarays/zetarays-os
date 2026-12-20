@@ -1,0 +1,94 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: puts ZETA's brain into Ollama's store (6.0, lite image).
+
+    pkexec /usr/libexec/zeta-brain-install MODEL...
+
+Run as root through pkexec by /usr/libexec/zeta-brain (intelligence/brain.py)
+once the files of the pinned models are downloaded. It takes no path and no
+text from the caller: only names of models pinned in /usr/share/zeta/ai-models.
+The files are read from the caller's ~/.cache/zeta/brain/blobs (the caller is
+PKEXEC_UID) and copied into /usr/share/ollama/.ollama/models; every byte
+written is hashed and a copy takes its name only when it matches the pinned
+SHA-256 (intelligence/model_store.install_blob), so nothing but the pinned
+files can get in. The manifests come last, then Ollama restarts.
+
+One JSON line per step ({"step": ...}); the result is the last line:
+{"ok": true} or {"error": code, "detail": text}; "busy" when another copy
+did not end within LOCK_WAIT. Exit code 0, 1 on a failure, 2 on a wrong call.
+"""
+import os
+import pwd
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from intelligence import model_store as store  # noqa: E402
+from system.root_helper import Failed, emit, lock  # noqa: E402
+
+LOCK = "/run/zeta-brain-install.lock"
+# another account's copy of the same files (several GB) may be going on:
+# wait for it, but never longer than brain.py waits for this helper
+LOCK_WAIT = 600
+USAGE = "usage: pkexec zeta-brain-install MODEL..."
+
+
+def caller_folder():
+    """The download folder of the user who asked (never a path from them)."""
+    home = pwd.getpwuid(int(os.environ.get("PKEXEC_UID", "-1"))).pw_dir
+    return os.path.join(home, ".cache", "zeta", "brain")
+
+
+def install(names, staging, owner):
+    for model in names:
+        for digest, size in store.blobs(store.load_pin(model)):
+            if store.has_blob(store.blob_path(store.STORE, digest), size):
+                continue
+            emit(step="copy", model=model, digest=digest[:19])
+            store.install_blob(store.blob_path(staging, digest), store.STORE, digest, size, owner)
+    for model in names:
+        store.write_manifest(model, owner=owner)
+        emit(step="installed", model=model)
+
+
+def main(argv):
+    names = [a for a in argv if not a.startswith("--lang=")]
+    if not names or not set(names) <= set(store.pinned()):
+        emit(error="usage", detail=USAGE)
+        return 2
+    if os.geteuid() != 0:
+        emit(error="root", detail="must run as root, through pkexec")
+        return 2
+    try:
+        staging = caller_folder()
+    except (KeyError, ValueError):
+        emit(error="usage", detail="only through pkexec")
+        return 2
+    ollama = pwd.getpwnam("ollama")
+    try:
+        held = lock(LOCK, wait=LOCK_WAIT)
+    except Failed:
+        emit(error="busy", detail="another installation of the brain is running")
+        return 1
+    with held:
+        try:
+            install(names, staging, (ollama.pw_uid, ollama.pw_gid))
+        except store.StoreError as e:
+            emit(error=e.kind, detail=e.detail)
+            return 1
+        except OSError as e:
+            emit(error="disk", detail=str(e))
+            return 1
+    emit(step="restart")
+    try:
+        subprocess.run(["systemctl", "restart", "ollama.service"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        # the files are in place: Ollama lists them at its next start
+        emit(step="restart", detail=str(e))
+    emit(ok=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -7,14 +7,12 @@ No tiles are downloaded from the Internet: the map is local.
 """
 import json
 import math
-import sys
 import time
 
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
-sys.path.insert(0, "/usr/lib/zeta")
 from i18n import language  # noqa: E402
 from i18n_data import load  # noqa: E402
 

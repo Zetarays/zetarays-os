@@ -13,7 +13,6 @@ mkdir -p "$SHOTS"
 
 title()   { printf "\n\033[1m== %s\033[0m\n" "$*"; }
 shot()    { "$VBM" controlvm "$VM_NAME" screenshotpng "$SHOTS/$1.png" >/dev/null 2>&1 && echo "   screenshot: $1.png"; }
-outcome() { [ "$1" = 0 ] && echo "   OK   $2" || echo "   KO   $2"; }
 
 title "System identity"
 "$VM" sh '

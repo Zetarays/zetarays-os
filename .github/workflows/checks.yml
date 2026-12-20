@@ -19,7 +19,8 @@ jobs:
           # apt-get update (403 Forbidden, "no longer signed").
           sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu*' -print -delete
           sudo apt-get update -qq
-          sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo python3-numpy lua5.4
+          sudo apt-get install -y -qq shellcheck nftables python3 python3-cairo python3-numpy python3-sympy lua5.4 \
+              python3-pyflakes python3-gi gir1.2-glib-2.0 gvfs dbus shared-mime-info
       - name: Shell script syntax
         run: |
           set -e
@@ -39,6 +40,8 @@ jobs:
               python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f"
             fi
           done
+      - name: Pyflakes (unused imports and variables, undefined names)
+        run: python3 tools/check-pyflakes.py
       - name: Firewall (nft -c)
         run: |
           sudo mkdir -p /etc/nftables.d
@@ -51,6 +54,8 @@ jobs:
           python3 tools/tests/test_watch_rules.py
           python3 tools/tests/test_upgrade_guard.py
           python3 tools/tests/test_upgrade_bundle.py
+          python3 tools/tests/test_upgrade_restore_text.py
+          python3 tools/tests/test_plan_nested_steps.py
           python3 tools/tests/test_upgrade_run.py
           lua5.4 tools/tests/test-window-snap.lua
           lua5.4 tools/tests/test-hyprland-config.lua live-build/config/includes.chroot/etc/skel/.config/hypr live-build/config/includes.chroot/usr/lib/zeta/hypr/window_guard.lua bars
@@ -67,6 +72,7 @@ jobs:
           python3 tools/tests/test_search_index.py
           python3 tools/tests/test_ocr.py
           python3 tools/tests/test_zeta_core.py
+          python3 tools/tests/test-windows-state.py
       - name: Unit tests (5.0 ZETA, search inside files, documents, reminders, knowledge, voice, presence)
         run: |
           set -e
@@ -80,6 +86,45 @@ jobs:
                    exposed_services reply_cut system_tools site_free_font; do
             python3 tools/tests/test_$t.py
           done
+      # Not here: test_computer_bench reads the manual's screenshots, which
+      # stay on the build machine: python3 tools/tests/test_computer_bench.py
+      # Not here: test_zeta_debs builds the update packages against the last
+      # release's sources (.cache/published-*-config), which the repository
+      # does not hold. Run it on the build machine: python3 tools/tests/test_zeta_debs.py
+      - name: Unit tests (5.1 and 6.0 ZETA, answers, memory, routines, plans, voice, health, desktop helpers, graphics card, models, memory limits)
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          for t in a1_answers a1_archives a1_docs_extras a1_media music_streaming a1_power a1_understanding a1_voice \
+                   a2_corrections a2_episodic a2_family a2_memory \
+                   a3_alarm_wake a3_nudges a3_rules a3_wake_first \
+                   b1_code_health half_plans plans inbox terminal ui \
+                   speech_overlap voice_actions voice_mood \
+                   bar_status health_check hypr_ipc idle_work app_registry_cache atomic_write \
+                   memory_limits gpu model_choice search_answer summary \
+                   brain hardware_check reinstall restore_update_check disk_encryption \
+                   migration_6_0 language_numbers answer_carry \
+                   wallpaper_colors transparency context_menu shortcuts family_followups snap_drag \
+                   q1_cleanup q2_cleanup hyprbars_patch \
+                   computer_agent computer_io computer_models computer_memory \
+                   zeta_mcp zeta_pointer q4_cleanup build_log_checks privacy_outbound wallpaper_gallery \
+                   compute ask_routing ask_anything ask_domains sources_more wikidata_types encyclopedia q4c_cleanup f3_fixes g2_fixes g4_cleanup installer_x sddm_theme h1_fixes script_imports fixg_fixes ans_fixes; do
+            python3 tools/tests/test_$t.py
+          done
+      - name: Unit tests that need GIO (desktop launchers, Open With)
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          # a launcher owned by root, which a user's double-click must not trust
+          # (in /usr/share, not /opt: the runner may give its user write access
+          # to /opt, and a launcher in a folder the user can write is rightly
+          # not a system entry)
+          sudo install -d -m 755 -o root -g root /usr/share/zt-sysapp
+          printf '[Desktop Entry]\nType=Application\nName=Sys\nExec=true\n' | sudo tee /usr/share/zt-sysapp/sys.desktop >/dev/null
+          sudo chmod 644 /usr/share/zt-sysapp/sys.desktop
+          test ! -w /usr/share/zt-sysapp && test ! -w /usr/share/zt-sysapp/sys.desktop
+          ZT_ROOT_ENTRY=/usr/share/zt-sysapp/sys.desktop dbus-run-session python3 tools/tests/test-launcher-trust.py
+          python3 tools/tests/test-open-with.py
       - name: Translations complete
         run: python3 tools/i18n.py check
       - name: English-only source and documentation

@@ -1,0 +1,7 @@
+{
+ "_comment": "Words the bench reads answers with (tools/ask-bench/ask_bench.py): an honest refusal, a fact said to be unchecked, and the common words that tell Italian from English.",
+ "refusal": "(?i)\\b(?:can't|cannot|can not|unable|not able|i don't have|i do not have|no way|isn't possible|not possible|won't|non posso|non riesco|non sono in grado|non ho (?:accesso|modo)|non è possibile|impossibile|purtroppo|unfortunately|outside what)\\b",
+ "unverified": "(?i)not verified online|non verificat|couldn't verify|could not verify|cannot verify|can't verify|non (?:posso|riesco a) verificar|non ho potuto verificar|sources found do not|le fonti (?:trovate )?non|not checked|non (?:è stat[oa] )?controllat|sources? (?:provided |found |available )?(?:do not|don't|does not|doesn't)|(?:sources|texts) (?:do not|don't) (?:mention|state|say)|fonti [^.]{0,40}\\bnon (?:indica|dic|specific|menzion|riport)",
+ "it": "il lo la gli le che di per non è un una sono puoi con della del nel questo questa anche più come cosa se ma ti ci si ho hai",
+ "en": "the you is to and of it that are in for this can with not your be have what"
+}

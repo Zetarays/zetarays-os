@@ -6,7 +6,13 @@ cache/
 
 # Large or generated files inside the image (prepared by build.sh)
 live-build/config/includes.chroot/usr/share/ollama/.ollama/models/blobs/
+# written from the pins in usr/share/zeta/ai-models (tools/download-ai-model.sh)
+live-build/config/includes.chroot/usr/share/ollama/.ollama/models/manifests/
 live-build/config/includes.chroot/usr/share/zeta/ollama-runtime.tar.zst
+live-build/config/includes.chroot/usr/share/zeta/colibri-runtime.tar.zst
+live-build/config/includes.chroot/usr/share/zeta/apt-release/
+live-build/config/includes.chroot/usr/share/zeta/edition
+live-build/config/includes.chroot/usr/share/zeta/version
 live-build/config/includes.chroot/usr/share/zeta/hyprland-patched/
 live-build/config/includes.chroot/usr/share/zeta/localsend/
 live-build/config/includes.chroot/usr/share/zeta/piper-cache/
@@ -35,6 +41,7 @@ po/zetarays.pot
 
 # Written by build.sh from VERSION
 live-build/config/includes.chroot/usr/share/zeta/version
+live-build/config/includes.chroot/usr/share/zeta/edition
 /seo-zetarays/
 # built by build.sh from tools/make-zeta-debs.py, consumed by hook 9993
 /live-build/config/includes.chroot/usr/share/zeta/apt-release/

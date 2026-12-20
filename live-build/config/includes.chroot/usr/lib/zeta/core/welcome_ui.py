@@ -54,7 +54,8 @@ class WelcomeRun:
 
     def _survey(self):
         """What this computer has: a connection, looking online, a saved
-        town, a microphone, a voice, the account's first name."""
+        town, a microphone, a voice, the account's first name, ZETA's brain
+        (the size still to download, "" when it is here)."""
         connected = online = place_saved = microphone = voice = False
         account = ""
         try:
@@ -84,13 +85,21 @@ class WelcomeRun:
             account = memory.said_name()[0] or memory.account_name()
         except Exception:  # noqa: BLE001
             account = ""
-        steps = firstrun.plan(connected, online, place_saved)
-        GLib.idle_add(self._ready, steps, microphone, voice, account)
+        brain_size = ""
+        try:
+            from intelligence import brain
+            info = brain.offer()
+            if info:
+                brain_size = brain.gb(info["left"] or info["total"])
+        except Exception as e:  # noqa: BLE001 - Settings › AI offers it too
+            print("zeta welcome: brain: %s" % e, file=sys.stderr)
+        steps = firstrun.plan(connected, online, place_saved, brain=bool(brain_size))
+        GLib.idle_add(self._ready, steps, microphone, voice, account, brain_size)
 
-    def _ready(self, steps, microphone, voice, account):
+    def _ready(self, steps, microphone, voice, account, brain_size=""):
         self._starting = False
         self.microphone, self.voice = microphone, voice
-        self.machine = firstrun.Welcome(steps, language(), microphone, account)
+        self.machine = firstrun.Welcome(steps, language(), microphone, account, brain_size)
         self._show()
         return False
 
@@ -197,6 +206,9 @@ class WelcomeRun:
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 except OSError:
                     pass
+            elif kind == "brain":
+                from intelligence import brain
+                brain.start()
             elif kind == "town":
                 self._look_up(effect[1])
             elif kind == "show":

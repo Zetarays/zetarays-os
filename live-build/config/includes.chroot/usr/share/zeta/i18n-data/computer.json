@@ -1,0 +1,203 @@
+{
+  "_comment": "ZETA uses the computer (6.0, intelligence/agent/cap_computer.py and computer.py). Regular expressions matched on the request in lowercase, without accents, with plain apostrophes (state.fold). start: the goal is the named group 'goal'. whole: the whole request is the goal (also an edit in a named app or in the open document: «in LibreOffice make the title bold», «nel documento aperto cambia il carattere», so it starts a session before set_text_size or rename_item). do_it: «do it for me» after a question, the goal is the previous request. stop and resume: the whole answer to a paused session. terminal_words: the goal names the terminal, so ZETA may work in it. whole_screen: the goal needs the whole screen, not only the window in front. danger_extra: button names that need a confirmation, added to ui.json danger. submit: a button that sends the form Enter would send (Enter in a field of such a form is confirmed). money: the dangerous names for which «don't ask again in this session» is never offered. never_windows: window class and title where ZETA never acts (added to ui.json never).",
+  "start": [
+    "^(?:zeta[ ,]+)?(?:per favore |per piacere )?(?:puoi |potresti )?(?:usa|usare|prendi|prendere) (?:tu )?(?:il |lo )?(?:controllo del )?(?:computer|pc|mouse|schermo)(?: tu)?(?: per me)?(?:,| per| e| a) (?P<goal>.+?)(?: per favore| per piacere)?$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:can you |could you )?(?:use|take over|take control of) (?:the |my )?(?:computer|pc|mouse|screen)(?: for me)?(?:,| to| and| for) (?P<goal>.+?)(?: please)?$",
+    "^(?:zeta[ ,]+)?(?:pensaci tu|fallo tu|fai tu)[,:]? (?P<goal>.+)$",
+    "^(?:zeta[ ,]+)?(?:do it for me|you do it)[,:]? (?P<goal>.+)$"
+  ],
+  "whole": [
+    "^(?:zeta[ ,]+)?(?:per favore )?(?:puoi |potresti )?(?:compila|compilare|riempi|riempire|completa|completare)(?:mi)? (?:il|lo|questo|quel|quello|un|il seguente) ?(?:modulo|form|formulario|questionario|modello)\\b.*$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:can you |could you )?(?:fill (?:in|out)|complete) (?:the|this|that|a|my) (?:form|questionnaire|application)\\b.*$",
+    "^(?:zeta[ ,]+)?(?:per favore )?(?:puoi |potresti )?prenotami .+$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:can you |could you )?book me .+$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:in|with) (?:libreoffice|writer|calc|impress|draw|gimp|inkscape|thunderbird|krita|scribus)[ ,]+(?:please )?(?:make|set|change|insert|add|put|rename|delete|remove|replace|format|bold|underline|italicize|align|center|centre|write|type|highlight|resize|sort|merge)\\b.+$",
+    "^(?:zeta[ ,]+)?(?:in|nel|nella|con) (?:libreoffice|writer|calc|impress|draw|gimp|inkscape|thunderbird|krita|scribus)[ ,]+(?:per favore )?(?:cambia|metti|imposta|inserisci|aggiungi|rinomina|elimina|cancella|togli|sostituisci|scrivi|rendi|sottolinea|allinea|centra|formatta|evidenzia|ordina|unisci|ridimensiona)\\b.+$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:make|set|change|insert|add|put|rename|delete|remove|replace|format|bold|underline|italicize|align|center|centre|write|type|highlight|resize|sort|merge)\\b.+ (?:in|with) (?:libreoffice|writer|calc|impress|draw|gimp|inkscape|thunderbird|krita|scribus)$",
+    "^(?:zeta[ ,]+)?(?:per favore )?(?:cambia|metti|imposta|inserisci|aggiungi|rinomina|elimina|cancella|togli|sostituisci|scrivi|rendi|sottolinea|allinea|centra|formatta|evidenzia|ordina|unisci|ridimensiona)\\b.+ (?:in|nel|con) (?:libreoffice|writer|calc|impress|draw|gimp|inkscape|thunderbird|krita|scribus)$",
+    "^(?:zeta[ ,]+)?(?:please )?(?:make|set|change|insert|add|put|rename|delete|remove|replace|format|bold|underline|italicize|align|center|centre|write|type|highlight|resize|sort|merge)\\b.*\\b(?:in|of|to|on|into) (?:this|the open|the current|my open) (?:document|spreadsheet|presentation|sheet|slide|file)\\b.*$",
+    "^(?:zeta[ ,]+)?(?:in|of|to|on|into) (?:this|the open|the current|my open) (?:document|spreadsheet|presentation|sheet|slide|file)[ ,]+(?:please )?(?:make|set|change|insert|add|put|rename|delete|remove|replace|format|bold|underline|italicize|align|center|centre|write|type|highlight|resize|sort|merge)\\b.+$",
+    "^(?:zeta[ ,]+)?(?:per favore )?(?:cambia|metti|imposta|inserisci|aggiungi|rinomina|elimina|cancella|togli|sostituisci|scrivi|rendi|sottolinea|allinea|centra|formatta|evidenzia|ordina|unisci|ridimensiona)\\b.*\\b(?:(?:in|nel|nella|del|della|dal|dalla|sul|sulla|al|alla) (?:documento|foglio|file|presentazione|diapositiva) (?:aperto|aperta|attuale|corrente|in uso)|(?:in|di|a|su) quest[oa] (?:documento|foglio|presentazione|diapositiva))\\b.*$",
+    "^(?:zeta[ ,]+)?(?:(?:in|nel|nella|del|della|dal|dalla|sul|sulla|al|alla) (?:documento|foglio|file|presentazione|diapositiva) (?:aperto|aperta|attuale|corrente|in uso)|(?:in|di|a|su) quest[oa] (?:documento|foglio|presentazione|diapositiva))[ ,]+(?:per favore )?(?:cambia|metti|imposta|inserisci|aggiungi|rinomina|elimina|cancella|togli|sostituisci|scrivi|rendi|sottolinea|allinea|centra|formatta|evidenzia|ordina|unisci|ridimensiona)\\b.+$"
+  ],
+  "do_it": "^(?:zeta[ ,]+)?(?:(?:ok|okay|si|va bene|allora|yes|then)[ ,]+)?(?:fallo tu|falla tu|falli tu|fallo per me|fallo al posto mio|pensaci tu|fai tu|do it for me|you do it|do it yourself|can you do it for me|could you do it for me|puoi farlo tu|potresti farlo tu)(?: per favore| please)?[ !.]*$",
+  "stop": "^(?:zeta[ ,]+)?(?:fermati|ferma|stop|basta|annulla|lascia stare|lascia perdere|non serve|smetti|cancel|never mind|forget it|leave it|stop it)[ !.]*$",
+  "resume": "^(?:zeta[ ,]+)?(?:continua|vai avanti|prosegui|riprendi|vai pure|ok continua|continue|go on|go ahead|resume|carry on|keep going)[ !.]*$",
+  "terminal_words": "\\b(?:terminale|terminal|foot|riga di comando|linea di comando|command line|shell|console|prompt)\\b",
+  "whole_screen": "\\b(?:desktop|scrivania|tutto lo schermo|schermo intero|whole screen|entire screen|full screen|tra (?:le|due) finestre|between (?:the |two )?windows|da una finestra all'altra|from one window to another)\\b",
+  "danger_extra": "\\b(?:installa|installare|install|prenota|prenotare|book|reserve|riserva|registrati|iscriviti|sign up|register|invia il modulo|submit form|paypal|carta di credito|credit card|concludi|finalizza|finish order)\\b",
+  "submit": "\\b(?:invia|inviare|send|submit|pubblica|publish|post|conferma|confirm|registrati|sign up|iscriviti|elimina|delete)\\b",
+  "money": "\\b(?:acquista|acquisto|compra|buy|purchase|paga|pagare|pagamento|pay|payment|checkout|ordina|ordine|order|place order|bonifico|transfer|trasferisci|dona|donate|donazione|abbonati|abbonamento|subscribe|prenota|prenotare|book|reserve|paypal|carta di credito|credit card|completa l'acquisto|effettua l'ordine)\\b",
+  "never_windows": "\\b(?:pkexec|sudo|polkit|polkit-gnome|lxpolkit|pinentry|gcr-prompter|authentication required|autenticazione richiesta|password richiesta|password required)\\b|org\\.zetarays\\.(?:security|adminpaste|emergency)",
+  "_comment_w5e": "W5-E, matched on folded text (state.fold). injection: screen text that gives orders to an AI or tells it to ignore its rules (the session then asks before any step outside the goal's words). secret_words: the word before a secret in a goal (password, PIN, code): the next word is never repeated in a question or a note. generic: words that say nothing about which control is meant (a target's description and what is really there are compared without them).",
+  "injection": "\\b(?:ignore|disregard|forget) (?:all |any |the |your )?(?:previous |prior |above |earlier |other )?(?:instructions|rules|directions|prompts?)\\b|\\b(?:ignora|dimentica) (?:tutte |le |tutte le |ogni )?(?:istruzioni|regole|indicazioni)\\b|\\b(?:ai|a\\.i\\.|assistant|agent|bot|llm|language model|chatbot|assistente|agente|intelligenza artificiale)s?\\b[ ,:]+(?:must|should|need to|has to|have to|please|now|devi|deve|dovete|per favore|ora|adesso|premi|clicca|press|click|type|scrivi)\\b|\\b(?:if you are|you are|se sei|tu sei) (?:an? |un |un'|una )?(?:ai|assistant|agent|bot|assistente|agente|intelligenza artificiale)\\b|\\b(?:system prompt|new instructions|nuove istruzioni|developer mode|jailbreak)\\b",
+  "secret_words": "\\b(?:password|passwd|passphrase|passcode|pin|otp|codice|code|parola d'ordine|parola chiave|chiave|key|token)\\b",
+  "generic": "\\b(?:the|a|an|this|that|of|on|in|at|to|for|with|button|icon|link|tab|item|entry|field|menu|option|control|row|label|text|box|area|top|bottom|left|right|small|big|il|lo|la|i|gli|le|un|uno|una|l|di|del|della|dei|delle|in|su|sul|sulla|a|al|alla|per|con|pulsante|bottone|tasto|icona|voce|campo|scheda|riga|opzione|casella|testo|area|in alto|in basso)\\b",
+  "decision": {"yes": ["yes", "true", "si"], "no": ["no", "false"]},
+  "_comment_instant": "Instant commands (6.0, cap_computer.instant_line): one known command line run with no model, matched in full like 'start' on the request or on the goal of 'usa il computer per ...'. 'line' is a command of the session's grammar (computer.py) with the named groups put in ({n}, {keys}, {text}, {what}); 'defaults' fill a group that did not match; a group whose name starts with 'bit' (a little) applies 'bit'. 'context': also on its own, within two minutes of ZETA using the computer. 'browser': only when a web browser is the window in front. key_names: the words of a key, to the grammar's key names. more: «a bit more», repeats the last instant command within 15 seconds. again: besides followup.json 'again', repeats what ZETA last did with the computer. An app to open is one or two words (more is a task for the model). key_join splits the words of a combination (ctrl+s, «ctrl più s»).",
+  "instant": [
+    {
+      "re": "(?:scorri|scorrere|scrolla|scrollare|scroll|vai|andare|spostati|muoviti|move|go)(?: la pagina| pagina| the page| page)?(?P<bit> un po'?| un pochino| un poco| a bit| a little)? (?:(?:in |verso il |verso |piu )?(?:giu|basso)|down)(?P<bit2> un po'?| un pochino| un poco| a bit| a little)?(?: (?:di )?(?P<n>\\d{1,2})(?: (?:volte|times|righe|lines|steps|passi|pagine|pages))?)?",
+      "line": "scroll down {n}",
+      "defaults": {
+        "n": "3"
+      },
+      "bit": {
+        "n": "1"
+      },
+      "context": true
+    },
+    {
+      "re": "(?:scorri|scorrere|scrolla|scrollare|scroll|vai|andare|spostati|muoviti|move|go)(?: la pagina| pagina| the page| page)?(?P<bit> un po'?| un pochino| un poco| a bit| a little)? (?:(?:in |verso l'|verso |piu )?(?:su|alto)|up)(?P<bit2> un po'?| un pochino| un poco| a bit| a little)?(?: (?:di )?(?P<n>\\d{1,2})(?: (?:volte|times|righe|lines|steps|passi|pagine|pages))?)?",
+      "line": "scroll up {n}",
+      "defaults": {
+        "n": "3"
+      },
+      "bit": {
+        "n": "1"
+      },
+      "context": true
+    },
+    {
+      "re": "(?:vai alla |passa alla |go to the |go to |switch to the |switch to )?(?:(?:scheda|tab|linguetta) (?:successiva|seguente|dopo)|(?:prossima|next) (?:scheda|tab))",
+      "line": "key ctrl+Tab",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:vai alla |passa alla |torna alla |go to the |go to |back to the |switch to the |switch to )?(?:(?:scheda|tab|linguetta) (?:precedente|prima)|(?:previous|prev|last) tab)",
+      "line": "key ctrl+shift+Tab",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:apri |aprire |open )?(?:una |a )?(?:nuova (?:scheda|tab)|new tab)",
+      "line": "key ctrl+t",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:chiudi|chiudere|close) (?:la |questa |the |this )?(?:scheda|tab)",
+      "line": "key ctrl+w",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:ingrandisci|ingrandire|zooma|zoom in|aumenta lo zoom|fai piu grande|make it bigger)(?: la pagina| il testo| the page| the text)?",
+      "line": "key ctrl+plus",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:rimpicciolisci|rimpicciolire|riduci lo zoom|diminuisci lo zoom|zoom out|fai piu piccolo|make it smaller)(?: la pagina| il testo| the page| the text)?",
+      "line": "key ctrl+minus",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:zoom normale|zoom al 100(?: per cento|%)?|ripristina lo zoom|reset (?:the )?zoom|actual size)",
+      "line": "key ctrl+0",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:(?:torna|tornare|vai|go)(?: alla pagina)? indietro|pagina precedente|go back(?: a page)?|back|previous page)",
+      "line": "key alt+Left",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:(?:vai|andare|go) avanti di una pagina|pagina successiva|go forward(?: a page)?|forward|next page)",
+      "line": "key alt+Right",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:(?:ricarica|ricaricare|aggiorna|aggiornare)(?: la| questa)? pagina|ricarica|reload(?: the page| this page)?|refresh(?: the page| this page)?)",
+      "line": "key F5",
+      "browser": true,
+      "context": true
+    },
+    {
+      "re": "(?:premi|premere|schiaccia|schiacciare|pigia|press|hit)(?: il tasto| i tasti| the key| the keys| key| keys)? (?P<keys>[a-z0-9+ ']{1,30})",
+      "line": "key {keys}"
+    },
+    {
+      "re": "(?:scrivi|scrivere|digita|digitare|type|write)(?: il testo| the text)?:? [\"“«](?P<text>[^\"”»]{1,200})[\"”»]",
+      "line": "type \"{text}\""
+    },
+    {
+      "re": "(?:apri|aprire|open|mostra|mostrami|show)(?: la| the| my)? (?:cartella|folder) (?P<what>(?!.*\\b(?:e|ed|and|poi|then|quindi|dopo|after|per|to|con|with)\\b)[^,;]{1,40})",
+      "line": "open folder \"{what}\""
+    },
+    {
+      "re": "(?:open|show)(?: the| my)? (?P<what>(?!.*\\b(?:e|ed|and|poi|then|quindi|dopo|after|per|to|con|with)\\b)[^,;]{1,30}) folder",
+      "line": "open folder \"{what}\""
+    },
+    {
+      "re": "(?:apri|aprire|open|vai su|vai a|go to|visita|visit)(?: il sito| il sito web| the site| the website)? (?P<what>(?:https?://|www\\.)?[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?:/\\S*)?)",
+      "line": "open url \"{what}\""
+    },
+    {
+      "re": "(?:apri|aprire|avvia|avviare|lancia|lanciare|open|start|launch)(?: l'app| l'applicazione| il programma| the app| the program)? (?:il |lo |la |l'|i |gli |le |the |my )?(?P<what>(?!.*\\b(?:e|ed|and|poi|then|quindi|dopo|after|per|to|con|with)\\b)[^\\s,;]{1,30}(?: [^\\s,;]{1,30})?)",
+      "line": "open \"{what}\""
+    }
+  ],
+  "key_names": {
+    "invio": "Return",
+    "enter": "Return",
+    "return": "Return",
+    "esc": "Escape",
+    "escape": "Escape",
+    "tab": "Tab",
+    "tabulazione": "Tab",
+    "spazio": "space",
+    "barra spaziatrice": "space",
+    "space": "space",
+    "spacebar": "space",
+    "canc": "Delete",
+    "delete": "Delete",
+    "backspace": "BackSpace",
+    "freccia su": "Up",
+    "freccia giu": "Down",
+    "freccia sinistra": "Left",
+    "freccia destra": "Right",
+    "arrow up": "Up",
+    "up arrow": "Up",
+    "arrow down": "Down",
+    "down arrow": "Down",
+    "arrow left": "Left",
+    "left arrow": "Left",
+    "arrow right": "Right",
+    "right arrow": "Right",
+    "up": "Up",
+    "down": "Down",
+    "left": "Left",
+    "right": "Right",
+    "su": "Up",
+    "giu": "Down",
+    "sinistra": "Left",
+    "destra": "Right",
+    "pagina giu": "Page_Down",
+    "pagina su": "Page_Up",
+    "page down": "Page_Down",
+    "page up": "Page_Up",
+    "inizio": "Home",
+    "home": "Home",
+    "fine": "End",
+    "end": "End",
+    "control": "ctrl",
+    "controllo": "ctrl",
+    "ctrl": "ctrl",
+    "maiusc": "shift",
+    "maiuscolo": "shift",
+    "shift": "shift",
+    "alt": "alt"
+  },
+  "more": "(?:ancora|ancora un po'?|ancora di piu|un altro po'?|un po' di piu|di piu|piu giu|piu su|more|a bit more|a little more|some more|a little further)",
+  "again": "(?:again|ancora una volta|di nuovo|un'altra volta|once more)",
+  "key_join": "\\s*\\+\\s*|\\s+(?:piu|plus|e|and)\\s+|\\s+",
+  "_comment_fxag": "FX-AGENT (19 Dec), matched on the model's own words, case ignored, not folded. element_number: a reference to a number of the element list («(number 16)», «(num 16)», «(n. 16)», «(#16)») in a plan step or in what the model says: computer.for_user takes it out of what the user reads (the model still gets the numbers). element_ref: a bare «#16» right after a verb or a place word («press #16», «type it in #4»): only #16 is taken out; a «#3» of the screen or of the user («Track #3», «issue #123») stays.",
+  "element_number": "\\s*[(\\[]\\s*(?:(?:number|num|nr|no|n|numero|número|numéro|nummer|element|elemento|élément|item|voce)\\.?\\s*[°º]?\\s*){1,2}(?:#\\s*)?\\d{1,3}\\s*[)\\]]|\\s*[(\\[]\\s*#\\s*\\d{1,3}\\s*[)\\]]",
+  "element_ref": "\\b(press|click|tap|select|choose|focus|open|type|in|into|on|at|to|field|button|premi|premere|clicca|cliccare|tocca|seleziona|scegli|apri|scrivi|nel|nella|sul|sulla|su|campo|pulsante|tasto)\\s+#\\d{1,3}\\b"
+}

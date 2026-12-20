@@ -49,7 +49,7 @@ from i18n_data import load
 from .. import memory as M
 from .. import store
 from .. import timeparse as T
-from .capabilities import REGISTRY, Outcome, capabilities
+from .capabilities import REGISTRY, Outcome, capabilities, guest_refusal
 
 _D = load("memory")
 _COMMANDS = {kind: [re.compile(p, re.I) for p in patterns] for kind, patterns in _D["commands"].items()}
@@ -493,8 +493,7 @@ def _when_line(t: float, now: datetime, one_day: bool) -> str:
                "about": "what it was about (optional)"}, [], risk="read")
 def recall_conversation(args):
     if M.paused():
-        from .. import guest
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
+        return guest_refusal()
     mem = M.Memory()
     if not mem.enabled:
         return Outcome(False, tr("I don't keep our conversations: memory is off in Settings › AI › Memory."))
@@ -584,8 +583,7 @@ def remember_birthday(args):
     if off:
         return off
     if M.paused():
-        from .. import guest
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
+        return guest_refusal()
     text = " ".join(str(args.get("text") or "").split())
     never = _never(text)
     if never:
@@ -657,9 +655,10 @@ def _phone_numbers(name: str) -> list:
     """The phone numbers of the contacts called `name` in Thunderbird's
     address books (read-only; the mobile first). Never stored by ZETA."""
     from .. import maildraft
+    from .state import norm
     import sqlite3
     from urllib.parse import quote
-    want = maildraft._norm(name).split()
+    want = norm(name).split()
     books, _history = maildraft.address_books(maildraft.profile_dir())
     found = []
     for path in books:

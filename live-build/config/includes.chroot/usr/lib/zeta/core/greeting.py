@@ -3,11 +3,12 @@
 
 The first time the session starts, or the screen is unlocked, after 5:00
 on a new day, ZETA greets the user once: "Good morning, Alex", the
-weather in one line (only when looking online is on and a town is saved),
-and today's reminders and alarms (intelligence/reminders.py, the store of
+weather in one line (only when looking online is on, a town is saved and
+"Weather in the greeting" is on: the one request ZETA makes by itself,
+listed in Settings › Privacy), and today's reminders and alarms (intelligence/reminders.py, the store of
 cap_reminders). Nothing else. A notification by default; spoken too when
 the user turned on "Speak the greeting" (never during Do Not Disturb).
-Settings › AI › ZETA Behavior has the two switches (settings_rows below).
+Settings › AI › ZETA Behavior has the three switches (settings_rows below).
 
 It runs on events only, never on a timer: zeta-session starts
 /usr/libexec/zeta-greeting at login, and the hyprlock wrapper
@@ -32,7 +33,7 @@ from i18n import ntr, tr
 SETTINGS_FILE = os.path.expanduser("~/.config/zeta/greeting.json")
 STATE_FILE = os.path.expanduser("~/.local/share/zeta/greeting.json")
 FIRST_HOUR = 5                 # before 5:00 it is still last night: no good morning
-DEFAULTS = {"enabled": True, "speak": False}
+DEFAULTS = {"enabled": True, "speak": False, "weather": True}
 ICON = "zeta-ai"
 RAIN_WORTH_SAYING = 50         # percent: below this the one line says nothing of rain
 NETWORK_WAIT = 20              # seconds, at login, for the connection (nm-online, events)
@@ -43,7 +44,8 @@ Greeting = namedtuple("Greeting", "title body spoken")
 
 # --------------------------------------------------------------- settings
 def load_settings(path=None):
-    """{"enabled": bool, "speak": bool}; a missing or damaged file = defaults."""
+    """{"enabled": bool, "speak": bool, "weather": bool}; a missing or
+    damaged file, or a missing key = the defaults."""
     out = dict(DEFAULTS)
     try:
         with open(path or SETTINGS_FILE, encoding="utf-8") as f:
@@ -210,6 +212,14 @@ def compose(now, name="", weather="", agenda=(), credit="", resume=""):
 
 
 # ------------------------------------------------------- the real sources
+def fetches_weather(settings=None):
+    """True when the greeting asks for the forecast by itself, once a day
+    (Settings › Privacy lists it): the greeting and its weather are on.
+    Looking online and a saved town are checked by _weather."""
+    settings = settings if settings is not None else load_settings()
+    return bool(settings.get("enabled", True) and settings.get("weather", True))
+
+
 def _name():
     try:
         from intelligence import memory
@@ -222,7 +232,7 @@ def _paused():
     try:
         from intelligence import memory
         return memory.paused()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no memory store: greet as usual
         return False
 
 
@@ -298,18 +308,10 @@ def do_not_disturb():
         return False
 
 
-def notify_command(g):
-    import html
-    return ["notify-send", "-a", "ZETA", "-i", ICON, "-u", "normal", g.title,
-            html.escape(g.body, quote=False)]
-
-
 def _notify(g):
-    try:
-        subprocess.run(notify_command(g), timeout=15, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
-    except (OSError, subprocess.SubprocessError):
-        return False
+    import html
+    from system import notify
+    return notify(g.title, html.escape(g.body, quote=False), ICON, urgency="normal", wait=15, app="ZETA")
 
 
 def _say(text):
@@ -344,7 +346,9 @@ def run(trigger, now=None, settings=None, state_path=None, name=None, weather=No
     at_login = trigger == "session"
     if wait and at_login and notify is None:
         _wait_for_notifier()
-    line, credit = weather if weather is not None else _weather(now, wait_network=wait and at_login)
+    if weather is None:
+        weather = _weather(now, wait_network=wait and at_login) if fetches_weather(settings) else ("", "")
+    line, credit = weather
     if resume is None:
         resume = _resume() if at_login else ""
     g = compose(now, name if name is not None else _name(), line,
@@ -380,7 +384,7 @@ def main(argv):
 
 # -------------------------------------------------------------- Settings
 def settings_rows(toast=None):
-    """The two switches of Settings › AI (ZETA Behavior)."""
+    """The three switches of Settings › AI (ZETA Behavior)."""
     import gi
     gi.require_version("Adw", "1")
     from gi.repository import Adw
@@ -393,6 +397,10 @@ def settings_rows(toast=None):
                           subtitle=tr("Otherwise it is only a notification"))
     speak.set_active(current["speak"])
     speak.set_sensitive(current["enabled"])
+    weather = Adw.SwitchRow(title=tr("Weather in the greeting"),
+                            subtitle=weather_subtitle())
+    weather.set_active(current["weather"])
+    weather.set_sensitive(current["enabled"])
 
     def changed(row, _p, key):
         try:
@@ -403,6 +411,14 @@ def settings_rows(toast=None):
             return
         if key == "enabled":
             speak.set_sensitive(row.get_active())
+            weather.set_sensitive(row.get_active())
     on.connect("notify::active", changed, "enabled")
     speak.connect("notify::active", changed, "speak")
-    return [on, speak]
+    weather.connect("notify::active", changed, "weather")
+    return [on, speak, weather]
+
+
+def weather_subtitle():
+    """What the weather of the greeting sends (also on Settings › Privacy)."""
+    return tr("Once a day, at the first start or unlock: the position of your saved town, rounded to "
+              "about a kilometer, goes to the weather service. Only with looking online on")

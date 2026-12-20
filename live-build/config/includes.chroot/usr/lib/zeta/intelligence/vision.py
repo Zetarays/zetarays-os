@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """ZETA sees (5.0): «what's on the screen?», «explain this window»,
-«describe this image», «what does this error say?».
+«describe this image», «what does this error say?»; and (6.0) «look here»,
+«what's in this area?»: the user drags over a part of the screen (slurp),
+the same as Super+Shift+Space (zeta-text-capture --zeta).
 
 With the optional vision model (qwen3.5:4b, Settings › AI › Let ZETA see,
 3.3 GB downloaded only on the user's click) the picture itself goes to the
@@ -28,6 +30,9 @@ Requests that are about the TEXT on the screen («read / summarize /
 translate what I'm looking at») stay with reading.py: the recognized text is
 exact and the chat model is faster with it. This module takes the requests
 that need to see: describe, explain, what is this, what do you see, errors.
+An area is read first (answer_area): when it is mostly text, the chat model
+answers from its text; the model that sees looks at it only when it is
+installed and the area is not mostly text.
 
 English request patterns are below; the Italian ones are language data
 (i18n-data/vision.json).
@@ -72,6 +77,16 @@ MAX_INPUT_BYTES = 40 * 1024 * 1024
 CAPTURE_SECONDS = 15
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 OWN_CLASSES = ("org.zetarays.Core",)
+# An area is captured at twice its size: small text is recognized much
+# better (as zeta-text-capture does); the picture for the model is made
+# smaller anyway (fit_size).
+AREA_SCALE = 2
+# «Mostly text»: the recognized words would cover at least TEXT_SHARE of the
+# area, counting CHAR_AREA screen pixels for a character (a 13 px font with
+# its line spacing). Fewer than MIN_TEXT_WORDS real words is never text.
+CHAR_AREA = 8 * 18
+TEXT_SHARE = 0.2
+MIN_TEXT_WORDS = 4
 
 _W = load("vision")
 
@@ -93,6 +108,11 @@ _IMAGE_EN = (
     r"(?:this|that|the|my)\s+(?:image|picture|photo|figure|chart|drawing|screenshot)\b",
 )
 _CLIPBOARD_EN = r"\b(?:clipboard|copied|i copied|pasted)\b"
+_AREA_EN = (
+    r"^(?:zeta,? )?(?:look|take a look|have a look)(?: at)? (?:here|this area|this part of the screen)\b",
+    r"^(?:(?:tell me )?what(?:'s| is)|explain|describe|read|translate)(?: in| on)? (?:this|that|the selected) "
+    r"(?:area|region|part of the screen)\b",
+)
 # Matched on the text as written, ignoring case (paths keep their case).
 _IMAGE_FILE_EN = (
     r"^(?:please\s+)?(?:can you\s+|could you\s+)?(?:describe|read|explain|look at|"
@@ -108,11 +128,12 @@ _TEXT_VERBS = re.compile(_TEXT_VERBS_EN + "|" + _W["text_verbs"])
 _IMAGE = [re.compile(p) for p in _IMAGE_EN + tuple(_W["image"])]
 _CLIPBOARD = re.compile(_CLIPBOARD_EN + "|" + _W["clipboard_words"])
 _IMAGE_FILE = [re.compile(p, re.I) for p in _IMAGE_FILE_EN + tuple(_W["image_file"])]
+_AREA = [re.compile(p) for p in _AREA_EN + tuple(_W["area"])]
 
 
 @dataclass
 class Request:
-    kind: str            # "screen", "window", "image" or "error"
+    kind: str            # "screen", "window", "image", "error" or "area"
     path: str = ""       # an image file named in the request
     clipboard: bool = False   # «the image I copied»
 
@@ -143,9 +164,13 @@ def parse(text: str) -> Request | None:
             if path.lower().endswith(IMAGE_SUFFIXES):
                 return Request("image", path=path)
     t = _norm(raw)
+    if any(p.search(t) for p in _AREA):
+        return Request("area")             # also «translate this area»: its text, read first
     if any(p.search(t) for p in _IMAGE):
         return Request("image", clipboard=bool(_CLIPBOARD.search(t)))
     if _is_error_question(raw):
+        if re.search(r":\s*\S.{7,}", raw):
+            return None         # «what does this error mean: E: Unable to …»: the error is in the text
         return Request("error")
     if _TEXT_VERBS.search(t):
         return None                     # reading.py: the text, recognized exactly
@@ -197,6 +222,85 @@ def memory_plan(need_gb: float, available_gb: float, loaded: list, model: str) -
     if held and available_gb + held >= need_gb + resources.MARGIN_GB:
         return "swap"
     return "short"
+
+
+# --- the model of «ZETA uses the computer» (6.0) ---------------------------------
+# Per tier, the models that see and act on screens, best first; the first
+# installed one with its image part wins. The tier's own chat model comes
+# first where it sees (32 and 64 GB): one model in memory, nothing more to
+# download. Every tag, size and image part was read from the Ollama registry
+# manifests on 18 December 2026; the Qwen3.5 ones are pinned in
+# /usr/share/zeta/ai-models. Vendor GUI scores (ScreenSpot Pro /
+# OSWorld-Verified): 4B 60.3 / 35.6, 9B 65.2 / 41.8, 27B 70.3 / 56.2,
+# 35B-A3B 68.6 / 54.5 (docs/AI.md "ZETA uses the computer").
+COMPUTER_9B, COMPUTER_27B, COMPUTER_MOE = "qwen3.5:9b", "qwen3.5:27b", "qwen3.5:35b-a3b"
+COMPUTER_MODELS = {
+    "low-power": (VISION_MODEL,),
+    "8gb": (VISION_MODEL,),
+    "16gb": (COMPUTER_9B, VISION_MODEL),
+    "32gb": (models.MODEL_32GB, COMPUTER_27B, COMPUTER_9B, VISION_MODEL),
+    "64gb": (models.MODEL_64GB, COMPUTER_MOE, COMPUTER_27B, models.MODEL_32GB, COMPUTER_9B, VISION_MODEL),
+}
+# The download Settings recommends when no better model sees. A dense 27B
+# model is too slow on a processor (docs/AI.md "4.0 tiers"): only on the card.
+COMPUTER_DOWNLOAD = {"low-power": VISION_MODEL, "8gb": VISION_MODEL, "16gb": COMPUTER_9B,
+                     "32gb": COMPUTER_9B, "64gb": COMPUTER_MOE}
+CARD_DOWNLOAD = {"32gb": COMPUTER_27B}
+
+
+def _chosen_model() -> str:
+    """The model the user picked in Settings › AI ("" = automatic)."""
+    return str((_settings().get("providers") or {}).get("ollama", {}).get("model", "") or "")
+
+
+def _fits_here(name: str, file_gb: float) -> bool:
+    """A model the engine may load on this computer (ENGINE_LIMITS)."""
+    ram = models.machine().ram_gb
+    if ram <= 0:
+        return True
+    return models.loaded_gb(name, file_gb) <= ram * models.ENGINE_LIMITS[models.ram_tier(ram)][1] / 100
+
+
+def computer_model(tier: str = "", installed: dict | None = None, chosen: str | None = None,
+                   models_dir: str = engines.MODELS_DIR) -> tuple[str, bool]:
+    """The model a «ZETA uses the computer» session talks to, and whether it
+    sees (it has an image part): the model that answers the chat when it
+    sees; else the best of COMPUTER_MODELS for the tier; else the largest
+    other installed model that sees and fits; else the chat model, which
+    then works from the accessibility tree alone. Read from Ollama's files."""
+    tier = tier if tier in COMPUTER_MODELS else models.model_tier()
+    installed = engines.installed_on_disk(models_dir) if installed is None else installed
+    names = [n for n in installed if not models.is_embedding(n) and not models.is_cloud(n)]
+
+    def sees(n):
+        return bool(n in names and engines.projector_path(n, models_dir) and engines.gguf_path(n, models_dir))
+
+    chat = models.resolve(_chosen_model() if chosen is None else chosen, installed, tier)
+    if sees(chat):
+        return chat, True
+    for want in COMPUTER_MODELS[tier]:
+        have = models.installed_as(want, names)
+        if sees(have):
+            return have, True
+    others = sorted((installed[n], n) for n in names if sees(n) and _fits_here(n, installed[n]))
+    if others:
+        return others[-1][1], True
+    return chat, False
+
+
+def computer_download(current: str = "", tier: str = "", card: bool | None = None) -> str:
+    """The model Settings offers for «ZETA uses the computer», or "" when the
+    model in use (`current`, one that sees) is already as good: the tier's
+    COMPUTER_DOWNLOAD (CARD_DOWNLOAD when ZETA runs on a graphics card that
+    raised the tier)."""
+    tier = tier if tier in COMPUTER_MODELS else models.model_tier()
+    card = models.card_tier() == tier if card is None else card
+    want = (CARD_DOWNLOAD if card else {}).get(tier) or COMPUTER_DOWNLOAD[tier]
+    ranked = COMPUTER_MODELS[tier]
+    for better in ranked[:ranked.index(want) + 1]:
+        if current and models.installed_as(better, [current]):
+            return ""
+    return want
 
 
 def image_budget(context: int = 0, reply: int = REPLY_TOKENS, wanted: int = 0, profile: str = "") -> int:
@@ -441,12 +545,16 @@ def prune_projectors(folder: str = "", models_dir: str = "") -> int:
 
 
 # --- where to look -----------------------------------------------------------
-def capture_target(kind: str, clients: list, monitors: list, visible: set | None = None) -> dict:
+def capture_target(kind: str, clients: list, monitors: list, visible: set | None = None,
+                   area: str = "") -> dict:
     """What to capture: {"geometry": "x,y wxh"} for the window in front (the
     last used one that is not ZETA, as reading.target_window), {"output":
     name} for the whole focused monitor, plus "source" (how to name it).
     «What's on the screen» from ZETA's own window reads the window behind
-    it (ZETA would only see itself); without any window it is the monitor."""
+    it (ZETA would only see itself); without any window it is the monitor.
+    kind "area": the geometry `area` the user selected, at AREA_SCALE."""
+    if kind == "area":
+        return {"geometry": area, "scale": AREA_SCALE, "source": tr("the area you selected")}
     from . import reading
     own_visible = any(isinstance(w, dict) and w.get("class") in OWN_CLASSES and not w.get("hidden")
                       and (visible is None or (w.get("workspace") or {}).get("id") in visible)
@@ -468,6 +576,8 @@ def capture_target(kind: str, clients: list, monitors: list, visible: set | None
 def capture_command(target: dict) -> list[str]:
     """grim writing a PNG to its standard output: nothing touches the disk."""
     cmd = ["grim", "-t", "png", "-l", "1"]
+    if target.get("scale"):
+        cmd += ["-s", str(target["scale"])]
     if target.get("geometry"):
         cmd += ["-g", target["geometry"]]
     elif target.get("output"):
@@ -495,6 +605,46 @@ def capture(kind: str) -> tuple[bytes, str]:
         target = capture_target("screen", [], S.hypr_json("monitors") or [])
         data = _grab(target)
     return data, target["source"]
+
+
+def area_shot() -> tuple[bytes, str, tuple[int, int]]:
+    """The area the user drags over now (slurp, Esc cancels): (PNG bytes at
+    AREA_SCALE, how to name it, its size in screen pixels). SeeError when
+    nothing was selected or the capture failed."""
+    from system import capture as screenshots
+    geometry = screenshots.select_region()
+    rect = screenshots.parse_geometry(geometry or "")
+    if not rect:
+        raise SeeError(tr("No area was selected. Ask me again, then drag over the part of the "
+                          "screen you mean."))
+    target = capture_target("area", [], [], area=geometry)
+    data = _grab(target)
+    if not data:
+        raise SeeError(tr("I couldn't capture the screen."))
+    return data, target["source"], (rect[2], rect[3])
+
+
+def mostly_text(text: str, width: int, height: int) -> bool:
+    """Whether an area of width x height screen pixels is mostly text, from
+    the words recognized in it (stray letters read in a photo do not count)."""
+    words = [w for w in re.findall(r"[^\W_]{2,}", text or "") if sum(c.isalpha() for c in w) * 2 > len(w)]
+    if len(words) < MIN_TEXT_WORDS:
+        return False
+    if width <= 0 or height <= 0:
+        return True
+    return sum(len(w) + 1 for w in words) * CHAR_AREA >= TEXT_SHARE * width * height
+
+
+def area_route(text: str, width: int, height: int, have_model: bool) -> str:
+    """How an area is answered: "text" (mostly text: from its text),
+    "picture" (the model that sees), "text_only" (some words, no model that
+    sees: from its text, with the note), "none" (no text, no model)."""
+    from . import reading
+    if mostly_text(text, width, height):
+        return "text"
+    if have_model:
+        return "picture"
+    return "text_only" if reading.has_words(text) else "none"
 
 
 def _paste(kind: str) -> bytes:
@@ -644,6 +794,7 @@ _FRAMES = {
     "image": "[Picture: the image the user is asking about ({source}).]",
     "error": "[Picture: a screenshot of the window in front of the user, taken just now (window: {source}); "
              "it shows an error message.]",
+    "area": "[Picture: a part of the user's screen they selected just now ({source}).]",
 }
 RULE = ("Answer the request from what you see in the picture. Name the parts you talk about and quote "
         "the visible words exactly, in quotation marks. If something is too small or unclear to read, "
@@ -721,7 +872,7 @@ def make_room(model: str) -> str:
     if plan == "swap":
         try:
             ollama_manager.free_memory()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - Ollama stopped: nothing to free
             pass
     return plan
 
@@ -763,7 +914,7 @@ def see(prov, message, on_text=None):
             # Ollama on a small computer: the chat model needs the room back
             try:
                 prov.unload()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - Ollama stopped: nothing to unload
                 pass
     return reply.text, getattr(reply, "error", "") or ""
 
@@ -772,17 +923,26 @@ def look(text: str, req: Request, base, on_text=None, spoken=False) -> dict:
     """The answer of the vision model about `req`: {"text", "error",
     "source", "model"}; "error" is "" on success, "no_model", "short",
     "picture" (SeeError: the text says why), or the provider's error kind."""
-    from . import context, websearch
-    from .registry import always_language, current_system_prompt
     model = vision_model()
     if not model:
         return {"text": "", "error": "no_model", "source": "", "model": ""}
     try:
         raw, source = picture(req)
+    except SeeError as e:
+        return {"text": str(e), "error": "picture", "source": "", "model": model}
+    return look_at(text, req.kind, raw, source, base, model, on_text, spoken)
+
+
+def look_at(text: str, kind: str, raw: bytes, source: str, base, model: str, on_text=None,
+            spoken=False) -> dict:
+    """The answer of the vision model `model` about the picture `raw` (what
+    `kind` of picture it is, named `source`): as look()."""
+    from . import context, websearch
+    from .registry import always_language, current_system_prompt
+    try:
         image, _orig, _sent = shrink(raw, image_budget(base.config.context or models.context_size()))
     except SeeError as e:
         return {"text": str(e), "error": "picture", "source": "", "model": model}
-    del raw                                          # the capture leaves the memory now
     if make_room(model) == "short":
         need = models.loaded_gb(model)
         return {"text": resources.memory_reason(need), "error": "short", "source": source, "model": model}
@@ -791,7 +951,7 @@ def look(text: str, req: Request, base, on_text=None, spoken=False) -> dict:
     prov.config.system = current_system_prompt(settings)
     note = context.turn_note(reply_language=websearch.clear_language(text),
                              always_language=always_language(settings), spoken=spoken)
-    answer, error = see(prov, build_message(req.kind, source, text, image, note), on_text)
+    answer, error = see(prov, build_message(kind, source, text, image, note), on_text)
     del image
     if not error:
         answer = context.strip_note_echo(answer).strip()
@@ -877,6 +1037,56 @@ def _explain_error(assistant, text, error_text, on_text):
     return said + ("\n\n" + tail if tail else "")
 
 
+# --- an area: its text first ---------------------------------------------------
+def answer_area(question: str, base=None, on_text=None, spoken=False, shot=None, text=None,
+                reply_language: str = "") -> dict:
+    """«look here», «what's in this area?», Super+Shift+Space › Explain: the
+    area the user selects now (or `shot`, (PNG bytes, name, (width,
+    height)) already captured, with `text` already recognized in it). Its
+    text is recognized first: an area that is mostly text is answered from
+    the text by the chat model, alone (texts.work, faster and exact); the
+    model that sees looks at the picture only when it is installed and the
+    area is not mostly text. As look(), plus "route" (area_route).
+    `reply_language`: the code of the language the answer from the text is
+    written in (default: reply_language_code of the question)."""
+    from . import reading, texts
+    from .registry import reply_language_code
+    try:
+        raw, source, (width, height) = shot or area_shot()
+    except SeeError as e:
+        return {"text": str(e), "error": "picture", "source": "", "model": "", "route": ""}
+    if text is None:
+        try:
+            text = reading.clean(_ocr_bytes(raw))
+        except reading.ReadError:
+            text = ""
+    model = vision_model()
+    route = area_route(text, width, height, bool(model))
+    note = no_model_note()
+    if route == "picture":
+        if base is None:
+            base = texts.turn_provider()        # stops with the turn (the card's Stop)
+        result = look_at(question, "area", raw, source, base, model, on_text, spoken)
+        if result["error"] not in ("short", "memory"):
+            return dict(result, route=route)
+        # no room for the model that sees: the text, as without it
+        note, route = result["text"], ("text_only" if reading.has_words(text) else "none")
+    out = {"text": "", "error": "", "source": source, "model": "", "route": route}
+    if route == "none":
+        missing = (tr("I found no text in the area you selected.") if model else
+                   tr("I found no text in the area you selected, and I can't see pictures yet."))
+        out.update(text=missing + "\n\n" + note, error="no_text")
+        return out
+    reply_language = reply_language or reply_language_code(question)
+    try:
+        said = texts.work("ask", text, question=question, reply_language=reply_language, on_text=on_text).text
+    except texts.TextError as e:
+        out.update(text=str(e), error="model")
+        return out
+    out["text"] = said + ("\n\n" + note if route == "text_only" else "")
+    return out
+
+
 # --- Assistant.respond's part --------------------------------------------------
 def respond(assistant, text, on_text=None, confirm=None, consent=None):
     """None when `text` is not a request to see; else the answer about the
@@ -890,21 +1100,25 @@ def respond(assistant, text, on_text=None, confirm=None, consent=None):
         try:
             if R.find_error(text) is not None:
                 return None
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - the repair rules are a nicety here
             pass
-    if not vision_model():
+    spoken = getattr(assistant, "spoken", False)
+    if req.kind == "area":
+        result = answer_area(text, assistant.provider, on_text, spoken)
+    elif not vision_model():
         return read_text(assistant, text, req, on_text, confirm, consent)
-    result = look(text, req, assistant.provider, on_text, spoken=getattr(assistant, "spoken", False))
+    else:
+        result = look(text, req, assistant.provider, on_text, spoken=spoken)
+        if result["error"] in ("short", "memory"):
+            # no room for the model that sees: the text, read as without it
+            said = read_text(assistant, text, req, on_text, confirm, consent)
+            return "%s\n\n%s" % (result["text"], said)
     turn = assistant.last_turn
     turn["model"] = result["model"]
     turn["vision"] = {"kind": req.kind, "source": result["source"]}
     if result["error"] == "canceled":
         turn["canceled"] = True
         return tr("Request canceled.")
-    if result["error"] in ("short", "memory"):
-        # no room for the model that sees: the text, read as without it
-        said = read_text(assistant, text, req, on_text, confirm, consent)
-        return "%s\n\n%s" % (result["text"], said)
     if result["error"]:
         turn["error"] = result["error"]
         return result["text"]

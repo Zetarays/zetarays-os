@@ -39,7 +39,6 @@ import sqlite3
 import struct
 import subprocess
 import time
-import unicodedata
 from datetime import datetime
 from urllib.parse import quote
 
@@ -49,6 +48,7 @@ DB = os.path.join(HOME, ".cache", "zeta", "photos.db")
 TODO_FLAG = os.path.join(HOME, ".cache", "zeta", "photos-describe.todo")
 THUMB_CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "thumbnails")
 from system import protected as _prot  # noqa: E402
+from text import fold  # noqa: E402
 PROTECTED_LIST = "/etc/zeta/protected-paths"
 
 IMAGE_EXTS = frozenset("jpg jpeg jpe png webp heic heif avif tif tiff gif bmp".split())
@@ -75,26 +75,18 @@ DEFAULTS = {"folders": [], "describe": True, "paused": False}
 def load_config(path: str | None = None) -> dict:
     """The user's choices; a missing or damaged file gives the defaults,
     and keys a newer version adds are filled in."""
+    from system import load_json
     out = dict(DEFAULTS)
-    try:
-        with open(path or CONFIG, encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            for k, v in data.items():
-                if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])):
-                    out[k] = v
-    except (OSError, ValueError):
-        pass
+    for k, v in load_json(path or CONFIG, {}).items():
+        if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])):
+            out[k] = v
     out["folders"] = [f for f in out["folders"] if isinstance(f, str) and f.startswith("/")]
     return out
 
 
 def save_config(cfg: dict, path: str | None = None) -> None:
-    path = path or CONFIG
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f, indent=2)
+    from system import save_json
+    save_json(path or CONFIG, {k: cfg.get(k, v) for k, v in DEFAULTS.items()}, indent=2)
 
 
 def pictures_folder() -> str:
@@ -535,11 +527,6 @@ def thumbnail_png_text(uri: str, mtime: float, width: int = 0, height: int = 0) 
 
 
 # ================================================================ words and search
-def fold(text: str) -> str:
-    text = unicodedata.normalize("NFKD", str(text or "").casefold().replace("’", "'"))
-    return "".join(c for c in text if not unicodedata.combining(c))
-
-
 def words_of(text: str) -> list:
     return [w for w in re.findall(r"[^\W_]+", fold(text)) if len(w) > 1 or w.isdigit()]
 

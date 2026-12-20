@@ -432,6 +432,12 @@ class CoreProvider(OllamaProvider):
     def _record(self, timings: dict | None) -> None:
         t = timings or {}
         try:
+            if self.service == SERVICE:
+                # the graphics card's trial (6.0): judged against the speeds
+                # measured before this answer
+                from system import gpu
+                gpu.judge(self._model(), int(t.get("predicted_n") or 0),
+                          (t.get("predicted_ms") or 0) / 1000, resources.model_speeds)
             resources.record_speed(int(t.get("prompt_n") or 0), (t.get("prompt_ms") or 0) / 1000,
                                    int(t.get("predicted_n") or 0), (t.get("predicted_ms") or 0) / 1000,
                                    model=self._model())

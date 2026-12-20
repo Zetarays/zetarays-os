@@ -49,10 +49,8 @@ PORT_NAMES = {20: "FTP", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DN
 
 
 def _run(cmd, timeout=10):
-    try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    from system import run
+    return run(cmd, timeout, c_locale=False)
 
 
 def port_name(port: int) -> str:

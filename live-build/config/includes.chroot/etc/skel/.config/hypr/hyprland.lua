@@ -19,6 +19,17 @@ if is_vm then
     hl.config({ cursor = { no_hardware_cursors = true } })
 end
 
+-- NVIDIA driver installed from Settings › AI (/usr/libexec/zeta-gpu-driver):
+-- its settings, only while nvidia_drm runs with modesetting.
+local nv = io.open("/sys/module/nvidia_drm/parameters/modeset", "r")
+if nv then
+    local modeset = nv:read("*l")
+    nv:close()
+    if modeset == "Y" then
+        pcall(dofile, "/etc/zeta/hypr/nvidia.lua")
+    end
+end
+
 -------------------
 ---- MONITORS ----
 -------------------
@@ -761,10 +772,13 @@ if zs_lib then
             end
             return found and zeta_snapshot(found) or nil
         end,
-        area = function(s)
+        area = function(s, monitor)
             if zg_lib then
                 local areas = zeta_areas()
                 if #areas == 0 then return nil end
+                for _, a in ipairs(areas) do
+                    if a.id == monitor then return a end
+                end
                 return zg_lib.area_for(s, areas, ZG_BAR)
             end
             local m = s.ref.monitor
@@ -802,11 +816,12 @@ if zs_lib then
 end
 
 -- zeta_snap("left"), zeta_snap("top-right", "0x55ab..."): see window_snap.lua
--- for the names. Used by the shortcuts below and by zeta-snap (hyprctl eval).
+-- for the names (and opts). Used by the shortcuts below, by snap while
+-- dragging and by zeta-snap (hyprctl eval).
 local zs_reported = false
-function zeta_snap(name, addr)
+function zeta_snap(name, addr, opts)
     if not zs_snapper then return false end
-    local ok, res = pcall(zs_snapper.snap, name, addr)
+    local ok, res = pcall(zs_snapper.snap, name, addr, opts)
     if not ok then
         if not zs_reported then
             zs_reported = true
@@ -818,6 +833,110 @@ function zeta_snap(name, addr)
 end
 -- checked by zeta-selftest (hyprctl eval)
 zeta_snap_ready = zs_snapper ~= nil
+
+-- Snap while dragging: Super + drag a window against an edge of the
+-- screen (window_snap.lua, dragger). Hyprland gives Lua no pointer events:
+-- while the button is held the pointer is looked at every 50 ms, by a
+-- timer that is off the rest of the time; "zeta-snap preview" draws the
+-- place, started at the first edge a drag reaches, gone when it ends.
+-- Settings › Windows & Multitasking turns it off (zeta_windows.lua,
+-- snap_drag = false; live: zeta_snap_drag through hyprctl eval).
+do
+    zeta_snap_drag = (zeta_user.zeta_windows or {}).snap_drag ~= false
+    local zd, zd_timer
+    local zd_reported = false
+    local function zd_call(fn)
+        local ok, err = pcall(fn)
+        if ok then return end
+        pcall(zd.cancel)
+        zd_timer:set_enabled(false)
+        if not zd_reported then
+            zd_reported = true
+            hl.notification.create({ text = "window_snap: " .. tostring(err), timeout = 8000 })
+        end
+    end
+    if zs_lib and zs_lib.dragger and zs_snapper and zg_lib and zeta_areas and zeta_snapshot then
+        local rt = os.getenv("XDG_RUNTIME_DIR")
+        local preview_file = rt and (rt .. "/zeta-snap-preview")
+        local preview_started = false
+        local function preview_write(line)
+            local f = preview_file and io.open(preview_file, "w")
+            if f then
+                f:write(line, "\n")
+                f:close()
+            end
+        end
+        zd_timer = hl.timer(function() zd_call(zd.tick) end, { timeout = zs_lib.DRAG_TICK, type = "repeat" })
+        zd_timer:set_enabled(false)
+        zd = zs_lib.dragger({
+            cursor = function()
+                local ok, c = pcall(hl.get_cursor_pos)
+                return ok and c or nil
+            end,
+            monitors = function()
+                local out = {}
+                for _, m in ipairs(hl.get_monitors()) do
+                    if not m.is_mirror then
+                        local mw, mh = zg_lib.logical_size(m)
+                        out[#out + 1] = { id = m.id, name = m.name, x0 = m.x, y0 = m.y, x1 = m.x + mw, y1 = m.y + mh }
+                    end
+                end
+                return out
+            end,
+            areas = zeta_areas,
+            windows = function()
+                local out = {}
+                for _, w in ipairs(hl.get_windows()) do out[#out + 1] = zeta_snapshot(w) end
+                return out
+            end,
+            preview = function(r, m)
+                if not r then
+                    preview_write("hide")
+                    return
+                end
+                preview_write(string.format("show %s %d %d %d %d", m.name, math.floor(r.x - m.x0 + 0.5),
+                    math.floor(r.y - m.y0 + 0.5), math.floor(r.w + 0.5), math.floor(r.h + 0.5)))
+                if not preview_started then
+                    preview_started = true
+                    hl.exec_cmd("zeta-snap preview")
+                end
+            end,
+            ticking = function(on)
+                zd_timer:set_enabled(on)
+                if not on and preview_started then
+                    preview_started = false
+                    preview_write("end")
+                end
+            end,
+            -- the snapper itself, with opts (where the drag started, the
+            -- zone's screen): the zeta_snap of a 5.1 hyprland.lua, kept
+            -- when its owner changed the file, drops them (restore then
+            -- went to where the window was dropped)
+            snap = function(name, addr, opts)
+                local ok, res = pcall(zs_snapper.snap, name, addr, opts)
+                if ok then return res end
+                if not zs_reported then
+                    zs_reported = true
+                    hl.notification.create({ text = "window_snap: " .. tostring(res), timeout = 8000 })
+                end
+                return false
+            end,
+        }, ZG_BAR)
+    end
+    -- the left button: down with Super starts watching, up snaps (with any
+    -- modifier: Super may be let go first); neither takes the click from
+    -- Hyprland's own window drag (Super + left button)
+    function zeta_drag_begin()
+        if zd and zeta_snap_drag then zd_call(zd.begin) end
+    end
+    function zeta_drag_end()
+        if zd and zd.active() then zd_call(zd.finish) end
+    end
+    hl.bind("SUPER + mouse:272", function() zeta_drag_begin() end,
+            { non_consuming = true, description = "zeta-drag:begin" })
+    hl.bind("mouse:272", function() zeta_drag_end() end,
+            { release = true, non_consuming = true, ignore_mods = true, description = "zeta-drag:end" })
+end
 
 -------------------
 ---- WINDOW MEMORY ----
@@ -1037,6 +1156,12 @@ hl.bind(mod .. " + I",           hl.dsp.exec_cmd("zeta-settings"))
 hl.bind(mod .. " + T",           hl.dsp.exec_cmd("zeta-appearance toggle-theme"))
 -- talk with ZETA: starts a voice conversation; again: she stops and listens, or it ends
 hl.bind(mod .. " + J",           hl.dsp.exec_cmd("zeta-core --talk"))
+-- the Copilot key sends Super + Shift + F23, and the keymap names F23
+-- XF86TouchpadOff (binds match the key without its modifiers); the
+-- assistant key and the first launch key of some keyboards: they talk too
+hl.bind("SUPER + SHIFT + XF86TouchpadOff", hl.dsp.exec_cmd("zeta-core --talk"))
+hl.bind("XF86Assistant",        hl.dsp.exec_cmd("zeta-core --talk"))
+hl.bind("XF86Launch1",          hl.dsp.exec_cmd("zeta-core --talk"))
 -- ZETA mode: ZETA's window full screen, with the pyramid; again: back to the window
 hl.bind(mod .. " + SHIFT + J",   hl.dsp.exec_cmd("zeta-core --mode"))
 -- dictation: what you say is typed into the window in front; again (or 2 s of silence): it ends
@@ -1073,6 +1198,8 @@ hl.bind(mod .. " + SHIFT + R",   hl.dsp.exec_cmd("zeta-screenshot record"))
 -- Text from an area of the screen (OCR, done locally), like Windows' Text
 -- Extractor: select an area, the text ends up in the clipboard.
 hl.bind(mod .. " + SHIFT + T",   hl.dsp.exec_cmd("zeta-text-capture"))
+-- ZETA looks at an area: select it, then Explain, Translate or Copy text
+hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("zeta-text-capture --zeta"))
 hl.bind(mod .. " + SHIFT + E",   hl.dsp.exec_cmd("zeta-panel power"))
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("zeta-panel power"))
 hl.bind(mod .. " + L",           hl.dsp.exec_cmd("hyprlock"))
@@ -1183,3 +1310,7 @@ hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("zeta-volume down"),     { lock
 hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("zeta-volume mute"),     { locked = true })
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set 5%+"),                          { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"),                          { locked = true, repeating = true })
+
+-- ZETA's shortcuts changed in Settings › Keyboard & Mouse: last, so they
+-- replace the keys bound above (zeta_shortcuts.lua, written by Settings)
+pcall(dofile, os.getenv("HOME") .. "/.config/hypr/zeta_shortcuts.lua")

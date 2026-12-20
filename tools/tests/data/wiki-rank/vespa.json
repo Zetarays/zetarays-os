@@ -1,0 +1,105 @@
+{
+ "lang": "it",
+ "query": "Vespa",
+ "pages": [
+  {
+   "index": 2,
+   "title": "Piaggio Vespa",
+   "fullurl": "https://it.wikipedia.org/wiki/Piaggio_Vespa",
+   "description": "marchio italiano di scooter",
+   "pageviews": {
+    "2026-12-11": 51,
+    "2026-12-12": 68,
+    "2026-12-13": 75,
+    "2026-12-14": 64,
+    "2026-12-15": 88,
+    "2026-12-16": 82,
+    "2026-12-17": 110
+   },
+   "extract": "La Vespa è un modello di scooter della Piaggio, brevettato il 23 aprile del 1946, su progetto dell'ingegnere aeronautico Corradino D'Ascanio.\nSi tratta di uno dei prodotti di disegno industriale più famosi al mondo nonché più volte utilizzato come simbolo del design italiano. La Vespa è stata esposta nei musei di design, arte moderna, scienza & tecnica e trasporti di tutto il mondo. Fa parte della collezione permanente del Triennale Design Museum di Milano e del MoMA di New York."
+  },
+  {
+   "index": 6,
+   "title": "Piaggio",
+   "fullurl": "https://it.wikipedia.org/wiki/Piaggio",
+   "description": "azienda motociclistica italiana",
+   "pageviews": {
+    "2026-12-11": 97,
+    "2026-12-12": 102,
+    "2026-12-13": 136,
+    "2026-12-14": 223,
+    "2026-12-15": 205,
+    "2026-12-16": 157,
+    "2026-12-17": 182
+   },
+   "extract": "Piaggio & C. è un produttore italiano di veicoli a motore a due e tre ruote, e veicoli commerciali. Fu fondato - quale azienda - nel 1884. \nPiaggio & C. opera nel settore scooter, moto e ciclomotori usando i marchi Piaggio, Vespa, Aprilia, Moto Guzzi, Gilera e Derbi; è attiva inoltre nel trasporto leggero a tre e quattro ruote. In tali ambiti Piaggio ha realizzato due dei prodotti italiani di disegno industriale più famosi di sempre in tutto il mondo, lo scooter Vespa ed il motocarro Ape. Detiene inoltre ulteriori marchi storici non più adoperati come Laverda.\nLa società è quotata presso la Borsa valori di Milano nell'indice FTSE Italia Mid Cap. È controllata dalla holding industriale IMMSI, a sua volta quotata alla Borsa Italiana."
+  },
+  {
+   "index": 4,
+   "title": "Vespa",
+   "fullurl": "https://it.wikipedia.org/wiki/Vespa",
+   "description": "pagina di disambiguazione di un progetto Wikimedia",
+   "pageprops": {
+    "disambiguation": ""
+   },
+   "pageviews": {
+    "2026-12-11": 6,
+    "2026-12-12": 6,
+    "2026-12-13": 6,
+    "2026-12-14": 4,
+    "2026-12-15": 4,
+    "2026-12-16": 0,
+    "2026-12-17": 1
+   },
+   "extract": ""
+  },
+  {
+   "index": 1,
+   "title": "Bruno Vespa",
+   "fullurl": "https://it.wikipedia.org/wiki/Bruno_Vespa",
+   "description": "giornalista, conduttore e autore televisivo (1944-)",
+   "pageviews": {
+    "2026-12-11": 752,
+    "2026-12-12": 778,
+    "2026-12-13": 1081,
+    "2026-12-14": 480,
+    "2026-12-15": 383,
+    "2026-12-16": 1210,
+    "2026-12-17": null
+   },
+   "extract": "Bruno Paolo Vespa (L'Aquila, 27 maggio 1944) è un giornalista, conduttore televisivo, autore televisivo e scrittore italiano.\nDirettore del TG1 dal 1990 al 1993, è ideatore e conduttore del programma televisivo Porta a Porta, trasmesso da Rai 1 a partire dal 1996."
+  },
+  {
+   "index": 5,
+   "title": "Vespa velutina",
+   "fullurl": "https://it.wikipedia.org/wiki/Vespa_velutina",
+   "description": "specie di vespa",
+   "pageviews": {
+    "2026-12-11": 12,
+    "2026-12-12": 13,
+    "2026-12-13": 11,
+    "2026-12-14": 12,
+    "2026-12-15": 19,
+    "2026-12-16": 16,
+    "2026-12-17": 12
+   },
+   "extract": "Il calabrone dalle zampe gialle (Vespa velutina Lepeletier, 1836) è un imenottero della famiglia Vespidae, originario del sud-est asiatico. Anche se chiamato, impropriamente, calabrone asiatico, non è da confondere con la Vespa orientalis autoctona del sud italia."
+  },
+  {
+   "index": 3,
+   "title": "Vespa crabro",
+   "fullurl": "https://it.wikipedia.org/wiki/Vespa_crabro",
+   "description": "specie di vespa",
+   "pageviews": {
+    "2026-12-11": 25,
+    "2026-12-12": 22,
+    "2026-12-13": 49,
+    "2026-12-14": 29,
+    "2026-12-15": 21,
+    "2026-12-16": 16,
+    "2026-12-17": 33
+   },
+   "extract": "Il calabrone (Vespa crabro Linnaeus, 1761) è il più grosso vespide europeo, noto anche come aponale o cravunaro rosso. Nel linguaggio comune con il termine \"calabrone\" vengono spesso erroneamente identificati anche l'ape legnaiola (Xylocopa violacea) e il bombo terrestre (Bombus terrestris).\nIl calabrone è la più grande delle vespe europee e nordamericane; insetto prevalentemente carnivoro, predatore di altri insetti, non disdegna però la polpa della frutta e i nettari zuccherini e ciò contribuisce a spiegare la sua diffusione in aree agricole.\nI calabroni realizzano i loro nidi di carta utilizzando fibre vegetali impastate con saliva.\n\n"
+  }
+ ]
+}

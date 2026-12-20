@@ -7,16 +7,22 @@ points:
   Automatic restore points   the switch read by the APT hook (system wide,
                              /etc/zeta/restore-points.conf, changed through
                              pkexec /usr/libexec/zeta-snapshot auto on|off)
+  Something broke after the update
+                             shown only when the check after a package change
+                             failed (system/update_check.py), with "Go back
+                             to before the update"
   Restore points             the list, newest first, each with "Restore…":
-                             a dialog explains what happens (the system files
-                             go back, personal files stay, the computer
-                             restarts by itself), then Timeshift opens and the
-                             user picks the same date there. ZETA never
-                             restores by itself.
+                             a confirmation explains what happens (the system
+                             files go back, personal files stay, the computer
+                             restarts by itself), then the administrator
+                             password, then Timeshift restores
+                             (snapshots.restore). ZETA never restores by
+                             itself.
   Create a restore point now / Open Timeshift
 
-ZETA's «go back to yesterday» opens this page: the restore point it chose is
-highlighted (system/restore_points.take_choice).
+ZETA's «go back to yesterday» and the notification after a broken update
+open this page: the restore point chosen is highlighted, and for the
+notification its confirmation opens at once (restore_points.take_choice).
 """
 import gi
 gi.require_version("Gtk", "4.0")
@@ -24,8 +30,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import ntr, tr  # noqa: E402
-from system import restore_points, snapshots  # noqa: E402
-from ui.page_tools import bg, spawn, toast  # noqa: E402
+from system import restore_points, snapshots, update_check  # noqa: E402
+from ui.page_tools import bg, confirm, spawn, toast  # noqa: E402
 
 SHOWN = 10            # restore points listed
 
@@ -65,6 +71,17 @@ class RestorePointsGroup(Adw.PreferencesGroup):
         self.live = live
         self._updating = False
         self.rows = []
+        self.restore_buttons = []
+
+        self.problem = Adw.ActionRow(title=tr("Something broke after the update"), visible=False,
+                                     use_markup=False)
+        self.problem.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+        self.b_problem = Gtk.Button(label=tr("Go back to before the update"), valign=Gtk.Align.CENTER)
+        self.b_problem.add_css_class("destructive-action")
+        self.problem.add_suffix(self.b_problem)
+        self.add(self.problem)
+        self._problem_item = None
+        self.b_problem.connect("clicked", lambda *_: self._ask_restore(self._problem_item))
 
         self.auto = Adw.SwitchRow(title=tr("Automatic restore points"),
                                   subtitle=auto_subtitle(restore_points.read_conf()),
@@ -108,13 +125,16 @@ class RestorePointsGroup(Adw.PreferencesGroup):
         self.auto.set_active(conf["enabled"])
         self.auto.set_subtitle(auto_subtitle(conf))
         self._updating = False
-        bg(lambda: (snapshots.listing(), restore_points.take_choice()), self._show)
+        bg(lambda: (snapshots.listing(), restore_points.take_choice(), update_check.read_problem()),
+           self._show)
 
     def _show(self, result):
-        found, chosen = result if isinstance(result, tuple) else ([], None)
+        found, chosen, problem = result if isinstance(result, tuple) else ([], None, None)
         for r in self.rows:
             self.state.remove(r)
         self.rows = []
+        self.restore_buttons = []
+        self._show_problem(problem, found)
         self.state.set_enable_expansion(bool(found))
         if not found:
             self.state.set_subtitle(tr("No restore points yet"))
@@ -131,32 +151,62 @@ class RestorePointsGroup(Adw.PreferencesGroup):
             button = Gtk.Button(label=tr("Restore…"), valign=Gtk.Align.CENTER)
             button.connect("clicked", lambda _b, it=item: self._ask_restore(it))
             row.add_suffix(button)
-            if chosen and item["name"] == chosen:
+            if chosen and item["name"] == chosen["name"]:
                 row.add_css_class("accent")
-                mark = button
+                mark = (button, item)
             self.state.add_row(row)
             self.rows.append(row)
+            self.restore_buttons.append(button)
         if mark is not None:
             self.state.set_expanded(True)
-            GLib.idle_add(lambda: (mark.grab_focus(), False)[1])
+            button, item = mark
+            ask = chosen["ask"]
+            GLib.idle_add(lambda: (self._ask_restore(item) if ask else button.grab_focus(), False)[1])
+
+    def _show_problem(self, problem, found):
+        """The row "Something broke after the update", when the check after
+        the last package change failed; its button when the restore point
+        made before that change still exists."""
+        self.problem.set_visible(problem is not None)
+        if problem is None:
+            return
+        name = problem.get("restore_point")
+        item = next((s for s in found if s["name"] == name), None) if name else None
+        self._problem_item = item
+        self.b_problem.set_visible(item is not None)
+        what = update_check.summary(problem)
+        self.problem.set_subtitle(
+            tr("{what} The restore point of {date} brings the system back to how it was before.")
+            .format(what=what, date=date_text(item["time"])) if item is not None else
+            tr("{what} There is no restore point from before it.").format(what=what))
 
     # ------------------------------------------------------------ actions
     def _ask_restore(self, item):
         when = date_text(item["time"])
-        dlg = Adw.AlertDialog(
-            heading=tr("Bring the system back to {date}?").format(date=when),
-            body=tr("Timeshift opens: choose the restore point of {date} in its list and click "
-                    "Restore. The system files and the installed programs go back to how they "
-                    "were then; your personal files are not touched. When it has finished, the "
-                    "computer restarts by itself: save your work first.").format(date=when))
-        dlg.add_response("cancel", tr("Cancel"))
-        dlg.add_response("open", tr("Open Timeshift"))
-        dlg.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
-        dlg.set_default_response("cancel")
-        dlg.set_close_response("cancel")
-        dlg.connect("response", lambda _d, resp: spawn("timeshift-launcher") if resp == "open"
-                    else None)
-        dlg.present(self.get_root())
+        confirm(self, tr("Bring the system back to {date}?").format(date=when),
+                tr("The system files and the installed programs go back to how they were then; "
+                   "your personal files are not touched. It takes a few minutes, then the computer "
+                   "restarts by itself: save your work and close your apps first."),
+                tr("Restore and Restart"), lambda: self._restore(item), destructive=True)
+
+    def _restore(self, item):
+        busy = self.restore_buttons + [self.b_create, self.b_problem]
+        for b in busy:
+            b.set_sensitive(False)
+        self.state.set_subtitle(tr("Bringing the system back to {date}… the computer restarts by "
+                                   "itself when it is done.").format(date=date_text(item["time"])))
+
+        def done(res):
+            ok, message = res if isinstance(res, tuple) else (False, str(res))
+            if ok:
+                self.state.set_subtitle(message)
+                return
+            for b in busy:
+                b.set_sensitive(True)
+            if message:
+                toast(self, message)
+            self.refresh()
+        bg(lambda: snapshots.restore(item["name"]), done)
 
     def _on_auto(self, row, _p):
         if self._updating:

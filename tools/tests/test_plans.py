@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for plans and follow-ups (5.0, phase 2): several actions from one
-request (agent.run_all, understanding.Plan, agent.plan_with_model), one
-confirmation for the plan, live ticks, stop, one Undo for the whole plan
+request (agent.run_all, understanding.Plan, agent.plan_with_model), the
+plan's card (6.0: every plan of 2+ steps; one confirmation when it changes
+something, shown at once when it only reads), live ticks, stop, one Undo for the whole plan
 and «undo only the second» (journal.undo_plan, journal.undo_step), and the
 follow-ups of the last command (agent/followup.py).
 
@@ -73,18 +74,28 @@ def t_fail(args):
     return Outcome(False, "it broke")
 
 
+@C.capabilities("t_look", "test: only reads", {"name": ""}, risk="read")
+def t_look(args):
+    RAN.append("look")
+    return Outcome(True, "%s is %d" % (args["name"], WORLD[args["name"]]))
+
+
 def reset():
     WORLD.update(a=0, b=0, c=0)
     RAN.clear()
 
 
-# ---- a plan of normal steps: no confirmation, ticks live, one undo
+# ---- a plan of normal steps: the card and one confirmation, ticks live, one undo
 reset()
 asked, chunks = [], []
 plan = U.Plan([("t_set", {"name": "a", "value": 1}), ("t_set", {"name": "b", "value": 2}),
                ("t_set", {"name": "c", "value": 3})], ["set a", "set b", "set c"])
-out = agent.run_all(plan, confirm=lambda r: asked.append(r) or True, on_text=chunks.append)
-check(not asked, "normal steps: no confirmation asked")
+out = agent.run_all(plan, confirm=lambda r: asked.append(r) or not RAN, on_text=chunks.append)
+check(len(asked) == 1, "steps that change something: one confirmation for the plan (%d)" % len(asked))
+card = asked[0].preview if asked else ""
+check(card.splitlines()[:4] == ["A plan of 3 steps:", "1. set a", "2. set b", "3. set c"],
+      "the card lists every step before anything runs (%r)" % card)
+check("“undo” undoes all of it" in card, "the card says one undo undoes the plan")
 check(WORLD == {"a": 1, "b": 2, "c": 3}, "every step ran, in order")
 check(out.splitlines()[:3] == ["✓ 1. a is 1", "✓ 2. b is 2", "✓ 3. c is 3"], "one tick line per step (%r)" % out)
 check("".join(chunks) == out, "the ticks were sent live, and add up to the answer")
@@ -127,10 +138,30 @@ reset()
 out = agent.run_all(plan, confirm=lambda r: False)
 check(RAN == [] and "nothing was done" in out, "refused: no step at all ran")
 
+# ---- a read-only plan: the card at once, no question, the steps tick under it
+reset()
+WORLD.update(a=4, b=5)
+asked, chunks = [], []
+plan = U.Plan([("t_look", {"name": "a"}), ("t_look", {"name": "b"})], ["look at a", "look at b"])
+out = agent.run_all(plan, confirm=lambda r: asked.append(r) or True, on_text=chunks.append)
+check(not asked, "read-only steps: no confirmation asked")
+check(out.splitlines() == ["A plan of 2 steps:", "1. look at a", "2. look at b", "✓ 1. a is 4", "✓ 2. b is 5"],
+      "the card first, then one tick per step, no undo line (%r)" % out)
+check("".join(chunks) == out and chunks[0].startswith("A plan of 2 steps:"),
+      "the card is sent before the first step runs (%r)" % chunks[:1])
+check(RAN == ["look", "look"], "both read-only steps ran")
+check(agent.changes_something([("t_look", {}), ("t_set", {})]) and not agent.changes_something([("t_look", {})]),
+      "a plan changes something when one step is not read-only")
+check(agent.changes_something([("no_such_action", {})]), "an unknown action counts as one that changes")
+reset()
+out = agent.run_all(U.Plan([("t_look", {"name": "a"}), ("t_set", {"name": "b", "value": 1})]),
+                    confirm=lambda r: False)
+check(RAN == [] and "nothing was done" in out, "read + change, refused: not even the read step ran")
+
 # ---- the first failure ends the plan
 reset()
 plan = U.Plan([("t_set", {"name": "a", "value": 1}), ("t_fail", {}), ("t_set", {"name": "c", "value": 1})])
-out = agent.run_all(plan)
+out = agent.run_all(plan, confirm=lambda r: True)
 check(RAN == ["a", "fail"] and WORLD["c"] == 0, "a failed step stops the plan")
 check("✗ 2. it broke" in out and "didn't do the remaining" in out, "and says so (%r)" % out)
 
@@ -144,7 +175,8 @@ def stop():
     return len(calls) > 1          # stop pressed after the first step
 
 
-out = agent.run_all(U.Plan([("t_set", {"name": "a", "value": 1}), ("t_set", {"name": "b", "value": 1})]), stop=stop)
+out = agent.run_all(U.Plan([("t_set", {"name": "a", "value": 1}), ("t_set", {"name": "b", "value": 1})]),
+                    confirm=lambda r: True, stop=stop)
 check(RAN == ["a"] and "Stopped" in out, "the stop button stops before the next step (%r)" % out)
 
 # ---- too many steps

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Settings > Accessibility.
 
-Screen reader (Orca), larger text, high contrast, a larger pointer, zoom
-and fewer animations. Every choice stays after logging in again:
+Screen reader (Orca), larger text, high contrast, solid surfaces, a larger
+pointer, zoom and fewer animations. Every choice stays after logging in again:
 
 - text size, high contrast and the screen reader are the standard desktop
   keys (org.gnome.desktop.interface / a11y), kept by dconf and read by the
   GTK and libadwaita apps;
-- pointer size and animations belong to zeta-appearance (the same values
+- transparency, pointer size and animations belong to zeta-appearance (the same values
   as Settings > Appearance: one place, never two copies);
 - zoom and the thicker window borders of high contrast are written to
   ~/.config/hypr/zeta_accessibility.lua, read by hyprland.lua at start
@@ -15,7 +15,6 @@ and fewer animations. Every choice stays after logging in again:
 - the screen reader is started at login by zeta-session-services when it
   is on; Super + Alt + S turns it on or off from anywhere.
 """
-import json
 import os
 import shutil
 
@@ -25,12 +24,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from ui.page_tools import (bg, gsettings, hypr_eval, lua_literal, run_quiet, scale_row,  # noqa: E402
-                           spawn, toast, write_if_changed)
+from system import load_json, save_json, write_if_changed  # noqa: E402
+from ui.page_tools import (appearance_value, bg, gsettings, hypr_eval, lua_literal,  # noqa: E402
+                           run_quiet, scale_row, spawn, toast)
 
 PREFS = os.path.expanduser("~/.config/zeta/accessibility.json")
 LUA = os.path.expanduser("~/.config/hypr/zeta_accessibility.lua")
-APPEARANCE = os.path.expanduser("~/.config/zeta")
 TEXT_SCALES = [1.0, 1.25, 1.5]
 CURSOR_SIZES = [24, 32, 40, 48]
 DEFAULTS = {"zoom": 1.0, "high_contrast": False}
@@ -38,14 +37,11 @@ DEFAULTS = {"zoom": 1.0, "high_contrast": False}
 
 def load():
     prefs = dict(DEFAULTS)
+    saved = load_json(PREFS, {})
     try:
-        with open(PREFS, encoding="utf-8") as f:
-            saved = json.load(f)
-        if isinstance(saved, dict):
-            z = float(saved.get("zoom", 1.0))
-            prefs["zoom"] = min(4.0, max(1.0, z))
-            prefs["high_contrast"] = saved.get("high_contrast") is True
-    except (OSError, ValueError, TypeError):
+        prefs["zoom"] = min(4.0, max(1.0, float(saved.get("zoom", 1.0))))
+        prefs["high_contrast"] = saved.get("high_contrast") is True
+    except (TypeError, ValueError):
         pass
     return prefs
 
@@ -65,20 +61,8 @@ def lua_text(prefs):
 
 
 def save(prefs):
-    os.makedirs(os.path.dirname(PREFS), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(PREFS) as f:
-        json.dump(prefs, f)
+    save_json(PREFS, prefs)
     write_if_changed(LUA, lua_text(prefs))
-
-
-def appearance_value(key, default):
-    """A value of zeta-appearance (one file per key in ~/.config/zeta)."""
-    try:
-        with open(os.path.join(APPEARANCE, key), encoding="utf-8") as f:
-            return f.read().strip() or default
-    except OSError:
-        return default
 
 
 def _captions_on():
@@ -150,6 +134,14 @@ class AccessibilityPage(Adw.PreferencesPage):
             active=self.prefs["high_contrast"])
         self.contrast.connect("notify::active", self._on_contrast)
         gv.add(self.contrast)
+
+        self.solid = Adw.SwitchRow(
+            title=tr("Reduce transparency"),
+            subtitle=tr("Bar, dock, menus, notifications and terminal become solid, without blur"),
+            active=appearance_value("transparency", "1") == "0")
+        self.solid.connect("notify::active", lambda r, _p: self._appearance(
+            "transparency", "0" if r.get_active() else "1"))
+        gv.add(self.solid)
 
         try:
             cursor = int(appearance_value("cursor-size", "24"))

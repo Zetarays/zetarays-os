@@ -30,5 +30,27 @@
  "copy_names": ["invoice (1).pdf", "photo - copia.jpg", "photo - Copy (2).jpg", "doc copy.txt", "doc_copia.odt",
                 "img [2].png"],
  "not_copy_names": ["invoice.pdf", "copia.pdf", "report 2026.pdf", "copyright.txt"],
- "copy_of_photo": "z - copia.jpg"
+ "copy_of_photo": "z - copia.jpg",
+ "content_phrases": [
+  ["metti in ordine i download per argomento", {"folder": "download", "what": "content"}],
+  ["riordina la cartella Lavoro in base al contenuto", {"folder": "Lavoro", "what": "content"}],
+  ["organize my documents by topic", {"folder": "documents", "what": "content"}],
+  ["sort out this folder by content", {"folder": "this", "what": "content"}]
+ ],
+ "suggest_phrases": [
+  ["suggeriscimi un nome per questo file", {"item": "this"}],
+  ["come potrei chiamare questo documento?", {"item": "this"}],
+  ["trova un nome per bolletta.txt", {"item": "bolletta.txt"}],
+  ["suggest a name for this file", {"item": "this"}],
+  ["what should I call scan0001.pdf?", {"item": "scan0001.pdf"}],
+  ["rename scan0001.pdf by its content", {"item": "scan0001.pdf"}]
+ ],
+ "rename_yes": ["rinominalo", "sì, rinominalo", "usa questo nome", "rename it", "use that name", "sì"],
+ "bill_text": "ENEL ENERGIA\nBolletta della luce\nFattura n. 2024/118 del 15/03/2024\nImporto da pagare: 45,20 euro\nScadenza pagamento 02/04/2024",
+ "bill_label_it": "Fattura",
+ "bank_text": "Banca Esempio\nEstratto conto corrente al 31.12.2023\nIBAN IT00X0000000000000000000000\nBonifico ricevuto",
+ "recipe_text": "Pasta al pomodoro\nIngredienti: pasta, pomodori, basilico, olio\nCuocere per dieci minuti",
+ "bank_folder_it": "Banca",
+ "bill_name_en": "Invoice Enel energia 2024-03-15",
+ "bill_name_it_tail": "Enel energia 2024-03-15"
 }

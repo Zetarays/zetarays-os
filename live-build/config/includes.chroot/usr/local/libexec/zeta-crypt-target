@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-crypt-target: the installer's step for an encrypted system (6.0).
+
+Runs inside the freshly installed system, after Calamares wrote /etc/crypttab
+and before it builds the initramfs (etc/calamares/settings.conf). Nothing to
+do when the system is not encrypted. Two cases (security/encryption.py,
+installed_target_plan):
+
+  /boot inside the encrypted volume (manual partitioning): GRUB asks the
+    password, and the initramfs opens the disk with /crypto_keyfile.bin.
+    Debian's initramfs hook skips a root volume whose key file is outside
+    KEYFILE_PATTERN, and the system would not start: it is set here. If that
+    fails the installation fails, instead of leaving a computer that does
+    not boot.
+
+  /boot on its own partition (the automatic layouts): the initramfs asks the
+    password. The keyboard layout chosen in the installer is loaded first
+    (KEYMAP=y): a password with «@» or an accented letter typed on a US layout would not
+    match. The swap opens with the same password, asked once
+    (keyscript=decrypt_keyctl). These two only make the start nicer: if they
+    fail, the system still starts, so the installation goes on.
+"""
+import os
+import shutil
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from security import encryption as E  # noqa: E402
+from system import atomic_write  # noqa: E402
+
+CRYPTTAB = "/etc/crypttab"
+FSTAB = "/etc/fstab"
+CONF_HOOK = "/etc/cryptsetup-initramfs/conf-hook"
+KEYMAP_CONF = "/etc/initramfs-tools/conf.d/zeta-keymap"
+DECRYPT_KEYCTL = "/usr/lib/cryptsetup/scripts/decrypt_keyctl"
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def main():
+    crypttab, kind = E.installed_target_plan(read(CRYPTTAB), read(FSTAB))
+    if kind is None:
+        print("zeta-crypt-target: the system volume is not encrypted, nothing to do")
+        return 0
+    if kind == "keyfile":
+        try:
+            os.makedirs(os.path.dirname(CONF_HOOK), exist_ok=True)
+            atomic_write(CONF_HOOK, E.with_setting(read(CONF_HOOK), "KEYFILE_PATTERN",
+                                                   "/crypto_keyfile.bin"))
+        except OSError as e:
+            print("zeta-crypt-target: cannot set KEYFILE_PATTERN: %s" % e, file=sys.stderr)
+            return 1
+        print("zeta-crypt-target: the initramfs opens the disk with /crypto_keyfile.bin")
+        return 0
+    try:
+        atomic_write(KEYMAP_CONF, "KEYMAP=y\n", 0o644)
+        print("zeta-crypt-target: the password prompt uses the chosen keyboard layout")
+        if crypttab and os.path.exists(DECRYPT_KEYCTL) and shutil.which("keyctl"):
+            atomic_write(CRYPTTAB, crypttab)
+            print("zeta-crypt-target: one password opens the system and the swap")
+    except OSError as e:
+        print("zeta-crypt-target: %s (the system still starts)" % e, file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

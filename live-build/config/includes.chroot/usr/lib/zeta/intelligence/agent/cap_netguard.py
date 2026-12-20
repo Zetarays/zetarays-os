@@ -38,8 +38,7 @@ from i18n import ntr, tr
 from i18n_data import load
 
 from system import netguard as N
-from .. import guest
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_check
 
 _W = load("netguard")
 _RULES = [(re.compile(_W[key]), name) for key, name in (
@@ -246,8 +245,9 @@ def _check_block(args):
                                "special": tr("That is a special address: it can't be blocked."),
                                "this_computer": tr("That is this computer: blocking it would cut it off from itself."),
                                "router": tr("That is your router: blocking it would cut you off from the internet.")}[why])
-    if guest.active():
-        return Outcome(False, guest.refusal())
+    refused = guest_check()
+    if refused:
+        return refused
     if args.get("minutes") not in (None, ""):
         try:
             minutes = int(str(args["minutes"]).split()[0])
@@ -257,12 +257,6 @@ def _check_block(args):
             return Outcome(False, tr("I can block an address from 1 minute to 7 days, or until you unblock it."))
         args["minutes"] = minutes
     args["_ip"] = addr
-    return None
-
-
-def _check_unblock(args):
-    if guest.active():
-        return Outcome(False, guest.refusal())
     return None
 
 
@@ -299,7 +293,7 @@ def block_address(args):
 
 
 @capabilities("unblock_address", "Unblocks one IP address blocked in the firewall.",
-              {"address": "the IP address"}, ["address"], check=_check_unblock)
+              {"address": "the IP address"}, ["address"], check=guest_check)
 def unblock_address(args):
     target = (args.get("address") or "").strip()
     try:                                  # «all» is unblock_all, always confirmed
@@ -316,7 +310,7 @@ def unblock_address(args):
 
 
 @capabilities("unblock_all", "Unblocks every address blocked in the firewall (always confirmed).",
-              {}, risk="confirm", check=_check_unblock,
+              {}, risk="confirm", check=guest_check,
               preview=lambda a: tr("Unblock every blocked address"))
 def unblock_all(args):
     ok, detail = N.unblock("all")

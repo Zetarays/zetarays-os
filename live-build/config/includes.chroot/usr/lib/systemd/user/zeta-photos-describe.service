@@ -18,4 +18,12 @@ ExecStart=/usr/local/bin/zeta-photos --describe
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=idle
+# one photo is decoded at full size: about 150 MB for 48 megapixels, twice
+# that while it is turned upright, plus about 80 MB of Python and GTK
+MemoryHigh=512M
+MemoryMax=1G
+# first to go when memory runs out (earlyoom and the kernel pick the highest
+# score; the session's own programs are at 0, other user services at 100):
+# it is started again later and loses nothing
+OOMScoreAdjust=800
 TimeoutStartSec=6h

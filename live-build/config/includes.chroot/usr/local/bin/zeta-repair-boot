@@ -6,6 +6,9 @@
 #
 #   sudo zeta-repair-boot            find, show, ask for confirmation, repair
 #   sudo zeta-repair-boot --dry-run  only find and show, touch nothing
+#   zeta-repair-boot --mounted DIR   repair the system already mounted at DIR
+#                                    (its /boot too), without asking: the
+#                                    last step of zeta-reinstall
 #
 # What it is for
 # --------------
@@ -30,7 +33,14 @@ export TEXTDOMAIN=zetarays TEXTDOMAINDIR=/usr/share/locale
 command -v gettext >/dev/null 2>&1 || gettext() { printf '%s' "$1"; }
 
 DRY_RUN=0
-[ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+MOUNTED=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) DRY_RUN=1 ;;
+        --mounted) MOUNTED="${2:-}"; shift ;;
+    esac
+    shift
+done
 
 if [ "$(id -u)" != 0 ]; then
     echo "$(gettext "Administrator rights are needed. Run it again with:  sudo zeta-repair-boot")" >&2
@@ -38,13 +48,22 @@ if [ "$(id -u)" != 0 ]; then
 fi
 
 MNT=/run/zeta-repair
+[ -n "$MOUNTED" ] && MNT="${MOUNTED%/}"
+# What this run mounted, unmounted in reverse order at the end (and only
+# that: with --mounted the system and its /boot belong to the caller).
+# Without rushing: a sloppy unmount would leave the installed system in a
+# worse state than the one we started from.
+OURS=()
+mount_ours() {      # mount_ours [OPTIONS...] SOURCE TARGET
+    mount "$@" && OURS+=("${*: -1}")
+}
 cleanup() {
-    # Unmount in reverse order, without rushing: a sloppy unmount would leave
-    # the installed system in a worse state than the one we started from.
-    for d in dev/pts dev proc sys run boot/efi boot ""; do
-        mountpoint -q "$MNT/$d" 2>/dev/null && umount -l "$MNT/$d" 2>/dev/null
+    local i
+    for ((i=${#OURS[@]}-1; i>=0; i--)); do
+        umount -l "${OURS[$i]}" 2>/dev/null
     done
-    rmdir "$MNT" 2>/dev/null || true
+    [ -z "$MOUNTED" ] && rmdir "$MNT" 2>/dev/null
+    return 0
 }
 trap cleanup EXIT
 
@@ -53,6 +72,35 @@ ok()     { printf '  \033[32m%s\033[0m\n' "$1"; }
 no()     { printf '  \033[31m%s\033[0m\n' "$1"; }
 info()   { printf '  %s\n' "$1"; }
 
+# The EFI boot partition: small, vfat, with /EFI inside (is_esp PARTITION DIR)
+is_esp() {
+    local found=1
+    mount -o ro "$1" "$2" 2>/dev/null || return 1
+    [ -d "$2/EFI" ] && found=0
+    umount "$2" 2>/dev/null
+    return $found
+}
+
+# The disk that holds a partition, also through encryption and LVM
+disk_of() {
+    lsblk -lnpso NAME,TYPE "$1" 2>/dev/null | awk '$2=="disk"{print $1; exit}'
+}
+
+UEFI=no
+[ -d /sys/firmware/efi ] && UEFI=yes
+ESP=""
+
+if [ -n "$MOUNTED" ]; then
+    mountpoint -q "$MNT" || { no "$(printf "$(gettext 'Cannot mount %s')" "$MNT")"; exit 1; }
+    ROOT=$(findmnt -no SOURCE "$MNT" | sed 's/\[.*//')
+    if [ "$UEFI" = yes ] && ! awk '$2=="/boot/efi" && $1 !~ /^#/ {f=1} END{exit !f}' "$MNT/etc/fstab" 2>/dev/null; then
+        mkdir -p /run/zeta-repair-esp
+        for PART in $(lsblk -lnpo NAME,FSTYPE 2>/dev/null | awk '$2=="vfat"{print $1}'); do
+            is_esp "$PART" /run/zeta-repair-esp && { ESP="$PART"; break; }
+        done
+        rmdir /run/zeta-repair-esp 2>/dev/null
+    fi
+else
 # --------------------------------------------------------- 1. what is there
 title "$(gettext "Disks and partitions")"
 lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,LABEL,MOUNTPOINT 2>/dev/null \
@@ -67,12 +115,8 @@ for PART in $(lsblk -lnpo NAME,TYPE 2>/dev/null | awk '$2=="part"{print $1}'); d
     FS=$(blkid -s TYPE -o value "$PART" 2>/dev/null)
     [ -n "$FS" ] || continue
 
-    # The EFI boot partition: small, vfat, with /EFI inside
     if [ "$FS" = "vfat" ]; then
-        if mount -o ro "$PART" "$MNT" 2>/dev/null; then
-            [ -d "$MNT/EFI" ] && { ESP="$PART"; info "$(printf "$(gettext 'EFI boot partition: %s')" "$PART")"; }
-            umount "$MNT" 2>/dev/null
-        fi
+        is_esp "$PART" "$MNT" && { ESP="$PART"; info "$(printf "$(gettext 'EFI boot partition: %s')" "$PART")"; }
         continue
     fi
 
@@ -135,9 +179,6 @@ ENTRY="${ZETA[$((CHOICE-1))]}"
 ROOT="${ENTRY%%|*}"
 
 # ----------------------------------------------------------- 3. confirmation
-UEFI=no
-[ -d /sys/firmware/efi ] && UEFI=yes
-
 title "$(gettext "About to do this")"
 info "$(printf "$(gettext 'system to repair:      %s  (%s)')" "$ROOT" "${ENTRY#*|}")"
 if [ "$UEFI" = yes ]; then
@@ -154,8 +195,7 @@ if [ "$UEFI" = yes ]; then
     fi
     info "$(gettext "will be written:       GRUB in EFI/zetarays and in EFI/BOOT")"
 else
-    DISK=$(lsblk -npo PKNAME "$ROOT" 2>/dev/null | head -1)
-    [ -n "$DISK" ] && DISK="/dev/$DISK"
+    DISK=$(disk_of "$ROOT")
     info "$(gettext "boot mode:             BIOS (not UEFI)")"
     info "$(printf "$(gettext 'will be written:       GRUB in the boot sector of %s')" "$DISK")"
 fi
@@ -179,7 +219,7 @@ is_yes "$ANSWER" || { echo "  $(gettext "Cancelled.")"; exit 0; }
 
 # ------------------------------------------------------------ 4. repair
 title "$(gettext "Repair")"
-mount "$ROOT" "$MNT" || { no "$(printf "$(gettext 'Cannot mount %s')" "$ROOT")"; exit 1; }
+mount_ours "$ROOT" "$MNT" || { no "$(printf "$(gettext 'Cannot mount %s')" "$ROOT")"; exit 1; }
 ok "$(printf "$(gettext 'mounted %s')" "$ROOT")"
 
 # A separate /boot must be mounted first, or the modules would end up in the wrong place
@@ -188,8 +228,14 @@ if [ -r "$MNT/etc/fstab" ]; then
     if [ -n "$BOOTPART" ]; then
         BOOTDEV=$(blkid -t "$BOOTPART" -o device 2>/dev/null | head -1)
         [ -z "$BOOTDEV" ] && BOOTDEV="$BOOTPART"
-        if mount "$BOOTDEV" "$MNT/boot" 2>/dev/null; then ok "$(printf "$(gettext 'mounted separate /boot (%s)')" "$BOOTDEV")"; fi
+        if mount_ours "$BOOTDEV" "$MNT/boot" 2>/dev/null; then ok "$(printf "$(gettext 'mounted separate /boot (%s)')" "$BOOTDEV")"; fi
     fi
+fi
+fi      # end of: without --mounted
+
+if [ "$UEFI" = no ] && [ -z "${DISK:-}" ]; then
+    DISK=$(disk_of "$ROOT")
+    [ -n "$DISK" ] || { no "$(printf "$(gettext 'The disk that holds %s was not found')" "$ROOT")"; exit 1; }
 fi
 
 if [ "$UEFI" = yes ]; then
@@ -200,14 +246,15 @@ if [ "$UEFI" = yes ]; then
         if [ -n "$EFIFSTAB" ]; then
             EFIDEV=$(blkid -t "$EFIFSTAB" -o device 2>/dev/null | head -1)
             case "$EFIFSTAB" in /dev/*) [ -z "$EFIDEV" ] && EFIDEV="$EFIFSTAB";; esac
-            if [ -n "$EFIDEV" ] && [ "$EFIDEV" != "$ESP" ]; then
+            if [ -n "$EFIDEV" ] && [ -n "$ESP" ] && [ "$EFIDEV" != "$ESP" ]; then
                 info "$(printf "$(gettext 'using the EFI partition named by the system: %s (not %s)')" "$EFIDEV" "$ESP")"
-                ESP="$EFIDEV"
             fi
+            [ -n "$EFIDEV" ] && ESP="$EFIDEV"
         fi
     fi
+    [ -n "$ESP" ] || { no "$(gettext "EFI partition:         NOT FOUND")"; exit 1; }
     mkdir -p "$MNT/boot/efi"
-    mount "$ESP" "$MNT/boot/efi" || { no "$(gettext "Cannot mount the EFI partition")"; exit 1; }
+    mount_ours "$ESP" "$MNT/boot/efi" || { no "$(gettext "Cannot mount the EFI partition")"; exit 1; }
     ok "$(gettext "mounted the EFI partition")"
 fi
 
@@ -221,7 +268,8 @@ fi
 
 for d in dev dev/pts proc sys run; do
     mkdir -p "$MNT/$d"
-    mount --rbind "/$d" "$MNT/$d" 2>/dev/null || mount --bind "/$d" "$MNT/$d" 2>/dev/null
+    mountpoint -q "$MNT/$d" && continue
+    mount_ours --rbind "/$d" "$MNT/$d" 2>/dev/null || mount_ours --bind "/$d" "$MNT/$d" 2>/dev/null
     # "slave": when the bind is detached at the end, the unmount must not
     # propagate to the system we are repairing from. Without it, unmounting
     # the /proc copy also unmounted the USB stick's /proc/sys/fs/binfmt_misc.

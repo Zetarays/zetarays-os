@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import time
 
+from system import run
+
 CONFIG = os.path.expanduser("~/.config/zeta/night-light.json")
 SCHEDULES = ("always", "sunset", "custom")
 T_MIN, T_MAX, T_DEFAULT = 1500, 6000, 4000
@@ -63,14 +65,9 @@ def clamp_temperature(value):
 
 def load():
     """The settings, every value checked (a broken file gives the defaults)."""
+    from system import load_json
     conf = dict(DEFAULTS)
-    try:
-        with open(CONFIG, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = load_json(CONFIG, {})
     if isinstance(data.get("enabled"), bool):
         conf["enabled"] = data["enabled"]
     if data.get("schedule") in SCHEDULES:
@@ -325,32 +322,19 @@ def _uid():
 
 
 def running():
-    try:
-        r = subprocess.run(["pgrep", "-x", "-u", _uid(), "wlsunset"],
-                           capture_output=True, text=True, timeout=3)
-        return r.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    return run(["pgrep", "-x", "-u", _uid(), "wlsunset"], timeout=3, check=True) is not None
 
 
 def stop():
     """End our wlsunset and wait for it: Hyprland gives each display's gamma
     to one program at a time, a new one started too early would be refused."""
-    try:
-        subprocess.run(["pkill", "-x", "-u", _uid(), "wlsunset"],
-                       capture_output=True, timeout=3)
-    except (OSError, subprocess.SubprocessError):
-        return
+    run(["pkill", "-x", "-u", _uid(), "wlsunset"], timeout=3)
     for _ in range(30):
         if not running():
             time.sleep(0.1)       # the compositor drops the old gamma control
             return
         time.sleep(0.05)
-    try:
-        subprocess.run(["pkill", "-KILL", "-x", "-u", _uid(), "wlsunset"],
-                       capture_output=True, timeout=3)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    run(["pkill", "-KILL", "-x", "-u", _uid(), "wlsunset"], timeout=3)
     time.sleep(0.15)
 
 

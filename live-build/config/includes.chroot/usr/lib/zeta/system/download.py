@@ -21,9 +21,7 @@ import os
 import re
 import shutil
 import socket
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from i18n import tr
 from system.release import product_token
@@ -164,9 +162,12 @@ def from_url(url: str, folder: str, title: str | None = None, timeout: int = 30)
     pieces = urllib.parse.urlparse(url)
     if pieces.scheme not in ("http", "https") or not pieces.netloc:
         return False, tr("“{url}” is not an address that can be downloaded.").format(url=url[:80]), None
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # imported here: the Desktop imports this module at login, and
+    # urllib.request (http.client, ssl, email) is only needed for a drop
+    from urllib import error as url_error, request as url_request
+    req = url_request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with url_request.urlopen(req, timeout=timeout) as r:
             kind = r.headers.get("Content-Type", "")
             attachment = "attachment" in r.headers.get("Content-Disposition", "").lower()
             if kind.startswith("text/html") and not attachment:
@@ -183,9 +184,9 @@ def from_url(url: str, folder: str, title: str | None = None, timeout: int = 30)
             except ValueError:
                 length = None
             return _write(folder, name, r, length)
-    except urllib.error.HTTPError as e:
+    except url_error.HTTPError as e:
         return False, tr("The website returned an error ({code}): the file is not available.").format(code=e.code), None
-    except urllib.error.URLError as e:
+    except url_error.URLError as e:
         reason = getattr(e, "reason", e)
         if isinstance(reason, socket.timeout):
             return False, tr("The website is not responding."), None

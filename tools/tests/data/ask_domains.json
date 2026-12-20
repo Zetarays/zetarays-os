@@ -1,0 +1,912 @@
+{
+ "_comment": "Questions for tools/tests/test_ask_domains.py, about 15 per domain, Italian and English: [id, language, domain, question, route, expected]. route: 'math' (cap_compute, exact), 'cap:NAME' (a capability chosen by the rules), 'wikidata:KIND:SUBJECT', 'books:KIND:SUBJECT', 'dictionary:KIND:WORD', 'encyclopedia:SUBJECT' (sources/lookup.route, the subject is what is sent), 'model' (the local model, no source). expected: a piece of the exact answer (math), or of the Source built from the hand-made replies in 'wikidata' and the recorded Wiktionary entries of data/sources/more/ (no network, no model). Domains 'robustness' (typos, missing accents and apostrophes, words in another order, capitals, spaces) and 'voice' (lowercase transcripts without punctuation, numbers and signs said as words, fillers at the start): the same route and answer as the clean question; the subject is compared without capitals and leading articles. 'never_routed': sentences about the user or this computer, with typos too, that must never be sent anywhere. A 7th item «weak: why» marks a known gap: it is reported, not counted as a failure. SymPy is not run: 'sympy' holds the worker's answers.",
+ "questions": [
+  ["GEO-01", "en", "geography", "what is the capital of Australia?", "wikidata:capital:Australia", "Canberra"],
+  ["GEO-02", "it", "geography", "qual è la capitale dell'Australia?", "wikidata:capital:Australia", "Canberra"],
+  ["GEO-03", "en", "geography", "which is the capital of Canada?", "wikidata:capital:Canada", "Ottawa"],
+  ["GEO-04", "it", "geography", "capitale del Portogallo", "wikidata:capital:Portogallo"],
+  ["GEO-05", "en", "geography", "what's the population of Japan?", "wikidata:population:Japan"],
+  ["GEO-06", "it", "geography", "quanti abitanti ha Milano?", "wikidata:population:Milano"],
+  ["GEO-07", "en", "geography", "where is Machu Picchu?", "wikidata:where:Machu Picchu"],
+  ["GEO-08", "it", "geography", "dove si trova il lago Titicaca?", "wikidata:where:lago Titicaca"],
+  ["GEO-09", "en", "geography", "how high is Mont Blanc?", "wikidata:height:Mont Blanc"],
+  ["GEO-10", "it", "geography", "quanto è alto il Kilimangiaro?", "wikidata:height:Kilimangiaro"],
+  ["GEO-11", "en", "geography", "what is the area of Italy?", "wikidata:area:Italy"],
+  ["GEO-12", "it", "geography", "qual è la superficie della Francia?", "wikidata:area:Francia"],
+  ["GEO-13", "en", "geography", "in which country is Timbuktu?", "wikidata:where:Timbuktu"],
+  ["GEO-14", "en", "geography", "what is the longest river in Europe?", "encyclopedia:longest river in Europe"],
+  ["GEO-15", "it", "geography", "qual è il fiume più lungo del mondo?", "encyclopedia:fiume più lungo del mondo"],
+  ["GEO-16", "en", "geography", "why are deserts dry?", "model"],
+  ["HIS-01", "en", "history", "when did World War II end?", "wikidata:event:World War II"],
+  ["HIS-02", "it", "history", "quando è finita la seconda guerra mondiale?", "wikidata:event:seconda guerra mondiale"],
+  ["HIS-03", "en", "history", "when was Julius Caesar born?", "wikidata:born:Julius Caesar"],
+  ["HIS-04", "it", "history", "quando è morto Napoleone?", "wikidata:died:Napoleone"],
+  ["HIS-05", "en", "history", "who was the first emperor of Rome?", "encyclopedia:first emperor of Rome"],
+  ["HIS-06", "it", "history", "chi era Cristoforo Colombo?", "encyclopedia:Cristoforo Colombo"],
+  ["HIS-07", "en", "history", "when did the French Revolution start?", "wikidata:event:French Revolution"],
+  ["HIS-08", "it", "history", "quando è caduto il muro di Berlino?", "encyclopedia:muro di Berlino"],
+  ["HIS-09", "en", "history", "why did the Roman Empire fall?", "encyclopedia:Roman Empire"],
+  ["HIS-10", "it", "history", "quali furono le cause della prima guerra mondiale?", "encyclopedia:prima guerra mondiale"],
+  ["HIS-11", "en", "history", "when was the Colosseum built?", "wikidata:inception:Colosseum"],
+  ["HIS-12", "it", "history", "quando è stata fondata Roma?", "wikidata:inception:Roma"],
+  ["HIS-13", "en", "history", "what was the Renaissance?", "encyclopedia:Renaissance"],
+  ["HIS-14", "it", "history", "chi ha scoperto l'America?", "wikidata:discoverer:America"],
+  ["HIS-15", "it", "history", "cos'è stata la guerra fredda?", "encyclopedia:guerra fredda"],
+  ["MAT-01", "en", "maths", "what is the integral of x^2 from 0 to 1?", "math", "1/3"],
+  ["MAT-02", "it", "maths", "integrale di x^2 da 0 a 1", "math", "1/3"],
+  ["MAT-03", "en", "maths", "derivative of x^3", "math", "3*x^2"],
+  ["MAT-04", "en", "maths", "what is 1/3 + 1/4?", "math", "7/12"],
+  ["MAT-05", "it", "maths", "quanto fa 3/4 meno 1/6?", "math", "7/12"],
+  ["MAT-06", "en", "maths", "what is 2/3 of 90?", "math", "= 60"],
+  ["MAT-07", "en", "maths", "convert 5 km to miles", "math", "3.10686 mi"],
+  ["MAT-08", "it", "maths", "converti 100 gradi fahrenheit in celsius", "math", "37,7778 °C"],
+  ["MAT-09", "en", "maths", "what is 15% of 200?", "math", "= 30"],
+  ["MAT-10", "it", "maths", "quanto è il 20% di 150?", "math", "= 30"],
+  ["MAT-11", "en", "maths", "what's the square root of 169?", "math", "= 13"],
+  ["MAT-12", "it", "maths", "qual è il massimo comun divisore di 48 e 36?", "math", "12"],
+  ["MAT-13", "en", "maths", "is 91 a prime number?", "math", "7 × 13"],
+  ["MAT-14", "it", "maths", "qual è il minimo comune multiplo di 12 e 18?", "math", "36"],
+  ["MAT-15", "en", "maths", "what is a prime number?", "encyclopedia:prime number"],
+  ["MAT-16", "it", "maths", "quanto fa 12 fattoriale?", "math", "479.001.600"],
+  ["PHY-01", "en", "physics", "what is the speed of light?", "math", "299,792,458 m/s"],
+  ["PHY-02", "it", "physics", "qual è la velocità della luce?", "math", "299.792.458 m/s"],
+  ["PHY-03", "en", "physics", "what is the kinetic energy of 2 kg at 3 m/s?", "math", "9 J"],
+  ["PHY-04", "en", "physics", "what is the acceleration of gravity on Earth?", "math", "9.80665"],
+  ["PHY-05", "en", "physics", "what is gravity?", "encyclopedia:gravity"],
+  ["PHY-06", "it", "physics", "cos'è l'entropia?", "encyclopedia:entropia"],
+  ["PHY-07", "en", "physics", "what does Newton's second law say?", "encyclopedia:Newton's second law"],
+  ["PHY-08", "it", "physics", "cosa dice il primo principio della termodinamica?", "encyclopedia:primo principio della termodinamica"],
+  ["PHY-09", "en", "physics", "who discovered radioactivity?", "wikidata:discoverer:radioactivity"],
+  ["PHY-10", "it", "physics", "chi ha inventato la lampadina?", "wikidata:discoverer:lampadina"],
+  ["PHY-11", "en", "physics", "what is a black hole?", "encyclopedia:black hole"],
+  ["PHY-12", "en", "physics", "how does a nuclear reactor work?", "encyclopedia:nuclear reactor"],
+  ["PHY-13", "it", "physics", "cos'è la meccanica quantistica?", "encyclopedia:meccanica quantistica"],
+  ["PHY-14", "it", "physics", "quanto tempo impiega la luce del sole ad arrivare sulla terra?", "encyclopedia:luce del sole ad arrivare sulla terra"],
+  ["PHY-15", "en", "physics", "explain like I'm 10 why the sky is blue", "encyclopedia:sky is blue"],
+  ["CHE-01", "en", "chemistry", "what is the boiling point of water?", "wikidata:boiling:water", "100 °C"],
+  ["CHE-02", "it", "chemistry", "a che temperatura bolle l'acqua?", "wikidata:boiling:acqua", "100 °C"],
+  ["CHE-03", "en", "chemistry", "what is the chemical symbol of gold?", "wikidata:symbol:gold", "Au"],
+  ["CHE-04", "it", "chemistry", "qual è il simbolo chimico del ferro?", "wikidata:symbol:ferro", "Fe"],
+  ["CHE-05", "en", "chemistry", "what is the atomic number of carbon?", "wikidata:atomic_number:carbon", ": 6"],
+  ["CHE-06", "it", "chemistry", "qual è la formula dell'acqua?", "wikidata:formula:acqua", "H₂O"],
+  ["CHE-07", "en", "chemistry", "what is the boiling point of ethanol?", "wikidata:boiling:ethanol"],
+  ["CHE-08", "it", "chemistry", "qual è il punto di fusione del ferro?", "wikidata:melting:ferro"],
+  ["CHE-09", "en", "chemistry", "at what temperature does iron melt?", "wikidata:melting:iron"],
+  ["CHE-10", "it", "chemistry", "chi ha scoperto l'ossigeno?", "wikidata:discoverer:ossigeno"],
+  ["CHE-11", "en", "chemistry", "what is an isotope?", "encyclopedia:isotope"],
+  ["CHE-12", "it", "chemistry", "cos'è un legame covalente?", "encyclopedia:legame covalente"],
+  ["CHE-13", "it", "chemistry", "cos'è una reazione di ossidoriduzione?", "encyclopedia:reazione di ossidoriduzione"],
+  ["CHE-14", "en", "chemistry", "who created the periodic table?", "encyclopedia:periodic table"],
+  ["CHE-15", "en", "chemistry", "what is the chemical formula of table salt?", "wikidata:formula:table salt"],
+  ["BIO-01", "en", "biology", "what is DNA?", "encyclopedia:DNA"],
+  ["BIO-02", "it", "biology", "cos'è la fotosintesi?", "encyclopedia:fotosintesi"],
+  ["BIO-03", "en", "biology", "who discovered penicillin?", "wikidata:discoverer:penicillin"],
+  ["BIO-04", "it", "biology", "chi ha scoperto la struttura del DNA?", "wikidata:discoverer:struttura del DNA"],
+  ["BIO-05", "en", "biology", "how many chromosomes do humans have?", "encyclopedia:humans"],
+  ["BIO-06", "it", "biology", "quante ossa ha il corpo umano?", "encyclopedia:corpo umano"],
+  ["BIO-07", "en", "biology", "how does the immune system work?", "encyclopedia:immune system"],
+  ["BIO-08", "it", "biology", "cos'è la mitosi?", "encyclopedia:mitosi"],
+  ["BIO-09", "en", "biology", "what is the largest animal on Earth?", "encyclopedia:largest animal on Earth"],
+  ["BIO-10", "it", "biology", "qual è l'animale più veloce del mondo?", "encyclopedia:animale più veloce del mondo"],
+  ["BIO-11", "en", "biology", "what is a virus?", "encyclopedia:virus"],
+  ["BIO-12", "it", "biology", "cos'è l'evoluzione?", "encyclopedia:evoluzione"],
+  ["BIO-13", "en", "biology", "who was Charles Darwin?", "encyclopedia:Charles Darwin"],
+  ["BIO-14", "it", "biology", "come funziona il cuore?", "encyclopedia:cuore"],
+  ["BIO-15", "en", "biology", "what is the difference between a virus and a bacterium?", "encyclopedia:difference between a virus and a bacterium"],
+  ["PHI-01", "en", "philosophy", "who was Immanuel Kant?", "encyclopedia:Immanuel Kant"],
+  ["PHI-02", "it", "philosophy", "chi era Socrate?", "encyclopedia:Socrate"],
+  ["PHI-03", "en", "philosophy", "what is existentialism?", "encyclopedia:existentialism"],
+  ["PHI-04", "it", "philosophy", "cos'è lo stoicismo?", "encyclopedia:stoicismo"],
+  ["PHI-05", "en", "philosophy", "who wrote the Critique of Pure Reason?", "books:title:the Critique of Pure Reason"],
+  ["PHI-06", "it", "philosophy", "chi ha scritto la Repubblica di Platone?", "books:title:la Repubblica di Platone"],
+  ["PHI-07", "en", "philosophy", "what is the categorical imperative?", "encyclopedia:categorical imperative"],
+  ["PHI-08", "it", "philosophy", "cosa significa cogito ergo sum?", "encyclopedia:cogito ergo sum"],
+  ["PHI-09", "en", "philosophy", "when was Plato born?", "wikidata:born:Plato"],
+  ["PHI-10", "it", "philosophy", "quando è morto Socrate?", "wikidata:died:Socrate"],
+  ["PHI-11", "en", "philosophy", "what is utilitarianism?", "encyclopedia:utilitarianism"],
+  ["PHI-12", "it", "philosophy", "chi era Friedrich Nietzsche?", "encyclopedia:Friedrich Nietzsche"],
+  ["PHI-13", "en", "philosophy", "tell me about Simone de Beauvoir", "encyclopedia:Simone de Beauvoir"],
+  ["PHI-14", "it", "philosophy", "cos'è il mito della caverna?", "encyclopedia:mito della caverna"],
+  ["PHI-15", "en", "philosophy", "what is the meaning of life?", "encyclopedia:meaning of life"],
+  ["ART-01", "en", "art", "who painted the Mona Lisa?", "wikidata:artwork:the Mona Lisa", "Leonardo da Vinci"],
+  ["ART-02", "it", "art", "chi ha dipinto la Gioconda?", "wikidata:artwork:la Gioconda"],
+  ["ART-03", "en", "art", "where is the Starry Night kept?", "wikidata:where:Starry Night"],
+  ["ART-04", "it", "art", "in quale museo si trova la Primavera di Botticelli?", "wikidata:artwork:la Primavera di Botticelli"],
+  ["ART-05", "en", "art", "who sculpted David?", "wikidata:artwork:David"],
+  ["ART-06", "it", "art", "chi ha affrescato la Cappella Sistina?", "wikidata:artwork:la Cappella Sistina"],
+  ["ART-07", "en", "art", "what is Cubism?", "encyclopedia:Cubism"],
+  ["ART-08", "it", "art", "cos'è l'impressionismo?", "encyclopedia:impressionismo"],
+  ["ART-09", "en", "art", "when was the Mona Lisa painted?", "wikidata:artwork:the Mona Lisa", "1503"],
+  ["ART-10", "it", "art", "quando è stata dipinta la Gioconda?", "wikidata:artwork:la Gioconda"],
+  ["ART-11", "en", "art", "who was Caravaggio?", "encyclopedia:Caravaggio"],
+  ["ART-12", "it", "art", "chi era Frida Kahlo?", "encyclopedia:Frida Kahlo"],
+  ["ART-13", "en", "art", "what is chiaroscuro?", "encyclopedia:chiaroscuro"],
+  ["ART-14", "it", "art", "cos'è il futurismo?", "encyclopedia:futurismo"],
+  ["ART-15", "en", "art", "in which museum is The Night Watch?", "wikidata:artwork:The Night Watch"],
+  ["ARC-01", "en", "architecture-design", "who designed the Eiffel Tower?", "wikidata:creator:the Eiffel Tower"],
+  ["ARC-02", "it", "architecture-design", "chi ha progettato il Guggenheim di Bilbao?", "wikidata:creator:il Guggenheim di Bilbao"],
+  ["ARC-03", "en", "architecture-design", "what is the Bauhaus?", "encyclopedia:Bauhaus"],
+  ["ARC-04", "it", "architecture-design", "chi era Le Corbusier?", "encyclopedia:Le Corbusier"],
+  ["ARC-05", "en", "architecture-design", "when was the Sagrada Familia built?", "wikidata:inception:Sagrada Familia"],
+  ["ARC-06", "it", "architecture-design", "quanto è alta la Torre Eiffel?", "wikidata:height:Torre Eiffel"],
+  ["ARC-07", "it", "architecture-design", "cos'è il design minimalista?", "encyclopedia:design minimalista"],
+  ["ARC-08", "en", "architecture-design", "what is Gothic architecture?", "encyclopedia:Gothic architecture"],
+  ["ARC-09", "it", "architecture-design", "cos'è l'architettura brutalista?", "encyclopedia:architettura brutalista"],
+  ["ARC-10", "en", "architecture-design", "how tall is the Burj Khalifa?", "wikidata:height:Burj Khalifa"],
+  ["ARC-11", "it", "architecture-design", "chi ha progettato la cupola di Santa Maria del Fiore?", "wikidata:creator:la cupola di Santa Maria del Fiore"],
+  ["ARC-12", "en", "architecture-design", "who was Zaha Hadid?", "encyclopedia:Zaha Hadid"],
+  ["ARC-13", "en", "architecture-design", "what is Art Nouveau?", "encyclopedia:Art Nouveau"],
+  ["ARC-14", "it", "architecture-design", "quando è stato costruito il Partenone?", "wikidata:inception:Partenone"],
+  ["ARC-15", "en", "architecture-design", "what is the golden ratio in design?", "encyclopedia:golden ratio in design"],
+  ["CIN-01", "en", "cinema", "who directed The Godfather?", "wikidata:film:The Godfather", "Francis Ford Coppola"],
+  ["CIN-02", "it", "cinema", "chi ha diretto La dolce vita?", "wikidata:film:La dolce vita"],
+  ["CIN-03", "en", "cinema", "who starred in Titanic?", "wikidata:film:Titanic"],
+  ["CIN-04", "it", "cinema", "quanto dura il film Avatar?", "wikidata:film:Avatar"],
+  ["CIN-05", "en", "cinema", "when did the movie Star Wars come out?", "wikidata:film:Star Wars"],
+  ["CIN-06", "it", "cinema", "chi è il regista di Pulp Fiction?", "wikidata:film:Pulp Fiction"],
+  ["CIN-07", "en", "cinema", "who composed the music for Star Wars?", "wikidata:creator:Star Wars", "John Williams"],
+  ["CIN-08", "it", "cinema", "chi ha composto la colonna sonora di C'era una volta il West?", "wikidata:creator:C'era una volta il West"],
+  ["CIN-09", "en", "cinema", "what is neorealism?", "encyclopedia:neorealism"],
+  ["CIN-10", "it", "cinema", "chi era Federico Fellini?", "encyclopedia:Federico Fellini"],
+  ["CIN-11", "en", "cinema", "who was Alfred Hitchcock?", "encyclopedia:Alfred Hitchcock"],
+  ["CIN-12", "it", "cinema", "chi ha diretto I soliti ignoti?", "wikidata:film:I soliti ignoti"],
+  ["CIN-13", "en", "cinema", "what is film noir?", "encyclopedia:film noir"],
+  ["CIN-14", "it", "cinema", "cos'è la nouvelle vague?", "encyclopedia:nouvelle vague"],
+  ["CIN-15", "en", "cinema", "how many Oscars did Federico Fellini win?", "encyclopedia:Federico Fellini"],
+  ["MUS-01", "en", "music", "who composed the Four Seasons?", "wikidata:creator:the Four Seasons"],
+  ["MUS-02", "it", "music", "chi ha composto la Nona sinfonia?", "wikidata:creator:la Nona sinfonia"],
+  ["MUS-03", "en", "music", "when was Mozart born?", "wikidata:born:Mozart", "January 27, 1756"],
+  ["MUS-04", "it", "music", "quando è morto Beethoven?", "wikidata:died:Beethoven"],
+  ["MUS-05", "en", "music", "who wrote the song Imagine?", "wikidata:creator:Imagine"],
+  ["MUS-06", "it", "music", "chi ha scritto la canzone Volare?", "wikidata:creator:Volare"],
+  ["MUS-07", "en", "music", "what is a fugue?", "encyclopedia:fugue"],
+  ["MUS-08", "it", "music", "cos'è il jazz?", "encyclopedia:jazz"],
+  ["MUS-09", "en", "music", "who were the Beatles?", "encyclopedia:Beatles"],
+  ["MUS-10", "it", "music", "quante sinfonie ha scritto Beethoven?", "encyclopedia:Beethoven"],
+  ["MUS-11", "en", "music", "what is a sonata?", "encyclopedia:sonata"],
+  ["MUS-12", "it", "music", "chi era Giuseppe Verdi?", "encyclopedia:Giuseppe Verdi"],
+  ["MUS-13", "en", "music", "who founded the Rolling Stones?", "wikidata:founder:Rolling Stones"],
+  ["MUS-14", "it", "music", "cos'è il basso continuo?", "encyclopedia:basso continuo"],
+  ["MUS-15", "en", "music", "what is the difference between a major and a minor scale?", "encyclopedia:difference between a major and a minor scale"],
+  ["LIT-01", "en", "literature", "who wrote Pride and Prejudice?", "books:title:Pride and Prejudice"],
+  ["LIT-02", "it", "literature", "chi ha scritto I promessi sposi?", "books:title:I promessi sposi"],
+  ["LIT-03", "en", "literature", "when was 1984 published?", "books:title:1984"],
+  ["LIT-04", "it", "literature", "chi è l'autore della Divina Commedia?", "books:title:la Divina Commedia"],
+  ["LIT-05", "en", "literature", "books by Italo Calvino", "books:author:Italo Calvino"],
+  ["LIT-06", "it", "literature", "quali libri ha scritto Umberto Eco?", "books:author:Umberto Eco"],
+  ["LIT-07", "en", "literature", "what is a sonnet?", "encyclopedia:sonnet"],
+  ["LIT-08", "it", "literature", "cos'è l'ermetismo?", "encyclopedia:ermetismo"],
+  ["LIT-09", "en", "literature", "who was Dante Alighieri?", "encyclopedia:Dante Alighieri"],
+  ["LIT-10", "it", "literature", "quando è nato Giacomo Leopardi?", "wikidata:born:Giacomo Leopardi"],
+  ["LIT-11", "en", "literature", "what is the ISBN of The Hobbit?", "books:isbn:The Hobbit"],
+  ["LIT-12", "it", "literature", "di cosa parla il Decameron?", "encyclopedia:Decameron"],
+  ["LIT-13", "en", "literature", "what is Moby-Dick about?", "encyclopedia:Moby-Dick"],
+  ["LIT-14", "it", "literature", "chi ha scritto I Malavoglia?", "books:title:I Malavoglia"],
+  ["LIT-15", "en", "literature", "who wrote One Hundred Years of Solitude?", "books:title:One Hundred Years of Solitude"],
+  ["SPO-01", "en", "sport", "who won the 2006 World Cup?", "encyclopedia:2006 World Cup"],
+  ["SPO-02", "it", "sport", "chi ha vinto i mondiali del 1982?", "encyclopedia:mondiali del 1982"],
+  ["SPO-03", "en", "sport", "when were the first modern Olympic Games held?", "encyclopedia:first modern Olympic Games"],
+  ["SPO-04", "it", "sport", "quando sono nate le Olimpiadi moderne?", "encyclopedia:Olimpiadi moderne"],
+  ["SPO-05", "en", "sport", "who founded Juventus?", "wikidata:founder:Juventus"],
+  ["SPO-06", "it", "sport", "quando è stata fondata la Juventus?", "wikidata:inception:Juventus"],
+  ["SPO-07", "en", "sport", "what is offside in football?", "encyclopedia:offside in football"],
+  ["SPO-08", "it", "sport", "cos'è il fuorigioco?", "encyclopedia:fuorigioco"],
+  ["SPO-09", "en", "sport", "how long is a marathon?", "encyclopedia:marathon"],
+  ["SPO-10", "it", "sport", "quanto è lunga una maratona?", "encyclopedia:maratona"],
+  ["SPO-11", "it", "sport", "quante volte l'Italia ha vinto i mondiali?", "encyclopedia:mondiali"],
+  ["SPO-12", "en", "sport", "how many Grand Slam titles did Roger Federer win?", "encyclopedia:Roger Federer"],
+  ["SPO-13", "en", "sport", "who was Ayrton Senna?", "encyclopedia:Ayrton Senna"],
+  ["SPO-14", "it", "sport", "chi era Fausto Coppi?", "encyclopedia:Fausto Coppi"],
+  ["SPO-15", "en", "sport", "how many players are on a football team?", "model"],
+  ["LAN-01", "en", "language", "what does ephemeral mean?", "dictionary:define:ephemeral", "short-lived"],
+  ["LAN-02", "it", "language", "cosa significa effimero?", "dictionary:define:effimero"],
+  ["LAN-03", "en", "language", "synonyms of happy", "dictionary:synonyms:happy"],
+  ["LAN-04", "it", "language", "sinonimi di felice", "dictionary:synonyms:felice", "contento"],
+  ["LAN-05", "en", "language", "what does serendipity mean?", "dictionary:define:serendipity"],
+  ["LAN-06", "it", "language", "che cosa vuol dire resilienza?", "dictionary:define:resilienza"],
+  ["LAN-07", "en", "language", "define ubiquitous", "dictionary:define:ubiquitous"],
+  ["LAN-08", "it", "language", "definizione di malinconia", "dictionary:define:malinconia"],
+  ["LAN-09", "en", "language", "another word for big", "dictionary:synonyms:big"],
+  ["LAN-10", "en", "language", "how do you say thank you in Japanese?", "model"],
+  ["LAN-11", "it", "language", "come si dice grazie in tedesco?", "model"],
+  ["LAN-12", "en", "language", "translate good morning into French", "model"],
+  ["LAN-13", "en", "language", "what's the plural of mouse?", "model"],
+  ["LAN-14", "it", "language", "qual è il plurale di uovo?", "model"],
+  ["LAN-15", "it", "language", "da quale lingua deriva l'italiano?", "encyclopedia:italiano"],
+  ["TIM-01", "en", "time-date", "what time is it?", "cap:current_time"],
+  ["TIM-02", "it", "time-date", "che ore sono?", "cap:current_time"],
+  ["TIM-03", "en", "time-date", "what's today's date?", "cap:current_time"],
+  ["TIM-04", "it", "time-date", "che giorno è oggi?", "cap:current_time"],
+  ["TIM-05", "en", "time-date", "what time is it in New York?", "cap:current_time"],
+  ["TIM-06", "it", "time-date", "che ore sono a Tokyo?", "cap:current_time"],
+  ["TIM-07", "en", "time-date", "what day of the week is 25 December 2027?", "math", "Saturday"],
+  ["TIM-08", "it", "time-date", "che giorno della settimana era il 2 giugno 1946?", "math", "2 June 1946"],
+  ["TIM-09", "en", "time-date", "how many days until Christmas?", "math", "7 days"],
+  ["TIM-10", "it", "time-date", "quanti giorni mancano a Natale?", "math", "7 days"],
+  ["TIM-11", "en", "time-date", "how many days between 1 January 2026 and 1 March 2026?", "math", "59 days"],
+  ["TIM-12", "it", "time-date", "che data sarà tra 100 giorni?", "math", "28 March 2027"],
+  ["TIM-13", "en", "time-date", "is 2028 a leap year?", "math", "Yes"],
+  ["TIM-14", "it", "time-date", "il 2027 è un anno bisestile?", "math", "No"],
+  ["TIM-15", "en", "time-date", "what's 3 weeks from today?", "math", "8 January 2027"],
+  ["ROB-01", "it", "robustness", "capitale dell'austrlia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-02", "it", "robustness", "qual e la capitale dell australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-03", "it", "robustness", "QUAL È LA CAPITALE DELL'AUSTRALIA", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-04", "it", "robustness", "qual   è   la capitale   dell'Australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-05", "it", "robustness", "la capitale qual è dell'Australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-06", "it", "robustness", "l'Australia qual è la capitale", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-07", "it", "robustness", "qual è la capitlae dell'Australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-08", "en", "robustness", "whats the capital of australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-09", "en", "robustness", "what is the capitol of Australia", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-10", "en", "robustness", "WHAT IS THE CAPITAL OF AUSTRALIA", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-11", "en", "robustness", "Australia capital?", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-12", "en", "robustness", "capital of Australia what is it", "wikidata:capital:Australia", "Canberra"],
+  ["ROB-13", "en", "robustness", "the capital of Canada which is", "wikidata:capital:Canada", "Ottawa"],
+  ["ROB-14", "en", "robustness", "whats the captial of canada", "wikidata:capital:Canada", "Ottawa"],
+  ["ROB-15", "it", "robustness", "chi ha direto il Padrino", "wikidata:film:il Padrino"],
+  ["ROB-16", "it", "robustness", "chi ha dirretto il Padrino?", "wikidata:film:il Padrino"],
+  ["ROB-17", "it", "robustness", "il Padrino chi l'ha diretto", "wikidata:film:il Padrino"],
+  ["ROB-18", "it", "robustness", "il regista del Padrino chi è", "wikidata:film:Padrino"],
+  ["ROB-19", "en", "robustness", "who direct The Godfather", "wikidata:film:The Godfather", "Francis Ford Coppola"],
+  ["ROB-20", "en", "robustness", "who dirrected the godfather", "wikidata:film:The Godfather", "Francis Ford Coppola"],
+  ["ROB-21", "en", "robustness", "The Godfather who directed it", "wikidata:film:The Godfather", "Francis Ford Coppola"],
+  ["ROB-22", "en", "robustness", "the director of the godfather is who", "wikidata:film:The Godfather", "Francis Ford Coppola"],
+  ["ROB-23", "it", "robustness", "integarle di x^2 da 0 a 1", "math", "1/3"],
+  ["ROB-24", "it", "robustness", "intgrale di x^2 da 0 a 1", "math", "1/3"],
+  ["ROB-25", "en", "robustness", "integral of x^2 form 0 to 1", "math", "1/3"],
+  ["ROB-26", "en", "robustness", "what is teh integral of x^2 from 0 to 1", "math", "1/3"],
+  ["ROB-27", "it", "robustness", "quanto fa 1/3+1/4", "math", "7/12"],
+  ["ROB-28", "en", "robustness", "whats 15 % of 200", "math", "= 30"],
+  ["ROB-29", "it", "robustness", "qunto fa 128 diviso 4", "math", "32"],
+  ["ROB-30", "en", "robustness", "squre root of 169", "math", "= 13"],
+  ["ROB-31", "it", "robustness", "radice quadrta di 144", "math", "= 12"],
+  ["ROB-32", "en", "robustness", "is 91 a prme number", "math", "7 × 13"],
+  ["ROB-33", "it", "robustness", "massimo comun divisore tra 48 e 36", "math", "12"],
+  ["ROB-34", "it", "robustness", "perche è caduto l'impero romano", "encyclopedia:impero romano"],
+  ["ROB-35", "it", "robustness", "cos e la fotosintesi", "encyclopedia:fotosintesi"],
+  ["ROB-36", "it", "robustness", "cose la fotosintesi", "encyclopedia:fotosintesi"],
+  ["ROB-37", "it", "robustness", "COS'È LA FOTOSINTESI?", "encyclopedia:fotosintesi"],
+  ["ROB-38", "it", "robustness", "che cos è l'entropia", "encyclopedia:entropia"],
+  ["ROB-39", "it", "robustness", "cosa e il jazz", "encyclopedia:jazz"],
+  ["ROB-40", "en", "robustness", "what is photosyntesis", "encyclopedia:photosyntesis"],
+  ["ROB-41", "en", "robustness", "waht is gravity", "encyclopedia:gravity"],
+  ["ROB-42", "en", "robustness", "what's existentialism??", "encyclopedia:existentialism"],
+  ["ROB-43", "it", "robustness", "chi era socrate", "encyclopedia:socrate"],
+  ["ROB-44", "en", "robustness", "who was immanuel kant", "encyclopedia:immanuel kant"],
+  ["ROB-45", "it", "robustness", "quando e nato Mozart", "wikidata:born:Mozart"],
+  ["ROB-46", "it", "robustness", "quando è nato mozart", "wikidata:born:Mozart"],
+  ["ROB-47", "en", "robustness", "when was mozart borm", "wikidata:born:Mozart", "January 27, 1756"],
+  ["ROB-48", "en", "robustness", "Mozart was born when", "wikidata:born:Mozart", "January 27, 1756"],
+  ["ROB-49", "it", "robustness", "Mozart quando è nato", "wikidata:born:Mozart"],
+  ["ROB-50", "it", "robustness", "quando e morto napoleone", "wikidata:died:napoleone"],
+  ["ROB-51", "it", "robustness", "chi ha scrito i promessi sposi", "books:title:I promessi sposi"],
+  ["ROB-52", "it", "robustness", "i promessi sposi chi li ha scritti", "books:title:I promessi sposi"],
+  ["ROB-53", "en", "robustness", "who wrote pride and prejudice", "books:title:pride and prejudice"],
+  ["ROB-54", "en", "robustness", "pride and prejudice who wrote it", "books:title:pride and prejudice"],
+  ["ROB-55", "it", "robustness", "chi ha dipinto la gioconda", "wikidata:artwork:la gioconda"],
+  ["ROB-56", "en", "robustness", "who paintd the Mona Lisa", "wikidata:artwork:the Mona Lisa", "Leonardo da Vinci"],
+  ["ROB-57", "en", "robustness", "what is the boiling point of watter", "wikidata:boiling:water", "100 °C", "weak: a misspelled name that is not a country is sent as written; Wikidata's search does not correct it, and the fallback is the Wikipedia search"],
+  ["ROB-58", "it", "robustness", "a che temperatura bolle l acqua", "wikidata:boiling:acqua", "100 °C"],
+  ["ROB-59", "en", "robustness", "what does ephemeral meen", "dictionary:define:ephemeral", "short-lived"],
+  ["ROB-60", "it", "robustness", "sinonimi felice", "dictionary:synonyms:felice", "contento"],
+  ["ROB-61", "it", "robustness", "che ore sono adesso", "cap:current_time"],
+  ["ROB-62", "en", "robustness", "what time is it now", "cap:current_time"],
+  ["ROB-63", "it", "robustness", "quanti giorni mancano a natale", "math", "7 days"],
+  ["ROB-64", "en", "robustness", "how many days untill christmas", "math", "7 days"],
+  ["ROB-65", "it", "robustness", "il 2028 e bisestile", "math", "Yes"],
+  ["VOI-01", "it", "voice", "integrale di x al quadrato da zero a uno", "math", "1/3"],
+  ["VOI-02", "it", "voice", "quanto fa tre quarti più un mezzo", "math", "1,25"],
+  ["VOI-03", "it", "voice", "radice quadrata di centoquarantaquattro", "math", "= 12"],
+  ["VOI-04", "it", "voice", "venti per cento di trecentocinquanta", "math", "= 70"],
+  ["VOI-05", "en", "voice", "what is fifteen percent of two hundred", "math", "= 30"],
+  ["VOI-06", "en", "voice", "what is one third plus one quarter", "math", "7/12"],
+  ["VOI-07", "en", "voice", "square root of one hundred sixty nine", "math", "= 13"],
+  ["VOI-08", "it", "voice", "ehm zeta chi ha diretto il padrino", "wikidata:film:il padrino"],
+  ["VOI-09", "it", "voice", "senti chi ha diretto il padrino", "wikidata:film:il padrino"],
+  ["VOI-10", "en", "voice", "who directed the godfather", "wikidata:film:the godfather", "Francis Ford Coppola"],
+  ["VOI-11", "it", "voice", "dimmi chi ha diretto il padrino", "wikidata:film:il padrino"],
+  ["VOI-12", "it", "voice", "allora qual è la capitale dell'australia", "wikidata:capital:Australia", "Canberra"],
+  ["VOI-13", "en", "voice", "um zeta what's the capital of australia", "wikidata:capital:Australia", "Canberra"],
+  ["VOI-14", "it", "voice", "quando è nato leonardo da vinci", "wikidata:born:leonardo da vinci"],
+  ["VOI-15", "it", "voice", "quando è nato leonardo davinci", "wikidata:born:leonardo davinci"],
+  ["VOI-16", "it", "voice", "chi ha dipinto la gioconda", "wikidata:artwork:la gioconda"],
+  ["VOI-17", "it", "voice", "chi è francis ford copola", "encyclopedia:francis ford copola"],
+  ["VOI-18", "en", "voice", "so what is the boiling point of water", "wikidata:boiling:water", "100 °C"],
+  ["VOI-19", "it", "voice", "senti che ore sono", "cap:current_time"],
+  ["VOI-20", "it", "voice", "ehm quanti giorni mancano a natale", "math", "7 days"],
+  ["VOI-21", "en", "voice", "okay zeta is ninety one a prime number", "math", "7 × 13"],
+  ["VOI-22", "it", "voice", "allora cos'è la fotosintesi", "encyclopedia:fotosintesi"]
+ ],
+ "never_routed": [
+  "Who built the school we went to?",
+  "who built the scool we went to",
+  "dove si trova la clinica dove ho fatto la chemio",
+  "quando sono nato io",
+  "where is my fiel",
+  "chi ha scrito il mio documento",
+  "ehm zeta dov'è la cartella dei miei documenti",
+  "ciao zeta come stai",
+  "thanks youre grate"
+ ],
+ "wikidata": {
+  "_note": "Hand-built in the shape of the Wikidata API replies (wbsearchentities, wbgetclaims, wbgetentities); nothing was fetched. The item and property ids were written from memory: an id that is not Wikidata's own is a placeholder and does not change what is tested (the search reply decides which item is read). The values are the well known facts (Canberra, 100 °C, Au, H₂O, Coppola, John Williams, 27 January 1756).",
+  "search": {
+   "Australia|en": {
+    "search": [
+     {
+      "id": "Q408",
+      "label": "Australia",
+      "description": "country in Oceania"
+     }
+    ]
+   },
+   "Australia|it": {
+    "search": [
+     {
+      "id": "Q408",
+      "label": "Australia",
+      "description": "country in Oceania"
+     }
+    ]
+   },
+   "Canada|en": {
+    "search": [
+     {
+      "id": "Q16",
+      "label": "Canada",
+      "description": "country in North America"
+     }
+    ]
+   },
+   "water|en": {
+    "search": [
+     {
+      "id": "Q283",
+      "label": "water",
+      "description": "chemical compound"
+     }
+    ]
+   },
+   "acqua|it": {
+    "search": [
+     {
+      "id": "Q283",
+      "label": "water",
+      "description": "chemical compound"
+     }
+    ]
+   },
+   "gold|en": {
+    "search": [
+     {
+      "id": "Q897",
+      "label": "gold",
+      "description": "chemical element"
+     }
+    ]
+   },
+   "ferro|it": {
+    "search": [
+     {
+      "id": "Q677",
+      "label": "ferro",
+      "description": "elemento chimico"
+     }
+    ]
+   },
+   "carbon|en": {
+    "search": [
+     {
+      "id": "Q623",
+      "label": "carbon",
+      "description": "chemical element"
+     }
+    ]
+   },
+   "the Mona Lisa|en": {
+    "search": [
+     {
+      "id": "Q12418",
+      "label": "Mona Lisa",
+      "description": "painting by Leonardo da Vinci"
+     }
+    ]
+   },
+   "The Godfather|en": {
+    "search": [
+     {
+      "id": "Q47703",
+      "label": "The Godfather",
+      "description": "1972 film"
+     }
+    ]
+   },
+   "Star Wars|en": {
+    "search": [
+     {
+      "id": "Q17738",
+      "label": "Star Wars",
+      "description": "1977 film"
+     }
+    ]
+   },
+   "Mozart|en": {
+    "search": [
+     {
+      "id": "Q254",
+      "label": "Wolfgang Amadeus Mozart",
+      "description": "Austrian composer"
+     }
+    ]
+   }
+  },
+  "claims": {
+   "Q408": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q6256",
+         "numeric-id": 6256
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P36": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P36",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q3114",
+         "numeric-id": 3114
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q16": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q6256",
+         "numeric-id": 6256
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P36": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P36",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q1930",
+         "numeric-id": 1930
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q283": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11173",
+         "numeric-id": 11173
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P2102": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2102",
+       "datavalue": {
+        "value": {
+         "amount": "+100",
+         "unit": "http://www.wikidata.org/entity/Q25267"
+        },
+        "type": "quantity"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P274": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P274",
+       "datavalue": {
+        "value": "H₂O",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q897": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11344",
+         "numeric-id": 11344
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P246": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P246",
+       "datavalue": {
+        "value": "Au",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q677": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11344",
+         "numeric-id": 11344
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P246": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P246",
+       "datavalue": {
+        "value": "Fe",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q623": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11344",
+         "numeric-id": 11344
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1086": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1086",
+       "datavalue": {
+        "value": {
+         "amount": "+6",
+         "unit": "1"
+        },
+        "type": "quantity"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q12418": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q3305213",
+         "numeric-id": 3305213
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P170": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P170",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q762",
+         "numeric-id": 762
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P571": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P571",
+       "datavalue": {
+        "value": {
+         "time": "+1503-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P195": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P195",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q19675",
+         "numeric-id": 19675
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P276": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P276",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q19675",
+         "numeric-id": 19675
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q47703": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11424",
+         "numeric-id": 11424
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q56094",
+         "numeric-id": 56094
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q17738": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11424",
+         "numeric-id": 11424
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q131285",
+         "numeric-id": 131285
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   },
+   "Q254": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q5",
+         "numeric-id": 5
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P569": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P569",
+       "datavalue": {
+        "value": {
+         "time": "+1756-01-27T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "labels": {
+   "Q3114": {
+    "en": "Canberra",
+    "it": "Canberra"
+   },
+   "Q1930": {
+    "en": "Ottawa",
+    "it": "Ottawa"
+   },
+   "Q762": {
+    "en": "Leonardo da Vinci"
+   },
+   "Q19675": {
+    "en": "Louvre"
+   },
+   "Q56094": {
+    "en": "Francis Ford Coppola"
+   },
+   "Q131285": {
+    "en": "John Williams"
+   }
+  }
+ },
+ "sympy": {"x^2|integrate": {"ok": true, "result": "1/3", "approx": "0.333333333333333"}, "x^3|diff": {"ok": true, "result": "3*x^2", "approx": null}}
+}

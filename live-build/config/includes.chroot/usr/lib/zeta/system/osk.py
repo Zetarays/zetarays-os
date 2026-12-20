@@ -41,10 +41,11 @@ keyboard attached even when folded (the tablet-mode switch cannot be read
 without root), so there the keyboard does not appear by itself: the bar
 button is the way.
 """
-import json
 import os
 import signal
 import struct
+
+from system import load_json, run, save_json
 
 PROG = "wvkbd-mobintl"
 CONFIG = os.path.expanduser("~/.config/zeta/osk.json")
@@ -202,22 +203,16 @@ def detect(text=None, udev_root=UDEV_DATA, gone=(), word_bits=WORD_BITS):
 # ================================================================ decisions
 def load_config(path=None):
     """{"mode": auto|on|off}; a missing or broken file gives the default."""
-    try:
-        with open(path or CONFIG, encoding="utf-8") as f:
-            mode = json.load(f).get("mode")
-    except (OSError, ValueError, AttributeError):
-        mode = None
+    from system import load_json
+    mode = load_json(path or CONFIG, {}).get("mode")
     return {"mode": mode if mode in MODES else "auto"}
 
 
 def save_config(mode, path=None):
     if mode not in MODES:
         raise ValueError(mode)
-    path = path or CONFIG
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump({"mode": mode}, f)
+    from system import save_json
+    save_json(path or CONFIG, {"mode": mode})
 
 
 def plan(mode, found):
@@ -297,20 +292,12 @@ def own_pids(name=PROG, proc="/proc", uid=None):
 
 
 def read_visible():
-    try:
-        with open(runtime_state_path(), encoding="utf-8") as f:
-            return json.load(f).get("visible") is True
-    except (OSError, ValueError, AttributeError):
-        return False
+    return load_json(runtime_state_path(), {}).get("visible") is True
 
 
 def write_visible(visible):
-    path = runtime_state_path()
     try:
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        from system import atomic_file
-        with atomic_file(path) as f:
-            json.dump({"visible": bool(visible)}, f)
+        save_json(runtime_state_path(), {"visible": bool(visible)}, folder_mode=0o700)
     except OSError:
         pass
 
@@ -415,12 +402,7 @@ def stop():
 
 
 def refresh_bar():
-    import subprocess
-    try:
-        subprocess.run(["pkill", "-RTMIN+%d" % BAR_SIGNAL, "-x", "waybar"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    run(["pkill", "-RTMIN+%d" % BAR_SIGNAL, "-x", "waybar"], timeout=5)
 
 
 def apply(mode=None, found=None):

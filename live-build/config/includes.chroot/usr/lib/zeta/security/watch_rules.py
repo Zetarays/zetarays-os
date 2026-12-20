@@ -273,7 +273,29 @@ TEMP_PLACES = ("/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/")
 # avahi-daemon (printers and devices on the network) keeps one besides 5353
 # for its own queries. A new number after every restart is not a new
 # service: it was reported as "New open port" after each reboot (9 Dec 2026).
-RANDOM_PORT_PROGRAMS = {("udp", "avahi-daemon")}
+# Browsers do the same while a page streams audio or video (QUIC, WebRTC):
+# about six "New open port ... firefox-esr (udp)" in a few minutes of music
+# (VM test, 19 Dec 2026). Their TCP listeners are still reported.
+RANDOM_PORT_PROGRAMS = {("udp", "avahi-daemon"), ("udp", "firefox-esr"), ("udp", "firefox"),
+                        ("udp", "Socket Process"), ("udp", "chromium"), ("udp", "chrome")}
+# Any process can take one of those names: the name counts only when the
+# process runs from that program's own file (/proc/PID/exe). Firefox's
+# "Socket Process" is the Firefox file itself.
+_FIREFOX_FILES = ("/usr/lib/firefox-esr/firefox-esr", "/usr/lib/firefox/firefox")
+PROGRAM_FILES = {"avahi-daemon": ("/usr/sbin/avahi-daemon",), "firefox-esr": _FIREFOX_FILES,
+                 "firefox": _FIREFOX_FILES, "Socket Process": _FIREFOX_FILES,
+                 "chromium": ("/usr/lib/chromium/chromium",), "chrome": ("/opt/google/chrome/chrome",)}
+
+
+def program_name(name, exe):
+    """The program of a listening socket as reported: the name ss shows,
+    unless it is one of PROGRAM_FILES run from another file; then that
+    file (or the name and "(?)" when the file cannot be read), so that the
+    exemption above never covers it."""
+    files = PROGRAM_FILES.get(name)
+    if files is None or exe in files:
+        return name
+    return exe or "%s (?)" % name
 
 
 def new_listeners(before, now):

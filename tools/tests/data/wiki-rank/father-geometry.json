@@ -1,0 +1,102 @@
+{
+ "lang": "en",
+ "query": "father geometry",
+ "pages": [
+  {
+   "index": 3,
+   "title": "Alexander Grothendieck",
+   "fullurl": "https://en.wikipedia.org/wiki/Alexander_Grothendieck",
+   "description": "French mathematician (1928–2014)",
+   "pageviews": {
+    "2026-12-11": 588,
+    "2026-12-12": 513,
+    "2026-12-13": 507,
+    "2026-12-14": 557,
+    "2026-12-15": 548,
+    "2026-12-16": 539,
+    "2026-12-17": null
+   },
+   "extract": "Alexander Grothendieck, later Alexandre Grothendieck in French (; German: [ˌalɛˈksandɐ ˈɡʁoːtn̩ˌdiːk] ; French: [ɡʁɔtɛndik]; 28 March 1928 – 13 November 2014), was a German-born French mathematician who became the leading figure in the creation of modern algebraic geometry. His research extended the scope of the field and added elements of commutative algebra, homological algebra, sheaf theory, and category theory to its foundations, while his so-called \"relative\" perspective led to revolutionary advances in many areas of pure mathematics. He is considered by many to be the greatest mathematician of the twentieth century.\nGrothendieck began his productive and public career as a mathematician in 1949. In 1958, he was appointed a research professor at the Institut des hautes études scientifiques (IHÉS) and remained there until 1970, when, driven by personal and political convictions, he left following a dispute over military funding. He received the Fields Medal in 1966 for advances in algebraic geometry, homological algebra, and K-theory. He later became professor at the University of Montpellier and, while still producing relevant mathematical work, he withdrew from the mathematical community and devoted himself to political and religious pursuits (first Buddhism and later, a more Catholic Christian vision). In 1991, he moved to the French village of Lasserre in the Pyrenees, where he lived in seclusion, still working on mathematics and his philosophical and religious thought"
+  },
+  {
+   "index": 4,
+   "title": "Bernhard Riemann",
+   "fullurl": "https://en.wikipedia.org/wiki/Bernhard_Riemann",
+   "description": "German mathematician (1826–1866)",
+   "pageviews": {
+    "2026-12-11": 888,
+    "2026-12-12": 818,
+    "2026-12-13": 884,
+    "2026-12-14": 798,
+    "2026-12-15": 851,
+    "2026-12-16": 845,
+    "2026-12-17": null
+   },
+   "extract": "Georg Friedrich Bernhard Riemann (17 September 1826 – 20 July 1866) was a German mathematician who made profound contributions to analysis, number theory, and differential geometry. In the field of real analysis, he is mostly known for the first rigorous formulation of the integral, the Riemann integral, and his work on Fourier series. His contributions to complex analysis include most notably the introduction of Riemann surfaces, breaking new ground in a natural, geometric treatment of complex analysis. His 1859 paper on the prime-counting function, containing the original statement of the Riemann hypothesis, is regarded as a foundational paper of analytic number theory. Through his pioneering contributions to differential geometry, Riemann laid the foundations of the mathematics of general relativity. He is considered by many to be one of the greatest mathematicians of all time.\n\n"
+  },
+  {
+   "index": 1,
+   "title": "Non-Euclidean geometry",
+   "fullurl": "https://en.wikipedia.org/wiki/Non-Euclidean_geometry",
+   "description": "Two geometries based on axioms closely related to those specifying Euclidean geometry",
+   "pageviews": {
+    "2026-12-11": 252,
+    "2026-12-12": 176,
+    "2026-12-13": 235,
+    "2026-12-14": 274,
+    "2026-12-15": 280,
+    "2026-12-16": 241,
+    "2026-12-17": null
+   },
+   "extract": "In mathematics, non-Euclidean geometry consists of two geometries based on axioms closely related to those that specify Euclidean geometry. As Euclidean geometry lies at the intersection of metric geometry and affine geometry, non-Euclidean geometry arises by either replacing the parallel postulate with an alternative, or consideration of quadratic forms other than the definite quadratic forms associated with metric geometry. In the former case, one obtains hyperbolic geometry and elliptic geometry, the traditional non-Euclidean geometries. When isotropic quadratic forms are admitted, then there are affine planes associated with the planar algebras, which give rise to kinematic geometries that have also been called non-Euclidean geometry."
+  },
+  {
+   "index": 5,
+   "title": "János Bolyai",
+   "fullurl": "https://en.wikipedia.org/wiki/J%C3%A1nos_Bolyai",
+   "description": "Hungarian mathematician (1802–1860)",
+   "pageviews": {
+    "2026-12-11": 47,
+    "2026-12-12": 48,
+    "2026-12-13": 38,
+    "2026-12-14": 60,
+    "2026-12-15": 49,
+    "2026-12-16": 56,
+    "2026-12-17": 34
+   },
+   "extract": "János Bolyai (; Hungarian: [ˈjaːnoʃ ˈboːjɒi]; 15 December 1802 – 27 January 1860) or Johann Bolyai, was a Hungarian mathematician who developed absolute geometry—a geometry that includes both Euclidean geometry and hyperbolic geometry. The discovery of a consistent alternative geometry that might correspond to the structure of the universe helped to free mathematicians to study abstract concepts irrespective of any possible connection with the physical world."
+  },
+  {
+   "index": 6,
+   "title": "David Mumford",
+   "fullurl": "https://en.wikipedia.org/wiki/David_Mumford",
+   "description": "American mathematician (born 1937)",
+   "pageviews": {
+    "2026-12-11": 31,
+    "2026-12-12": 44,
+    "2026-12-13": 42,
+    "2026-12-14": 44,
+    "2026-12-15": 43,
+    "2026-12-16": 36,
+    "2026-12-17": 49
+   },
+   "extract": "David Bryant Mumford (born 11 June 1937) is an American mathematician known for his work in algebraic geometry and then for research into vision and pattern theory. He won the Fields Medal and was a MacArthur Fellow. In 2010 he was awarded the National Medal of Science. He is currently a university professor emeritus in the Division of Applied Mathematics at Brown University."
+  },
+  {
+   "index": 2,
+   "title": "Ravi Vakil",
+   "fullurl": "https://en.wikipedia.org/wiki/Ravi_Vakil",
+   "description": "Canadian-American mathematician",
+   "pageviews": {
+    "2026-12-11": 98,
+    "2026-12-12": 110,
+    "2026-12-13": 200,
+    "2026-12-14": 132,
+    "2026-12-15": 133,
+    "2026-12-16": 90,
+    "2026-12-17": 82
+   },
+   "extract": "Ravi D. Vakil (born February 22, 1970) is a Canadian-American mathematician working in algebraic geometry. He is the current president of the American Mathematical Society."
+  }
+ ]
+}

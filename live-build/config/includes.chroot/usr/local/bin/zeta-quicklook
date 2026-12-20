@@ -328,7 +328,8 @@ def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):
     Done once (a stamp file): an action or shortcut the user removed
     afterwards is never put back. A shortcut entry the user already has,
     changed or cleared, is left alone."""
-    import re
+    sys.path.insert(0, "/usr/lib/zeta")
+    from system import context_menu
     home = home or os.path.expanduser("~")
     stamp = os.path.join(home, ".local/state/zeta/quicklook-thunar")
     if os.path.exists(stamp):
@@ -337,16 +338,15 @@ def setup_thunar(home=None, skel="/etc/skel/.config/Thunar"):
     uca = os.path.join(cfg, "uca.xml")
     try:
         with open(os.path.join(skel, "uca.xml"), encoding="utf-8") as f:
-            block = re.search(r"<action>(?:(?!</action>).)*" + re.escape(THUNAR_ACTION_ID)
-                              + r".*?</action>\n", f.read(), re.S)
+            block = context_menu.action_block(f.read(), "zeta-quicklook")
     except OSError:
         block = None
     try:
         with open(uca, encoding="utf-8") as f:
             text = f.read()
         if THUNAR_ACTION_ID not in text and "<actions>" in text and block:
-            text = text.replace("<actions>\n", "<actions>\n" + block.group(0), 1) \
-                if "<actions>\n" in text else text.replace("<actions>", "<actions>\n" + block.group(0), 1)
+            text = text.replace("<actions>\n", "<actions>\n" + block, 1) \
+                if "<actions>\n" in text else text.replace("<actions>", "<actions>\n" + block, 1)
             _write_atomic(uca, text)
     except OSError:
         pass                    # no custom actions file: Thunar's defaults, left alone

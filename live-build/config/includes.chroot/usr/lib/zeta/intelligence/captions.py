@@ -34,16 +34,15 @@ queue, the watcher's events, the caption lines.
 """
 from __future__ import annotations
 
-import array
 import json
 import os
 import shutil
 import threading
 
+from i18n import LANGUAGE_NAMES  # English names for the model's instruction: any system language
 from i18n_data import load
 
-RATE = 16000
-CHUNK = 3200                 # 0.1 s of 16-bit mono audio
+from .pcm import CHUNK, RATE, level, pw_record, spa_props  # noqa: F401 - CHUNK, RATE: zeta-captions
 IDLE_AFTER = 30.0            # seconds with nothing playing: the listener ends
 QUIET = 25                   # average level under which the output is silent (about -62 dBFS)
 HANG = 8                     # quiet chunks (0.8 s) that end an utterance
@@ -56,11 +55,6 @@ DEFAULTS = {"language": "auto", "x": 0.5, "bottom": 96, "translate": False, "tar
 KEEP_WORDS = 80              # words kept at most while translations are awaited
 MERGE_AT_MOST = 4            # sentences waiting together go to the model as one request
 TRANSLATE_WAIT = 25.0        # seconds the listener waits for the last translations before it ends
-# English names for the model's instruction (small models follow English best)
-LANGUAGE_NAMES = {"en": "English", "it": "Italian", "fr": "French", "de": "German", "es": "Spanish",
-                  "pt": "Portuguese", "nl": "Dutch", "pl": "Polish", "ru": "Russian",
-                  "uk": "Ukrainian", "zh": "Chinese", "ja": "Japanese", "ar": "Arabic",
-                  "el": "Greek", "ro": "Romanian", "tr": "Turkish", "sv": "Swedish"}
 # One model per language, the same folders as voice.py (the image's models)
 MODELS = {"it": ["/usr/share/vosk/model-it"], "en": ["/usr/share/vosk/model-en"]}
 
@@ -79,14 +73,9 @@ STREAM = {"application.name": "ZETA", "application.icon-name": "zeta-ai",
 # ------------------------------------------------------------------ settings
 def load_config(path: str = CONFIG) -> dict:
     """The saved choices; old or broken files give the defaults."""
+    from system import load_json
     cfg = dict(DEFAULTS)
-    try:
-        with open(path, encoding="utf-8") as f:
-            saved = json.load(f)
-    except (OSError, ValueError):
-        return cfg
-    if not isinstance(saved, dict):
-        return cfg
+    saved = load_json(path, {})
     if saved.get("language") in ("auto",) + tuple(MODELS):
         cfg["language"] = saved["language"]
     cfg["translate"] = saved.get("translate") is True
@@ -101,10 +90,8 @@ def load_config(path: str = CONFIG) -> dict:
 
 
 def save_config(cfg: dict, path: str = CONFIG) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump({k: cfg.get(k, v) for k, v in DEFAULTS.items()}, f)
+    from system import save_json
+    save_json(path, {k: cfg.get(k, v) for k, v in DEFAULTS.items()})
 
 
 # ------------------------------------------------------------ language, model
@@ -171,10 +158,7 @@ def next_language(current: str, available: list) -> str:
 # ------------------------------------------------------------------ commands
 def recorder_command() -> list | None:
     """pw-record: what the computer plays, raw 16 kHz mono, to stdout."""
-    if not shutil.which("pw-record"):
-        return None
-    props = "{ %s }" % " ".join('%s = "%s"' % kv for kv in STREAM.items())
-    return ["pw-record", "--raw", "--rate=%d" % RATE, "--channels=1", "--format=s16", "-P", props, "-"]
+    return pw_record(spa_props(STREAM))
 
 
 def listener_command(lang: str, exe: str = EXE, translate: str | None = None) -> list:
@@ -193,15 +177,6 @@ def watcher_command() -> list | None:
 
 
 # ---------------------------------------------------------------------- gate
-def level(data: bytes) -> int:
-    """Average absolute level of 16-bit audio (0 = silence)."""
-    samples = array.array("h")
-    samples.frombytes(data[: len(data) // 2 * 2])
-    if not samples:
-        return 0
-    return sum(map(abs, samples)) // len(samples)
-
-
 class Gate:
     """Gives the recognizer only the audio around sound. The monitor of an
     output is digital silence when nothing plays, so a fixed low threshold

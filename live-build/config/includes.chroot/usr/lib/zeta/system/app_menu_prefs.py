@@ -76,27 +76,14 @@ def clean(d):
 
 
 def load(path=None):
-    try:
-        with open(path or PATH, encoding="utf-8") as f:
-            return clean(json.load(f))
-    except (OSError, ValueError):
-        return clean(None)
+    from system import load_json
+    return clean(load_json(path or PATH))
 
 
 def save(prefs, path=None):
     """Atomic write; returns True when the file changed. OSError goes up."""
-    path = path or PATH
-    text = json.dumps(clean(prefs), indent=2) + "\n"
-    try:
-        with open(path, encoding="utf-8") as f:
-            if f.read() == text:
-                return False
-    except OSError:
-        pass
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_write
-    atomic_write(path, text)
-    return True
+    from system import write_if_changed
+    return write_if_changed(path or PATH, json.dumps(clean(prefs), indent=2) + "\n")
 
 
 # ---------------------------------------------------------------- favorites

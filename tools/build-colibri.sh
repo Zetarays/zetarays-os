@@ -26,19 +26,27 @@ COMMIT=2a89b1db88c2dac71d365c11385522da45e2e3b3
 SRC_TGZ="$ROOT/cache/colibri/colibri-src-$VER-${COMMIT:0:12}.tar.gz"
 OUT="$ROOT/cache/colibri"
 mkdir -p "$OUT"
+# The tarball is `git archive` of COMMIT (prefix colibri/): git checks every
+# object against the commit hash while it is made, and SRC_SHA pins the bytes
+# kept in cache/ for the next builds.
+SRC_SHA=a8b65a5c9a457dcda9714969463a69dfcd442b6ef7d7a4680429d29a9af2595e
 if [ ! -s "$SRC_TGZ" ]; then
-  # from a local clone at the pinned commit (the research checkout), else GitHub
+  # from a local clone at the pinned commit (the research checkout), else a
+  # fresh clone of the project checked out at that commit
   CLONE="$ROOT/.cache/v45/src/colibri"
-  if [ -d "$CLONE/.git" ] && [ "$(git -C "$CLONE" rev-parse HEAD)" = "$COMMIT" ]; then
-    git -C "$CLONE" archive --format=tar.gz --prefix=colibri/ "$COMMIT" -o "$SRC_TGZ.tmp"
-  else
-    curl -fsL --retry 3 -o "$SRC_TGZ.tmp" "https://github.com/JustVugg/colibri/archive/$COMMIT.tar.gz"
+  if ! { [ -d "$CLONE/.git" ] && git -C "$CLONE" cat-file -e "$COMMIT^{commit}" 2>/dev/null; }; then
+    CLONE="$(mktemp -d)"
+    trap 'rm -rf "$CLONE"' EXIT
+    git clone --quiet https://github.com/JustVugg/colibri.git "$CLONE"
   fi
+  git -C "$CLONE" archive --format=tar.gz --prefix=colibri/ "$COMMIT" -o "$SRC_TGZ.tmp"
   mv "$SRC_TGZ.tmp" "$SRC_TGZ"
-  shasum -a 256 "$SRC_TGZ" | awk '{print $1}' > "$SRC_TGZ.sha256"
 fi
-WANT_SHA="$(cat "$SRC_TGZ.sha256")"
-echo "$WANT_SHA  $SRC_TGZ" | shasum -a 256 -c - >/dev/null || { echo "ERROR: wrong checksum for $SRC_TGZ" >&2; exit 1; }
+echo "$SRC_SHA  $SRC_TGZ" | shasum -a 256 -c - >/dev/null || {
+  echo "ERROR: $SRC_TGZ is not the pinned source (SHA-256 $SRC_SHA)." >&2
+  echo "       A different git can pack the same commit into other bytes: check" >&2
+  echo "       the commit, then put the new SHA-256 in SRC_SHA." >&2
+  exit 1; }
 
 case "$ARCH" in
   amd64) MARCH=x86-64-v3 ;;

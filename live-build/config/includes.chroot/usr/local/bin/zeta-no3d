@@ -4,7 +4,6 @@
 # The ZETA RAYS desktop needs it; this explains how to turn it on and offers
 # to shut down or restart. Runs under Xorg with software rendering.
 import os
-import subprocess
 import sys
 
 # --live: from the live session without 3D, after the installer was closed
@@ -21,6 +20,7 @@ from gi.repository import Gdk, Gtk  # noqa: E402
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
+from system import spawn  # noqa: E402
 
 LOGO = "/usr/share/zeta/brand/zeta-logo-white.svg"
 
@@ -40,7 +40,7 @@ button:focus-visible { outline: 2px solid rgba(58,141,255,0.55); outline-offset:
 
 
 def run(*cmd):
-    subprocess.Popen(["systemctl", *cmd])
+    spawn(["systemctl", *cmd])
 
 
 def on_activate(app):

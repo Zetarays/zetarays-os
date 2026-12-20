@@ -48,6 +48,13 @@ do
     end
     f:close()
 end
+-- ZETA's talk shortcut moved to Super + K in Settings › Keyboard & Mouse
+-- (the file system/shortcuts.py writes, run at the end of hyprland.lua)
+do
+    local f = real_open(FAKE_HOME .. "/.config/hypr/zeta_shortcuts.lua", "w")
+    f:write('hl.unbind("SUPER + J")\nhl.bind("SUPER + K", hl.dsp.exec_cmd("zeta-core --talk"))\n')
+    f:close()
+end
 local real_getenv = os.getenv
 os.getenv = function(k)
     if k == "XDG_RUNTIME_DIR" then return RUNTIME end
@@ -93,6 +100,7 @@ end })
 
 local plugin = {}
 local follow_mouse      -- last input.follow_mouse passed to hl.config
+local cursor = { x = 5000, y = 5000 }
 hl = {
     dsp = dsp,
     plugin = setmetatable({ load = function() end }, { __index = function(_, k)
@@ -111,8 +119,20 @@ hl = {
     window_rule = function(r) rules[r.name or ("#" .. (#rules + 1))] = r end,
     exec_cmd = function(c) commands[#commands + 1] = c end, define_submap = function(_, fn) fn() end,
     bind = function(keys, fn, opts) binds[#binds + 1] = { keys = keys, fn = fn, opts = opts or {} } end,
+    -- like Hyprland: every bind whose keys match, without spaces or case
+    unbind = function(keys)
+        local function norm(k) return (k:gsub("%s", ""):lower()) end
+        for i = #binds, 1, -1 do
+            if norm(binds[i].keys) == norm(keys) then table.remove(binds, i) end
+        end
+    end,
     on = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
-    timer = function(fn, o) timers[#timers + 1] = { fn = fn, repeating = o.type == "repeat", timeout = o.timeout } end,
+    timer = function(fn, o)
+        local t = { fn = fn, repeating = o.type == "repeat", timeout = o.timeout, enabled = true }
+        function t.set_enabled(self, on) self.enabled = on end
+        timers[#timers + 1] = t
+        return t
+    end,
     get_windows = function() return wins end,
     get_monitors = function() return monitors end,
     get_workspace = function(id)
@@ -125,7 +145,7 @@ hl = {
         return out
     end,
     get_active_window = function() return nil end,
-    get_cursor_pos = function() return { x = 5000, y = 5000 } end,
+    get_cursor_pos = function() return { x = cursor.x, y = cursor.y } end,
     dispatch = function(d)
         dispatched[#dispatched + 1] = d
         local a = d.args
@@ -153,7 +173,7 @@ local function run_oneshots()
     timers = keep
 end
 local function tick()
-    for _, t in ipairs(timers) do if t.repeating then t.fn() end end
+    for _, t in ipairs(timers) do if t.repeating and t.enabled then t.fn() end end
 end
 
 -------------------------------------------------------------------- load
@@ -366,6 +386,82 @@ check("snap maximize", #dispatched == before + 1 and d.dsp == "window.fullscreen
 check("snap of a minimized window refused", not zeta_snap("left", "0x7"))
 check("snap of an unknown name refused", not zeta_snap("os.exit", "0x8"))
 snap_binds["left"].fn()       -- no active window in this fake world: nothing, no error
+
+-------------------------------------------------------------------- ZETA's keys
+local function runs(keys)
+    local out = {}
+    for _, b in ipairs(binds) do
+        if b.keys == keys and type(b.fn) == "table" and b.fn.dsp == "exec_cmd" then out[#out + 1] = b.fn.args end
+    end
+    return table.concat(out, " | ")
+end
+check("shortcut moved in Settings: Super + J free", runs("SUPER + J") == "", runs("SUPER + J"))
+check("shortcut moved in Settings: Super + K talks", runs("SUPER + K") == "zeta-core --talk", runs("SUPER + K"))
+check("Copilot key talks", runs("SUPER + SHIFT + XF86TouchpadOff") == "zeta-core --talk")
+check("assistant key talks", runs("XF86Assistant") == "zeta-core --talk")
+check("ZETA mode untouched", runs("SUPER + SHIFT + J") == "zeta-core --mode")
+
+-- snap while dragging: Super + button down starts watching (a timer that
+-- is off otherwise), the window follows the pointer to the left edge, the
+-- preview file says where it goes, button up snaps it there
+check("snap while dragging on", zeta_snap_drag == true)
+local drag_binds = {}
+for _, b in ipairs(binds) do
+    local d = b.opts.description
+    if d and d:match("^zeta%-drag:") then drag_binds[d:sub(11)] = b end
+end
+local down, up = drag_binds["begin"], drag_binds["end"]
+check("drag binds: button down with Super, let through",
+      down ~= nil and down.keys == "SUPER + mouse:272" and down.opts.non_consuming == true)
+check("drag binds: button up with any modifier, let through", up ~= nil and up.keys == "mouse:272"
+      and up.opts.release == true and up.opts.ignore_mods == true and up.opts.non_consuming == true)
+local drag_timer
+for _, t in ipairs(timers) do
+    if t.repeating and t.timeout == 50 then drag_timer = t end
+end
+check("drag timer: there and off", drag_timer ~= nil and drag_timer.enabled == false)
+if down and up and drag_timer then
+    up.fn()                                     -- an ordinary click: nothing
+    check("a click: no timer", not drag_timer.enabled)
+    local w9 = add_window { address = "0x9", x = 300, y = 200, w = 300, h = 200 }
+    local function drag_to(x, y)
+        w9.at = { x = w9.at.x + x - cursor.x, y = w9.at.y + y - cursor.y }
+        cursor = { x = x, y = y }
+        tick()
+    end
+    commands = {}
+    cursor = { x = 400, y = 300 }
+    down.fn()
+    check("drag: timer on while the button is held", drag_timer.enabled)
+    drag_to(200, 300)
+    drag_to(0, 300)
+    local pf = real_open(RUNTIME .. "/zeta-snap-preview")
+    local line = pf and pf:read("l")
+    if pf then pf:close() end
+    -- monitor 1 at scale 2: logical 960x540, usable 960x468
+    check("drag: preview of the left half", line == "show Virtual-1 8 8 468 452", tostring(line))
+    check("drag: the preview program started once",
+          #commands == 1 and commands[1] == "zeta-snap preview", table.concat(commands, " | "))
+    up.fn()
+    run_oneshots()
+    check("drag: dropped at the left edge, left half",
+          w9.at.x == 8 and w9.at.y - BAR == 8 and w9.at.x + w9.size.x == 476 and w9.at.y + w9.size.y == 460,
+          string.format("%d,%d %dx%d", w9.at.x, w9.at.y, w9.size.x, w9.size.y))
+    check("drag: timer off again", not drag_timer.enabled)
+    pf = real_open(RUNTIME .. "/zeta-snap-preview")
+    line = pf and pf:read("l")
+    if pf then pf:close() end
+    check("drag: the preview is told to end", line == "end", tostring(line))
+    check("drag: restore goes to where the drag started", zeta_snap("restore", "0x9")
+          and w9.at.x == 300 and w9.at.y == 200 and w9.size.x == 300, w9.at.x .. "," .. w9.at.y)
+    -- turned off in Settings (live, through hyprctl eval)
+    zeta_snap_drag = false
+    cursor = { x = 400, y = 300 }
+    down.fn()
+    check("drag off: not watched", not drag_timer.enabled)
+    zeta_snap_drag = true
+    w9.mapped = false
+end
 
 -- errors inside the guard are caught and shown as a notification
 check("no runtime errors", #notes == 0, table.concat(notes, " | "))

@@ -1,0 +1,347 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA uses the computer: what the user sees while a session runs.
+
+Started by system/computer_io.begin() and ended by end(). A layer-shell
+overlay on the monitor of the session that takes no keys and, except the
+countdown pill while it is shown, no clicks:
+  - a thin accent border around the screen;
+  - a pill at the top: what ZETA is doing ("ZETA is using the computer"),
+    "Press Esc twice to stop", and the current step;
+  - ink: a point, a circle, an arrow or a highlighted box, each with an
+    optional short label (Guide shows the way with it);
+  - the countdown pill before an action that needs the user's yes: what is
+    about to happen, the seconds left, Cancel and Now.
+
+It reads one JSON command per line on its standard input:
+  {"cmd": "start", "monitor": "DP-1", "mode": "drive"|"background"|"guide"}
+  {"cmd": "status", "text": "..."}
+  {"cmd": "ink", "shape": "point"|"circle"|"arrow"|"highlight", "box": [x, y, w, h],
+   "from": [x, y] (an arrow's start), "text": "..."}   logical pixels of that monitor
+  {"cmd": "clear"}                          the ink goes away
+  {"cmd": "countdown", "id": N, "text": "...", "seconds": S}
+  {"cmd": "countdown-off"}                  the countdown pill goes away, no answer
+  {"cmd": "hide", "ack": N}                 out of the picture
+  {"cmd": "show"}
+and writes one line per answer on its standard output:
+  ack N                                     hidden (the compositor drew without it)
+  answer N now|cancel|go                    the countdown: Now, Cancel, or time ran out
+The end of its standard input (end(), or ZETA gone) ends it, and so does
+LIFETIME: a session never lasts that long. Nothing of it stays running.
+"""
+import json
+import math
+import os
+import sys
+
+LIFETIME_SECONDS = 15 * 60
+HIDE_SETTLE_MS = 80          # a frame or two: the compositor has drawn without it
+MODES = ("drive", "background", "guide")
+SHAPES = ("point", "circle", "arrow", "highlight")
+INK_MAX = 8                  # marks shown at once, the oldest go first
+TEXT_MAX = 160
+LABEL_MAX = 80
+COUNTDOWN_MAX = 30
+
+
+def _ints(values, n):
+    """`n` integers from a list, None when it is not exactly that."""
+    if not isinstance(values, list) or len(values) != n:
+        return None
+    try:
+        return [int(v) for v in values]
+    except (TypeError, ValueError):
+        return None
+
+
+def _text(value, limit):
+    return " ".join(str(value or "").split())[:limit]
+
+
+def command(line: str):
+    """The command of one input line as a dict, None when it is not one."""
+    try:
+        c = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(c, dict):
+        return None
+    what = c.get("cmd")
+    if what == "start":
+        mode = c.get("mode") if c.get("mode") in MODES else "drive"
+        return {"cmd": "start", "monitor": str(c.get("monitor") or ""), "mode": mode}
+    if what == "status":
+        return {"cmd": "status", "text": _text(c.get("text"), TEXT_MAX)}
+    if what == "ink":
+        box = _ints(c.get("box"), 4)
+        if c.get("shape") not in SHAPES or box is None or box[2] < 1 or box[3] < 1:
+            return None
+        out = {"cmd": "ink", "shape": c["shape"], "box": box, "text": _text(c.get("text"), LABEL_MAX)}
+        if c["shape"] == "arrow":
+            start = _ints(c.get("from"), 2)
+            if start is None:
+                return None
+            out["from"] = start
+        return out
+    if what in ("clear", "countdown-off", "show"):
+        return {"cmd": what}
+    if what == "countdown":
+        try:
+            ask, seconds = int(c.get("id")), int(c.get("seconds"))
+        except (TypeError, ValueError):
+            return None
+        return {"cmd": "countdown", "id": ask, "text": _text(c.get("text"), TEXT_MAX),
+                "seconds": min(max(seconds, 1), COUNTDOWN_MAX)}
+    if what == "hide":
+        try:
+            return {"cmd": "hide", "ack": int(c.get("ack"))}
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def arrow_head(start, end, size=18, spread=0.45):
+    """The two ends of an arrow's head at `end`, pointing away from `start`."""
+    angle = math.atan2(end[1] - start[1], end[0] - start[0])
+    return [(end[0] - size * math.cos(angle + s), end[1] - size * math.sin(angle + s)) for s in (spread, -spread)]
+
+
+def run():
+    import cairo
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import Gio, GLib, Gtk, Pango, PangoCairo
+    from i18n import ntr, tr
+
+    titles = {"drive": tr("ZETA is using the computer"),
+              "background": tr("ZETA is working in this window"),
+              "guide": tr("ZETA is showing you the way")}
+
+    class Hud(Gtk.Application):
+        def __init__(self):
+            super().__init__(application_id="org.zetarays.DriveHud",
+                             flags=Gio.ApplicationFlags.NON_UNIQUE)
+            self.window = self.title = self.step = self.ink = None
+            self.count_box = self.count_text = self.count_left = None
+            self.marks = []
+            self.asking = None           # [id, seconds left] while the countdown pill shows
+            self.pending = b""
+
+        def do_startup(self):
+            Gtk.Application.do_startup(self)
+            popup.clean_env()
+            popup.load_css(
+                ".drive-border { border: 3px solid alpha(@accent, 0.85); }"
+                ".drive-pill { background: @surface; border: 1px solid alpha(@accent, 0.6);"
+                " border-radius: 18px; padding: 8px 18px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }"
+                ".drive-ink { color: @accent; }")
+
+        def do_activate(self):
+            self.hold()
+            self.window = Gtk.ApplicationWindow(application=self, decorated=False)
+            popup.make_overlay(self.window, "zeta-drive-hud", keyboard=False, clicks=False)
+            stack = Gtk.Overlay()
+            stack.set_child(Gtk.Box(css_classes=["drive-border"], hexpand=True, vexpand=True))
+            self.ink = Gtk.DrawingArea(css_classes=["drive-ink"], hexpand=True, vexpand=True)
+            self.ink.set_draw_func(self._draw)
+            stack.add_overlay(self.ink)
+            top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER,
+                          valign=Gtk.Align.START, margin_top=14)
+            pill = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["drive-pill"])
+            self.title = Gtk.Label(css_classes=["zeta-title"], label=titles["drive"])
+            pill.append(self.title)
+            pill.append(Gtk.Label(css_classes=["zeta-caption"], label=tr("Press Esc twice to stop")))
+            self.step = Gtk.Label(css_classes=["zeta-small", "zeta-dim"], visible=False,
+                                  max_width_chars=70, ellipsize=Pango.EllipsizeMode.END,
+                                  single_line_mode=True)
+            pill.append(self.step)
+            top.append(pill)
+            top.append(self._countdown_pill())
+            stack.add_overlay(top)
+            self.window.set_child(stack)
+            GLib.timeout_add_seconds(LIFETIME_SECONDS, self.quit)
+            GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, 0,
+                                  GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
+                                  self._input)
+
+        def _countdown_pill(self):
+            self.count_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["drive-pill"],
+                                     visible=False)
+            self.count_text = Gtk.Label(css_classes=["zeta-title"], wrap=True, max_width_chars=50,
+                                        justify=Gtk.Justification.CENTER)
+            self.count_left = Gtk.Label(css_classes=["zeta-caption"])
+            buttons = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+            cancel = Gtk.Button(label=tr("Cancel"))
+            now = Gtk.Button(label=tr("Now"), css_classes=["suggested-action"])
+            cancel.connect("clicked", lambda _b: self._decided("cancel"))
+            now.connect("clicked", lambda _b: self._decided("now"))
+            buttons.append(cancel)
+            buttons.append(now)
+            for child in (self.count_text, self.count_left, buttons):
+                self.count_box.append(child)
+            return self.count_box
+
+        # ---- input
+        def _input(self, _fd, _condition):
+            try:
+                chunk = os.read(0, 65536)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                self.quit()
+                return False
+            *lines, self.pending = (self.pending + chunk).split(b"\n")
+            for raw in lines:
+                c = command(raw.decode("utf-8", "replace"))
+                if c is not None:
+                    self._apply(c)
+            return True
+
+        def _apply(self, c):
+            what = c["cmd"]
+            if what == "start":
+                self.title.set_label(titles[c["mode"]])
+                popup.on_monitor(self.window, c["monitor"])
+                self.window.present()
+            elif what == "status":
+                self.step.set_label(c["text"])
+                self.step.set_visible(bool(c["text"]))
+            elif what == "ink":
+                self.marks = (self.marks + [c])[-INK_MAX:]
+                self.ink.queue_draw()
+            elif what == "clear":
+                self.marks = []
+                self.ink.queue_draw()
+            elif what == "countdown":
+                self.asking = [c["id"], c["seconds"]]
+                self.count_text.set_label(c["text"])
+                self._show_left()
+                self.count_box.set_visible(True)
+                GLib.timeout_add(1000, self._tick, c["id"])
+                GLib.timeout_add(60, self._clickable)
+            elif what == "countdown-off":
+                self._close_countdown()
+            elif what == "hide":
+                self.window.set_visible(False)
+                GLib.timeout_add(HIDE_SETTLE_MS, self._say, "ack %d" % c["ack"])
+            elif what == "show":
+                self.window.present()
+                if self.asking:
+                    GLib.timeout_add(60, self._clickable)
+
+        def _say(self, line):
+            try:
+                print(line, flush=True)
+            except OSError:
+                self.quit()
+            return False
+
+        # ---- the countdown pill
+        def _show_left(self):
+            n = self.asking[1]
+            self.count_left.set_label(ntr("Goes ahead in {n} second", "Goes ahead in {n} seconds", n).format(n=n))
+
+        def _tick(self, ask):
+            if not self.asking or self.asking[0] != ask:
+                return False
+            self.asking[1] -= 1
+            if self.asking[1] <= 0:
+                self._decided("go")
+                return False
+            self._show_left()
+            return True
+
+        def _decided(self, word):
+            if self.asking:
+                self._say("answer %d %s" % (self.asking[0], word))
+            self._close_countdown()
+
+        def _close_countdown(self):
+            self.asking = None
+            self.count_box.set_visible(False)
+            self._input_region(None)
+
+        def _clickable(self):
+            """Clicks reach the countdown pill, and only it."""
+            if self.asking:
+                ok, rect = self.count_box.compute_bounds(self.window)
+                if ok:
+                    self._input_region((int(rect.get_x()), int(rect.get_y()),
+                                        int(math.ceil(rect.get_width())), int(math.ceil(rect.get_height()))))
+            return False
+
+        def _input_region(self, box):
+            surface = self.window.get_surface()
+            if surface is not None:
+                surface.set_input_region(cairo.Region(cairo.RectangleInt(*box)) if box else cairo.Region())
+
+        # ---- ink
+        def _draw(self, area, cr, _width, _height):
+            color = area.get_color()
+            for m in self.marks:
+                x, y, w, h = m["box"]
+                cx, cy = x + w / 2, y + h / 2
+                cr.set_source_rgba(color.red, color.green, color.blue, 1)
+                cr.set_line_width(4)
+                shape = m["shape"]
+                if shape == "highlight":
+                    _rounded(cr, x - 4, y - 4, w + 8, h + 8, 10)
+                    cr.set_source_rgba(color.red, color.green, color.blue, 0.18)
+                    cr.fill_preserve()
+                    cr.set_source_rgba(color.red, color.green, color.blue, 1)
+                    cr.stroke()
+                elif shape == "circle":
+                    cr.save()
+                    cr.translate(cx, cy)
+                    cr.scale(w / 2 + 10, h / 2 + 10)
+                    cr.arc(0, 0, 1, 0, 2 * math.pi)
+                    cr.restore()
+                    cr.stroke()
+                elif shape == "point":
+                    cr.arc(cx, cy, 7, 0, 2 * math.pi)
+                    cr.fill()
+                    cr.set_line_width(3)
+                    cr.arc(cx, cy, 17, 0, 2 * math.pi)
+                    cr.stroke()
+                else:
+                    sx, sy = m["from"]
+                    gap = min(12, math.hypot(cx - sx, cy - sy) / 2)
+                    angle = math.atan2(cy - sy, cx - sx)
+                    tip = (cx - gap * math.cos(angle), cy - gap * math.sin(angle))
+                    cr.move_to(sx, sy)
+                    cr.line_to(*tip)
+                    for end in arrow_head((sx, sy), tip):
+                        cr.move_to(*tip)
+                        cr.line_to(*end)
+                    cr.stroke()
+                if m["text"]:
+                    self._label(area, cr, m["text"], x, y + h + 10)
+
+        def _label(self, area, cr, text, x, y):
+            layout = area.create_pango_layout(text)
+            tw, th = layout.get_pixel_size()
+            _rounded(cr, x, y, tw + 16, th + 8, 8)
+            cr.set_source_rgba(0, 0, 0, 0.78)
+            cr.fill()
+            cr.set_source_rgba(1, 1, 1, 1)
+            cr.move_to(x + 8, y + 4)
+            PangoCairo.show_layout(cr, layout)
+
+    def _rounded(cr, x, y, w, h, r):
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    return Hud().run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, "/usr/lib/zeta")
+    from ui import popup
+
+    popup.preload_layer_shell()          # re-executes the program once, before anything else
+    sys.exit(run())

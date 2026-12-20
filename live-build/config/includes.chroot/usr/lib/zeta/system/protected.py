@@ -16,18 +16,25 @@ import os
 LIST = "/etc/zeta/protected-paths"
 
 
-def roots(listing: str | None = None) -> list[str]:
-    """The real paths in the list, without a trailing slash ("/" stays "/")."""
+def entries(listing: str | None = None) -> list[str]:
+    """The absolute paths written in the list, as written (normalized, not
+    resolved): for a list read from another system's disk, whose links
+    only mean something inside that system."""
     out = []
     try:
         with open(listing or LIST, encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.split("#", 1)[0].strip()
                 if line.startswith("/"):
-                    out.append(os.path.realpath(line).rstrip("/") or "/")
+                    out.append("/" + os.path.normpath(line).lstrip("/"))
     except OSError:
         pass
     return out
+
+
+def roots(listing: str | None = None) -> list[str]:
+    """The real paths in the list, without a trailing slash ("/" stays "/")."""
+    return [os.path.realpath(p).rstrip("/") or "/" for p in entries(listing)]
 
 
 def inside(path: str, folders) -> bool:

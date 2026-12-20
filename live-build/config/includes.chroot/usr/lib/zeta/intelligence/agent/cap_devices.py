@@ -24,11 +24,13 @@ import re
 from i18n import tr
 from i18n_data import load
 
-from system import game_mode as G
-from system import hotspot as H
-from system import osk as K
+from ..lazy import lazy_module
 from .capabilities import Outcome, capabilities
 
+# loaded at the first use
+G = lazy_module("system.game_mode")
+H = lazy_module("system.hotspot")
+K = lazy_module("system.osk")
 _W = load("devices")
 _RULES = [(re.compile(_W[key]), name) for key, name in (
     ("osk_hide", "osk_hide"), ("osk_show", "osk_show"),

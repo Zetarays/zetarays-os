@@ -6,8 +6,8 @@ The search panel shows an answer as its first row when the typed text is
 
   arithmetic     12*45   (3+4)^2   15% of 80   80 + 15%   square root of 144
   a conversion   5 miles in km   72 kg to lb   100 f in c   1 gb in mb
-                 (length, weight, temperature, data sizes, speed; currency
-                 is not here: it would need the network)
+                 (length, weight, temperature, data sizes, speed, volume,
+                 area; currency is not here: it would need the network)
   a date         days until christmas   what day is 3 march
                  what day is tomorrow   days until 25/12
 
@@ -37,10 +37,10 @@ import datetime as _dt
 import math
 import re
 import time
-import unicodedata
 from dataclasses import dataclass
 
 from i18n import ntr, tr
+from text import fold as _fold
 
 MAX_CHARS = 120
 MAX_TOKENS = 60
@@ -98,6 +98,35 @@ _ENGLISH = {
         "°C": ["c", "celsius", "centigrade", "degrees celsius", "degrees centigrade"],
         "°F": ["f", "fahrenheit", "degrees fahrenheit"],
         "K": ["kelvin"],
+        "s": ["sec", "secs", "second", "seconds"],
+        "min": ["mins", "minute", "minutes"],
+        "h": ["hr", "hrs", "hour", "hours"],
+        "d": ["day", "days"],
+        "wk": ["week", "weeks"],
+        "ml": ["milliliter", "milliliters", "millilitre", "millilitres"],
+        "cl": ["centiliter", "centiliters", "centilitre", "centilitres"],
+        "dl": ["deciliter", "deciliters", "decilitre", "decilitres"],
+        "l": ["liter", "liters", "litre", "litres", "lt"],
+        "cm³": ["cc", "cubic centimeter", "cubic centimeters", "cubic centimetre", "cubic centimetres"],
+        "m³": ["cubic meter", "cubic meters", "cubic metre", "cubic metres"],
+        "tsp": ["teaspoon", "teaspoons"],
+        "tbsp": ["tbs", "tablespoon", "tablespoons"],
+        "cup": ["cups"],
+        "fl oz": ["fluid ounce", "fluid ounces"],
+        "pt": ["pint", "pints"],
+        "qt": ["quart", "quarts"],
+        "gal": ["gallon", "gallons", "us gallon", "us gallons"],
+        "imp gal": ["imperial gallon", "imperial gallons", "uk gallon", "uk gallons"],
+        "mm²": ["sq mm", "square millimeter", "square millimeters", "square millimetre", "square millimetres"],
+        "cm²": ["sq cm", "square centimeter", "square centimeters", "square centimetre", "square centimetres"],
+        "m²": ["sq m", "square meter", "square meters", "square metre", "square metres"],
+        "km²": ["sq km", "square kilometer", "square kilometers", "square kilometre", "square kilometres"],
+        "ha": ["hectare", "hectares"],
+        "in²": ["sq in", "square inch", "square inches"],
+        "ft²": ["sq ft", "square foot", "square feet"],
+        "yd²": ["sq yd", "square yard", "square yards"],
+        "ac": ["acre", "acres"],
+        "mi²": ["sq mi", "square mile", "square miles"],
     },
     "days_until": [
         r"^(?:how many )?days (?:are )?(?:left )?(?:until|till|til|to|before) (.+)$",
@@ -132,6 +161,17 @@ _UNITS = (
     ("speed", "m/s", 1), ("speed", "km/h", 1 / 3.6), ("speed", "mph", 0.44704),
     ("speed", "kn", 1852 / 3600),
     ("temperature", "°C", None), ("temperature", "°F", None), ("temperature", "K", None),
+    ("time", "s", 1), ("time", "min", 60), ("time", "h", 3600), ("time", "d", 86400), ("time", "wk", 604800),
+    # volume in cubic meters; cup, spoons, pints, quarts and gallons are the US
+    # customary ones, «imp gal» the imperial gallon
+    ("volume", "ml", 1e-6), ("volume", "cl", 1e-5), ("volume", "dl", 1e-4), ("volume", "l", 1e-3),
+    ("volume", "cm³", 1e-6), ("volume", "m³", 1), ("volume", "tsp", 4.92892159375e-6),
+    ("volume", "tbsp", 1.478676478125e-5), ("volume", "cup", 2.365882365e-4),
+    ("volume", "fl oz", 2.95735295625e-5), ("volume", "pt", 4.73176473e-4),
+    ("volume", "qt", 9.46352946e-4), ("volume", "gal", 3.785411784e-3), ("volume", "imp gal", 4.54609e-3),
+    ("area", "mm²", 1e-6), ("area", "cm²", 1e-4), ("area", "m²", 1), ("area", "ha", 1e4),
+    ("area", "km²", 1e6), ("area", "in²", 0.00064516), ("area", "ft²", 0.09290304),
+    ("area", "yd²", 0.83612736), ("area", "ac", 4046.8564224), ("area", "mi²", 2589988.110336),
 )
 
 _NUMBER = r"(?:\d[\d.,]*\d|\d|[.,]\d+)"
@@ -147,9 +187,7 @@ class _Bad(Exception):
 
 def fold(text: str) -> str:
     """Lower case, no accents, one kind of apostrophe, single spaces."""
-    text = str(text or "").casefold().replace("’", "'")
-    text = unicodedata.normalize("NFKD", text)
-    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+    return " ".join(_fold(text).split())
 
 
 def _language_data():

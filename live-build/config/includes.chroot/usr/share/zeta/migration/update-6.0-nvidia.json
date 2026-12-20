@@ -1,0 +1,14 @@
+{
+ "version": "6.0",
+ "_comment": "6.0: a hyprland.lua the user changed is kept by update-6.0-0-defaults, whose lua-append step adds only one-line shortcuts (Super+Shift+Space; the Copilot, assistant and launch keys). It still gets the block that reads the settings of the NVIDIA driver installed from Settings › AI (/etc/zeta/hypr/nvidia.lua, only while nvidia_drm runs with modesetting), the same lines as /etc/skel inside do ... end so its locals cannot clash with the user's own. Once only: the file stamp, and \"unless\" skips a file that already reads nvidia.lua.",
+ "steps": [
+  {
+   "kind": "append",
+   "unless": "/etc/zeta/hypr/nvidia.lua",
+   "text": "\n-- >>> NVIDIA driver settings, added when ZETA RAYS was upgraded to 6.0.\n-- NVIDIA driver installed from Settings › AI (/usr/libexec/zeta-gpu-driver):\n-- its settings, only while nvidia_drm runs with modesetting.\ndo\n    local nv = io.open(\"/sys/module/nvidia_drm/parameters/modeset\", \"r\")\n    if nv then\n        local modeset = nv:read(\"*l\")\n        nv:close()\n        if modeset == \"Y\" then\n            pcall(dofile, \"/etc/zeta/hypr/nvidia.lua\")\n        end\n    end\nend\n-- <<< NVIDIA driver settings\n",
+   "where": [
+    "~/.config/hypr/hyprland.lua"
+   ]
+  }
+ ]
+}

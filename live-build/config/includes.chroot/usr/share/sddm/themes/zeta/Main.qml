@@ -16,7 +16,8 @@ Rectangle {
     Image {
         id: wallpaper
         anchors.fill: parent
-        z: -2
+        // first children, z 0: drawn over the root's black and under the
+        // rest (a negative z goes under the parent's own color: never seen)
         source: config.background ? "file://" + config.background : ""
         sourceSize.width: 2560
         fillMode: Image.PreserveAspectCrop
@@ -26,7 +27,6 @@ Rectangle {
     }
     Rectangle {
         anchors.fill: parent
-        z: -1
         color: "#000000"
         opacity: 0.55
         visible: wallpaper.visible
@@ -57,6 +57,10 @@ Rectangle {
     // (IconRole = UserRole + 4). The SDDM default one (/usr/share/sddm/faces)
     // is not used: the ZETA RAYS silhouette stays instead.
     property string userIcon: iconOf(root.userName)
+    // What the screen shows for that user: the full name ("Anna", Settings ›
+    // Account) when the account has one, else the login name. Signing in
+    // always uses the login name (root.userName).
+    property string userLabel: realNameOf(root.userName)
 
     // --- Switch user -------------------------------------------------------
     // "Switch user" under the name opens the list of the users SDDM shows
@@ -100,6 +104,19 @@ Rectangle {
             }
         }
         return ""
+    }
+
+    // The full name of a listed user (RealNameRole = UserRole + 2), or the
+    // login name itself when it has none or is not listed.
+    function realNameOf(name) {
+        for (var i = 0; i < userModel.count; ++i) {
+            var idx = userModel.index(i, 0)
+            if (userModel.data(idx, Qt.UserRole + 1) === name) {
+                var real = String(userModel.data(idx, Qt.UserRole + 2) || "").trim()
+                return real !== "" ? real : name
+            }
+        }
+        return name
     }
 
     function resetHint() {
@@ -254,7 +271,11 @@ Rectangle {
                     font.family: "Roboto"
                     font.weight: Font.Medium
                     font.pixelSize: 17
-                    text: root.userName
+                    // a long full name is cut, not spread over the screen
+                    width: Math.min(implicitWidth, 300)
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.userLabel
                 }
 
                 // "Other user…": the name is typed here

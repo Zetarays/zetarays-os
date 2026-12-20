@@ -81,15 +81,11 @@ CATEGORY_KEY = {"ssh": "ssh", "login": "logins", "root": "root", "accounts": "ac
 
 
 def load_config():
+    from system import load_json
     cfg = dict(DEFAULTS)
-    try:
-        with open(CONFIG, encoding="utf-8") as f:
-            saved = json.load(f)
-        for k, v in saved.items():
-            if k in DEFAULTS and type(v) is type(DEFAULTS[k]):
-                cfg[k] = v
-    except (OSError, ValueError, AttributeError):
-        pass
+    for k, v in load_json(CONFIG, {}).items():
+        if k in DEFAULTS and type(v) is type(DEFAULTS[k]):
+            cfg[k] = v
     cfg["block_after"] = min(50, max(3, cfg["block_after"]))
     cfg["block_minutes"] = min(24 * 60, max(5, cfg["block_minutes"]))
     return cfg
@@ -459,12 +455,24 @@ def listeners():
         proto = parts[0]
         local = parts[4]
         addr, _, port = local.rpartition(":")
-        m = re.search(r'users:\(\("([^"]+)"', line)
+        m = re.search(r'users:\(\("([^"]+)",pid=(\d+)', line)
+        program = W.program_name(m.group(1), _exe(m.group(1), m.group(2))) if m else "?"
         try:
-            items.add((proto, addr.strip("[]").split("%")[0], int(port), m.group(1) if m else "?"))
+            items.add((proto, addr.strip("[]").split("%")[0], int(port), program))
         except ValueError:
             continue
     return items
+
+
+def _exe(name, pid):
+    """The file a process runs from, read only for the names whose UDP ports
+    are not reported (watch_rules.PROGRAM_FILES); "" when unknown."""
+    if name not in W.PROGRAM_FILES:
+        return ""
+    try:
+        return os.readlink("/proc/%s/exe" % pid)
+    except OSError:
+        return ""
 
 
 def _nm_shared(obj):
@@ -512,23 +520,8 @@ def unit_origin(unit):
 
 
 def package_manager_busy():
-    import fcntl
-    for lock in ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock"):
-        # read-only: the service runs with ProtectSystem=strict, where opening
-        # for writing fails (EROFS) and apt was never seen as busy; a shared
-        # lock is refused while apt or dpkg holds theirs
-        try:
-            fd = os.open(lock, os.O_RDONLY)
-        except OSError:
-            continue
-        try:
-            fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            fcntl.lockf(fd, fcntl.LOCK_UN)
-        except OSError:
-            return True
-        finally:
-            os.close(fd)
-    return False
+    from system import update_check
+    return not update_check.locks_free()
 
 
 def processes():
@@ -577,10 +570,8 @@ def load_baseline():
 
 
 def save_baseline(b):
-    os.makedirs(STATE_DIR, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(STATE) as f:
-        json.dump(b, f)
+    from system import save_json
+    save_json(STATE, b)
 
 
 def snapshots(writer, cfg, stop):
@@ -714,10 +705,8 @@ def config_cmd(args):
         print("invalid value", file=sys.stderr)
         return 2
     cfg[key] = value
-    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(CONFIG) as f:
-        json.dump(cfg, f, indent=1)
+    from system import save_json
+    save_json(CONFIG, cfg, indent=1)
     # the setting is saved: a unit slow to start or stop is not an error here
     if key == "scans":
         command(["systemctl", "enable" if value else "disable", "--now", "zeta-watch-scan.timer"],

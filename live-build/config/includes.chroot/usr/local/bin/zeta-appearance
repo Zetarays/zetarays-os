@@ -22,7 +22,9 @@ Keys:
   scale         auto | 1 | 1.25 | 1.5 | 2   (interface scale)
   desktop-icons 1 | 0   (show or hide the desktop icons)
   animations    1 | 0   (window and interface animations)
-  transparency  1 | 0   (blur and transparency of panels and terminal)
+  transparency  1 | 0   (glass, blur and shadows; 0 = everything solid)
+  transparency-level  0–100  (how see-through the bar, dock, menus,
+                notifications and terminal are; 50 = the standard look)
   corners       0–24    (window corner rounding)
   icon-spacing  0–48    (spacing between desktop icons)
   screen-off      idle minutes before the screen turns off (0 = never)
@@ -49,6 +51,7 @@ import sys
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
 from system import notifications as notif  # noqa: E402
+from system import transparency  # noqa: E402
 
 CFG = os.path.expanduser("~/.config/zeta")
 HYPRCFG = os.path.expanduser("~/.config/hypr")
@@ -62,6 +65,7 @@ KEYS = {
     "desktop-icons": ("1", lambda v: v in ("0", "1")),
     "animations":  ("1", lambda v: v in ("0", "1")),
     "transparency": ("1", lambda v: v in ("0", "1")),
+    "transparency-level": (str(transparency.DEFAULT_LEVEL), transparency.valid_level),
     "corners":     ("14", lambda v: v.isdigit() and 0 <= int(v) <= 24),
     "icon-spacing": ("14", lambda v: v.isdigit() and 0 <= int(v) <= 48),
     "screen-off":  ("10", lambda v: v.isdigit() and 0 <= int(v) <= 120),
@@ -120,6 +124,16 @@ def _run_env(cmd, extra):
 
 def in_session():
     return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+
+
+def mako_running():
+    """makoctl is never called without mako (as in zeta-dnd): D-Bus would
+    start it outside the session, where earlyoom's list does not protect it
+    (oom_score_adj 200: the first to go when memory runs out). At login
+    zeta-session starts mako after "zeta-appearance apply": it reads the
+    file written here and restores Do Not Disturb itself."""
+    r = _run(["pgrep", "-xu", str(os.getuid()), "mako"])
+    return r is not None and r.returncode == 0
 
 
 def apply_fonts():
@@ -278,7 +292,9 @@ def apply_notifications():
     except OSError:
         pass
     light = get("theme") == "light"
-    background = "#FFFFFFEE" if light else "#141416EE"
+    opacity = transparency.opacity("notification", light, get("transparency") == "1",
+                                   int(get("transparency-level")))
+    background = ("#FFFFFF" if light else "#141416") + transparency.alpha_byte(opacity)
     text = "#1C1C1E" if light else "#EDEDEA"
     duration = int(get("notification-duration")) * 1000
     # Optional sound for new notifications (Settings > Notifications), only
@@ -304,6 +320,13 @@ default-timeout=%d
 icon-path=/usr/share/icons/zeta
 # recent notifications for "zeta-dnd history" (mako keeps 5 by default)
 max-history=50
+
+# critical notifications (something broke after an update, battery almost
+# empty...) stay until they are clicked or closed, and show all their text
+# (mako's default height, 100, cut the update notice; VM-F 20 Dec)
+[urgency=critical]
+default-timeout=0
+height=200
 %s
 %s
 # Do Not Disturb (zeta-dnd, from the Control Center or Settings)
@@ -318,7 +341,7 @@ invisible=0
        duration, play, rules, play)
     with open(os.path.join(conf, "config"), "w") as f:
         f.write(conf_text)
-    if in_session():
+    if in_session() and mako_running():
         _run(["makoctl", "reload"])
         # "default" stays in the set, as zeta-dnd keeps it
         _run(["makoctl", "mode", "-s", "default"]
@@ -327,23 +350,14 @@ invisible=0
         _run(["pkill", "-RTMIN+15", "-x", "waybar"])
 
 
-def apply_terminal_transparency():
-    """Terminal transparency follows the general preference."""
-    ini = os.path.expanduser("~/.config/foot/foot.ini")
-    try:
-        with open(ini) as f:
-            lines = f.read().split("\n")
-    except OSError:
-        return
-    alpha = "0.96" if get("transparency") == "1" else "1.0"
-    for i, r in enumerate(lines):
-        if r.startswith("alpha="):
-            lines[i] = "alpha=" + alpha
-    try:
-        with open(ini, "w") as f:
-            f.write("\n".join(lines))
-    except OSError:
-        pass
+def apply_transparency():
+    """Only what the transparency switch and level change: the blur flag for
+    the next login, the notifications, then zeta-accent (colors.css for bar,
+    dock and panels, the terminal, blur and shadows now), which reloads the
+    bar once at the end."""
+    apply_hypr_env()
+    apply_notifications()
+    _run(["zeta-accent"])
 
 
 DESKTOP_PROCESS = "^/usr/bin/python3 /usr/local/bin/zeta-desktop$"
@@ -386,7 +400,6 @@ def apply(reload_hypr=True, restart_desktop=False):
     _run(["zeta-dock", "apply"])
     apply_idle()
     apply_notifications()
-    apply_terminal_transparency()
     apply_desktop(restart_desktop)
     if reload_hypr and new_scale and in_session():
         # Only the monitor is reconfigured. A full "hyprctl reload" would
@@ -422,7 +435,9 @@ Keys:
   scale         auto | 1 | 1.25 | 1.5 | 2   (interface scale)
   desktop-icons 1 | 0   (show or hide the desktop icons)
   animations    1 | 0   (window and interface animations)
-  transparency  1 | 0   (blur and transparency of panels and terminal)
+  transparency  1 | 0   (glass, blur and shadows; 0 = everything solid)
+  transparency-level  0–100  (how see-through the bar, dock, menus,
+                notifications and terminal are; 50 = the standard look)
   corners       0–24    (window corner rounding)
   icon-spacing  0–48    (spacing between desktop icons)
   screen-off      idle minutes before the screen turns off (0 = never)
@@ -494,6 +509,9 @@ def main(argv):
         if key in ("notification-position", "notification-duration", "notification-sound"):
             # only mako's configuration, as for the idle times above
             apply_notifications()
+            return 0
+        if key in ("transparency", "transparency-level"):
+            apply_transparency()
             return 0
         # theme and icon size are read when the desktop icons start
         return apply(restart_desktop=key in ("theme", "icon-size", "icon-spacing"))

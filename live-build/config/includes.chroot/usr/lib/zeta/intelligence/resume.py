@@ -57,10 +57,13 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from urllib.parse import unquote, urlparse
 
-from i18n import language, ntr, speaking_language, tr
+from i18n import and_list, language, ntr, speaking_language, tr
 from i18n_data import load
 
 from .agent import state as S
+# guest mode: nothing of a guest's session is noted, and the owner's
+# sessions are not told or reopened
+from .guest import active as guest_active
 
 HOME = S.HOME
 DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
@@ -69,7 +72,7 @@ SCENES = os.path.join(HOME, ".config", "zeta", "scenes.json")
 XBEL = os.path.join(DATA_HOME, "recently-used.xbel")
 MINIMIZED = os.path.join(HOME, ".cache", "zeta", "windows.json")
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 
 MAX_RECORDS = 30                 # about a month of days
 MAX_APPS = 30
@@ -179,16 +182,6 @@ def _read_json(path: str):
             return json.load(f)
     except (OSError, ValueError):
         return None
-
-
-def _join(names: list) -> str:
-    """«Firefox», «Firefox and Mail», «Firefox, Mail and Files»."""
-    names = [n for n in names if n]
-    if not names:
-        return ""
-    if len(names) == 1:
-        return names[0]
-    return tr("{first} and {last}").format(first=", ".join(names[:-1]), last=names[-1])
 
 
 def _lang() -> str:
@@ -436,16 +429,6 @@ def load_records() -> list[dict]:
     return out
 
 
-def guest_active() -> bool:
-    """Guest mode (intelligence/guest.py): nothing of a guest's session is
-    noted, and the owner's sessions are not told or reopened."""
-    try:
-        from . import guest
-        return guest.active()
-    except Exception:  # noqa: BLE001 - without guest mode, there is no guest
-        return False
-
-
 def save(reason: str = "timer", now: float | None = None) -> dict | None:
     """Notes what is open now. None when there is no desktop to look at
     (or in guest mode)."""
@@ -568,7 +551,7 @@ def summary(now: float | None = None) -> str | None:
     docs = sum(len(a.get("documents") or []) for a in rec.get("apps") or [] if a.get("id") not in open_now)
     if len(names) > 4:
         names = names[:3] + [ntr("{n} more app", "{n} more apps", len(names) - 3).format(n=len(names) - 3)]
-    text = tr("Last time you had {apps} open.").format(apps=_join(names))
+    text = tr("Last time you had {apps} open.").format(apps=and_list(names))
     if docs:
         text += " " + ntr("With {n} document.", "With {n} documents.", docs).format(n=docs)
     return text
@@ -733,15 +716,15 @@ def tell_restore(result: dict) -> tuple[bool, str]:
             if o.get("folders"):
                 n += " " + ntr("({n} folder)", "({n} folders)", o["folders"]).format(n=o["folders"])
             names.append(n)
-        parts.append(tr("I reopened {apps}.").format(apps=_join(names)))
+        parts.append(tr("I reopened {apps}.").format(apps=and_list(names)))
     if result.get("already"):
         n = len(result["already"])
-        parts.append(ntr("Already open: {apps}.", "Already open: {apps}.", n).format(apps=_join(result["already"])))
+        parts.append(ntr("Already open: {apps}.", "Already open: {apps}.", n).format(apps=and_list(result["already"])))
     if result.get("failed"):
         n = len(result["failed"])
         parts.append(ntr("I couldn't reopen {apps}: it isn't installed any more.",
                          "I couldn't reopen {apps}: they aren't installed any more.", n).format(
-            apps=_join(result["failed"])))
+            apps=and_list(result["failed"])))
     if not opened and not result.get("failed"):
         return True, tr("Everything you had open is still open.")
     return bool(opened) or not result.get("failed"), " ".join(parts)

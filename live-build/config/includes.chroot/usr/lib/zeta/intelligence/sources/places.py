@@ -15,7 +15,6 @@ rounded to two decimals, which is all the forecast needs.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import time
@@ -36,7 +35,6 @@ GEOCODING_SITE = _SERVICE["site"]
 TIMEOUT = 5.0
 MAX_BYTES = 256 * 1024
 MAX_NAME = 60
-_HEADERS = {"User-Agent": websearch.USER_AGENT, "Accept": "application/json"}
 
 
 class PlaceError(Exception):
@@ -79,12 +77,9 @@ def _text(value, limit: int = 80) -> str:
 # ------------------------------------------------------------ the saved place
 def load(path: str | None = None) -> Place | None:
     """The saved place; None when there is none (or the file is damaged)."""
-    try:
-        with open(path or PLACE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict) or not _valid(data.get("name"), data.get("latitude"),
+    from system import load_json
+    data = load_json(path or PLACE_FILE, {})
+    if not _valid(data.get("name"), data.get("latitude"),
                                                 data.get("longitude")):
         return None
     return Place(_text(data["name"]), round(float(data["latitude"]), 2), round(float(data["longitude"]), 2),
@@ -93,13 +88,10 @@ def load(path: str | None = None) -> Place | None:
 
 def save(place: Place, path: str | None = None) -> None:
     """Write the place (private to the user, replaced in one step)."""
-    path = path or PLACE_FILE
-    os.makedirs(os.path.dirname(path), exist_ok=True)
     data = asdict(place)
     data["latitude"], data["longitude"] = round(place.latitude, 2), round(place.longitude, 2)
-    from system import atomic_file
-    with atomic_file(path, 0o600) as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    from system import save_json
+    save_json(path or PLACE_FILE, data, 0o600, indent=2, ensure_ascii=False)
 
 
 def forget(path: str | None = None) -> None:
@@ -154,12 +146,12 @@ def geocode(text: str, lang: str = "en", token: CancelToken | None = None, count
         raise PlaceError("name", tr("“{name}” doesn't look like the name of a town. Tell me just "
                                     "the town, for example “Milan”.").format(name=(text or "").strip()[:40]))
     params = {"name": name, "count": str(max(1, min(10, count))), "format": "json"}
-    if re.fullmatch(r"[a-z]{2}", lang or ""):
+    if websearch.language_code(lang):
         params["language"] = lang
     url = GEOCODING_URL + "?" + urllib.parse.urlencode(params)
     try:
         with websearch.network(GEOCODING_SITE):
-            data = get_json(url, _HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
+            data = get_json(url, websearch.JSON_HEADERS, timeout=TIMEOUT, max_bytes=MAX_BYTES, token=token)
     except Canceled:
         raise
     except (OSError, ValueError) as e:

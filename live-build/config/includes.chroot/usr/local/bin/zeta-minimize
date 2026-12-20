@@ -147,22 +147,14 @@ class Animation(Gtk.ApplicationWindow):
 
     def __init__(self, app):
         super().__init__(application=app, title="zeta-minimize", decorated=False)
-        popup.make_overlay(self, "zeta-minimize", keyboard=False)
+        popup.make_overlay(self, "zeta-minimize", keyboard=False, clicks=False)
         self.fixed = Gtk.Fixed()
         self.photo = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.FILL)
         self.photo.add_css_class("zeta-minimize-photo")
         self.fixed.put(self.photo, 0, 0)
         self.set_child(self.fixed)
-        self.connect("realize", self._click_through)
         self._tick = 0
         self._on_finish = None
-
-    def _click_through(self, *_a):
-        try:
-            import cairo
-            self.get_surface().set_input_region(cairo.Region())
-        except Exception:  # noqa: BLE001
-            pass
 
     def animate(self, png, start, end, on_finish, opacity=(1.0, 0.35)):
         self.photo.set_filename(png)
@@ -220,7 +212,7 @@ class App(Gtk.Application):
         popup.load_css(".zeta-minimize-photo { border-radius: 10px; } "
                        ".zeta-card { padding: 6px; }")
         self.hold()
-        self._listen()
+        self.sock = popup.command_socket(SOCK, self._receive)
         # the text editor follows the desktop's light/dark mode (a GSettings
         # signal here, instead of a resident process of its own)
         try:
@@ -246,17 +238,6 @@ class App(Gtk.Application):
     def do_activate(self):
         if self.anim is None:
             self.anim = Animation(self)
-
-    def _listen(self):
-        try:
-            os.unlink(SOCK)
-        except FileNotFoundError:
-            pass
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self.sock.bind(SOCK)
-        os.chmod(SOCK, 0o600)
-        self.sock.setblocking(False)
-        GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_HIGH, GLib.IO_IN, self._receive)
 
     def _receive(self, *_a):
         try:

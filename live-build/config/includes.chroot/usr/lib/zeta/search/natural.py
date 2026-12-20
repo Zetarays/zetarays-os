@@ -39,7 +39,8 @@ from __future__ import annotations
 import datetime as _dt
 import re
 import time
-import unicodedata
+
+from text import fold
 
 from . import query as Q
 
@@ -94,12 +95,6 @@ _ORDINAL = re.compile(r"^(\d{1,2})(?:st|nd|rd|th|°|º|\.)?$")
 _YEAR = re.compile(r"^(19[7-9]\d|20\d\d)$")
 
 _cache = {}
-
-
-def fold(text: str) -> str:
-    """Lower case, no accents, one kind of apostrophe."""
-    text = unicodedata.normalize("NFKD", str(text or "").casefold().replace("’", "'"))
-    return "".join(c for c in text if not unicodedata.combining(c))
 
 
 def _pieces(word: str) -> list:

@@ -38,6 +38,25 @@ class Outcome:
     data: dict = field(default_factory=dict)
 
 
+def guest_refusal() -> Outcome:
+    """What a capability closed in guest mode answers (intelligence/guest.py)."""
+    from .. import guest
+    return Outcome(False, guest.refusal(), {"log": "guest mode"})
+
+
+def guest_check(_args=None) -> Outcome | None:
+    """A capability's check that refuses it while guest mode is on."""
+    from .. import guest
+    return guest_refusal() if guest.active() else None
+
+
+def flag(value) -> bool:
+    """A yes/no argument as the model writes it: true, "true", "yes", "1", "on"."""
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
 @dataclass
 class Capability:
     name: str
@@ -50,16 +69,19 @@ class Capability:
     # before the confirmation: None if we can proceed, otherwise the Outcome to
     # return right away (never ask "confirm?" for something that doesn't exist)
     check: Callable[[dict], "Outcome | None"] | None = None
+    # when the model chose it: False if it has nothing to say with these
+    # arguments, and the model answers instead (6.0: compute)
+    takes: Callable[[dict], bool] | None = None
 
 
 REGISTRY: dict[str, Capability] = {}
 
 
 def capabilities(name, description, parameters=None, required=(), risk="normal", preview=None,
-             check=None):
+             check=None, takes=None):
     def dec(fn):
         REGISTRY[name] = Capability(name, description, parameters or {}, list(required),
-                                  risk, fn, preview, check)
+                                  risk, fn, preview, check, takes)
         return fn
     return dec
 
@@ -109,8 +131,6 @@ def _why_not():
 def _bring_forward(w):
     ws = str((w.get("workspace") or {}).get("name", ""))
     if ws.startswith("special:"):
-        import sys
-        sys.path.insert(0, "/usr/lib/zeta")
         from system import windows
         return windows.restore(w["address"])
     ok = S.dispatch('hl.dsp.focus({ window = "%s" })' % _sel(w))
@@ -172,8 +192,6 @@ def close_application(args):
     a, err = _app_or_error(args)
     if err:
         return err
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import windows
     ww = S.windows_of(a)
     if not ww:
@@ -211,8 +229,6 @@ def force_close_application(args):
     a, err = _app_or_error(args)
     if err:
         return err
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import windows
     pids = {int(w["pid"]) for w in S.windows_of(a) if w.get("pid")} | set(S.processes_of(a))
     if not pids:
@@ -384,9 +400,6 @@ def is_installed(args):
 
 
 def _programs_module():
-    import sys
-    if "/usr/lib/zeta" not in sys.path:
-        sys.path.insert(0, "/usr/lib/zeta")
     from system import programs
     return programs
 
@@ -869,11 +882,15 @@ def show_location(args):
     return r
 
 
+DOWNLOAD_MAX = 16 * 1024 ** 3       # bytes: the largest file ZETA downloads
+DOWNLOAD_RESERVE = 1024 ** 3        # bytes of the disk always left free
+
+
 @capabilities("download_file", "Downloads a file from the internet into a folder.",
           {"url": "http(s) address", "location": "folder (default: downloads)"}, ["url"])
 def download_file(args):
     import urllib.parse
-    import urllib.request
+    from ..sources import net
     url = (args.get("url") or "").strip()
     if not re.match(r"^https?://", url):
         return Outcome(False, tr("I need an address that starts with http:// or https://."))
@@ -885,14 +902,13 @@ def download_file(args):
     dest = _unique_name(base, name)
     tmp = dest + ".part"
     try:
-        from system.release import product_token
-        req = urllib.request.Request(url, headers={"User-Agent": product_token()})
-        with urllib.request.urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
-            cd = r.headers.get("Content-Disposition", "")
-            m = re.search(r'filename="?([^";]+)"?', cd)
-            if m and name == anonymous:
-                dest = _unique_name(base, os.path.basename(m.group(1)))
-            shutil.copyfileobj(r, f, 1 << 20)
+        # net.py's rules (public addresses only, unless the user wrote a local
+        # one; checked redirects; the project's User-Agent) and a size limit
+        limit = min(DOWNLOAD_MAX, shutil.disk_usage(base).free - DOWNLOAD_RESERVE)
+        from ..providers.base import turn_token
+        suggested = net.download(url, tmp, max_bytes=max(limit, 0), typed=True, token=turn_token())
+        if suggested and name == anonymous:
+            dest = _unique_name(base, suggested)
         os.replace(tmp, dest)
     except Exception as e:  # noqa: BLE001 - network, disk, address: report what happened
         try:
@@ -1038,8 +1054,6 @@ def set_brightness(args):
 
 
 def _power():
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import power
     return power
 
@@ -1107,26 +1121,32 @@ def set_theme(args):
 
 
 @capabilities("set_wallpaper", "Changes the wallpaper to an image, to one of the ZETA RAYS wallpapers "
-          "(Blue/purple/white/green/red pyramid, Circuit core, Goddess, Rays, "
-          "Blue waves, Green circuits, Red waves, "
-          "Terminal, Blue/green/red/purple/white logo, Solid black/blue/red/green/purple/white) "
+          "(Obsidian black/blue/purple/green/red, Black/blue/purple/white/green/red pyramid, "
+          "Blue/green/red/purple/white logo, Blue waves, Green circuits), "
+          "to a solid color or a two-color gradient "
+          "(sage green, navy, blue and purple gradient), to the accent color, "
           "or back to the ZETA RAYS default.",
-          {"image": "image file, name of a ZETA RAYS wallpaper, or \"default\""}, ["image"])
+          {"image": "image file, name of a ZETA RAYS wallpaper, color words, or \"default\""}, ["image"])
 def set_wallpaper(args):
     name = (args.get("image") or "").strip()
     if S.norm(name) in _W["default_wallpaper_names"]:
         rc, _o, e = S.run(["zeta-wallpaper", "reset"], timeout=30)
         return Outcome(rc == 0, tr("The ZETA RAYS wallpaper is back.") if rc == 0 else
                      tr("That didn't work: {error}").format(error=e))
-    # first the ZETA RAYS wallpapers by name («red waves»), then the user's files
+    # first a color («sage green», «blue and purple gradient», «the accent
+    # color»: 6.0), then the ZETA RAYS wallpapers by name («blue waves»),
+    # then the user's files
     from system import wallpapers
-    official = wallpapers.search(name)
-    if official:
-        rc, _o, e = S.run(["zeta-wallpaper", "set", official], timeout=30)
+    colored = wallpapers.color_request(name)
+    official = None if colored else wallpapers.search(name)
+    if colored or official:
+        argv, expected, label = ((colored.argv, colored.spec, colored.name) if colored else
+                                 (["set", official], official, wallpapers.name_of(official)))
+        rc, _o, e = S.run(["zeta-wallpaper"] + argv, timeout=30)
         # verification: zeta-wallpaper must report back the chosen wallpaper
         _r, now, _e = S.run(["zeta-wallpaper", "get"])
-        ok = rc == 0 and now.split("\n")[0].strip() == official
-        return Outcome(ok, tr("Wallpaper changed: {name}.").format(name=wallpapers.name_of(official)) if ok
+        ok = rc == 0 and now.split("\n")[0].strip() == expected
+        return Outcome(ok, tr("Wallpaper changed: {name}.").format(name=label) if ok
                      else tr("That didn't work: {error}").format(error=e or tr("the wallpaper didn't change")))
     src, err = _single_item(name, args.get("location"))
     if err:
@@ -1194,8 +1214,6 @@ def wifi_list(args):
 @capabilities("wifi_connect", "Connects to a Wi-Fi network (with its password, if needed).",
           {"network": "network name (SSID)", "password": "optional"}, ["network"])
 def wifi_connect(args):
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import network
     ssid = (args.get("network") or "").strip().strip("«»\"'")
     if _wifi_dev() is None:
@@ -1231,8 +1249,6 @@ def wifi_disconnect(args):
 
 @capabilities("network_status", "Network status: connection, Wi-Fi, IP addresses.", {}, risk="read")
 def network_status(args):
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import network
     rc, out, _ = S.run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"], timeout=5, c_locale=True)
     lines = []
@@ -1266,9 +1282,6 @@ def network_status(args):
 
 # ================================================================ DEFAULT APPS
 def _default_apps_module():
-    import sys
-    if "/usr/lib/zeta" not in sys.path:
-        sys.path.insert(0, "/usr/lib/zeta")
     from system import default_apps
     return default_apps
 
@@ -1318,8 +1331,6 @@ def list_default_apps(args):
 
 # ================================================================ BLUETOOTH
 def _bt():
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import bluetooth
     return bluetooth
 
@@ -1424,8 +1435,6 @@ def bluetooth_disconnect(args):
 
 # ================================================================ DOCK
 def _dock():
-    import sys
-    sys.path.insert(0, "/usr/lib/zeta")
     from system import dock
     return dock
 
@@ -1435,7 +1444,6 @@ def dock_add(args):
     a, err = _app_or_error(args)
     if err:
         return err
-    _dock()                                  # puts /usr/lib/zeta on sys.path
     from system import applications as reg   # same registry as the menu
     r = reg.find(a.id)
     if r is None:
@@ -1572,9 +1580,6 @@ else notify-send -a ZETA -i dialog-warning "$7" "$8"; fi
 
 
 def _packages_module():
-    import sys
-    if "/usr/lib/zeta" not in sys.path:
-        sys.path.insert(0, "/usr/lib/zeta")
     from system import packages
     return packages
 
@@ -1647,8 +1652,9 @@ def _time_zone(place):
     are in understanding.json (time_cities); the others are the zone names."""
     from zoneinfo import available_timezones
     key = S.norm(place).strip(" .?!").replace("_", " ")
-    key = re.sub(r"^(?:la |le |il |lo |l'|the )", "", key)
-    cities = load("understanding").get("time_cities", {})
+    words = load("understanding")
+    key = re.sub(words["time_place_articles"], "", key)
+    cities = words.get("time_cities", {})
     if key in cities and not key.startswith("_"):
         return cities[key]
     for zone in sorted(available_timezones()):
@@ -1662,26 +1668,23 @@ def _time_zone(place):
 @capabilities("current_time", "What time / what day it is, here or in a city of the world.",
               {"place": "a city or country, when the user asks the time there"}, risk="read")
 def current_time(args):
-    days = (tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday"),
-              tr("Sunday"))
-    months = (tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"), tr("July"),
-            tr("August"), tr("September"), tr("October"), tr("November"), tr("December"))
+    import datetime
+    from ..timeparse import month_name, weekday_name
     place = " ".join(str(args.get("place") or "").split())
     if place:
         zone = _time_zone(place)
         if not zone:
             return Outcome(False, tr("I don't know the time zone of {place}.").format(place=place))
-        import datetime
         from zoneinfo import ZoneInfo
         t = datetime.datetime.now(ZoneInfo(zone))
         return Outcome(True, tr("{place}: it's {time}, {weekday} {day}.").format(
             place=" ".join(w if w in _W["lowercase_name_words"] else w[:1].upper() + w[1:]
                            for w in place.split()), time="%02d:%02d" % (t.hour, t.minute),
-            weekday=days[t.weekday()], day=t.day))
-    t = time.localtime()
+            weekday=weekday_name(t), day=t.day))
+    t = datetime.datetime.now()
     return Outcome(True, tr("It's {time} on {weekday}, {month} {day}, {year}.").format(
-        time="%02d:%02d" % (t.tm_hour, t.tm_min), weekday=days[t.tm_wday], day=t.tm_mday,
-        month=months[t.tm_mon - 1], year=t.tm_year))
+        time="%02d:%02d" % (t.hour, t.minute), weekday=weekday_name(t), day=t.day,
+        month=month_name(t), year=t.year))
 
 
 @capabilities("screenshot", "Saves a screenshot to the Pictures folder.", {})
@@ -1860,15 +1863,18 @@ def media_control(args):
     paused = [n for n, s in players if s == "Paused"]
     if action == "pause" and not playing:
         return Outcome(True, tr("Nothing is playing."))
-    # the player that is playing; to resume, the one that was paused
+    # the player that is playing; to resume, the one that was paused; «pause»
+    # silences every player that is playing (a browser tab and a music app)
     target = (playing or paused or [players[0][0]])[0] if action != "play" else \
         (paused or playing or [players[0][0]])[0]
-    rc, _o, err = S.run(["busctl", "--user", "call", target, "/org/mpris/MediaPlayer2",
-                         "org.mpris.MediaPlayer2.Player", method], timeout=5)
-    if rc != 0:
-        return Outcome(False, tr("The player didn't accept the command: {error}").format(
-            error=(err or "").strip()[:120] or tr("error")))
-    app = target[len(_MPRIS):].split(".")[0]
+    targets = playing if action == "pause" else [target]
+    for one in targets:
+        rc, _o, err = S.run(["busctl", "--user", "call", one, "/org/mpris/MediaPlayer2",
+                             "org.mpris.MediaPlayer2.Player", method], timeout=5)
+        if rc != 0:
+            return Outcome(False, tr("The player didn't accept the command: {error}").format(
+                error=(err or "").strip()[:120] or tr("error")))
+    app = ", ".join(dict.fromkeys(t[len(_MPRIS):].split(".")[0] for t in targets))
     done = {"PlayPause": tr("Play/pause: {app}."), "Play": tr("Playing again: {app}."),
             "Pause": tr("Paused: {app}."), "Next": tr("Next track: {app}."),
             "Previous": tr("Previous track: {app}.")}[method]
@@ -1931,7 +1937,7 @@ from . import cap_ui  # noqa: E402,F401 - hands in the other apps: press a butto
 from . import cap_snap  # noqa: E402,F401 - windows placed by voice: left, right, corners, side by side
 from . import cap_record  # noqa: E402,F401 - screen recording by voice: start, stop
 from . import cap_recent  # noqa: E402,F401 - open the latest download
-from . import cap_answers  # noqa: E402,F401 - exact answers: sums, conversions, dates (5.1)
+from . import cap_compute  # noqa: E402,F401 - exact answers by code: sums, units, dates, money, algebra (6.0)
 from . import cap_media  # noqa: E402,F401 - what is playing, play my music, the music's own volume (5.1)
 from . import cap_shutdown  # noqa: E402,F401 - shut down at a set time, cancel it (5.1)
 from . import cap_airplane  # noqa: E402,F401 - airplane mode (5.1)
@@ -1942,5 +1948,7 @@ from . import cap_extras  # noqa: E402,F401 - Tab key, food timers, updates, wal
 from . import cap_learn  # noqa: E402,F401 - learning from corrections: «no, I meant the Work folder» (5.1)
 from . import cap_rules  # noqa: E402,F401 - rules said by voice, run by events (5.1)
 from . import cap_routines  # noqa: E402,F401 - the morning routine ZETA proposes (5.1)
+from . import cap_summary  # noqa: E402,F401 - «what did I miss today?» (6.0)
+from . import cap_computer  # noqa: E402,F401 - ZETA uses the computer: a goal, step by step (6.0)
 
 cap_privacy.install()  # the modules imported after cap_privacy are guarded too

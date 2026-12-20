@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Settings › Users › Parental controls (5.0): the dialog of one standard account.
 
-Allowed hours per day, a daily limit, blocked apps and a family web filter.
+Allowed hours per day, a daily limit, blocked apps, app time limits and a
+family web filter.
 Saved by /usr/libexec/zeta-family through pkexec (an administrator's
 password); the rules and their enforcement are in system/family.py.
 The dialog says plainly what each control cannot stop.
 
 Pure and tested (tools/tests/test_family.py): times(), rules_from_form(),
-form_from_rules(), system_apps(), status_text(), error_text(), warning_texts().
+form_from_rules(), system_apps(), app_choices(), choice_label(), apps_summary(),
+status_text(), error_text(), warning_texts().
 """
 from __future__ import annotations
 
@@ -21,6 +23,9 @@ from system import family as F
 
 HELPER = F.HELPER
 DEFAULT_SPAN = ("15:00", "19:00")
+# the choices of each app: allowed, a time limit (minutes a day) or blocked
+ALLOWED, BLOCKED = 0, -1
+LIMIT_CHOICES = (15, 30, 45, 60, 90, 120, 180, 240)
 
 
 def day_names():
@@ -34,7 +39,8 @@ def times(step: int = 15) -> list[str]:
 
 
 def rules_from_form(form: dict) -> dict:
-    """form = {"hours_on", "days": {day: (on, from, to)}, "limit", "apps", "dns"}."""
+    """form = {"hours_on", "days": {day: (on, from, to)}, "limit", "apps",
+    "app_limits", "dns"}."""
     hours = {}
     if form.get("hours_on"):
         for day in F.DAYS:
@@ -42,7 +48,8 @@ def rules_from_form(form: dict) -> dict:
             if on:
                 hours[day] = [a, b]
     return {"hours": hours, "limit_minutes": int(form.get("limit") or 0),
-            "apps": sorted(form.get("apps") or []), "dns": form.get("dns") or ""}
+            "apps": sorted(form.get("apps") or []), "app_limits": dict(form.get("app_limits") or {}),
+            "dns": form.get("dns") or ""}
 
 
 def form_from_rules(rules: dict | None) -> dict:
@@ -53,7 +60,32 @@ def form_from_rules(rules: dict | None) -> dict:
         span = hours.get(day)
         days[day] = (True, span[0], span[1]) if span else (not hours, DEFAULT_SPAN[0], DEFAULT_SPAN[1])
     return {"hours_on": bool(hours), "days": days, "limit": int(rules.get("limit_minutes") or 0),
-            "apps": list(rules.get("apps") or []), "dns": rules.get("dns") or ""}
+            "apps": list(rules.get("apps") or []), "app_limits": dict(rules.get("app_limits") or {}),
+            "dns": rules.get("dns") or ""}
+
+
+def app_choices(minutes: int = ALLOWED) -> list[int]:
+    """The values offered for one app: allowed, the usual limits (and the
+    app's own, when it is another), blocked."""
+    limits = set(LIMIT_CHOICES) | ({minutes} if minutes > 0 else set())
+    return [ALLOWED] + sorted(limits) + [BLOCKED]
+
+
+def choice_label(value: int) -> str:
+    from system import screentime
+    if value == ALLOWED:
+        return tr("Allowed")
+    if value == BLOCKED:
+        return tr("Blocked")
+    return tr("{time} a day").format(time=screentime.span(value * 60))
+
+
+def apps_summary(blocked: int, limited: int) -> str:
+    if blocked and limited:
+        return tr("Blocked: {blocked}, with a time limit: {limited}").format(blocked=blocked, limited=limited)
+    if limited:
+        return tr("With a time limit: {n}").format(n=limited)
+    return tr("Blocked: {n}").format(n=blocked) if blocked else tr("None blocked")
 
 
 def system_apps(dirs=("/usr/share/applications", "/usr/local/share/applications",
@@ -194,37 +226,58 @@ def open_dialog(parent, user: str, full_name: str = ""):
                           "also with the screen locked: log out to save it."))
     limit_group.add(limit)
 
-    # --- apps
+    # --- apps: allowed, a time limit or blocked
     apps_group = Adw.PreferencesGroup(
-        title=tr("Blocked apps"),
+        title=tr("Apps and time limits"),
         description=tr("A blocked app disappears from the menus of this account and its program "
                        "cannot be started by it. It does not stop the web version of the same "
                        "service in the browser, a portable copy brought on a USB stick or "
                        "downloaded, or a similar app. To block the internet as well, block the "
-                       "browsers."))
+                       "browsers.") + "\n\n" +
+        tr("A time limit counts the minutes the app is in front each day, from the screen time "
+           "of this account, and then closes it until tomorrow, with a warning five minutes and "
+           "one minute before. It is kept by the session of this account, so it is less strict "
+           "than the daily limit."))
     page.add(apps_group)
     apps_row = Adw.ExpanderRow(title=tr("Apps"), subtitle=tr("None blocked"))
     apps_group.add(apps_row)
     app_list = system_apps(lang=language())
     names = dict(app_list)
-    for app_id, name in app_list:
-        sw = Adw.SwitchRow(title=name)
-        apps_row.add_row(sw)
-        widgets["apps"][app_id] = sw
+
+    def app_value(app_id):
+        row, values = widgets["apps"][app_id]
+        return values[row.get_selected()] if row.get_selected() < len(values) else ALLOWED
 
     def apps_count(*_a):
-        n = sum(1 for sw in widgets["apps"].values() if sw.get_active())
-        apps_row.set_subtitle(tr("None blocked") if not n else tr("Blocked: {n}").format(n=n))
-    for sw in widgets["apps"].values():
-        sw.connect("notify::active", apps_count)
+        chosen = [app_value(a) for a in widgets["apps"]]
+        apps_row.set_subtitle(apps_summary(chosen.count(BLOCKED), sum(1 for v in chosen if v > 0)))
+
+    def set_app(app_id, value):
+        row, values = widgets["apps"][app_id]
+        if value not in values:            # a limit set by hand in the rules file
+            values = app_choices(value)
+            widgets["apps"][app_id] = (row, values)
+            row.set_model(Gtk.StringList.new([choice_label(v) for v in values]))
+        row.set_selected(values.index(value))
+
+    for app_id, name in app_list:
+        values = app_choices()
+        row = Adw.ComboRow(model=Gtk.StringList.new([choice_label(v) for v in values]))
+        row.set_use_markup(False)               # an app name may have "&": markup off first
+        row.set_title(name)
+        row.connect("notify::selected", apps_count)
+        apps_row.add_row(row)
+        widgets["apps"][app_id] = (row, values)
 
     # --- web filter
     web = Adw.PreferencesGroup(
         title=tr("Web filter"),
         description=tr("The addresses this account looks up are asked to a family DNS service, which "
-                       "refuses adult and dangerous sites. Only this account is filtered. It does not "
-                       "work when a browser uses its own secure DNS, with a VPN, or on networks that "
-                       "block outside DNS services."))
+                       "refuses adult and dangerous sites. Only this account is filtered. While a filter "
+                       "is on, the secure DNS of Firefox is turned off for every account of this "
+                       "computer, so that it cannot go around the filter. It does not work when another "
+                       "browser uses its own secure DNS, with a VPN, or on networks that block outside "
+                       "DNS services."))
     page.add(web)
     keys = [""] + list(F.DNS)
     labels = [tr("Off")] + [F.DNS[k]["name"] for k in F.DNS]
@@ -257,8 +310,8 @@ def open_dialog(parent, user: str, full_name: str = ""):
             b.set_sensitive(on_)
         hours_visible()
         limit.set_value(form["limit"])
-        for app_id, sw in widgets["apps"].items():
-            sw.set_active(app_id in form["apps"])
+        for app_id in widgets["apps"]:
+            set_app(app_id, BLOCKED if app_id in form["apps"] else form["app_limits"].get(app_id, ALLOWED))
         apps_count()
         dns.set_selected(keys.index(form["dns"]) if form["dns"] in keys else 0)
 
@@ -266,8 +319,10 @@ def open_dialog(parent, user: str, full_name: str = ""):
         days = {}
         for day, (_row, on, a, b) in widgets["days"].items():
             days[day] = (on.get_active(), TIMES[a.get_selected()], TIMES[b.get_selected()])
+        chosen = {a: app_value(a) for a in widgets["apps"]}
         return {"hours_on": hours_on.get_active(), "days": days, "limit": int(limit.get_value()),
-                "apps": [k for k, sw in widgets["apps"].items() if sw.get_active()],
+                "apps": [a for a, v in chosen.items() if v == BLOCKED],
+                "app_limits": {a: v for a, v in chosen.items() if v > 0},
                 "dns": keys[dns.get_selected()] if dns.get_selected() < len(keys) else ""}
 
     def loaded(data):

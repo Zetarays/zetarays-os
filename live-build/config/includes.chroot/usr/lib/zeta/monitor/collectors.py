@@ -19,7 +19,6 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr, trc  # noqa: E402
 
 try:
@@ -32,12 +31,8 @@ NA = "N/A"
 
 def _run(cmd, timeout=4.0, c_locale=False):
     # c_locale: the output is parsed, so it must not depend on the user's language
-    env = dict(os.environ, LC_ALL="C") if c_locale else None
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
-        return p.stdout
-    except (subprocess.SubprocessError, FileNotFoundError, OSError):
-        return ""
+    from system import run
+    return run(cmd, timeout, c_locale=c_locale)
 
 
 def _fmt_bytes(n):
@@ -128,7 +123,7 @@ class Collectors:
             f = psutil.cpu_freq()
             if f:
                 freq = "%.0f MHz" % f.current
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - no frequency here (virtual machines, some ARM boards)
             pass
         return {"total": total, "per_core": cores, "freq": freq}
 
@@ -225,7 +220,7 @@ class Collectors:
                 out["read_rate"] = (io.read_bytes - pio.read_bytes) / dt
                 out["write_rate"] = (io.write_bytes - pio.write_bytes) / dt
             self._disk_prev = (io, now)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - no disk counters (containers, some VMs): no rates
             pass
         return out
 
@@ -301,7 +296,7 @@ class Collectors:
             for p in psutil.process_iter():
                 try:
                     p.cpu_percent(None)
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001 - the process has ended or is not ours: skipped
                     pass
             self._proc_primed = True
             return rows
@@ -319,7 +314,7 @@ class Collectors:
                     "status": info["status"] or NA,
                     "start": time.strftime("%H:%M:%S", time.localtime(info["create_time"]))
                     if info["create_time"] else NA})
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - the process has ended or is not ours: skipped
                 continue
         rows.sort(key=lambda r: r["cpu"], reverse=True)
         return rows[:limit]
@@ -334,15 +329,15 @@ class Collectors:
                  "children": [], "open_files": NA, "connections": NA}
             try:
                 d["exe"] = p.exe()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - not ours: the field stays n/a
                 pass
             try:
                 d["user"] = p.username()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - not ours: the field stays n/a
                 pass
             try:
                 d["cmdline"] = " ".join(p.cmdline()) or d["name"]
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - not ours: the field stays n/a
                 pass
             try:
                 d["children"] = [(c.pid, c.name()) for c in p.children()]
@@ -363,15 +358,13 @@ class Collectors:
             except (psutil.AccessDenied, Exception):  # noqa: BLE001
                 d["connections"] = tr("permission required")
             return d
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - the process has ended: no details
             return None
 
     def close_tree(self, pid):
         """The program with all its child processes: first a polite request to
         close, then a forced kill for whatever has not responded within 3 seconds.
         Desktop components are protected (same rule as Force Quit)."""
-        import sys
-        sys.path.insert(0, "/usr/lib/zeta")
         from system import windows
         if windows.is_protected(pid):
             return False, tr("This is part of the ZETA RAYS desktop and can't be closed from here.")

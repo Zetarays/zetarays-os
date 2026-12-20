@@ -12,12 +12,13 @@ and, when it changes something, in the journal with its Undo (journal.py).
 """
 from __future__ import annotations
 
+import re
 import json
 import os
 import time
 from dataclasses import dataclass
 
-from i18n import tr
+from i18n import ntr, tr
 from i18n_data import load
 
 from . import capabilities as C
@@ -39,6 +40,10 @@ class ConfirmationRequest:
     # set by the window when nobody answered in time: the dialog was closed
     # and the action refused (a late «Allow» must not seem to work)
     expired: bool = False
+    # a computer session's step (6.0): the window may offer «Don't ask again
+    # for this app» (never for money); `remembered` says the user chose it
+    can_remember: bool = False
+    remembered: bool = False
 
 
 class Consent:
@@ -100,15 +105,37 @@ def _loggable(outcome, private: bool = False) -> str:
 def _log_call(name, args, outcome, origin):
     private = _private(name)
     try:
-        os.makedirs(os.path.dirname(LOG), exist_ok=True)
         # "_" keys are a capability's own working values (a plan with dates,
         # the text of the note found): never logged
         safe_args = {k: ("***" if k in SECRETS and v else v) for k, v in (args or {}).items()
                      if not str(k).startswith("_")}
         if private:
             safe_args = sorted(safe_args)
-        line = json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "action": name, "args": safe_args,
-                           "ok": outcome.ok, "outcome": _loggable(outcome, private), "origin": origin},
+        write_log({"action": name, "args": safe_args, "ok": outcome.ok,
+                   "outcome": _loggable(outcome, private), "origin": origin})
+    except (TypeError, ValueError):
+        pass
+    try:
+        from .. import guest
+        if guest.active():               # guest mode (5.0): the journal is neither read nor written
+            return
+        from . import journal            # the list of what ZETA did, with Undo (5.0)
+        journal.record(name, args, outcome, origin)
+    except Exception:  # noqa: BLE001 - the journal must never stop an action
+        pass
+
+
+def write_log(record: dict) -> None:
+    """Appends one line (`record` and the time) to actions.log: private to
+    the user, kept short. Also the steps of «ZETA uses the computer»
+    (computer.py), which are not capabilities. Nothing in guest mode: the
+    owner's list of what ZETA did is neither read nor written then."""
+    from .. import guest
+    if guest.active():
+        return
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        line = json.dumps(dict({"t": time.strftime("%Y-%m-%dT%H:%M:%S")}, **record),
                           ensure_ascii=False, default=str) + "\n"
         if os.path.exists(LOG) and os.path.getsize(LOG) > 1_000_000:
             os.replace(LOG, LOG + ".1")          # keep the log short
@@ -118,14 +145,6 @@ def _log_call(name, args, outcome, origin):
                 os.fchmod(fd, 0o600)              # an older log: private again
             f.write(line)
     except (OSError, TypeError, ValueError):
-        pass
-    try:
-        from .. import guest
-        if guest.active():               # guest mode (5.0): the journal is neither read nor written
-            return
-        from . import journal            # the list of what ZETA did, with Undo (5.0)
-        journal.record(name, args, outcome, origin)
-    except Exception:  # noqa: BLE001 - the journal must never stop an action
         pass
 
 
@@ -196,10 +215,41 @@ def last_action(since=0.0):
     return a if a and a["at"] >= since else None
 
 
+def streaming_site(data) -> str:
+    """The host of the music service an action opened (Outcome.data
+    "service" of music_streaming.play), "" for any other action."""
+    service = (data or {}).get("service") if isinstance(data, dict) else None
+    if not service:
+        return ""
+    try:
+        from .music_streaming import SERVICES
+    except Exception:  # noqa: BLE001 - no music module: nothing to tell
+        return ""
+    entry = SERVICES.get(service)
+    return entry[3][0] if entry and entry[3] else ""
+
+
+def _tell_network(data) -> None:
+    """A music service was opened (YouTube Music in the browser, Spotify):
+    the internet was used, so the network chip names the site under the
+    answer, as it does for a lookup. It said «On your computer, no
+    internet» under «I'm playing lofi on YouTube Music.» (VM-F, ANS 20 Dec)."""
+    site = streaming_site(data)
+    if not site:
+        return
+    try:
+        from .. import websearch
+        with websearch.network(site):
+            pass
+    except Exception:  # noqa: BLE001 - an indicator must never break an action
+        pass
+
+
 def execute(name, args, confirm=None, origin="local", authorized=False) -> C.Outcome:
     global _last_action
     es = _execute(name, args, confirm, origin, authorized)
     data = es.data if isinstance(getattr(es, "data", None), dict) else {}
+    _tell_network(data)
     _last_action = {"at": time.time(), "name": name, "ok": bool(es.ok),
                     "mood": data.get("mood"), "form": data.get("form")}
     if origin != "undo" and name not in ("undo_last", "undo_step"):
@@ -329,26 +379,57 @@ def _shown_preview(name, args):
         return None
 
 
-def plan_card(actions, said=(), shown=None) -> str:
-    """The text of the one confirmation of a plan: every step numbered, and
-    for the steps that need a confirmation of their own, what exactly they
-    do (their preview) on the line below."""
-    lines = [tr("A plan of {n} steps:").format(n=len(actions))]
+def plan_card(actions, said=(), shown=None, ask=True) -> str:
+    """The card of a plan: every step numbered, and for the steps that need
+    a confirmation of their own, what exactly they do (their preview) on
+    the line below. `ask`: the card is the plan's one confirmation (it ends
+    by saying so); a read-only plan shows it without asking."""
+    lines = [ntr("A plan of {n} step:", "A plan of {n} steps:", len(actions)).format(n=len(actions))]
     shown = shown if shown is not None else [_shown_preview(n, a) for n, a in actions]
     for i, (name, args) in enumerate(actions, 1):
         lines.append("%d. %s" % (i, _step_label(name, args, said[i - 1] if i - 1 < len(said) else "")))
         if shown[i - 1]:
             lines.append("   ⚠ " + shown[i - 1])
-    lines.append("")
-    lines.append(tr("One confirmation for all the steps. You can stop it while it runs, "
-                    "and “undo” undoes all of it."))
+    if ask:
+        lines.append("")
+        lines.append(tr("One confirmation for all the steps. You can stop it while it runs, "
+                        "and “undo” undoes all of it."))
     return "\n".join(lines)
+
+
+def changes_something(actions) -> bool:
+    """A plan changes something when one of its steps is not read-only (an
+    unknown action counts as one that changes)."""
+    return any(getattr(C.REGISTRY.get(n), "risk", "normal") != "read" for n, _a in actions)
+
+
+# a line that already carries a step mark and number: «✓ 1. ...»
+_STEP_LINE = re.compile(r"^[✓✗•→] \d+\. ")
+
+
+class Ticks:
+    """The lines of a plan or of a computer session as they happen: each one
+    is kept and shown at once through on_text (on a new line after the
+    first). A window already closed does not stop the work."""
+
+    def __init__(self, on_text=None):
+        self.lines = []
+        self.on_text = on_text
+
+    def __call__(self, line: str) -> None:
+        self.lines.append(line)
+        if self.on_text is not None:
+            try:
+                self.on_text(("\n" if len(self.lines) > 1 else "") + line)
+            except Exception:  # noqa: BLE001 - the window may be gone: the work goes on
+                pass
 
 
 def run_all(actions, confirm=None, origin="local", on_text=None, stop=None) -> str:
     """Runs the actions of one request. One action: as it is. Several (a
-    plan, understanding.Plan): one confirmation for the whole plan when a
-    step needs one, then the steps one at a time, each verified by its own
+    plan, understanding.Plan): the plan's card first. A plan that changes
+    something waits for one confirmation of the whole card; a read-only one
+    shows the card and starts at once. Then the steps one at a time, each verified by its own
     capability; every line is sent to on_text as soon as it is known (the
     window shows the ticks live), stop() is asked before each step (the
     stop button), the first failure ends the plan. The journal keeps the
@@ -363,26 +444,20 @@ def run_all(actions, confirm=None, origin="local", on_text=None, stop=None) -> s
     if len(actions) > MAX_STEPS:
         return tr("That's too many steps for one request: at most {n}. Tell me the first ones, "
                   "then the others.").format(n=MAX_STEPS)
-    lines = []
-
-    def say(line):
-        lines.append(line)
-        if on_text is not None:
-            try:
-                on_text(("\n" if len(lines) > 1 else "") + line)
-            except Exception:  # noqa: BLE001 - the window may be gone: the plan goes on
-                pass
+    say = Ticks(on_text)
 
     confirmed = False
     found = [_shown(n, a) for n, a in actions]
     shown = [f[0] for f in found]
-    if any(getattr(C.REGISTRY.get(n), "risk", "") == "confirm" for n, _a in actions):
+    if changes_something(actions):
         r = ConfirmationRequest(preview=plan_card(actions, said, shown),
                                 impact=tr("Your confirmation is needed."))
         if not (confirm and confirm(r)):
             return tr("Nobody confirmed in time: the request expired and nothing was done.") \
                 if r.expired else tr("Canceled: nothing was done.")
         confirmed = True
+    else:
+        say(plan_card(actions, said, shown, ask=False))   # the steps tick under it
     done = []
     from . import journal
     plan = journal.new_plan_id()
@@ -399,8 +474,12 @@ def run_all(actions, confirm=None, origin="local", on_text=None, stop=None) -> s
             es = execute(name, args, confirm, origin, authorized=authorized)
         if es.ok:
             done.append((name, args))
-        text = (es.message or "").strip().replace("\n", "\n   ")
-        say("%s %d. %s" % ("✓" if es.ok else "✗", i, text))
+        text = (es.message or "").strip()
+        if _STEP_LINE.match(text) and shown[i - 1]:
+            # a step that reports its own numbered steps (a computer session):
+            # the plan's step names it, its lines go under it, not «✓ 1. ✓ 1.»
+            text = shown[i - 1] + "\n" + text
+        say("%s %d. %s" % ("✓" if es.ok else "✗", i, text.replace("\n", "\n   ")))
         if not es.ok:
             if i < len(actions):
                 say(tr("Stopping here: I didn't do the remaining actions."))
@@ -408,10 +487,10 @@ def run_all(actions, confirm=None, origin="local", on_text=None, stop=None) -> s
     try:
         if any(e.undo_label for e in journal.plan_entries(plan)):
             say(tr("Say “undo” to undo all of it."))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - the Undo hint is a courtesy: the plan is done
         pass
     remember(done)                  # «close them» closes only what was really opened
-    return "\n".join(lines)
+    return "\n".join(say.lines)
 
 
 # ------------------------------------------------------------ the last command
@@ -524,6 +603,8 @@ def choose_with_model(text: str, provider) -> list | None:
             return None              # invented name: better to ask than to get it wrong
     if any(not args.get(p) for p in cap.required):
         return None
+    if cap.takes is not None and not cap.takes(args):
+        return None                  # «how old is Elon Musk now?» is not a sum: the model answers
     return [(name, args)]
 
 
@@ -549,7 +630,6 @@ def plan_with_model(text: str, provider, stop=None, report=None):
             report["too_many"] = len(parts)
         return None
     plan = U.Plan()
-    said = []
     for i, (lower, orig) in enumerate(parts):
         if stop is not None and stop():
             return None
@@ -563,8 +643,7 @@ def plan_with_model(text: str, provider, stop=None, report=None):
                 return None
             r = chosen[0]
         plan.append(r)
-        said.append(orig.strip(" ,;"))
-    plan.said = said
+        plan.said.append(orig.strip(" ,;"))
     return plan
 
 

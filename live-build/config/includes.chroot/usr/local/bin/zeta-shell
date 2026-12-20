@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import ntr, tr  # noqa: E402
+from system import transparency  # noqa: E402
 
 
 def usage():
@@ -122,15 +123,15 @@ def apply(d=None):
         theme = os.path.join(THEMES_DIR, d["theme"] + ".ini")
         if not os.path.exists(theme):
             theme = os.path.join(THEMES_DIR, "zeta.ini")
-        alpha = d["transparency"] if d["transparency"] is not None else 0.96
+        alpha = transparency.terminal(d["transparency"])
         sel = "26262A" if d["theme"] != "contrast" else "444444"
         pieces.append(open(theme, encoding="utf-8").read().replace("@ACCENT@", acc)
-                     .replace("@ALPHA@", "%.2f" % float(alpha)).replace("@SEL@", sel))
+                     .replace("@ALPHA@", "%.2f" % alpha).replace("@SEL@", sel))
     else:
         if d["accent"] != "system":
             pieces += ["[cursor]", "color=0C0C0E %s" % acc]
         if d["transparency"] is not None:
-            pieces += ["[colors]", "alpha=%.2f" % float(d["transparency"])]
+            pieces += ["[colors]", "alpha=%.2f" % transparency.terminal(d["transparency"])]
     _write(FOOT_THEME, "\n".join(pieces) + "\n")
     _write(os.path.join(CACHE, "terminal-accent"), "#%s\n" % acc)
     try:

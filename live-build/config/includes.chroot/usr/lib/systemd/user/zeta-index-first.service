@@ -18,6 +18,10 @@ CPUSchedulingPolicy=idle
 Environment=OMP_THREAD_LIMIT=1
 MemoryHigh=20%
 MemoryMax=35%
+# first to go when memory runs out (earlyoom and the kernel pick the highest
+# score; the session's own programs are at 0, other user services at 100):
+# it is started again later and loses nothing
+OOMScoreAdjust=800
 TimeoutStartSec=1800
 
 [Install]

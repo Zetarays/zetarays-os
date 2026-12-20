@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: the quick check after each package change (6.0).
+
+    zeta-update-check run
+        as root, by zeta-update-check.service (started by the APT hook
+        /etc/apt/apt.conf.d/81zeta-update-check after dpkg ran): waits for
+        apt and dpkg to finish, runs the essential checks (system/update_check.py,
+        the same as `zeta-selftest core`), writes or removes
+        /var/lib/zeta/update-problem.json and, when something failed, tells
+        the users' sessions (/run/zeta-events/update). Each result is logged
+        (journalctl -t zeta-update-check).
+
+    zeta-update-check notify
+        as the user, by zeta-update-notice.service (the event above, or the
+        login when a problem is waiting): "Something broke after the update",
+        once per problem; a click on it opens Settings > Backup on the restore
+        point made before the change, which asks to confirm.
+
+Nothing else is accepted.
+"""
+import html
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+
+TAG = "zeta-update-check"
+NOTICE_TIMEOUT_MS = 120 * 1000
+
+
+def log(message):
+    try:
+        import syslog
+        syslog.openlog(TAG, 0, syslog.LOG_DAEMON)
+        syslog.syslog(syslog.LOG_INFO, message)
+    except Exception:  # noqa: BLE001 - logging never stops the check
+        pass
+
+
+def run_mode():
+    from system import restore_points, snapshots
+    from system import update_check as U
+    if restore_points.in_chroot() or snapshots.is_live():
+        return 0
+    started = time.time()
+    if not U.wait_for_package_manager():
+        log("apt or dpkg still busy after %d minutes: no check this time" % (U.WAIT_MAX // 60))
+        return 0
+    failed = U.confirmed_failures()
+    if not failed:
+        U.save_problem(None)
+        log("after the package change: every check passed (%s)" % ", ".join(U.CHECKS))
+        return 0
+    point = U.restore_point_before(snapshots.listing(), started)
+    U.save_problem(U.problem_record(failed, point, time.time()))
+    U.signal_users()
+    log("something broke after the package change: %s; restore point before it: %s"
+        % ("; ".join("%s (%s)" % (k, d) for k, d in failed), point["name"] if point else "none"))
+    return 0
+
+
+def _seen_path():
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(state, "zeta", "update-problem.seen")
+
+
+def _date(epoch):
+    """The date and time in the user's own format (as Settings shows it)."""
+    import locale
+    try:
+        locale.setlocale(locale.LC_TIME, "")
+    except locale.Error:
+        pass
+    return time.strftime("%x %X", time.localtime(epoch))
+
+
+def notify_mode():
+    from i18n import tr
+    from system import atomic_write, notify, notify_command, restore_points, run
+    from system import update_check as U
+    record = U.read_problem()
+    path = _seen_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            seen = f.read().strip()
+    except OSError:
+        seen = None
+    if not U.should_notify(record, seen):
+        return 0
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    atomic_write(path, str(record["time"]), 0o600)
+    title = tr("Something broke after the update")
+    point = str(record.get("restore_point") or "")
+    when = record.get("restore_time")
+    if not restore_points.NAME_RE.match(point) or not isinstance(when, (int, float)):
+        notify(title, html.escape(U.summary(record) + " " + tr(
+            "There is no restore point from before it: ask ZETA “what's wrong with the computer?”"),
+            quote=False), icon="dialog-warning", urgency="critical", wait=True)
+        return 0
+    # mako draws no buttons for notification actions: the click on the
+    # notification is the "default" action, and the text says so
+    body = U.summary(record) + " " + tr("You can bring the system back to how it was on {date}: "
+                                        "your personal files stay as they are.").format(date=_date(when)) \
+        + " " + tr("Click this notification to go back to before the update.")
+    cmd = notify_command(title, html.escape(body, quote=False), "dialog-warning",
+                         timeout_ms=NOTICE_TIMEOUT_MS, urgency="critical",
+                         extra=["-A", "default=" + tr("Go back to before the update"), "--wait"])
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=NOTICE_TIMEOUT_MS / 1000 + 60)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    if r.stdout.strip() == "default":
+        restore_points.write_choice(point, ask=True)
+        # a unit of its own: Settings outlives this oneshot service
+        run(["systemd-run", "--user", "--quiet", "--collect", "--", "/usr/local/bin/zeta-settings", "backup"],
+            timeout=15)
+    return 0
+
+
+def main(argv):
+    if argv == ["run"]:
+        if os.geteuid() != 0:
+            print("zeta-update-check run: only as root (zeta-update-check.service)", file=sys.stderr)
+            return 2
+        return run_mode()
+    if argv == ["notify"]:
+        if os.geteuid() == 0:
+            print("zeta-update-check notify: run it as the user", file=sys.stderr)
+            return 2
+        return notify_mode()
+    print("usage: zeta-update-check run|notify", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

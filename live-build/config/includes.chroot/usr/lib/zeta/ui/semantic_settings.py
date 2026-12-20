@@ -11,40 +11,28 @@ model and every vector made with it.
 """
 
 import gi
-gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw  # noqa: E402
 
 from i18n import tr  # noqa: E402
-from intelligence import ollama_manager as og  # noqa: E402
 from search import semantic  # noqa: E402
+from ui.model_group import ModelGroup  # noqa: E402
 from ui.page_tools import bg as _in_thread  # noqa: E402
 
 
 def build_group(toast):
     """The "Search by meaning" group; toast(text) shows a confirmation."""
-    g = Adw.PreferencesGroup(
-        title=tr("Search by meaning (optional, {size} GB)").format(size="%.1f" % semantic.DOWNLOAD_GB),
-        description=tr("With this model, search and ZETA also find documents that say the same thing in "
-                       "other words: “rental contract” finds the lease, “car insurance” the policy. "
-                       "Your documents are prepared only while the computer is plugged in and the "
-                       "screen is locked, and nothing leaves this computer."))
-    row = Adw.ActionRow(title=semantic.MODEL, subtitle="…")
-    get = Gtk.Button(label=tr("Download"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
-    remove = Gtk.Button(label=tr("Remove"), valign=Gtk.Align.CENTER, visible=False)
-    row.add_suffix(get)
-    row.add_suffix(remove)
-    g.add(row)
-    progress_row = Adw.ActionRow(title=tr("Downloading {name}").format(name=semantic.MODEL),
-                                 visible=False)
-    bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True, show_text=True)
-    cancel = Gtk.Button(label=tr("Cancel"), valign=Gtk.Align.CENTER)
-    progress_row.add_suffix(bar)
-    progress_row.add_suffix(cancel)
-    g.add(progress_row)
+    mg = ModelGroup(
+        semantic.MODEL,
+        tr("Search by meaning (optional, {size} GB)").format(size="%.1f" % semantic.DOWNLOAD_GB),
+        tr("With this model, search and ZETA also find documents that say the same thing in "
+           "other words: “rental contract” finds the lease, “car insurance” the policy. "
+           "Your documents are prepared only while the computer is plugged in and the "
+           "screen is locked, and nothing leaves this computer."),
+        toast)
     prepare = Adw.SwitchRow(title=tr("Prepare documents while I'm away"), visible=False)
-    g.add(prepare)
-    state = {"stop": False, "busy": False}
+    mg.group.add(prepare)
+    state = {"busy": False}
 
     def show_progress():
         def job():
@@ -59,50 +47,19 @@ def build_group(toast):
 
     def refresh():
         have = semantic.installed()
-        get.set_visible(not have)
-        remove.set_visible(have)
+        mg.get.set_visible(not have)
+        mg.remove.set_visible(have)
         prepare.set_visible(have)
         state["busy"] = True
         prepare.set_active(not semantic.load_config()["paused"])
         state["busy"] = False
         if have:
-            row.set_subtitle(tr("Installed: search finds documents by what they mean."))
+            mg.row.set_subtitle(tr("Installed: search finds documents by what they mean."))
             show_progress()
         else:
-            row.set_subtitle(tr("Not installed. Download: {size} GB, from the Ollama library; it "
-                                "needs about 1 GB of free memory while it works.").format(
-                                    size="%.1f" % semantic.DOWNLOAD_GB))
-
-    def progress(text, fraction):
-        def ui():
-            bar.set_text(text[:60])
-            if fraction is not None:
-                bar.set_fraction(fraction)
-            else:
-                bar.pulse()
-            return False
-        GLib.idle_add(ui)
-
-    def download(_b):
-        state["stop"] = False
-        get.set_sensitive(False)
-        progress_row.set_visible(True)
-        bar.set_fraction(0)
-        bar.set_text(tr("starting…"))
-
-        def done(res):
-            ok, msg = res if isinstance(res, tuple) else (False, str(res))
-            get.set_sensitive(True)
-            progress_row.set_visible(False)
-            toast(msg)
-            refresh()
-
-        def job():
-            ok, msg = og.download(semantic.MODEL, progress, lambda: state["stop"])
-            if ok:
-                semantic.update_todo_flag()           # the timer may start preparing
-            return ok, msg
-        _in_thread(job, done)
+            mg.row.set_subtitle(tr("Not installed. Download: {size} GB, from the Ollama library; it "
+                                   "needs about 1 GB of free memory while it works.").format(
+                                       size="%.1f" % semantic.DOWNLOAD_GB))
 
     def toggled(_row, _p):
         if state["busy"]:
@@ -116,35 +73,14 @@ def build_group(toast):
             return
         _in_thread(semantic.update_todo_flag, lambda _r: None)
 
-    def ask_remove(_b):
-        d = Adw.AlertDialog(heading=tr("Remove {name}?").format(name=semantic.MODEL),
-                            body=tr("Search will find documents only by their words again. You can "
-                                    "download the model again."))
-        d.add_response("no", tr("Cancel"))
-        d.add_response("yes", tr("Remove"))
-        d.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE)
+    def removed(out):
+        if out[0]:
+            semantic.forget()                 # the vectors are useless without it
 
-        def answer(_d, r):
-            if r != "yes":
-                return
-
-            def done(res):
-                ok, msg = res if isinstance(res, tuple) else (False, str(res))
-                toast(msg)
-                refresh()
-
-            def job():
-                out = og.remove(semantic.MODEL)
-                if out[0]:
-                    semantic.forget()                 # the vectors are useless without it
-                return out
-            _in_thread(job, done)
-        d.connect("response", answer)
-        d.present(g.get_root())
-
-    get.connect("clicked", download)
-    cancel.connect("clicked", lambda *_: state.__setitem__("stop", True))
-    remove.connect("clicked", ask_remove)
     prepare.connect("notify::active", toggled)
-    refresh()
-    return g
+    mg.connect(refresh,
+               lambda _progress: semantic.update_todo_flag(),     # the timer may start preparing
+               removed,
+               tr("Search will find documents only by their words again. You can "
+                  "download the model again."))
+    return mg.group

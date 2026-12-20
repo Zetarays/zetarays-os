@@ -31,8 +31,10 @@ def tool(name):
     return name
 
 
-def run(cmd, timeout=6, check=False):
+def run(cmd, timeout=6, check=False, stderr=False, c_locale=None, input=None):
     """Run a command; return its stdout ("" on error, None with check).
+    stderr=True: its error output is returned too, mixed into the stdout.
+    input: a text written on its standard input (else it reads nothing).
 
     When the timeout expires the whole process group is killed: no command
     is left hanging in the background.
@@ -40,19 +42,22 @@ def run(cmd, timeout=6, check=False):
     The stdout is read by apps, not people: system tools answer in English
     (LC_ALL=C.UTF-8) whatever language is selected (e.g. "nmcli radio wifi"
     prints "enabled", not its localized equivalent). ZETA programs (zeta-*)
-    keep the user's language: they may show notifications.
+    keep the user's language: they may show notifications. c_locale=True or
+    False overrides that rule (False: an output shown to the user as it is).
     """
-    env = None
-    if not os.path.basename(str(cmd[0] if cmd else "")).startswith("zeta-"):
-        env = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C")
+    if c_locale is None:
+        c_locale = not os.path.basename(str(cmd[0] if cmd else "")).startswith("zeta-")
+    env = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C") if c_locale else None
     try:
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             stdin=subprocess.DEVNULL, text=True, start_new_session=True,
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT if stderr else subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL if input is None else subprocess.PIPE,
+                             text=True, start_new_session=True,
                              env=env)
     except OSError:
         return None if check else ""
     try:
-        out, _ = p.communicate(timeout=timeout)
+        out, _ = p.communicate(input=input, timeout=timeout)
     except subprocess.TimeoutExpired:
         try:
             os.killpg(p.pid, signal.SIGKILL)
@@ -65,14 +70,53 @@ def run(cmd, timeout=6, check=False):
     return out
 
 
-def spawn(cmd):
+def meminfo_gb(field, path="/proc/meminfo"):
+    """A /proc/meminfo field ("MemAvailable", "MemTotal") in GB (0.0 if unreadable)."""
+    try:
+        with open(path) as f:
+            for line in f:
+                if line.startswith(field + ":"):
+                    return int(line.split()[1]) / (1024 * 1024)
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0.0
+
+
+def spawn(cmd, cwd=None):
     """Start a program detached from the app (does not wait)."""
     try:
         subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=cwd)
         return True
     except OSError:
         return False
+
+
+_REAPED = set()
+
+
+def spawn_reaped(argv, **popen_options):
+    """spawn() for a long-running GLib program (menu, search, Settings):
+    the exit is reaped by a GLib child watch, so a closed program never stays
+    behind as a zombie process. The Popen is kept until GLib has reaped it,
+    so Python does not try to reap it a second time. Output goes nowhere and
+    the program gets its own session unless popen_options say otherwise.
+    Returns the Popen, None when the program could not be started."""
+    popen_options.setdefault("stdout", subprocess.DEVNULL)
+    popen_options.setdefault("stderr", subprocess.DEVNULL)
+    popen_options.setdefault("start_new_session", True)
+    try:
+        p = subprocess.Popen(argv, **popen_options)
+    except OSError:
+        return None
+    from gi.repository import GLib
+    _REAPED.add(p)
+
+    def finished(_pid, state, proc=p):
+        proc.returncode = state
+        _REAPED.discard(proc)
+    GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, p.pid, finished)
+    return p
 
 
 def _new_file_mode(path):
@@ -154,6 +198,58 @@ def atomic_write(path, data, perms=None):
         f.write(data)
 
 
+def write_if_changed(path, text, perms=None, folder_mode=0o777, newline=None):
+    """atomic_file for a text, written only when the content changes; True
+    when it was written. Whoever follows the file (Hyprland reloads its
+    configuration, the calendar its feed) then sees only real changes.
+    newline="" keeps "\\r\\n" as it is, when reading and when writing."""
+    try:
+        with open(path, encoding="utf-8", newline=newline) as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), mode=folder_mode, exist_ok=True)
+    with atomic_file(path, perms, newline=newline) as f:
+        f.write(text)
+    return True
+
+
+APPEARANCE_DIR = os.path.expanduser("~/.config/zeta")
+
+
+def appearance_value(key, default=""):
+    """A value zeta-appearance keeps (one file per key in ~/.config/zeta);
+    default when the file is missing or empty."""
+    try:
+        with open(os.path.join(APPEARANCE_DIR, key), encoding="utf-8") as f:
+            return f.read().strip() or default
+    except OSError:
+        return default
+
+
+def load_json(path, default=None):
+    """The value saved as JSON in path; default when the file is missing,
+    unreadable or broken, and also, when a default is given, when the file
+    holds another type of value (a list where a dict is expected)."""
+    import json
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return default
+    return data if default is None or isinstance(data, type(default)) else default
+
+
+def save_json(path, data, perms=None, folder_mode=0o777, **options):
+    """Save data as JSON with atomic_write, making its folder first (with
+    folder_mode, less the umask). options go to json.dumps (indent,
+    ensure_ascii); an OSError is raised as open() would."""
+    import json
+    os.makedirs(os.path.dirname(path), mode=folder_mode, exist_ok=True)
+    atomic_write(path, json.dumps(data, **options), perms)
+
+
 class locked:
     """Hold an exclusive lock on a file while it is read, changed and saved,
     so that two processes doing it at once (Settings and zeta-core on the
@@ -199,15 +295,17 @@ class locked:
 
 # Every ZETA RAYS notification sent through notify() carries this app name:
 # the per-app rules of Settings › Notifications and the history group by it.
-# (The assistant's own notifications use "ZETA" and ZETA Watch "ZETA WATCH":
-# those names are kept as they are, users have rules made for them.)
+# (The assistant's own notifications use "ZETA", ZETA Watch "ZETA WATCH", the
+# Dock "Dock": those names are kept as they are, passed as app, because users
+# have rules made for them.)
 NOTIFY_APP = "ZETA RAYS"
 
 
-def notify_command(title, text="", icon=None, timeout_ms=None, urgency=None, extra=()):
+def notify_command(title, text="", icon=None, timeout_ms=None, urgency=None, extra=(),
+                   app=NOTIFY_APP):
     """The notify-send command of a ZETA RAYS notification. extra: more
     options (actions, -w), placed before the title."""
-    cmd = ["notify-send", "-a", NOTIFY_APP]
+    cmd = ["notify-send", "-a", app]
     if icon:
         cmd += ["-i", icon]
     if urgency:
@@ -217,16 +315,17 @@ def notify_command(title, text="", icon=None, timeout_ms=None, urgency=None, ext
     return cmd + list(extra) + [title, text]
 
 
-def notify(title, text="", icon=None, timeout_ms=None, urgency=None, wait=False):
+def notify(title, text="", icon=None, timeout_ms=None, urgency=None, wait=False, app=NOTIFY_APP):
     """Show a notification; never raises, True when notify-send ran.
-    wait=True returns once notify-send is done (at most 5 s): for a program
-    that is about to exit or to close its window."""
-    cmd = notify_command(title, text, icon, timeout_ms, urgency)
+    wait=True returns once notify-send is done (at most 5 s, or at most wait
+    seconds when it is a number): for a program that is about to exit or to
+    close its window."""
+    cmd = notify_command(title, text, icon, timeout_ms, urgency, app=app)
     if not wait:
         return spawn(cmd)
     try:
         subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=5)
+                       stderr=subprocess.DEVNULL, timeout=5 if wait is True else wait)
         return True
     except (OSError, subprocess.SubprocessError):
         return False

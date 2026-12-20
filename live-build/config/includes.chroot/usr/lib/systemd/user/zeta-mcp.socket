@@ -1,0 +1,15 @@
+[Unit]
+Description=ZETA RAYS: other apps on this computer may use ZETA's hands (MCP, off by default)
+Documentation=file:/usr/local/bin/zeta-mcp
+# Enabled only by Settings › AI › ZETA uses the computer, which also writes
+# the token every request must carry; no token, no listening.
+ConditionPathExists=%h/.config/zeta/mcp-token
+
+[Socket]
+# this computer only: never another machine on the network
+ListenStream=127.0.0.1:47823
+Accept=no
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

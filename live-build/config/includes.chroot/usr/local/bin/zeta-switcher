@@ -48,7 +48,9 @@ if len(sys.argv) > 1 and sys.argv[1] in COMMANDS:
         sys.exit(0)
     # no resident process (first use, or it crashed): start it, and the
     # «open» command is passed to it as an argument
-    os.execv("/usr/bin/python3", ["/usr/bin/python3", os.path.abspath(__file__), "--daemon", sys.argv[1]])
+    # by its own path (not "python3 SCRIPT"): the process is named
+    # zeta-switcher, which earlyoom's --avoid list protects
+    os.execv(os.path.abspath(__file__), [os.path.abspath(__file__), "--daemon", sys.argv[1]])
 
 if len(sys.argv) < 2 or sys.argv[1] != "--daemon":
     sys.path.insert(0, "/usr/lib/zeta")
@@ -67,7 +69,6 @@ if len(sys.argv) < 2 or sys.argv[1] != "--daemon":
 import site  # noqa: E402  (started with -S: system modules are needed from here on)
 site.main()
 import glob  # noqa: E402
-import json  # noqa: E402
 import time  # noqa: E402
 
 # gtk4-layer-shell must be loaded before libwayland
@@ -76,7 +77,7 @@ if "ZETA_SWITCHER_PRELOADED" not in os.environ:
     if libs:
         env = dict(os.environ, ZETA_SWITCHER_PRELOADED="1",
                    LD_PRELOAD=(libs[0] + " " + os.environ.get("LD_PRELOAD", "")).strip())
-        os.execve("/usr/bin/python3", ["/usr/bin/python3", os.path.abspath(__file__)] + sys.argv[1:], env)
+        os.execve(os.path.abspath(__file__), [os.path.abspath(__file__)] + sys.argv[1:], env)
 
 sys.path.insert(0, "/usr/lib/zeta")
 import gi  # noqa: E402
@@ -89,9 +90,9 @@ except (ValueError, ImportError):
     LayerShell = None
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 from i18n import ntr, tr  # noqa: E402
-from ui import theme  # noqa: E402
+from ui import popup, theme  # noqa: E402
 from ui.app_names import NAMES  # noqa: E402
-from system import windows  # noqa: E402
+from system import hypr_ipc, windows  # noqa: E402
 
 HIDDEN_WORKSPACE = windows.HIDDEN          # minimized windows
 ICON = 72                          # icon size (logical px)
@@ -128,44 +129,14 @@ CSS = """
 
 
 # ------------------------------------------------------------ Hyprland
-def _hypr(msg, timeout=1.0):
-    """Direct request to the Hyprland socket: no hyprctl process, so it
-    takes a few milliseconds even when the computer is busy."""
-    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-    if not sig:
-        try:
-            sig = sorted(os.listdir(os.path.join(RUNTIME, "hypr")),
-                         key=lambda d: os.path.getmtime(os.path.join(RUNTIME, "hypr", d)))[-1]
-        except (OSError, IndexError):
-            return None
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(timeout)
-    try:
-        s.connect(os.path.join(RUNTIME, "hypr", sig, ".socket.sock"))
-        s.sendall(msg.encode())
-        pieces = []
-        while True:
-            b = s.recv(65536)
-            if not b:
-                break
-            pieces.append(b)
-        return b"".join(pieces).decode(errors="replace")
-    except OSError:
-        return None
-    finally:
-        s.close()
-
-
+# Direct requests to the Hyprland socket (system/hypr_ipc.py): no hyprctl
+# process, so they take a few milliseconds even when the computer is busy.
 def _json(msg):
-    r = _hypr("j/" + msg)
-    try:
-        return json.loads(r) if r else None
-    except ValueError:
-        return None
+    return hypr_ipc.request_json_any(msg, timeout=1.0)
 
 
 def _dispatch(lua):
-    return _hypr("dispatch " + lua)
+    return hypr_ipc.request("dispatch " + lua, timeout=1.0, any_instance=True)
 
 
 # ----------------------------------------------------------- icons and names
@@ -400,7 +371,8 @@ class App(Gtk.Application):
         theme.apply(CSS)
         self._colors_mtime = self._colors_stamp()
         self.hold()                       # stays alive even with the window hidden
-        self._listen()
+        # one datagram per command, no periodic polling
+        self.sock = popup.command_socket(SOCK, self._receive)
 
     def do_activate(self):
         if self.window is None:
@@ -409,18 +381,7 @@ class App(Gtk.Application):
             GLib.idle_add(self.command, self.first)
             self.first = None
 
-    # --- socket: one datagram per command, no periodic polling
-    def _listen(self):
-        try:
-            os.unlink(SOCK)
-        except FileNotFoundError:
-            pass
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self.sock.bind(SOCK)
-        os.chmod(SOCK, 0o600)
-        self.sock.setblocking(False)
-        GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_HIGH, GLib.IO_IN, self._receive)
-
+    # --- socket
     def _receive(self, *_a):
         try:
             while True:

@@ -59,14 +59,16 @@ alive() {
     [ "$p" != 0 ] && pid_alive "$p" && return 0
     find_pid "$1"
 }
-# the desktop icons run as "python3" (for the layer shell they re-exec
-# themselves with the interpreter): they are recognized by the command line
+# the desktop icons are recognized by the command line: their process is
+# named "zeta-desktop" (6.0: the layer-shell re-exec runs the script itself)
+# or "python3" (before 6.0, and when started as "python3 SCRIPT")
 desktop_alive() {
     local p=${PID[desktop]:-0} d n arg
     [ "$p" != 0 ] && pid_alive "$p" && return 0
     for d in /proc/[0-9]*; do
         read -r n < "$d/comm" 2>/dev/null || continue
-        [ "$n" = python3 ] && mine "${d#/proc/}" || continue
+        case "$n" in python3|zeta-desktop) ;; *) continue ;; esac
+        mine "${d#/proc/}" || continue
         mapfile -d '' -t arg < "$d/cmdline" 2>/dev/null
         if [ "${arg[1]:-}" = /usr/local/bin/zeta-desktop ]; then
             PID[desktop]=${d#/proc/}; return 0

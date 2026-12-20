@@ -25,13 +25,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from i18n import ntr, tr
 from i18n_data import load
+from system import run
 
 ON, OFF, ASKED = "on", "off", "asked"
 
@@ -40,10 +40,14 @@ ON, OFF, ASKED = "on", "off", "asked"
 SWITCH_WEB = "web_lookup"
 SWITCH_DDG = "web_lookup_ddg"
 SWITCH_MAP = "geolocation"
+SWITCH_GREETING_WEATHER = "greeting_weather"   # core/greeting.py's "weather"
+SWITCH_ANTIVIRUS = "antivirus_updates"         # the timer, through ANTIVIRUS_HELPER
 
 LIVE_MEDIUM = "/run/live/medium"
 ZETA_SOURCE = "/usr/share/zeta-rays-release/zeta-rays.sources"
 FRESHCLAM_TIMER = "clamav-freshclam-once.timer"
+ANTIVIRUS_HELPER = "/usr/libexec/zeta-antivirus-updates"
+MCP_TOKEN = os.path.expanduser("~/.config/zeta/mcp-token")   # intelligence/agent/mcp_server.TOKEN_PATH
 
 _D = load("privacy")
 _CAMERA = re.compile(_D["camera_nodes"])
@@ -116,6 +120,14 @@ def gather() -> dict:
         facts["auto_updates"], facts["reminder"] = None, None
     facts["antivirus"] = (None if not shutil.which("freshclam")
                           else (not facts["live"] and _systemctl_enabled(FRESHCLAM_TIMER)))
+    facts["antivirus_switch"] = os.access(ANTIVIRUS_HELPER, os.X_OK)
+    try:
+        from core import greeting
+        facts["greeting_on"] = greeting.load_settings()["enabled"]
+        facts["greeting_weather"] = greeting.fetches_weather()
+    except Exception:  # noqa: BLE001 - the page still lists the rest
+        facts["greeting_on"] = facts["greeting_weather"] = False
+    facts["mcp"] = os.path.exists(MCP_TOKEN)
     facts["clock"] = _ntp()
     try:
         from monitor import geo
@@ -135,11 +147,8 @@ def gather() -> dict:
 
 
 def _out(cmd, timeout=5) -> str:
-    try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                              env=dict(os.environ, LC_ALL="C")).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    """The output of a system tool, in English (system.run)."""
+    return run(cmd, timeout=timeout, c_locale=True).strip()
 
 
 def _systemctl_enabled(unit: str) -> bool:
@@ -169,8 +178,9 @@ def model(facts: dict) -> list:
     zeta = Section("ZETA", [
         Item("web", tr("Search the web for current information"), ON if web else OFF,
              ", ".join(sites),
-             tr("Only questions about current facts or about Linux commands, shortened to their "
-                "key words: never the chat, never your files"), switch=SWITCH_WEB),
+             tr("Only questions about facts, people, things and ideas, current facts (news, prices, "
+                "versions) or Linux commands, shortened to their key words: never the chat, never "
+                "your files"), switch=SWITCH_WEB),
         Item("ddg", tr("Also ask DuckDuckGo"), ON if (web and facts.get("ddg")) else OFF,
              "api.duckduckgo.com", tr("The same shortened question"), switch=SWITCH_DDG,
              sensitive=web),
@@ -179,14 +189,38 @@ def model(facts: dict) -> list:
         name, site = facts["weather"]
         zeta.items.append(Item("weather", tr("Weather"), follows, "%s (%s)" % (name, site),
                                tr("The name of the town and its position, rounded to about a "
-                                  "kilometer"), link="ai"))
+                                  "kilometer, when you ask about the weather or tell ZETA the town "
+                                  "you live in"), link="ai"))
+        from core.greeting import weather_subtitle
+        zeta.items.append(Item("greeting_weather", tr("Weather in the morning greeting"),
+                               ON if (web and facts.get("greeting_weather")) else OFF,
+                               "%s (%s)" % (name, site), weather_subtitle(),
+                               switch=SWITCH_GREETING_WEATHER,
+                               sensitive=web and bool(facts.get("greeting_on"))))
     zeta.items += [
         Item("news", tr("News"), follows, _feeds_where(facts),
              tr("One request to each feed, when you ask for the news"), link="ai"),
         Item("pages", tr("Web pages you ask ZETA to read"), follows, tr("Only the address you give"),
              tr("One request for the page itself"), link="ai"),
-        Item("models", tr("Downloading a model"), ASKED, "registry.ollama.ai",
+        Item("download", tr("Files you ask ZETA to download"), ASKED, tr("Only the address you give"),
+             tr("One request for the file, never to your own network unless you wrote its address")),
+        Item("facts", tr("Facts about people, places, films and works"), follows, "www.wikidata.org",
+             tr("The name you ask about and the language of the question"), link="ai"),
+        Item("dictionary", tr("Meanings and synonyms of words"), follows, "it.wiktionary.org, en.wiktionary.org",
+             tr("Only the word you ask about"), link="ai"),
+        Item("books", tr("Books"), follows, "openlibrary.org",
+             tr("The title or the author you ask about, and the language of the question"), link="ai"),
+        Item("rates", tr("Exchange rates"), follows, "www.ecb.europa.eu",
+             tr("Nothing but the request: at most once a day, the euro reference rates"), link="ai"),
+        Item("models", tr("Downloading a model"), ASKED, tr("registry.ollama.ai and its download servers"),
              tr("The name of the model"), link="ai"),
+        Item("encyclopedia", tr("Downloading the offline encyclopedia"), ASKED,
+             tr("download.kiwix.org and a mirror near you"),
+             tr("The name of the edition (language and size)"), link="ai"),
+        Item("mcp", tr("Other apps that use ZETA's hands"), ON if facts.get("mcp") else OFF,
+             tr("Apps on this computer that you connected"),
+             tr("The names and the texts of the window in front, and how ZETA's work is going. What "
+                "the app does with them, even sending them on the internet, is up to it"), link="ai"),
     ]
     system = Section(tr("System"))
     auto = facts.get("auto_updates")
@@ -202,10 +236,20 @@ def model(facts: dict) -> list:
     system.items.append(Item("updates", tr("Checking for updates and installing apps"), ASKED,
                              archive + (", zetarays.org" if facts.get("zeta_source") else ""),
                              tr("The names of the packages to download"), link="software-update"))
+    system.items.append(Item("flatpak", tr("Installing a Flatpak app"), ASKED, "dl.flathub.org",
+                             tr("The names of the apps to download")))
+    system.items.append(Item("recovery", tr("Downloading a recovery image"), ASKED,
+                             "download.zetarays.org",
+                             tr("Requests for the list of images and the image itself"),
+                             link="recovery"))
     if facts.get("antivirus") is not None:
         system.items.append(Item("antivirus", tr("Antivirus signatures"),
                                  ON if facts["antivirus"] else OFF, "database.clamav.net",
-                                 tr("Once a day: only the download of the new signatures")))
+                                 tr("Once a day, the download of the new signatures. ClamAV also "
+                                    "sends its version, the type of processor and a random number "
+                                    "it made the first time it ran"),
+                                 switch=SWITCH_ANTIVIRUS if facts.get("antivirus_switch") else "",
+                                 sensitive=not facts.get("live")))
     if facts.get("clock") is not None:
         system.items.append(Item("clock", tr("Set the time automatically"),
                                  ON if facts["clock"] else OFF, tr("A public time server"),
@@ -357,7 +401,7 @@ def PrivacyPage():  # noqa: N802 - zeta-settings builds pages by class name
     from gi.repository import Adw, Gtk
 
     from intelligence import guest
-    from ui.page_tools import bg, toast
+    from ui.page_tools import bg, run_quiet, toast
 
     page = Adw.PreferencesPage()
     state = {"busy": False, "rows": {"use": [], "zeta": [], "system": []}}
@@ -439,6 +483,14 @@ def PrivacyPage():  # noqa: N802 - zeta-settings builds pages by class name
         if key == SWITCH_MAP:
             from monitor import geo
             geo.set_enabled(value)
+            return
+        if key == SWITCH_GREETING_WEATHER:
+            from core import greeting
+            greeting.save_setting("weather", value)
+            return
+        if key == SWITCH_ANTIVIRUS:
+            # an administrator's password; closed or refused: the row shows the real state again
+            run_quiet(["pkexec", ANTIVIRUS_HELPER, "on" if value else "off"], timeout=120)
             return
         from intelligence.registry import load_settings, save_settings
         st = load_settings()

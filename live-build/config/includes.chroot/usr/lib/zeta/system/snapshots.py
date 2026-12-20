@@ -8,20 +8,25 @@ pkexec, with a fixed set of arguments. Reading the list needs no password:
 Timeshift keeps each snapshot in /timeshift/snapshots/<date>/ with an
 info.json readable by everyone.
 
+Going back to a snapshot (6.0) has its own helper,
+/usr/libexec/zeta-snapshot-restore, with its own PolicyKit action: the
+password is asked every time, never kept from an earlier snapshot.
+
 Used by Settings > Backup and by Software Update. Since 5.0 the automatic
 snapshot before updates ("restore point") is taken by the APT hook for any
 apt run (system/restore_points.py); Software Update takes its own only on a
 system without the hook.
 """
 import datetime
-import json
 import os
 import shutil
 import subprocess
 
 from i18n import language, tr
+from system import load_json, root_helper
 
 HELPER = "/usr/libexec/zeta-snapshot"
+RESTORE_HELPER = "/usr/libexec/zeta-snapshot-restore"
 SNAPSHOT_DIR = "/timeshift/snapshots"
 PREF = os.path.expanduser("~/.config/zeta/snapshot-before-update")
 LIVE_MEDIUM = "/run/live/medium"
@@ -75,22 +80,19 @@ def set_automatic(on):
     return r.returncode == 0, None if r.returncode == 0 else tr("Not changed.")
 
 
-def listing():
-    """[{"name", "time" (datetime or None), "comment", "auto", "manual"}], newest first.
+def listing(folder=None):
+    """[{"name", "time" (datetime or None), "comment", "auto", "manual"}], newest first,
+    of the snapshots in `folder` (Timeshift's folder of this system by default).
 
     Empty when there is no snapshot or the folder cannot be read."""
+    folder = folder or SNAPSHOT_DIR
     out = []
     try:
-        names = os.listdir(SNAPSHOT_DIR)
+        names = os.listdir(folder)
     except OSError:
         return out
     for name in names:
-        info = {}
-        try:
-            with open(os.path.join(SNAPSHOT_DIR, name, "info.json"), encoding="utf-8") as f:
-                info = json.load(f)
-        except (OSError, ValueError):
-            pass
+        info = load_json(os.path.join(folder, name, "info.json"), {})
         when = None
         try:
             when = datetime.datetime.fromtimestamp(int(info.get("created", "")))
@@ -116,19 +118,28 @@ def create(kind):
         return False, tr("Snapshots need ZETA RAYS installed on the computer.")
     if not installed():
         return False, tr("Timeshift is not installed.")
-    try:
-        r = subprocess.run(["pkexec", HELPER, "--lang=%s" % language(), "create", kind],
-                           capture_output=True, text=True, timeout=3 * 3600)
-    except (OSError, subprocess.SubprocessError) as e:
-        return False, str(e)
-    if r.returncode == 126:                  # password window closed
+    return _helper_message(root_helper.call(HELPER, "create", kind, timeout=3 * 3600,
+                                            failed=tr("The snapshot could not be created.")),
+                           tr("Snapshot created."))
+
+
+def restore(name):
+    """Bring the system files back to the snapshot `name`; the computer then
+    restarts. Blocks for minutes: call it in a thread. Returns (ok, message);
+    message None when the password window was closed."""
+    if is_live():
+        return False, tr("Snapshots need ZETA RAYS installed on the computer.")
+    if not shutil.which("timeshift") or not os.access(RESTORE_HELPER, os.X_OK):
+        return False, tr("Timeshift is not installed.")
+    return _helper_message(root_helper.call(RESTORE_HELPER, name, timeout=4 * 3600,
+                                            failed=tr("The system could not be restored.")),
+                           tr("Restored. The computer is restarting."))
+
+
+def _helper_message(result, done_text):
+    """(ok, message) from root_helper.call's (ok, outcome): message None
+    when the password window was closed."""
+    ok, outcome = result
+    if outcome is None:
         return False, None
-    try:
-        outcome = json.loads(r.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        outcome = {}
-    if r.returncode == 0:
-        return True, tr("Snapshot created.")
-    if r.returncode == 127 and not r.stdout.strip():
-        return False, tr("The change needs an administrator's password, and it was not accepted.")
-    return False, outcome.get("error") or tr("The snapshot could not be created.")
+    return (True, done_text) if ok else (False, outcome["error"])

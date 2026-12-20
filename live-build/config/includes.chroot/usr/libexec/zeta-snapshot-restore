@@ -1,0 +1,49 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""ZETA RAYS: bring the system back to a restore point (run through pkexec only).
+
+    zeta-snapshot-restore [--lang=CODE] NAME
+
+NAME is a Timeshift snapshot name (2026-12-17_09-30-00). This program has
+its own PolicyKit action (org.zetarays.snapshot-restore), so the
+administrator password is asked every time: the authorization kept for a
+few minutes after a snapshot (org.zetarays.snapshot) is not enough to go
+back. It checks the arguments and hands over to
+/usr/libexec/zeta-snapshot restore NAME, which does the work (protected
+folders and shares excluded, Timeshift, then a restart) and refuses that
+operation when pkexec started it directly. The result is the JSON line of
+zeta-snapshot.
+"""
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, "/usr/lib/zeta")
+from system.restore_points import NAME_RE  # noqa: E402
+
+SNAPSHOT_HELPER = "/usr/libexec/zeta-snapshot"
+LANG_RE = re.compile(r"^--lang=[a-z]{2,3}(_[A-Z]{2})?$")
+
+
+def fail(message):
+    print(json.dumps({"error": message}), flush=True)
+    return 2
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        return fail("must run through pkexec")
+    lang = [argv[0]] if argv and LANG_RE.match(argv[0]) else []
+    rest = argv[len(lang):]
+    if len(rest) != 1 or not NAME_RE.match(rest[0]):
+        return fail("usage: zeta-snapshot-restore [--lang=CODE] NAME")
+    env = {k: v for k, v in os.environ.items() if k != "PKEXEC_UID"}
+    try:
+        os.execve(SNAPSHOT_HELPER, [SNAPSHOT_HELPER] + lang + ["restore", rest[0]], env)
+    except OSError as e:
+        return fail(str(e))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

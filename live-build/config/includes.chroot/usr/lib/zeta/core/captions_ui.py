@@ -35,7 +35,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from i18n import language, tr  # noqa: E402
+from i18n import system_language, tr  # noqa: E402
 from intelligence import captions as C  # noqa: E402
 from ui import accent, popup  # noqa: E402
 
@@ -180,8 +180,8 @@ class Bar(Gtk.ApplicationWindow):
         self.app = app
         self.cfg = C.load_config()
         self.available = C.available_languages()
-        self.lang = C.source_language(self.cfg, language(), self.available)
-        self.target = C.translation_target(self.cfg, self.lang, language())
+        self.lang = C.source_language(self.cfg, system_language(), self.available)
+        self.target = C.translation_target(self.cfg, self.lang, system_language())
         self.listener = self.watcher = None
         self.buffer = b""
         self.batches = self.playback = None
@@ -480,7 +480,7 @@ class Bar(Gtk.ApplicationWindow):
         self.lang = new
         self.cfg["language"] = new
         self._save()
-        self.target = C.translation_target(self.cfg, new, language())
+        self.target = C.translation_target(self.cfg, new, system_language())
         self.show_lang()
         self.captions.clear()
         if self.listener is not None:
@@ -492,8 +492,8 @@ class Bar(Gtk.ApplicationWindow):
     def reload(self):
         """Settings › Accessibility or the voice changed the translation."""
         self.cfg = C.load_config()
-        lang = C.source_language(self.cfg, language(), self.available) or self.lang
-        target = C.translation_target(self.cfg, lang, language())
+        lang = C.source_language(self.cfg, system_language(), self.available) or self.lang
+        target = C.translation_target(self.cfg, lang, system_language())
         if (lang, target) == (self.lang, self.target):
             return
         if lang != self.lang:

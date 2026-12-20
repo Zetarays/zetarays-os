@@ -5,7 +5,8 @@
     tools/site-downloads.py INDEX_HTML DELIVERY_DIR VERSION
 
 Run by tools/sync-site.sh at release time. For the four images
-(zetarays-VERSION-ARCH.{iso,ova}) and the two upgrade files
+(zetarays-VERSION-ARCH.{iso,ova}), the two lite ISOs when the page links them
+(zetarays-VERSION-ARCH-lite.iso, 6.0) and the two upgrade files
 (zetarays-VERSION-upgrade-ARCH.run) in DELIVERY_DIR it reads the size of the
 file and the checksum in FILE.sha256, then rewrites in the page:
   - the text of each download link, "LABEL · SIZE" in both languages
@@ -24,10 +25,13 @@ import sys
 ARCHES = ("amd64", "arm64")
 
 
-def release_files(version):
-    """(file name, short name in the checksum table) in page order."""
+def release_files(version, page):
+    """(file name, short name in the checksum table) in page order; the lite
+    ISOs only when the page offers them."""
     files = [("zetarays-%s-%s.%s" % (version, a, k), "%s.%s" % (a, k))
              for a in ARCHES for k in ("iso", "ova")]
+    files += [("zetarays-%s-%s-lite.iso" % (version, a), "%s-lite.iso" % a)
+              for a in ARCHES if '/zetarays-%s-%s-lite.iso"' % (version, a) in page]
     files += [("zetarays-%s-upgrade-%s.run" % (version, a), "upgrade-%s.run" % a) for a in ARCHES]
     return files
 
@@ -55,7 +59,7 @@ def read_checksum(path, name):
 
 def fill(page, name, short, size_en, size_it, digest):
     # the download link: <a class="..." href=".../NAME" ... data-en="LABEL · X">LABEL · X</a>
-    link = re.compile(r'(<a class="(?:iso|ova|run)" href="[^"]*/%s"[^>]*\sdata-en=")([^"]*)("[^>]*>)([^<]*)(</a>)'
+    link = re.compile(r'(<a class="(?:iso|ova|lite|run)" href="[^"]*/%s"[^>]*\sdata-en=")([^"]*)("[^>]*>)([^<]*)(</a>)'
                       % re.escape(name))
     found = link.findall(page)
     if len(found) != 1:
@@ -77,7 +81,7 @@ def main(argv):
         sys.exit(__doc__)
     index, delivery, version = argv[1:]
     page = original = open(index, encoding="utf-8").read()
-    for name, short in release_files(version):
+    for name, short in release_files(version, original):
         path = os.path.join(delivery, name)
         if not os.path.isfile(path):
             sys.exit("missing in the delivery folder: %s" % path)

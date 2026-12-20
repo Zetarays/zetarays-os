@@ -237,17 +237,17 @@ def fake(name):
 
 models._INFO.clear()
 check("thinking from Ollama", models.thinks("nemotron-3-nano:4b", fake))
-check("tools from Ollama", models.supports_tools("nemotron-3-nano:4b", fake))
+check("tools from Ollama", models.model_info("nemotron-3-nano:4b", fake)["tools"])
 check("no thinking for an instruct model", not models.thinks("qwen3:4b-instruct", fake))
 check("context from Ollama", models.context_limit("tiny:1b", fake) == 8192)
-check("no tools from Ollama", not models.supports_tools("tiny:1b", fake))
+check("no tools from Ollama", not models.model_info("tiny:1b", fake)["tools"])
 # the measured list still decides for granite4.2 (no template in its manifest)
 check("granite4.2 thinks without asking",
       models.thinks("granite4.2:3b", lambda n: (_ for _ in ()).throw(AssertionError("asked"))))
 # Ollama down: the name lists decide
 models._INFO.clear()
 check("fallback thinking", models.thinks("qwen3.5:4b", lambda n: None))
-check("fallback tools", models.supports_tools("ministral-3:8b", lambda n: None))
+check("fallback tools", models.model_info("ministral-3:8b", lambda n: None)["tools"])
 check("fallback no context", models.context_limit("ministral-3:8b", lambda n: None) == 0)
 check("fallback unknown family", not models.thinks("mystery:7b", lambda n: None))
 check("parse_show garbage", models.parse_show({"capabilities": "x", "model_info": []})["context"] == 0)

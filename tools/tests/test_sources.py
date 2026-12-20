@@ -1318,7 +1318,7 @@ try:
 except OSError:
     outcome = "waiting"
 check("wikipedia: until then nothing is sent", outcome == "waiting" and len(wiki["calls"]) == 1)
-WS._wiki_wait_until = 0.0
+WS.PAUSES.clear()
 
 article = json.loads(fixture("wikipedia-page.json"))["query"]["pages"][0]["extract"]
 excerpt = WS.page_excerpt(article, WORDS["prize"])

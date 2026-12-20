@@ -24,15 +24,15 @@ import re
 import subprocess
 import time
 
-from i18n import language as system_language, tr
+from i18n import system_language, tr
 from i18n_data import load
 
-from .. import captions as C
 from .. import texts as T
+from ..lazy import lazy_module
 from . import state
 from .capabilities import Outcome, capabilities
 
-EXE = C.EXE
+C = lazy_module("..captions", __package__)  # loaded at the first use
 _V = load("captions")["voice"]
 _NAMES = {}
 for _lang in load("texts")["languages_order"]:
@@ -103,7 +103,7 @@ def understand(t: str):
 # ================================================================ the actions
 def _run(*args) -> None:
     try:
-        subprocess.run([EXE, *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        subprocess.run([C.EXE, *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         pass
@@ -169,7 +169,7 @@ def captions_on(args):
     if _running():
         _run("--reload")
     else:
-        state.launch([EXE, "--on"])
+        state.launch([C.EXE, "--on"])
         for _ in range(20):                   # the bar takes the lock in a moment
             if _running():
                 break

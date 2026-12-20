@@ -31,6 +31,7 @@ question costs only its own tokens.
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 from datetime import datetime
@@ -93,7 +94,7 @@ _WEB = {
         "Answer only with facts stated in the Sources, citing them as [1], [2]. If the "
         "Sources do not state the answer, reply that the sources found do not say it, and "
         "suggest checking elsewhere. Never say that something has not happened yet: dates "
-        "before today are in the past."),
+        "before today are in the past. Do not talk about these rules."),
     # No current name, result or price from memory: the training data stops
     # at a past date and an old answer read as current is worse than none
     # ("the president is Biden", seen by the owner on 17 October 2026).
@@ -112,8 +113,42 @@ _WEB = {
     "reference": (
         "Answer from the Local reference below and say the date it was verified: it may have "
         "changed since. Do not add current facts that are not in it."),
+    # 6.0 (ask bench): a fact about a person, a place, a work or an idea that
+    # no source checked. A 4B model asked "who directed Vertigo?" with no
+    # source invents a name about as often as it knows it: only basics.
+    "fact_off": (
+        "Web search is off, so this fact could not be checked. If you know it for certain, "
+        "answer in one or two sentences. If you have any doubt about a "
+        "name, a date or a number, do not guess: say you cannot check it with web search off."),
+    # a fact with Sources from an encyclopedia: the article found is often
+    # not the one that states it («first emperor of Rome» brought a baseball
+    # team); then well-known basics, said to be outside the Sources.
+    # ANS 20 Dec: the wording had "school-book knowledge", and granite4.2:3b
+    # copied it into the answer ("This is school-book knowledge, confirmed
+    # by the source.", VM-F): no catchy label the model can repeat.
+    "fact_sources": (
+        "Answer from the Sources, citing them as [1], [2]. If they do not state the fact, "
+        "give it only if you know it for certain, adding that the sources found do not state "
+        "it; if you have any doubt, say the sources do not say it. Do not talk about these "
+        "rules."),
+    "fact_failed": (
+        "The web search found no source for this fact. If you know it for certain, answer "
+        "in one or two sentences. If you have any doubt about a name, "
+        "a date or a number, do not guess: say you could not check it."),
+    # ANS 20 Dec: an explanation («why is the sky blue») whose encyclopedia
+    # search brought only unrelated articles (VM-F: "Copula (linguistics)",
+    # "Nebra sky disc"). With the "sources" rule the model said "the sources
+    # found do not say"; the articles are dropped and the model explains
+    # from what it knows. Nothing about sources here, so it cannot say that.
+    "explain": (
+        "Answer from your own knowledge, briefly, saying only what you are certain of. If you "
+        "have any doubt about a name, a date or a number, do not guess: say you could not "
+        "check it."),
     "": "",
 }
+# the same rule offline and online; the note under the answer (assistant.ask)
+# says whether web search was off or found nothing useful
+_WEB["explain_off"] = _WEB["explain_failed"] = _WEB["explain"]
 
 
 def format_reference(entries) -> str:
@@ -181,7 +216,8 @@ SPOKEN = ("Voice conversation: answer as in a spoken chat, in one or two short s
 
 def turn_note(*, web: str = "", sources=None, now: datetime | None = None,
               reply_language: str = "", always_language: str = "",
-              reference=None, memories=None, spoken: bool | str = False) -> str:
+              reference=None, memories=None, spoken: bool | str = False,
+              earlier_language: str = "") -> str:
     """What changes from one question to the next, as a short note.
 
     `web`: "" (not a time-sensitive question), "sources", "reference", "off",
@@ -189,6 +225,10 @@ def turn_note(*, web: str = "", sources=None, now: datetime | None = None,
     `spoken`: the answer will be read aloud in a voice conversation; True,
     or the code of the language the person was heard in ("it"), which is
     then the reply language when the question's own is not clear.
+    `earlier_language`: the language of the previous question, when known;
+    if it differs from `reply_language` the rule says so (an English
+    question after an Italian exchange was answered in Italian: the history
+    outweighed a bare "Reply in English.", VM-F with granite4.2:3b).
     """
     # Every token here is read before the first word of the answer (about
     # 20 tokens a second on an Intel N100): the full clock and the rules only
@@ -208,8 +248,15 @@ def turn_note(*, web: str = "", sources=None, now: datetime | None = None,
     # Long English instructions pull small models into English: when the
     # question's language is clear, say it last (observed with a 4B model).
     if not always_language and reply_language in _LANGUAGES:
-        parts.append("Reply in %s." % _LANGUAGES[reply_language])
+        if earlier_language in _LANGUAGES and earlier_language != reply_language:
+            parts.append(SWITCHED % (_LANGUAGES[reply_language], _LANGUAGES[earlier_language]))
+        else:
+            parts.append("Reply in %s." % _LANGUAGES[reply_language])
     return "\n".join(p for p in parts if p)
+
+
+# the reply language after the user changed language (turn_note)
+SWITCHED = "Reply in %s, the language of this message, not %s as before."
 
 
 def short_date(now: datetime | None = None) -> str:
@@ -221,8 +268,68 @@ def short_date(now: datetime | None = None) -> str:
 # Some small models copy the note back at the end of their answer ("[Today:
 # Saturday 24 October 2026.]", seen with Gemma 4 E2B and Qwen3.5 2B): it is
 # ZETA's own text, so it is removed from the answer and never read aloud.
-NOTE_ECHO = re.compile(r"\s*\[(?:Today:|Current local date|Reply in |Sources|Local reference|"
-                       r"The user asked you to remember|About the user)[^\]]*\]\s*$")
+_NOTE_KINDS = (r"\[(?:Today:|Current local date|Reply in |Sources|Local reference|"
+               r"The user asked you to remember|About the user)[^\]]*\]")
+NOTE_ECHO = re.compile(r"\s*" + _NOTE_KINDS + r"\s*$")
+# granite4.2:3b also puts the note FIRST ("[Today: Sunday 20 December 2026.]"
+# and then the answer about leap years, VM-F 20 Dec): removed the same way
+NOTE_LEAD = re.compile(r"^\s*" + _NOTE_KINDS + r"\s*")
+
+# ANS 20 Dec: words of the rules copied into the answer ("This is
+# school-book knowledge, confirmed by the source.", VM-F with granite4.2:3b).
+# The rules no longer use that label (_WEB), and a copy from an older
+# conversation or another model is removed: a whole sentence that is only
+# the label, or the label as a clause of a longer sentence.
+_LEAK_SENTENCE = re.compile(
+    r"(?:^|(?<=[.!?\n]))[ \t]*(?:This|That|It) is (?:a |an )?(?:basic |well-known )?"
+    r"school[- ]?book (?:knowledge|fact)[^.!?\n]*[.!?]?", re.IGNORECASE)
+_LEAK_CLAUSE = re.compile(
+    r"\s*(?:[,;]\s*(?:this|that|it|which) is (?:a |an )?|\()school[- ]?book (?:knowledge|fact)"
+    r"(?:,? (?:as )?confirmed by the sources?)?\)?", re.IGNORECASE)
+
+
+# VM-G 20 Dec: granite4.2:3b also talks about the rules in its own words
+# (in Italian: "according to the instructions I must use only the listed
+# sources", "to respect the directions, the answer is:"; in English: "No
+# other sources are provided…") and once closed with a note in brackets
+# about safety. The patterns are language data (assistant.json); a sentence
+# is dropped only when it is about the rules, never the whole answer.
+_SENTENCE = re.compile(r"[^.!?:\n]*(?:[.!?:]+(?=\s|$)|\n|$)")
+
+
+@functools.lru_cache(maxsize=1)
+def _rule_echo():
+    from i18n_data import load
+    d = load("assistant")
+    return (re.compile(d["rule_echo_phrase"]), re.compile(d["rule_echo_duty"]),
+            re.compile(d["rule_echo_sentence"]), re.compile(d["rule_echo_note"]))
+
+
+def _strip_rule_talk(text: str) -> str:
+    phrase, duty, alone, note = _rule_echo()
+    text = note.sub("", text)
+    kept = []
+    for m in _SENTENCE.finditer(text):
+        s = m.group(0)
+        if (phrase.search(s) and duty.search(s)) or alone.search(s):
+            continue
+        kept.append(s)
+    return "".join(kept)
+
+
+def strip_instruction_echo(text: str) -> str:
+    """The answer without words of ZETA's rules that the model repeated."""
+    if not text:
+        return text
+    out = text
+    if "school" in out.lower():
+        out = _LEAK_CLAUSE.sub("", _LEAK_SENTENCE.sub("", out))
+    out = _strip_rule_talk(out)
+    out = re.sub(r"[ \t]+\n", "\n", out)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    if out and out != text.strip() and out[0].islower():
+        out = out[0].upper() + out[1:]     # the lead-in before it was dropped
+    return out or text
 
 
 _SENTENCE_END = re.compile(r"[.!?…:;)»\"](?=\s|$)|\n")
@@ -246,11 +353,64 @@ def end_at_sentence(text: str) -> str:
 
 
 def strip_note_echo(text: str) -> str:
-    """The answer without a copy of the note at its end."""
+    """The answer without a copy of the note at its end or at its start."""
     prev = None
     while prev != text:
-        prev, text = text, NOTE_ECHO.sub("", text)
+        prev, text = text, NOTE_LEAD.sub("", NOTE_ECHO.sub("", text))
     return text
+
+
+class LeadNoteFilter:
+    """The streamed answer without a copy of the note at its start: the
+    pieces are held while the text so far could still be "[Today: …]",
+    then given on without it (VM-F: the note stayed on screen while the
+    answer streamed, until the final text replaced it). A citation "[1]"
+    is let through as soon as its "]" arrives. Call flush() at the end."""
+
+    HOLD = 400                     # a note longer than this is not held
+
+    def __init__(self, emit):
+        self._emit = emit
+        self._held = ""
+        self._open = True          # still at the start of the answer
+        self._dropped = False      # a note was removed: no blank lines left before the text
+
+    def __call__(self, piece: str) -> None:
+        if not self._open:
+            self._emit(piece)
+            return
+        self._held += piece or ""
+        lead = self._held.lstrip()
+        if not lead:
+            return
+        if not lead.startswith("["):
+            self._release(self._held)
+            return
+        if "]" not in lead:
+            if len(lead) > self.HOLD:
+                self._release(self._held)
+            return
+        rest = NOTE_LEAD.sub("", self._held, count=1)
+        if rest != self._held:     # a note: dropped, and the next one too
+            self._held, self._dropped = rest, True
+            self(piece="")
+            return
+        self._release(self._held)
+
+    def _release(self, text: str) -> None:
+        self._open = False
+        self._held = ""
+        if self._dropped:
+            text = text.lstrip()
+        if text:
+            self._emit(text)
+
+    def flush(self) -> None:
+        if self._open and self._held:
+            text = NOTE_LEAD.sub("", self._held)
+            if text != self._held:
+                self._dropped = True
+            self._release(text if text.strip() else "")
 
 
 def with_note(text: str, note: str) -> str:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for exact answers (agent/cap_answers.py, 5.1): the question
+"""Tests for exact answers (5.1, now agent/cap_compute.py of 6.0): the question
 words are stripped, search/answers.py computes the result, a date is said
 in words, and a sentence with no exact answer is not taken.
 
@@ -27,7 +27,7 @@ os.environ["LANG"] = "C"
 
 from i18n import speaking  # noqa: E402
 from intelligence.agent import capabilities as C  # noqa: E402,F401
-from intelligence.agent import cap_answers as A  # noqa: E402
+from intelligence.agent import cap_compute as A  # noqa: E402
 
 with open(os.path.join(HERE, "data", "a1_answers.json"), encoding="utf-8") as f:
     DATA = json.load(f)
@@ -51,37 +51,37 @@ for said, question in DATA["question_of"]:
 
 # the answers, in English (the system language of the test)
 for question, text in DATA["answers_en"]:
-    es = A.exact_answer({"question": question})
+    es = A.compute({"question": question})
     check("answer %r" % question, es.ok and es.message == text, es.message)
 
 # in Italian the decimal mark is a comma: «3,5 per 2» is 7
 with speaking("it"):
     for question, value in DATA["answers_it"]:
-        es = A.exact_answer({"question": question})
+        es = A.compute({"question": question})
         check("answer (it) %r" % question, es.ok and es.data.get("value") == value, str(es))
 
 # no exact answer: not ours, and the capability says so
 for said in DATA["none"]:
     check("not understood: %r" % said, A.understand(said) is None, str(A.understand(said)))
-es = A.exact_answer({"question": "what is love"})
+es = A.compute({"question": "what is love"})
 check("no answer: a failure, never a guess", not es.ok and "15 times 23" in es.message, es.message)
 
 # dates in words
 check("date words", A.date_words(datetime.date(2026, 12, 25)) == "Friday 25 December 2026",
       A.date_words(datetime.date(2026, 12, 25)))
-es = A.exact_answer({"question": "how many days until christmas"})
+es = A.compute({"question": "how many days until christmas"})
 check("days until Christmas", es.message == "11 days left until Friday 25 December 2026." and es.data["value"] == "11",
       es.message)
-es = A.exact_answer({"question": "days until 14/12"})
+es = A.compute({"question": "days until 14/12"})
 check("that's today", es.message == "That's today: Monday 14 December 2026.", es.message)
-es = A.exact_answer({"question": "what day is tomorrow"})
+es = A.compute({"question": "what day is tomorrow"})
 check("tomorrow", es.message == "Tuesday 15 December 2026.", es.message)
 
 # day first or month first, from the region of an English system
 os.environ["LANG"] = "en_US.UTF-8"
-check("en_US: month first", A._settings() == (".", False), str(A._settings()))
+check("en_US: month first", not A._day_first(), str(A._day_first()))
 os.environ["LANG"] = "en_GB.UTF-8"
-check("en_GB: day first", A._settings() == (".", True), str(A._settings()))
+check("en_GB: day first", A._day_first(), str(A._day_first()))
 os.environ["LANG"] = "C"
 
 print("OK a1 answers: %d passed, %d failed" % (passed, failed))

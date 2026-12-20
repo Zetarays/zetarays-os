@@ -7,8 +7,8 @@ system prompt), agent/cap_memory.py (the commands), the hook in
 assistant.py, and the pure part of ui/memory_page.py.
 
 The model is never run: a fake provider answers. The 20 test turns of the
-data file check the trait rules on a good and a bad sample reply each; on a
-system with the local model,
+data file (IDs CHAR-01..CHAR-20) check the trait rules on a good and a bad
+sample reply each; on a system with the local model,
 
     python3 tools/tests/test_character.py --live
 
@@ -98,8 +98,8 @@ if LIVE:
         reply = zeta.respond(turn["user"])
         broken = traits_ok(reply, turn["traits"])
         good += not broken
-        print("%s %4.1fs %s\n    %s" % ("OK  " if not broken else "MISS", time.monotonic() - t0,
-                                       turn["user"], reply.replace("\n", " ")[:300]))
+        print("%s %s %4.1fs %s\n    %s" % ("OK  " if not broken else "MISS", turn["id"], time.monotonic() - t0,
+                                          turn["user"], reply.replace("\n", " ")[:300]))
         if broken:
             print("    broken:", ", ".join(broken))
     print("character: %d of %d replies follow the rules" % (good, len(DATA["turns"])))
@@ -208,10 +208,15 @@ check("the note: facts about the user", context.format_memories(["Abito a Torino
 
 # the 20 Italian test turns: the rules accept the good reply and catch the bad one
 check("20 test turns", len(DATA["turns"]) == 20)
+# stable IDs, to compare live runs and to name a turn in a report
+check("turn IDs CHAR-01..CHAR-20 in order", [t.get("id") for t in DATA["turns"]]
+      == ["CHAR-%02d" % i for i in range(1, 21)], [t.get("id") for t in DATA["turns"]])
 for turn in DATA["turns"]:
-    check("character, good reply: %r" % turn["user"], traits_ok(turn["good"], turn["traits"]) == [],
+    label = "%s %r" % (turn["id"], turn["user"])
+    check("character, good reply: " + label, traits_ok(turn["good"], turn["traits"]) == [],
           traits_ok(turn["good"], turn["traits"]))
-    check("character, bad reply caught: %r" % turn["user"], traits_ok(turn["bad"], turn["traits"]) != [])
+    check("character, bad reply caught: " + label, traits_ok(turn["bad"], turn["traits"]) != [])
+print("character turns: %s checked" % ", ".join(t["id"] for t in DATA["turns"]))
 
 # ================================================================ the store: slots, dedupe
 D = DATA["dedupe"]

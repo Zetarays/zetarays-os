@@ -1,0 +1,91 @@
+{
+  "_comment": "Fake computers for tools/tests/test_gpu.py: PCI display controllers (sysfs), Vulkan drivers, render nodes, Ollama's Vulkan back-end and nvidia-smi output. The test builds one file tree per machine and checks system/gpu.py against 'expect'.",
+  "machines": {
+    "nvidia-desktop": {
+      "devices": [{"slot": "0000:01:00.0", "class": "0x030000", "vendor": "0x10de", "device": "0x2504", "driver": "nvidia"}],
+      "icd": ["nvidia_icd.json"], "render": true, "backend": true,
+      "smi": "00000000:01:00.0, 12288, 11800\n",
+      "expect": {"vendors": ["nvidia"], "integrated": [false], "drivers": ["nvidia"], "vram": [12288],
+                 "free": [11800], "vulkan": true, "usable": 1, "tier": "16gb",
+                 "name": "GA106 [GeForce RTX 3060 Lite Hash Rate]"}
+    },
+    "nvidia-nouveau": {
+      "devices": [{"slot": "0000:01:00.0", "class": "0x030000", "vendor": "0x10de", "device": "0x2504", "driver": "nouveau"}],
+      "icd": ["nouveau_icd.x86_64.json", "lvp_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["nvidia"], "integrated": [false], "drivers": ["nouveau"], "vram": [null],
+                 "free": [null], "vulkan": true, "usable": 0, "tier": ""}
+    },
+    "amd-8gb": {
+      "devices": [{"slot": "0000:03:00.0", "class": "0x030000", "vendor": "0x1002", "device": "0x7480", "driver": "amdgpu",
+                   "vram_total": 8589934592, "vram_used": 536870912}],
+      "icd": ["radeon_icd.x86_64.json", "lvp_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["amd"], "integrated": [false], "drivers": ["amdgpu"], "vram": [8192],
+                 "free": [7680], "vulkan": true, "usable": 1, "tier": "16gb"}
+    },
+    "amd-24gb": {
+      "devices": [{"slot": "0000:03:00.0", "class": "0x030000", "vendor": "0x1002", "device": "0x744c", "driver": "amdgpu",
+                   "vram_total": 25753026560, "vram_used": 1073741824}],
+      "icd": ["radeon_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["amd"], "integrated": [false], "drivers": ["amdgpu"], "vram": [24560],
+                 "free": [23536], "vulkan": true, "usable": 1, "tier": "32gb"}
+    },
+    "amd-apu": {
+      "devices": [{"slot": "0000:c4:00.0", "class": "0x030000", "vendor": "0x1002", "device": "0x15bf", "driver": "amdgpu",
+                   "vram_total": 536870912, "vram_used": 268435456}],
+      "icd": ["radeon_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["amd"], "integrated": [true], "drivers": ["amdgpu"], "vram": [512],
+                 "free": [256], "vulkan": true, "usable": 1, "tier": ""}
+    },
+    "intel-only": {
+      "devices": [{"slot": "0000:00:02.0", "class": "0x030000", "vendor": "0x8086", "device": "0x46a6", "driver": "i915"}],
+      "icd": ["intel_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["intel"], "integrated": [true], "drivers": ["i915"], "vram": [null],
+                 "free": [null], "vulkan": true, "usable": 1, "tier": ""}
+    },
+    "intel-arc": {
+      "devices": [{"slot": "0000:03:00.0", "class": "0x030000", "vendor": "0x8086", "device": "0x56a0", "driver": "xe"}],
+      "icd": ["intel_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["intel"], "integrated": [false], "drivers": ["xe"], "vram": [null],
+                 "free": [null], "vulkan": true, "usable": 1, "tier": ""}
+    },
+    "hybrid-laptop": {
+      "devices": [{"slot": "0000:00:02.0", "class": "0x030000", "vendor": "0x8086", "device": "0xa7a0", "driver": "i915"},
+                  {"slot": "0000:01:00.0", "class": "0x030200", "vendor": "0x10de", "device": "0x28e0", "driver": "nvidia"}],
+      "icd": ["intel_icd.x86_64.json", "nvidia_icd.json"], "render": true, "backend": true,
+      "smi": "00000000:01:00.0, 8188, 7900\n",
+      "expect": {"vendors": ["intel", "nvidia"], "integrated": [true, false], "drivers": ["i915", "nvidia"],
+                 "vram": [null, 8188], "free": [null, 7900], "vulkan": true, "usable": 2, "tier": "16gb"}
+    },
+    "vm-virtio": {
+      "devices": [{"slot": "0000:00:01.0", "class": "0x030000", "vendor": "0x1af4", "device": "0x1050", "driver": "virtio-pci"}],
+      "icd": ["virtio_icd.x86_64.json", "lvp_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["other"], "integrated": [true], "drivers": ["virtio-pci"], "vram": [null],
+                 "free": [null], "vulkan": true, "usable": 0, "tier": ""}
+    },
+    "vm-vmware": {
+      "devices": [{"slot": "0000:00:0f.0", "class": "0x030000", "vendor": "0x15ad", "device": "0x0405", "driver": "vmwgfx"}],
+      "icd": ["lvp_icd.x86_64.json"], "render": true, "backend": true,
+      "expect": {"vendors": ["other"], "integrated": [true], "drivers": ["vmwgfx"], "vram": [null],
+                 "free": [null], "vulkan": false, "usable": 0, "tier": ""}
+    },
+    "vm-qxl": {
+      "devices": [{"slot": "0000:00:02.0", "class": "0x030000", "vendor": "0x1b36", "device": "0x0100", "driver": "qxl"}],
+      "icd": [], "render": false, "backend": true,
+      "expect": {"vendors": ["other"], "integrated": [true], "drivers": ["qxl"], "vram": [null],
+                 "free": [null], "vulkan": false, "usable": 0, "tier": ""}
+    },
+    "no-card": {
+      "devices": [{"slot": "0000:00:1f.3", "class": "0x040300", "vendor": "0x8086", "device": "0x51c8", "driver": "snd_hda_intel"}],
+      "icd": [], "render": false, "backend": true,
+      "expect": {"vendors": [], "integrated": [], "drivers": [], "vram": [], "free": [],
+                 "vulkan": false, "usable": 0, "tier": ""}
+    },
+    "arm64-amd": {
+      "devices": [{"slot": "0000:01:00.0", "class": "0x030000", "vendor": "0x1002", "device": "0x7480", "driver": "amdgpu",
+                   "vram_total": 8589934592, "vram_used": 536870912}],
+      "icd": ["radeon_icd.aarch64.json"], "render": true, "backend": false,
+      "expect": {"vendors": ["amd"], "integrated": [false], "drivers": ["amdgpu"], "vram": [8192],
+                 "free": [7680], "vulkan": true, "usable": 0, "tier": ""}
+    }
+  }
+}

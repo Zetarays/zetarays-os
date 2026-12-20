@@ -415,12 +415,12 @@ def _cut(text: str, index, found):
 
 
 # ------------------------------------------------------------ words for the answer
-def _weekday(d) -> str:
+def weekday_name(d) -> str:
     return (tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"),
             tr("Saturday"), tr("Sunday"))[d.weekday()]
 
 
-def _month(d) -> str:
+def month_name(d) -> str:
     return (tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"),
             tr("July"), tr("August"), tr("September"), tr("October"), tr("November"),
             tr("December"))[d.month - 1]
@@ -442,8 +442,8 @@ def describe_day(day: date, now: datetime) -> str:
         return tr("yesterday")
     if day.year != now.year:
         return tr("{weekday}, {month} {day}, {year}").format(
-            weekday=_weekday(day), month=_month(day), day=day.day, year=day.year)
-    return tr("{weekday}, {month} {day}").format(weekday=_weekday(day), month=_month(day), day=day.day)
+            weekday=weekday_name(day), month=month_name(day), day=day.day, year=day.year)
+    return tr("{weekday}, {month} {day}").format(weekday=weekday_name(day), month=month_name(day), day=day.day)
 
 
 def describe_repeat(repeat: str) -> str:
@@ -453,13 +453,13 @@ def describe_repeat(repeat: str) -> str:
     if kind == "weekdays":
         return tr("Monday to Friday")
     if kind == "weekly":
-        return tr("every {weekday}").format(weekday=_weekday(date(2024, 1, 1 + int(arg))))
+        return tr("every {weekday}").format(weekday=weekday_name(date(2024, 1, 1 + int(arg))))
     if kind == "monthly":
         return tr("day {day} of every month").format(day=int(arg))
     if kind == "yearly":
         month, day = _yearly(arg)
         if month:
-            return tr("every year on {month} {day}").format(month=_month(date(2024, month, 1)), day=day)
+            return tr("every year on {month} {day}").format(month=month_name(date(2024, month, 1)), day=day)
     return ""
 
 
@@ -489,7 +489,7 @@ def describe_duration(seconds: int) -> str:
     return tr("{first} and {second}").format(first=pieces[0], second=pieces[1])
 
 
-def _capital(text: str) -> str:
+def capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
@@ -697,8 +697,8 @@ def parse(text: str, now: datetime, lenient: bool = False, prefer_morning: bool 
             if day.weekday() != said_wd:
                 res.day, res.problem = day, MISMATCH
                 res.question = tr("{date} is a {weekday}, not a {said}. Which day do you mean?").format(
-                    date=_capital(tr("{month} {day}").format(month=_month(day), day=day.day)),
-                    weekday=_weekday(day), said=_weekday(date(2024, 1, 1 + said_wd)))
+                    date=capital(tr("{month} {day}").format(month=month_name(day), day=day.day)),
+                    weekday=weekday_name(day), said=weekday_name(date(2024, 1, 1 + said_wd)))
                 return res
         elif dayf.kind == "weekday":
             # the answer to that question: "Saturday" is the one of the date's week
@@ -711,7 +711,7 @@ def parse(text: str, now: datetime, lenient: bool = False, prefer_morning: bool 
         if day < today:
             res.day, res.problem = day, PAST
             res.question = tr("{when} has already passed. Tell me another time.").format(
-                when=_capital(describe_day(day, now)))
+                when=capital(describe_day(day, now)))
             return res
     res.day = day
 
@@ -813,7 +813,7 @@ def parse(text: str, now: datetime, lenient: bool = False, prefer_morning: bool 
     if res.problem == PAST:
         passed = when or at(day, hm[0] if certain else hm[0] % 12 + 12, hm[1])
         res.question = tr("{when} has already passed. Tell me another time.").format(
-            when=_capital(describe(passed, now)))
+            when=capital(describe(passed, now)))
         return res
     res.when = when
     res.day = when.date()

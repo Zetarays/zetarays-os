@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """ZETA RAYS Monitor — reusable widgets (charts, tables, cards)."""
 import collections
-import sys
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-sys.path.insert(0, "/usr/lib/zeta")
 from i18n import tr  # noqa: E402
 
 

@@ -6,14 +6,13 @@ hidden special workspace and remembering where it came from, so the title
 bar's "minimize" button really does something and the window can be reopened
 from the bottom bar.
 """
-import json
 import os
 import signal
 import subprocess
 import time
 
 from i18n import ntr, tr
-from system import hypr_ipc
+from system import hypr_ipc, load_json, run, save_json
 
 HIDDEN = "special:zetamin"
 STATE = os.path.expanduser("~/.cache/zeta/windows.json")
@@ -25,22 +24,12 @@ def _hyprctl(args, as_json=False):
         # 30 s and on every minimize ("zeta-windows count"), and a hyprctl
         # process per read was pure overhead. hyprctl stays the fallback
         # (no session in the environment, socket not reachable).
-        data = hypr_ipc.request_json(" ".join(args))
-        if data is not hypr_ipc.NO_SOCKET:
-            return data
+        return hypr_ipc.query_json(" ".join(args))
     try:
-        out = subprocess.run(["hyprctl"] + (["-j"] if as_json else []) + args,
-                             capture_output=True, text=True, timeout=5)
+        out = subprocess.run(["hyprctl"] + args, capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
-    if out.returncode != 0:
-        return None
-    if not as_json:
-        return out.stdout.strip()
-    try:
-        return json.loads(out.stdout)
-    except ValueError:
-        return None
+    return out.stdout.strip() if out.returncode == 0 else None
 
 
 def dispatch(lua):
@@ -59,28 +48,16 @@ def active():
 
 
 def _load():
-    try:
-        with open(STATE) as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return load_json(STATE, {})
 
 
 def _notify_bar():
     """Refresh the counter in the bar right away (SIGRTMIN+9)."""
-    try:
-        subprocess.run(["pkill", "-RTMIN+9", "-x", "waybar"],
-                       capture_output=True, check=False, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    run(["pkill", "-RTMIN+9", "-x", "waybar"], timeout=5)
 
 
 def _save(d):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(STATE) as f:
-        json.dump(d, f)
+    save_json(STATE, d)
     _notify_bar()
 
 
@@ -178,9 +155,6 @@ def capture(win, dest):
 
 def _app_icon(class_name):
     try:
-        import sys
-        if "/usr/lib/zeta" not in sys.path:
-            sys.path.insert(0, "/usr/lib/zeta")
         from system import applications
         c = (class_name or "").lower()
         for a in applications.all_apps():
@@ -240,7 +214,7 @@ def compose_preview(capture_png, dest, class_name="", height=84):
             ib = GdkPixbuf.Pixbuf.new_from_file_at_size(icon, side, side)
             Gdk.cairo_set_source_pixbuf(cr, ib, W - ib.get_width() - 1, H - ib.get_height() - 1)
             cr.paint()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - no readable icon: the thumbnail without it
             pass
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     from system import atomic_file

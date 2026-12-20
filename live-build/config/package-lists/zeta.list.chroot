@@ -73,15 +73,15 @@ amd64-microcode
 # --- Hardware support (4.0) ---
 # The build skips recommended packages, so these never came in on their own:
 # Bluetooth headphones and speakers (PipeWire), the sound profiles of modern
-# laptops (Intel SOF), Vulkan and hardware video decoding, battery and
-# dual-GPU information, exFAT cards, phones (MTP), printers and scanners
-# configured from the desktop.
+# laptops (Intel SOF), Vulkan and hardware video decoding, battery
+# information, exFAT cards, phones (MTP), printers and scanners configured
+# from the desktop. (switcheroo-control, a daemon started at every boot, left
+# in 6.0: nothing here asks it, Settings reads the graphics cards itself.)
 libspa-0.2-bluetooth
 alsa-ucm-conf
 mesa-vulkan-drivers
 mesa-va-drivers
 upower
-switcheroo-control
 exfatprogs
 libmtp-runtime
 system-config-printer-udev
@@ -225,6 +225,9 @@ python3-gi-cairo
 python3-psutil
 # numpy: the particle avatar (core/particles.py) and the semantic search
 python3-numpy
+# sympy (+ python3-mpmath, its only dependency; about 28 MB installed): ZETA's algebra,
+# run only in a separate process when a question needs it (intelligence/calc/symbolic.py)
+python3-sympy
 # ZETA's hands: the buttons and fields of the window in front, read through
 # the accessibility bus (system/ui.py); usbutils and lm-sensors: lsusb and
 # sensors, which ZETA runs when asked (system/terminal.py READ_ONLY)
@@ -255,6 +258,8 @@ libimage-exiftool-perl
 # Cryptography
 openssl
 gnupg
+# gpgv: Settings > Recovery checks the signature of SHA256SUMS (system/recovery_image.py)
+gpgv
 john
 hashcat
 # System defense
@@ -337,6 +342,14 @@ util-linux-extra
 # partition (fat32 does not appear among the file systems). On arm64 it came
 # in as a dependency, on amd64 it did not: it must be listed here.
 dosfstools
+# encrypted installs (6.0): the initramfs must open the system disk. Without
+# Recommends, cryptsetup-initramfs (only Suggested by cryptsetup) was missing
+# and the installer could not fetch it from the medium; keyutils for the one
+# shared password prompt (decrypt_keyctl). Its initramfs hook acts only on
+# crypttab entries; live-boot may carry cryptsetup itself (a few MB).
+cryptsetup
+cryptsetup-initramfs
+keyutils
 grub-common
 #if ARCHITECTURES amd64
 grub-efi-amd64
@@ -382,6 +395,11 @@ espeak-ng
 espeak-ng-data
 # Kokoro (ZETA's Italian voice, Sara): the model runs with ONNX Runtime
 python3-onnxruntime
+# ZETA's offline encyclopedia (an optional download): reads Wikipedia's ZIM files
+python3-libzim
+# ZETA's public holidays, worked out on the computer with no network (sources/holidays.py,
+# imported only for such a question; with python3-convertdate, -pymeeus, -dateutil: about 6 MB)
+python3-holidays
 
 # --- Desktop: localized personal folders, opening files ---
 xdg-user-dirs

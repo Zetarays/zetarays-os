@@ -39,14 +39,6 @@ def log(message):
         pass
 
 
-def protected_paths():
-    try:
-        with open("/etc/zeta/protected-paths", encoding="utf-8") as f:
-            return [line.strip() for line in f if line.strip().startswith("/")]
-    except OSError:
-        return []
-
-
 def apt_mode():
     from system import restore_points as R
     from system import snapshots
@@ -59,7 +51,7 @@ def apt_mode():
     size = None
     if not listing and not chroot and not live and R.enabled():
         # the first copy: its size (the extra trees measured at most once a day)
-        size, state = R.estimate_first(state, now, used, measure=True, protected=protected_paths())
+        size, state = R.estimate_first(state, now, used, measure=True, protected=R.read_protected())
     ok, reason = R.decide(now, R.last_time(listing, state), fraction, on_ac, battery,
                           free_bytes=free, previous=bool(listing), first_size=size,
                           is_enabled=R.enabled(), live=live, chroot=chroot,

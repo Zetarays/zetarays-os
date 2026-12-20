@@ -55,6 +55,9 @@ _LEAD_TEXT = re.compile(_W["lead_text"], re.I)
 _LEAD_NOTE = re.compile(_W["lead_note"], re.I)
 _LEAD_WHICH = re.compile(_W["lead_which"], re.I)
 _LEAD_LABEL = re.compile(_W["lead_label"], re.I)
+# «a timer for 5 minutes and play some music»: what follows is another step
+# of the request, not the timer's label (understanding.py splits the steps)
+_NEXT_STEP = re.compile(load("understanding")["compound"])
 _LEAD_DURATION = re.compile(_W["lead_duration"], re.I)
 _QUESTION = re.compile(_W["question_lead"])
 _EXPLICIT = re.compile(_W["lead_explicit"])
@@ -124,7 +127,7 @@ def understand(text: str, now: datetime | None = None):
     wrong: this must never get in the way of the other commands)."""
     try:
         found = _understand(text or "", now or NOW())
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - never in the way of the other commands
         return None
     return [found] if found else None
 
@@ -225,6 +228,8 @@ def _understand(text: str, now: datetime):
         if m:
             payload = _clean(orig(m.end()), _LEAD_DURATION)
             seconds, rest, taken = T.duration(payload)
+            if seconds and _NEXT_STEP.match(rest.lower()):
+                return None
             if seconds:
                 return "add_timer", {"duration": taken, "label": _clean(rest, _LEAD_LABEL)}
             return "add_timer", {"duration": "", "label": _clean(payload, _LEAD_LABEL)}
@@ -241,6 +246,8 @@ def _understand(text: str, now: datetime):
         if m:
             payload = _clean(orig(m.end()))
             r = T.parse(payload, now, prefer_morning=True)
+            if r.matched and _NEXT_STEP.match(r.rest.lower()):
+                return None
             if r.matched:
                 label = _clean(r.rest, _LEAD_LABEL)
                 return "add_alarm", {"when": r.matched, "label": _clean(label, _LEAD_LABEL)}
@@ -253,7 +260,10 @@ def _understand(text: str, now: datetime):
                 head = " ".join(words[:n])
                 r = T.parse(head, now, lenient=True, prefer_morning=True)
                 if r.matched and not r.rest.strip():
-                    return "add_alarm", {"when": head, "label": _clean(" ".join(words[n:]), _LEAD_LABEL)}
+                    label = " ".join(words[n:])
+                    if _NEXT_STEP.match(label.lower()):
+                        return None
+                    return "add_alarm", {"when": head, "label": _clean(label, _LEAD_LABEL)}
             return "add_alarm", {"when": payload}
 
     # --- "remind me at 5 to call Marco" -------------------------------------

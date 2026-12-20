@@ -22,6 +22,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, "/usr/lib/zeta")
+from system.displays import exact  # noqa: E402
+
 CANDIDATES = [2.0, 1.6, 1.5, 1.25, 1.0]
 EDID_HEADER = b"\x00\xff\xff\xff\xff\xff\xff\x00"
 # Hyprland's connector names: eDP-1, DP-2, HDMI-A-1, Virtual-1, DSI-1...
@@ -29,10 +32,6 @@ NAME_RE = re.compile(r"^[A-Za-z0-9-]+$")
 HYPRCFG = os.path.expanduser("~/.config/hypr")
 SCALE_FILE = os.path.expanduser("~/.config/zeta/scale")
 DRM = "/sys/class/drm"
-
-
-def exact(w, h, s):
-    return abs(w / s - round(w / s)) < 1e-6 and abs(h / s - round(h / s)) < 1e-6
 
 
 def scale_for(connector):

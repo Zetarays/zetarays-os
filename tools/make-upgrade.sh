@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the in-place upgrade files: a system installed from the previous
 # release (FROM, 4.5 by default; ZETA_UPGRADE_FROM sets another one) becomes
-# the current release (VERSION) without being reinstalled.
+# the current release (VERSION) without being reinstalled. The same file
+# also upgrades the releases between them whose configuration is kept here
+# (make_bundle.py RELEASED_CONFIGS: 6.0 upgrades 4.5, 5.0 and 5.1).
 #
 #   tools/make-upgrade.sh                 both architectures
 #   tools/make-upgrade.sh arm64           one architecture
@@ -39,10 +41,11 @@ done
 [ "$VERSION" != "$FROM" ] || { echo "VERSION is $FROM: set the new release number first" >&2; exit 1; }
 OLD="$ROOT/.cache/src-$FROM-release-config"
 [ -d "$OLD/includes.chroot" ] || { echo "the released $FROM configuration is missing: $OLD" >&2; exit 1; }
-# the first 5.0 build, delivered but never published: its files are the system's own
+# the releases after FROM that the file upgrades too (5.0 and 5.1 for 6.0) and
+# the first 5.0 build: make_bundle.py RELEASED_CONFIGS and EARLIER_BUILDS
+# (read-only copies on the build computer; a missing release stops it)
 ALSO=()
-DELIVERED="$ROOT/.cache/v50plus/src-5.0-delivered/live-build/config"
-[ -d "$DELIVERED/includes.chroot" ] && ALSO=(--also-old-config "$DELIVERED")
+[ -s "$ROOT/tools/apt/known-etc.json" ] && ALSO+=(--known-etc "$ROOT/tools/apt/known-etc.json")
 
 # The same generated files the ISO gets (build.sh): translations, assets,
 # start page, boot theme. Every string must be translated, as for the ISO.
@@ -88,8 +91,10 @@ for ARCH in "${ARCHES[@]}"; do
   KIT=()
   if [ -s "$ROOT/cache/kitten/kitten_tts_2_mini.onnx" ]; then KIT=(--kitten "$ROOT/cache/kitten")
   else echo "WARNING: cache/kitten missing (tools/download-kitten.sh): the upgrade ships without the Kitten voices" >&2; fi
+  # built by build.sh in the new image; make_bundle.py says when one is needed and missing
   BARS=()
   [ -s "$ROOT/out/hyprbars-$ARCH.so" ] && BARS=(--hyprbars-so "$ROOT/out/hyprbars-$ARCH.so")
+  [ -s "$ROOT/out/zeta-pointer-$ARCH" ] && BARS+=(--pointer-bin "$ROOT/out/zeta-pointer-$ARCH")
   python3 "$ROOT/tools/upgrade/make_bundle.py" --arch "$ARCH" --to "$VERSION" --from "$FROM" \
       --old-config "$OLD" ${ALSO[@]+"${ALSO[@]}"} --ollama "$OLLAMA" ${BARS[@]+"${BARS[@]}"} ${COLI[@]+"${COLI[@]}"} ${LS[@]+"${LS[@]}"} ${KIT[@]+"${KIT[@]}"} \
       --out "$ROOT/out/zetarays-$VERSION-upgrade-$ARCH.run" ${REL[@]+"${REL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"}

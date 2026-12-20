@@ -46,6 +46,8 @@ from .capabilities import Outcome, capabilities
 
 _W = load("settings")["system"]
 _WEB = [re.compile(p) for p in _W["web_search"]]
+_WEB_FILLER = re.compile(_W["web_query_filler"])
+_SHOP_ARTICLE = re.compile(_W["shop_article"])
 _FIND = [re.compile(p) for p in _W["find_in_files"]]
 _HOW = [(re.compile(p), key) for p, key in _W["how_to"]]
 _SCREEN_OFF = re.compile(_W["screen_off"])
@@ -64,6 +66,17 @@ ENGINES = {
     "google": ("Google", "https://www.google.com/search?q=%s"),
     "youtube": ("YouTube", "https://www.youtube.com/results?search_query=%s"),
     "wikipedia": ("Wikipedia", "https://{lang}.wikipedia.org/w/index.php?search=%s"),
+    "amazon": ("Amazon", "https://{site}/s?k=%s"),
+    "ebay": ("eBay", "https://{site}/sch/i.html?_nkw=%s"),
+}
+# A shop's own site for the language ZETA is shown in (the search address is
+# the same on each); the .com site otherwise.
+SHOP_SITES = {
+    "amazon": {"it": "www.amazon.it", "de": "www.amazon.de", "fr": "www.amazon.fr", "es": "www.amazon.es",
+               "nl": "www.amazon.nl", "pl": "www.amazon.pl", "sv": "www.amazon.se", "tr": "www.amazon.com.tr",
+               "ja": "www.amazon.co.jp", "pt": "www.amazon.com.br", "": "www.amazon.com"},
+    "ebay": {"it": "www.ebay.it", "de": "www.ebay.de", "fr": "www.ebay.fr", "es": "www.ebay.es",
+             "nl": "www.ebay.nl", "pl": "www.ebay.pl", "": "www.ebay.com"},
 }
 
 
@@ -212,12 +225,15 @@ def uptime(args):
 # ================================================================ web search in the browser
 def search_url(query: str, engine: str = "duckduckgo") -> str:
     name, url = ENGINES.get(engine, ENGINES["duckduckgo"])
-    return url.replace("{lang}", language()) % quote_plus(query)
+    sites = SHOP_SITES.get(engine, {})
+    site = sites.get(language(), sites.get(""))
+    return url.replace("{lang}", language()).replace("{site}", site or "") % quote_plus(query)
 
 
-@capabilities("search_web", "Opens the browser on a web search (DuckDuckGo, or Google, YouTube, Wikipedia "
-              "when the user names it).",
-              {"query": "what to search for", "engine": "google, youtube, wikipedia or duckduckgo (optional)"},
+@capabilities("search_web", "Opens the browser on a web search (DuckDuckGo, or Google, YouTube, Wikipedia, "
+              "Amazon, eBay when the user names it).",
+              {"query": "what to search for",
+               "engine": "google, youtube, wikipedia, amazon, ebay or duckduckgo (optional)"},
               ["query"])
 def search_web(args):
     query = " ".join(str(args.get("query") or "").split()).strip(" .?!«»\"'“”")
@@ -241,8 +257,10 @@ def _answers() -> dict:
                           "Or tell me “empty the trash”: I'll ask you to confirm and empty it for you."),
         "trash": tr("The Trash is on the desktop, at the top left: double-click to open it. "
                     "Or tell me “open the trash”."),
-        "wallpaper": tr("Settings › Appearance › Wallpaper: click one of the ZETA RAYS wallpapers, or Choose… "
-                        "for your own image. Or tell me “set the red waves wallpaper”."),
+        "wallpaper": tr("Settings › Appearance › Wallpaper: click one of the ZETA RAYS wallpapers, Solid color "
+                        "for any color you like, or Choose… for your own image. Colors, just below, has "
+                        "the palette and gradients. "
+                        "Or tell me “set the Obsidian blue wallpaper” or “set the sage green wallpaper”."),
         "accent": tr("Settings › Appearance › Accent Color: blue, red, green, purple, white, or + to pick your "
                      "own. It changes the whole interface at once. Or tell me “make the accent color red”."),
         "theme": tr("Settings › Appearance › Theme: Dark or Light. Or tell me “open appearance settings”."),
@@ -302,11 +320,17 @@ def understand_first(t: str):
     t = (t or "").strip(" .,:;!?")
     if _CREATOR.fullmatch(t):
         return "about_creator", {}
-    for i, rx in enumerate(_WEB):
+    for rx in _WEB:
         m = rx.fullmatch(t)
         if m:
-            query, engine = (m.group(1), m.group(2)) if i == 0 else (m.group(2), m.group(1))
-            return "search_web", {"query": query.strip(), "engine": _W["engines"].get(engine, "duckduckgo")}
+            engine = _W["engines"].get(m.group("engine"), "duckduckgo")
+            from .music_streaming import music_request
+            if music_request(m.group("engine"), t):
+                return None                # "play lofi on youtube": music (cap_media.py)
+            query = _WEB_FILLER.sub("", m.group("q").strip()) or m.group("q").strip()
+            if engine in SHOP_SITES:
+                query = _SHOP_ARTICLE.sub("", query) or query
+            return "search_web", {"query": query, "engine": engine}
     return None
 
 

@@ -35,7 +35,7 @@ import subprocess
 import sys
 import time
 
-from i18n import tr
+from i18n import fmt_number, tr
 
 from . import models, resources
 
@@ -63,6 +63,8 @@ SMOOTH_TPS = 8.0
 USABLE_TPS = 3.0
 # Rough load speed from disk, GB/s, by kind (sequential read of the model file).
 DISK_LOAD_GBS = {"nvme": 1.5, "ssd": 0.45, "hdd": 0.12, "": 0.4}
+# A model loaded by Ollama takes this many times its file (models.LOADED_GB).
+LOADED_PER_FILE = 1.074
 
 # Mixture-of-experts models read only part of their weights for each word:
 # active parameters / total parameters (vendor figures).
@@ -138,25 +140,12 @@ def physical_cores(text: str | None = None) -> int:
 
 
 def graphics_cards(root: str = SYS_PCI) -> list:
-    """Display controllers on the PCI bus: [{"vendor", "name", "integrated"}].
-    Vendor ids: 10de NVIDIA, 1002 AMD, 8086 Intel. A card on the first
-    PCI bus (00:) with Intel or AMD is integrated."""
-    out = []
-    try:
-        entries = sorted(os.listdir(root))
-    except OSError:
-        return out
-    for dev in entries:
-        cls = _read(os.path.join(root, dev, "class")).strip()
-        if not cls.startswith("0x03"):
-            continue
-        vendor = _read(os.path.join(root, dev, "vendor")).strip().lower()
-        name = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}.get(vendor, vendor or "?")
-        bus = dev.split(":")[1] if dev.count(":") >= 2 else ""
-        integrated = vendor in ("0x8086",) or (vendor == "0x1002" and bus == "00") or \
-            vendor in ("0x1af4", "0x15ad", "0x80ee", "0x1234")   # virtual cards count as integrated
-        out.append({"vendor": name, "id": dev, "integrated": integrated})
-    return out
+    """Display controllers on the PCI bus: [{"vendor", "id", "integrated"}]
+    ("NVIDIA", "AMD", "Intel" or the PCI vendor id). system/gpu.py reads
+    them; this is the planner's short form."""
+    from system import gpu
+    return [{"vendor": gpu.VENDOR_LABELS.get(c["vendor"], c["vendor_id"]), "id": c["slot"],
+             "integrated": c["integrated"]} for c in gpu.pci_cards(root, details=False)]
 
 
 def disk_kind(path: str) -> str:
@@ -364,14 +353,14 @@ def placement(name: str, loaded_gb: float, hw: dict, engine: str = "") -> dict:
     if loaded_gb <= room:
         return {"tier": "warm", "fits": True,
                 "why": tr("the whole model fits in RAM ({need} GB of {ram} GB)").format(
-                    need="%.1f" % loaded_gb, ram="%.0f" % hw["ram_gb"])}
+                    need=fmt_number(loaded_gb), ram=fmt_number(hw["ram_gb"], 0))}
     if engine == "colibri" and active_share(name) < 0.5:
         return {"tier": "cold", "fits": True,
                 "why": tr("too large for the RAM: Colibri keeps the most used parts in RAM and "
                           "reads the others from the disk (slower)")}
     return {"tier": "", "fits": False,
             "why": tr("too large for this computer: it needs about {need} GB of memory").format(
-                need="%.1f" % loaded_gb)}
+                need=fmt_number(loaded_gb))}
 
 
 def tier_label(tier: str) -> str:
@@ -387,8 +376,9 @@ def speed_words(tok_s: float) -> str:
         feel = tr("usable")
     else:
         feel = tr("slow")
-    return tr("about {n} words per second ({feel})").format(n="%.0f" % max(tok_s * 0.75, 0.1)
-                                                            if tok_s >= 1.4 else "%.1f" % (tok_s * 0.75),
+    words = tok_s * resources.WORDS_PER_TOKEN
+    return tr("about {n} words per second ({feel})").format(n=fmt_number(max(words, 0.1), 0)
+                                                            if tok_s >= 1.4 else fmt_number(words),
                                                             feel=feel)
 
 
@@ -409,12 +399,12 @@ def plan(measure: bool = False) -> dict:
     model = prov._model() if tags else (prov.config.model or models.preferred()[0])
     file_gb = tags.get(model, 0.0)
     loaded = models.loaded_gb(model, file_gb)
-    est = estimate(model, file_gb or loaded / 1.074, hw)
+    est = estimate(model, file_gb or loaded / LOADED_PER_FILE, hw)
     place = placement(model, loaded, hw, engine)
     keep = resources.keep_alive(loaded)
     reasons = [
         tr("Engine: {engine}, {why}.").format(engine=engines.label(engine), why=engine_why),
-        tr("Model: {model}, {why}.").format(model=model, why=_model_why(reg, model, hw)),
+        tr("Model: {model}, {why}.").format(model=model, why=_model_why(reg, model)),
         tr("Memory: {where}; {tier}.").format(where=place["why"], tier=tier_label(place["tier"])),
         tr("Speed: {speed}, {source}.").format(speed=speed_words(est["tok_s"]),
                                                source=_source_words(est["source"])),
@@ -422,14 +412,32 @@ def plan(measure: bool = False) -> dict:
             keep=keep),
     ]
     if hw["dedicated_gpu"]:
-        reasons.append(tr("Graphics card found ({vendor}): ZETA uses the processor, which is "
-                          "the tested path; the card stays free for games and video.").format(
-            vendor=", ".join(c["vendor"] for c in hw["dedicated_gpu"])))
+        from system import gpu
+        vendor = ", ".join(c["vendor"] for c in hw["dedicated_gpu"])
+        if gpu.ai_mode() == "vulkan":
+            reasons.append(tr("Graphics card found ({vendor}): ZETA tries it first (experimental, "
+                              "Settings › AI › Graphics card).").format(vendor=vendor))
+        else:
+            reasons.append(tr("Graphics card found ({vendor}): ZETA uses the processor, which is "
+                              "the tested path; the card stays free for games and video.").format(
+                vendor=vendor))
     return {"engine": engine, "model": model, "file_gb": file_gb, "loaded_gb": round(loaded, 2),
             "context": models.context_size(), "reply_tokens": models.reply_tokens(),
             "keep_alive": keep, "estimate": est, "placement": place, "hardware": _public(hw),
             "engine_why": engine_why,
             "reasons": reasons}
+
+
+def forecast(hw: dict) -> dict:
+    """The model ZETA would answer with on this computer and how it would
+    run, before any model is installed or measured (zeta-check on the USB
+    stick): {"tier", "model", "loaded_gb", "estimate", "placement"}."""
+    tier = models.model_tier()
+    model = models.preferred(tier)[0]
+    loaded = models.loaded_gb(model)
+    return {"tier": tier, "model": model, "loaded_gb": round(loaded, 2),
+            "estimate": estimate(model, loaded / LOADED_PER_FILE, hw),
+            "placement": placement(model, loaded, hw)}
 
 
 def _public(hw: dict) -> dict:
@@ -438,11 +446,14 @@ def _public(hw: dict) -> dict:
     return out
 
 
-def _model_why(reg, model: str, hw: dict) -> str:
+def _model_why(reg, model: str) -> str:
     chosen = reg._options().get("model", "")
     if chosen and models.installed_as(chosen, [model]) or chosen == model:
         return tr("chosen by you in Settings")
-    return models.reason(hw["profile"]) or tr("the best installed model for this computer")
+    rec = models.recommendation()
+    if models.installed_as(rec["model"], [model]):
+        return rec["why"]
+    return tr("the best installed model for this computer")
 
 
 def _source_words(source: str) -> str:
@@ -485,6 +496,23 @@ def doctor() -> list:
         return out
     add(True, tr("AI service"), tr("running, version {version}").format(version=og.version() or "?"))
 
+    # No chat model on the disk (the lite image before its download): one
+    # line that says so, not the model, memory and limit errors of a model
+    # that isn't there. On a computer no model fits (4 GB) it says that the
+    # AI needs more memory, and offers no download.
+    from . import brain
+    if brain.needed():
+        if brain.too_small():
+            add(None, tr("ZETA's Brain"), brain.too_small_text())
+        else:
+            info = brain.offer()
+            add(None, tr("ZETA's Brain"),
+                tr("not downloaded yet: ZETA opens apps, changes settings and gives exact "
+                   "answers, but can't chat or write."),
+                tr("Settings › AI › ZETA's Brain: click Download ({size} GB).").format(
+                    size=brain.gb(info.get("left", 0) if info else 0)))
+        return out
+
     installed = og.models()
     if not installed:
         add(False, tr("Models"), tr("No model is installed."),
@@ -509,7 +537,7 @@ def doctor() -> list:
         add(True, tr("Memory"), tr("the model is already in memory"))
     elif resources.memory_for_model(loaded):
         add(True, tr("Memory"), tr("{free} GB free, the model needs about {need} GB").format(
-            free="%.1f" % resources.available_memory_gb(), need="%.1f" % loaded))
+            free=fmt_number(resources.available_memory_gb()), need=fmt_number(loaded)))
     else:
         add(False, tr("Memory"), resources.memory_reason(loaded),
             tr("Close some apps, or choose a smaller model in Settings › AI."))
@@ -518,7 +546,7 @@ def doctor() -> list:
     if limit and loaded > limit:
         add(False, tr("AI service limit"),
             tr("The service may use {limit} GB, the model needs {need} GB.").format(
-                limit="%.1f" % limit, need="%.1f" % loaded),
+                limit=fmt_number(limit), need=fmt_number(loaded)),
             tr("Choose a smaller model: this limit keeps the desktop responsive."))
 
     try:
@@ -527,7 +555,7 @@ def doctor() -> list:
     except OSError:
         free = 0.0
     if free and free < 2.0:
-        add(None, tr("Disk"), tr("only {free} GB free on the disk").format(free="%.1f" % free),
+        add(None, tr("Disk"), tr("only {free} GB free on the disk").format(free=fmt_number(free)),
             tr("Free some space: the AI needs room for its cache and updates."))
 
     speeds = measured_speeds()
@@ -538,7 +566,8 @@ def doctor() -> list:
         if expect and got < expect * 0.45:
             add(None, tr("Speed"),
                 tr("{got} words per second, this computer could reach about {expect}.").format(
-                    got="%.1f" % (got * 0.75), expect="%.0f" % (expect * 0.75)),
+                    got=fmt_number(got * resources.WORDS_PER_TOKEN),
+                    expect=fmt_number(expect * resources.WORDS_PER_TOKEN, 0)),
                 tr("Check that the power mode isn't on energy saving and that the computer "
                    "isn't too hot; plug in a laptop."))
         else:
@@ -561,10 +590,10 @@ def plan_text(p: dict) -> str:
     hw = p["hardware"]
     lines = [tr("ZETA CORE plan for this computer"),
              "  " + tr("{ram} GB of RAM ({free} GB free), {cpu}, {cores} cores, {vector}").format(
-                 ram="%.0f" % hw["ram_gb"], free="%.1f" % hw["available_gb"], cpu=hw["cpu"] or "?",
+                 ram=fmt_number(hw["ram_gb"], 0), free=fmt_number(hw["available_gb"]), cpu=hw["cpu"] or "?",
                  cores=hw["cores"], vector=hw["vector"])]
     if hw.get("ram_gbs"):
-        lines.append("  " + tr("RAM bandwidth: {gbs} GB/s").format(gbs="%.1f" % hw["ram_gbs"]))
+        lines.append("  " + tr("RAM bandwidth: {gbs} GB/s").format(gbs=fmt_number(hw["ram_gbs"])))
     lines.append("")
     lines.extend("  · " + r for r in p["reasons"])
     return "\n".join(lines)

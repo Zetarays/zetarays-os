@@ -26,6 +26,8 @@ wait for the processor while the model is still writing.
 
 Before synthesis the reply goes through speech_text.normalize(): Markdown,
 URLs and emoji are removed, numbers, times, dates and units become words.
+speech_text and voice_mood are imported with the first reply read aloud:
+ZETA's window starts without them.
 Settings › AI › Voice chooses the voice and the speaking speed; the choice is
 stored in ~/.config/zeta/speech.json.
 """
@@ -44,8 +46,6 @@ import threading
 from i18n import language, tr
 from i18n_data import load
 
-from . import voice_mood
-from .speech_text import clause_cut, first_chunk, normalize
 
 
 # The voice uses the same language the microphone listens in: getting an
@@ -137,19 +137,13 @@ PIPE_SIZE = 1 << 20
 
 # --- settings ------------------------------------------------------------
 def _settings() -> dict:
-    try:
-        with open(SETTINGS, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    from system import load_json
+    return load_json(SETTINGS, {})
 
 
 def _save_settings(data: dict) -> None:
-    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(SETTINGS) as f:
-        json.dump(data, f, indent=1)
+    from system import save_json
+    save_json(SETTINGS, data, indent=1)
 
 
 def _voice_config(name: str) -> dict:
@@ -329,6 +323,7 @@ def _clean(text: str, lang: str = "en") -> str:
     if len(text) == 4000:                 # cut at the end of a sentence
         end = max(text.rfind(". "), text.rfind("! "), text.rfind("? "), text.rfind("\n"))
         text = text[:end + 1] if end > 1000 else text
+    from .speech_text import normalize
     return normalize(text, lang)
 
 
@@ -576,6 +571,7 @@ def say(text: str, on_done=None, lang: str | None = None, voice_name: str | None
     if not clean:
         return False
     ticket = stop()
+    from . import voice_mood
     mood = voice_mood.valid(mood) or voice_mood.of_text(text)
     try:
         if natural is None:
@@ -648,6 +644,7 @@ def _watch(reading: _Reading, limit: float, on_done=None) -> None:
 
 
 def _espeak(text: str, lang: str, mood: str | None = None) -> _Reading:
+    from . import voice_mood
     pace = voice_mood.SPEED.get(mood, 1.0)
     espeak_speed = str(int(int(SPEED) * pace / SPEEDS[speed()]))
     amplitude = str(int(100 * volume() / 100 * voice_mood.GAIN.get(mood, 1.0)))
@@ -774,6 +771,7 @@ class Stream:
                 if self.on_done:
                     self.on_done()
                 return
+            from . import voice_mood
             try:
                 reading = _espeak(text, self.lang, voice_mood.valid(self.mood) or self._word_mood)
             except OSError:
@@ -826,6 +824,7 @@ class Stream:
         if self.conversation:
             # a conversation: the first clause or the first few words at
             # once, then clause by clause
+            from .speech_text import clause_cut, first_chunk
             if not self._spoken:
                 cut = first_chunk(self._raw, final)
             else:
@@ -844,7 +843,9 @@ class Stream:
         return (int(self._fenced) + text.count("```")) % 2 == 1
 
     def _say_piece(self, piece: str) -> None:
+        from . import voice_mood
         from .context import NOTE_ECHO
+        from .speech_text import normalize
         if NOTE_ECHO.fullmatch(piece):               # the model copied ZETA's note back
             return
         raw = ("```" + piece) if self._fenced else piece   # a code block still open

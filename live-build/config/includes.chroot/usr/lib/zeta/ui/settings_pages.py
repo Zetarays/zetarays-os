@@ -23,6 +23,7 @@ from ui import page_tools  # noqa: E402
 # The shared helper (ui/page_tools.py). These pages only handle normal
 # results: an error is printed and the callback is not called, as before.
 bg = functools.partial(page_tools.bg, pass_errors=False)
+toast = page_tools.toast
 
 
 def clear_group(group, rows):
@@ -35,12 +36,6 @@ def status_row(title, subtitle=""):
     r = Adw.ActionRow(title=title, subtitle=subtitle)
     r.set_subtitle_selectable(True)
     return r
-
-
-def toast(widget, text):
-    w = widget.get_root()
-    if hasattr(w, "toast"):
-        w.toast(text)
 
 
 # =============================== NETWORK ===============================
@@ -261,15 +256,7 @@ class NetworkPage(Adw.PreferencesPage):
         else:
             args = ["ipv6.method", "auto", "ipv6.addresses", "",
                     "ipv6.gateway", "", "ipv6.dns", ""]
-
-        def work():
-            ok = run(["nmcli", "connection", "modify", "id", c] + args,
-                     timeout=15, check=True) is not None
-            if ok:
-                run(["nmcli", "connection", "up", "id", c], timeout=30)
-            return ok
-        bg(work, lambda ok: (toast(self, tr("IPv6 configuration applied") if ok else
-                                   tr("Could not apply: check the values")), self.refresh()))
+        self._modify_connection(c, args, tr("IPv6 configuration applied"))
 
     def apply_ip(self):
         if not self.active_conn:
@@ -284,14 +271,18 @@ class NetworkPage(Adw.PreferencesPage):
                     "ipv4.dns", self.ip_dns.get_text().strip().replace(" ", ",")]
         else:
             args = ["ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.dns", ""]
+        self._modify_connection(c, args, tr("Configuration applied"))
 
+    def _modify_connection(self, conn, args, applied):
+        """nmcli connection modify `conn` `args`, then up again; `applied` is
+        the toast when it worked."""
         def work():
-            ok = run(["nmcli", "connection", "modify", "id", c] + args, timeout=15, check=True) is not None
+            ok = run(["nmcli", "connection", "modify", "id", conn] + args, timeout=15, check=True) is not None
             if ok:
-                run(["nmcli", "connection", "up", "id", c], timeout=30)
+                run(["nmcli", "connection", "up", "id", conn], timeout=30)
             return ok
-        bg(work, lambda ok: (toast(self, tr("Configuration applied") if ok else
-                                   tr("Could not apply: check the values")), self.refresh()))
+        bg(work, lambda ok: (toast(self, applied if ok else tr("Could not apply: check the values")),
+                             self.refresh()))
 
     # ---- Remote access (SSH) ----
     def _read_ssh(self):
@@ -928,21 +919,9 @@ class PrintersPage(Adw.PreferencesPage):
         bg(lambda: printers.add_address(text), done)
 
 
-_CHILDREN = set()
-
-
 def _launch_detached(prog):
-    try:
-        p = subprocess.Popen([prog], start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        _CHILDREN.add(p)                 # no zombies and no double reaping
-
-        def finished(_pid, state, proc=p):
-            proc.returncode = state
-            _CHILDREN.discard(proc)
-        GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, p.pid, finished)
-    except OSError:
-        pass
+    from system import spawn_reaped
+    spawn_reaped([prog])                 # no zombies and no double reaping
 
 
 # =============================== AUDIO ===============================

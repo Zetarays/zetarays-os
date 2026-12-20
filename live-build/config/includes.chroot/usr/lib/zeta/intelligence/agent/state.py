@@ -9,16 +9,15 @@ from __future__ import annotations
 
 import configparser
 import glob
-import json
 import os
 import re
-import socket
 import subprocess
 import time
 import unicodedata
 
 from i18n import tr, language
 from i18n_data import load
+from system import hypr_ipc
 
 HOME = os.path.expanduser("~")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
@@ -35,6 +34,20 @@ def fold(text: str) -> str:
 def norm(text: str) -> str:
     """lowercase, no accents, single spaces"""
     return re.sub(r"\s+", " ", fold(text)).strip()
+
+
+def words_only(text, keep: str = "") -> str:
+    """norm() with every mark but those in `keep` turned into a space: how
+    names are compared («U.S.» and «u.s.» -> «u s», «Tolkien, J.R.R.» ->
+    «tolkien j r r»)."""
+    t = norm(str(text or "").replace("’", "'"))
+    return " ".join(re.sub(r"[^\w\s%s]" % re.escape(keep), " ", t).split())
+
+
+def norm_request(text, marks: str = " .,:;!?") -> str:
+    """norm() with one kind of apostrophe and without the marks at the ends:
+    how a request is compared with the words of a capability."""
+    return norm(str(text or "").replace("’", "'")).strip(marks)
 
 
 def run(cmd, timeout=10, input_=None, c_locale=False):
@@ -73,45 +86,18 @@ def reap(p):
 
 
 # ------------------------------------------------------------ Hyprland
+# system/hypr_ipc.py with any_instance: ZETA also runs outside the session's
+# environment, then it talks to the newest Hyprland instance.
 def _signature():
-    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-    if sig and os.path.exists(os.path.join(RUNTIME, "hypr", sig)):
-        return sig
-    try:
-        d = os.path.join(RUNTIME, "hypr")
-        return sorted(os.listdir(d), key=lambda x: os.path.getmtime(os.path.join(d, x)))[-1]
-    except (OSError, IndexError):
-        return None
+    return hypr_ipc.signature(any_instance=True)
 
 
 def hypr(msg: str, timeout: float = 2.0) -> str | None:
-    sig = _signature()
-    if not sig:
-        return None
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(timeout)
-    try:
-        s.connect(os.path.join(RUNTIME, "hypr", sig, ".socket.sock"))
-        s.sendall(msg.encode())
-        pieces = []
-        while True:
-            b = s.recv(65536)
-            if not b:
-                break
-            pieces.append(b)
-        return b"".join(pieces).decode(errors="replace")
-    except OSError:
-        return None
-    finally:
-        s.close()
+    return hypr_ipc.request(msg, timeout, any_instance=True)
 
 
 def hypr_json(what: str):
-    r = hypr("j/" + what)
-    try:
-        return json.loads(r) if r else None
-    except ValueError:
-        return None
+    return hypr_ipc.request_json_any(what, timeout=2.0)
 
 
 def dispatch(lua: str) -> bool:
@@ -140,14 +126,6 @@ def cmdline(pid: int) -> list[str]:
             return [x.decode(errors="replace") for x in f.read().split(b"\0") if x]
     except OSError:
         return []
-
-
-def alive(pid: int) -> bool:
-    try:
-        with open("/proc/%d/stat" % pid) as f:
-            return f.read().split(") ", 1)[1][0] != "Z"
-    except (OSError, IndexError):
-        return False
 
 
 def user_processes() -> list[tuple[int, list[str]]]:
@@ -228,8 +206,6 @@ def installed_apps(reload=False) -> list[App]:
     if not reload and _CACHE["app"] and time.monotonic() - _CACHE["when"] < 30:
         return _CACHE["app"]
     try:
-        import sys
-        sys.path.insert(0, "/usr/lib/zeta")
         from ui.app_names import NAMES
     except ImportError:
         NAMES = {}
@@ -283,9 +259,6 @@ ROLES = _W["roles"]
 
 def _default_app(role: str) -> str | None:
     try:
-        import sys
-        if "/usr/lib/zeta" not in sys.path:
-            sys.path.insert(0, "/usr/lib/zeta")
         from system import default_apps
         aid = default_apps.current(role)
     except Exception:  # noqa: BLE001 - without GIO, the fixed synonyms are used
@@ -379,5 +352,5 @@ def wait(condition, seconds: float, step: float = 0.2) -> bool:
         time.sleep(step)
     try:
         return bool(condition())
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - a failing check counts as «not yet»
         return False

@@ -1,0 +1,7 @@
+// ZETA RAYS: after packages were installed, updated or removed, a quick check
+// of the essentials (zeta-update-check.service, system/update_check.py). If
+// something broke, a notification offers to go back to the restore point made
+// before the change. Started without waiting: apt ends at once, the check
+// waits for it. Nothing happens in a chroot (systemctl ignores the request
+// there) or on the live system. It never stops apt.
+DPkg::Post-Invoke { "if [ -d /run/systemd/system ] && [ ! -e /run/live/medium ]; then systemctl --no-block start zeta-update-check.service >/dev/null 2>&1 || true; fi"; };

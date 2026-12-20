@@ -25,6 +25,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 from i18n import tr  # noqa: E402
 from system import power, displays  # noqa: E402
 from ui import accent  # noqa: E402
+from ui.page_tools import toast  # noqa: E402
 from ui.night_light_group import NightLightGroup  # noqa: E402
 
 CONFIRM_SECONDS = 15
@@ -218,7 +219,7 @@ class DisplaysPage(Adw.PreferencesPage):
         after = {m["name"] for m in new_displays}
         if before != after:
             self.reload()
-            self._notice(tr("Displays changed: the list is up to date."))
+            toast(self, tr("Displays changed: the list is up to date."))
         elif not self.is_modified() and _signature(new_displays) != _signature(self.displays):
             self.reload()
         return True
@@ -571,7 +572,7 @@ class DisplaysPage(Adw.PreferencesPage):
             return
         error = displays.check(self.conf)
         if error:
-            self._notice(tr("At least one display must stay on and show its own picture."))
+            toast(self, tr("At least one display must stay on and show its own picture."))
             return
         self._busy = True
         self.apply_button.set_sensitive(False)
@@ -611,9 +612,9 @@ class DisplaysPage(Adw.PreferencesPage):
             if r == "keep":
                 try:
                     displays.save(new, main_row)
-                    self._notice(tr("Display settings saved."))
+                    toast(self, tr("Display settings saved."))
                 except OSError as e:
-                    self._notice(str(e))
+                    toast(self, str(e))
                 self._busy = False
                 self.reload()
             else:
@@ -645,11 +646,6 @@ class DisplaysPage(Adw.PreferencesPage):
         def finish():
             self._busy = False
             self.reload()
-            self._notice(message)
+            toast(self, message)
             return False
         threading.Thread(target=job, daemon=True).start()
-
-    def _notice(self, text):
-        toasts = getattr(self.get_root(), "toasts", None)
-        if toasts is not None:
-            toasts.add_toast(Adw.Toast(title=text, timeout=4, use_markup=False))

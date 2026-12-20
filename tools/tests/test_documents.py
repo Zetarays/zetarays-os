@@ -181,7 +181,7 @@ check("too short to tell", D.page_in_text(raw, "page") == 0)
 check("no form feed: one page", D.page_in_text("Only one page of text here.", "one page of text here") == 1)
 breaks = [i for i, ch in enumerate(raw) if ch == "\f"]
 check("page from the offsets of the index",
-      [D.page_at(raw.index(w), breaks) for w in ("First", "total", "Third", "invoice date")] == [1, 2, 3, 4])
+      [I.page_of(raw.index(w), breaks) for w in ("First", "total", "Third", "invoice date")] == [1, 2, 3, 4])
 
 calls = []
 

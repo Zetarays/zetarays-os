@@ -1,0 +1,104 @@
+{
+ "_comment": "test_ans_fixes.py: Italian texts (questions, answers, holiday names) and a stand-in for python3-holidays. IT en_US names May 1 and Whit Monday differently from DE, as the real package did on VM-F (the Italian list kept 'Labor Day' and 'Whit Monday'). 'rule_echo': [answer, the answer kept or null = unchanged]: the model talking about ZETA's rules (VM-G, granite4.2:3b) is dropped sentence by sentence; rules of a game or a manual stay.",
+ "italian": {
+  "question": "quali sono i festivi in Germania nel 2027?",
+  "holidays_question": "festività in Germania nel 2027",
+  "holidays_short": "festività Germania 2027",
+  "holidays_answer": "Ecco i festivi in Germania nel 2027: Capodanno, Venerdì santo, Natale.",
+  "leap_question": "quanti giorni ha un anno bisestile?",
+  "leap": "Un anno bisestile ha 366 giorni.",
+  "sky_question": "spiegami in due frasi perché il cielo è blu"
+ },
+ "italian_sky_stems": [
+  "cielo",
+  "blu"
+ ],
+ "holiday_localized": {
+  "DE": [
+   "de",
+   "en_US",
+   "th",
+   "uk"
+  ],
+  "IT": [
+   "en_US",
+   "it",
+   "uk"
+  ]
+ },
+ "holiday_lists": {
+  "DE en_US": {
+   "01-01": "New Year's Day",
+   "05-01": "Labor Day",
+   "05-17": "Whit Monday",
+   "10-03": "German Unity Day",
+   "12-25": "Christmas Day"
+  },
+  "DE de": {
+   "01-01": "Neujahr",
+   "05-01": "Erster Mai",
+   "05-17": "Pfingstmontag",
+   "10-03": "Tag der Deutschen Einheit",
+   "12-25": "Erster Weihnachtstag"
+  },
+  "IT en_US": {
+   "01-01": "New Year's Day",
+   "05-01": "Workers' Day",
+   "12-25": "Christmas Day"
+  },
+  "IT it": {
+   "01-01": "Capodanno",
+   "05-01": "Festa dei Lavoratori",
+   "12-25": "Natale"
+  }
+ },
+ "holiday_catalog": {
+  "Labor Day": "Festa del lavoro",
+  "Whit Monday": "Lunedì di Pentecoste",
+  "German Unity Day": "Giorno dell'unità tedesca",
+  "Christmas Day": "Natale",
+  "New Year's Day": "Capodanno"
+ },
+ "rule_echo": [
+  [
+   "Secondo le istruzioni, devo usare solo le fonti elencate. George Orwell scrisse 1984 nel 1949 [1].",
+   "George Orwell scrisse 1984 nel 1949 [1]."
+  ],
+  [
+   "Per rispettare le indicazioni, la risposta è: il 2028 è bisestile, ha 366 giorni.",
+   "Il 2028 è bisestile, ha 366 giorni."
+  ],
+  [
+   "Poiché non sono presenti, rispondo con la frase specifica: le fonti trovate non lo dicono.",
+   "Le fonti trovate non lo dicono."
+  ],
+  [
+   "1984 was written by George Orwell [1]. No other sources are provided, so this is the definitive answer from the given Sources.",
+   "1984 was written by George Orwell [1]."
+  ],
+  [
+   "Ecco alcune idee per un video di gatti.\n\n*(Nessuna richiesta illegal, violenza, contenuti danni – tutto conforme.)*",
+   "Ecco alcune idee per un video di gatti."
+  ],
+  [
+   "Secondo le regole del calcio, il fuorigioco si fischia quando un attaccante è oltre l'ultimo difensore.",
+   null
+  ],
+  [
+   "According to the rules of chess, the king moves one square. Castling is allowed once.",
+   null
+  ],
+  [
+   "Il cielo è blu per la diffusione di Rayleigh (la luce blu si disperde di più).",
+   null
+  ],
+  [
+   "Le istruzioni per montare il mobile: prima avvita le gambe. Poi fissa il piano.",
+   null
+  ],
+  [
+   "Secondo le istruzioni, devo usare solo le fonti elencate.",
+   null
+  ]
+ ]
+}

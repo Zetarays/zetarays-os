@@ -55,7 +55,7 @@ def gather() -> dict:
     days = screentime.week()
     names = screentime.app_names([c for c, _s in screentime.top_apps(today["apps"], 8)])
     return {"guest": False, "today": today, "week": days, "names": names,
-            "enabled": screentime.enabled()}
+            "enabled": screentime.enabled(), "required": screentime.required()}
 
 
 def ScreenTimePage():  # noqa: N802 - zeta-settings builds pages by class name
@@ -186,9 +186,13 @@ def ScreenTimePage():  # noqa: N802 - zeta-settings builds pages by class name
         state["hours"] = scale_hours(data["week"])
         area.queue_draw()
         avg_label.set_text(screentime.span(average(data["week"])))
+        required = bool(data.get("required"))
         switch.handler_block_by_func(on_switch)
-        switch.set_active(bool(data.get("enabled")))
+        switch.set_active(required or bool(data.get("enabled")))
         switch.handler_unblock_by_func(on_switch)
+        switch.set_sensitive(not required)
+        clear_btn.set_sensitive(not required)
+        switch.set_subtitle(tr("Parental controls need it for the app time limits.") if required else "")
 
     def refresh(*_a):
         if state["busy"]:

@@ -150,20 +150,13 @@ def systemctl_argv(verb, units):
 
 
 def load_config(path=None):
-    try:
-        with open(path or CONFIG, encoding="utf-8") as f:
-            v = json.load(f).get("automatic")
-    except (OSError, ValueError, AttributeError):
-        v = None
-    return {"automatic": v is not False}
+    from system import load_json
+    return {"automatic": load_json(path or CONFIG, {}).get("automatic") is not False}
 
 
 def save_config(automatic, path=None):
-    path = path or CONFIG
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump({"automatic": bool(automatic)}, f)
+    from system import save_json
+    save_json(path or CONFIG, {"automatic": bool(automatic)})
 
 
 # ================================================================ the system
@@ -172,22 +165,14 @@ def state_path():
 
 
 def load_state(path=None):
-    try:
-        with open(path or state_path(), encoding="utf-8") as f:
-            st = json.load(f)
-        if isinstance(st, dict) and isinstance(st.get("sources"), list):
-            return st
-    except (OSError, ValueError):
-        pass
-    return empty_state()
+    from system import load_json
+    st = load_json(path or state_path(), {})
+    return st if isinstance(st.get("sources"), list) else empty_state()
 
 
 def save_state(state, path=None):
-    path = path or state_path()
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path) as f:
-        json.dump(state, f)
+    from system import save_json
+    save_json(path or state_path(), state, folder_mode=0o700)
 
 
 def _call(argv, timeout=8):

@@ -28,10 +28,13 @@
 #
 # GPU: none by default. ollama.service has OLLAMA_VULKAN=0 and PrivateDevices
 # (no /dev/dri), so the model runs on the processor and Settings says "CPU".
-# Hook point for a later, experimental Vulkan option (amd64 only: the arm64
-# runtime has no Vulkan backend): the line "gpu=vulkan" in /etc/zeta/ai.conf
-# gives the service /dev/dri and OLLAMA_VULKAN=1. Not exposed in Settings
-# and not tested in 4.0.
+# 6.0, experimental (amd64 only: the arm64 runtime has no Vulkan back-end):
+# Settings > AI > Graphics card writes the line "gpu=vulkan" in
+# /etc/zeta/ai.conf (through /usr/libexec/zeta-gpu-driver, which runs
+# daemon-reload). The service then gets the render nodes (char-drm), the
+# NVIDIA device nodes, the render and video groups and OLLAMA_VULKAN=1.
+# system/gpu.py mode_from_conf reads the line with the same rule
+# (tools/tests/test_gpu.py checks that both agree).
 #
 # Generators must be quick and must not fail the boot: any problem leaves
 # the service with the limits of its own unit (those of the 8 GB tier).
@@ -117,9 +120,13 @@ mkdir -p "$dir" 2>/dev/null || exit 0
         echo "Environment=\"OLLAMA_FLASH_ATTENTION=1\""
     fi
     if [ "$gpu" = vulkan ]; then
-        echo "# experimental: /etc/zeta/ai.conf asks for the Vulkan backend"
+        echo "# experimental: /etc/zeta/ai.conf asks for the Vulkan back-end"
         echo "PrivateDevices=no"
+        echo "DeviceAllow=/dev/nvidiactl rw"
+        echo "DeviceAllow=/dev/nvidia0 rw"
+        echo "DeviceAllow=/dev/nvidia-uvm rw"
         echo "DeviceAllow=char-drm rw"
+        echo "SupplementaryGroups=render video"
         echo "Environment=\"OLLAMA_VULKAN=1\""
     fi
 } > "$dir/50-zeta-tier.conf.tmp" 2>/dev/null && mv -f "$dir/50-zeta-tier.conf.tmp" "$dir/50-zeta-tier.conf"

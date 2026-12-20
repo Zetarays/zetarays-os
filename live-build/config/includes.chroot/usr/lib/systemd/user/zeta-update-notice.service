@@ -1,0 +1,13 @@
+[Unit]
+Description=ZETA RAYS: tell that something broke after an update
+# Started by zeta-update-event.path, and by zeta-session at login when a
+# problem is waiting. Shows the notification once per problem (system/update_check.py),
+# then exits; nothing starts when there is no problem.
+ConditionPathExists=/var/lib/zeta/update-problem.json
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-update-check notify
+# the notification waits at most two minutes for a click
+TimeoutStartSec=5min

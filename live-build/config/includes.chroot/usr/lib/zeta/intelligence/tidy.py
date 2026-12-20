@@ -18,6 +18,17 @@ answers «yes» (agent/cap_tidy.py). Three kinds of plan:
                 a copy mark such as «(1)» or «- copy», else the oldest)
   "photos"      the photos (only those older than OLD_DAYS for «the old
                 photos») go into the Pictures folder, one subfolder per month
+  "content"     as "all", and the documents go one step further, into a
+                subfolder of their topic (bills, bank, health...), read from
+                their text (the content index's copy, else their first
+                pages) with the topic words of tidy.json; photos taken near a
+                city get its name after the month («2024-08 Paris»), from
+                their GPS position and the cities of the time zone database
+                (offline). A document whose topic is unclear is not guessed.
+
+suggest_name() proposes a name for one file from its content: the topic,
+the title line and the date of a document's first page, or the date, the
+caption and the place of a photo. Nothing is renamed here.
 
 Never touched: subfolders and what is in them, hidden files, symbolic links,
 partial downloads (.part, .crdownload... and the finished-looking name next
@@ -42,15 +53,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
-import struct
+import sqlite3
 import time
 import uuid
 from datetime import datetime
 
 from i18n import ntr, tr
 from i18n_data import load
+
+from .agent.state import fold
 
 _D = load("tidy")
 KINDS = ("documents", "images", "videos", "music", "archives", "installers")
@@ -59,6 +73,7 @@ PHOTO_EXTENSIONS = frozenset(_D["photo_extensions"])
 PARTIAL_EXTENSIONS = frozenset(_D["partial_extensions"])
 _COPY_MARK = re.compile(_D["copy_mark"])
 _TAR = re.compile(r"(\.tar\.(?:gz|bz2|xz|zst|lz|lzma|z))$", re.I)
+TOPICS = {k: dict(v, words=re.compile(v["words"])) for k, v in _D["topics"].items()}
 
 HOME = os.path.expanduser("~")
 _CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
@@ -66,7 +81,7 @@ _DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 PLAN_FILE = os.path.join(_CACHE, "zeta", "tidy-plan.json")
 RECORD_DIR = os.path.join(_DATA, "zeta", "tidy")
 from system import protected as _prot  # noqa: E402
-PROTECTED_LIST = "/etc/zeta/protected-paths"
+PROTECTED_LIST = _prot.LIST             # tests point it at a temporary list
 PROC = "/proc"
 MOUNTINFO = "/proc/self/mountinfo"
 # network and FUSE file systems: tidy never moves or trashes files on them
@@ -80,6 +95,19 @@ MAX_FILES = 2000             # moves in one plan; the rest next time
 HASH_BUDGET = 2 << 30        # bytes read at most to compare duplicates
 KEEP_RECORDS = 20            # undo records kept
 EXAMPLES = 3
+
+# «by content»
+TOPIC_CHARS = 6000           # of a document's text, what its topic is read from
+TOPIC_MIN_SCORE = 2          # fewer topic words than this: the topic is not guessed
+TOPIC_WORD_CAP = 5           # one word said fifty times is still one topic hint
+TITLE_WEIGHT = 3             # a topic word in the file's name counts this much
+READ_FILES = 40              # documents read from disk per plan (not in the content index)
+READ_BYTES = 20 << 20        # a larger document is not read for its topic
+READ_PAGES = 2               # of a PDF that is not in the content index
+ZONE_TAB = "/usr/share/zoneinfo/zone1970.tab"
+PLACE_KM = 60                # a photo this close to a city is "in" that city
+NAME_WORDS = 6               # words of a title or caption kept in a suggested name
+NAME_CHARS = 80
 
 
 # ================================================================ names and kinds
@@ -119,19 +147,254 @@ def is_copy_name(name: str) -> bool:
     return bool(_COPY_MARK.search(split_name(name)[0]))
 
 
-def folder_name(kind: str, lang: str) -> str:
-    names = _D["folders"][kind]
-    return names.get(lang) or names["en"]
-
-
-def kind_folder(folder: str, kind: str, lang: str, subdirs) -> str:
-    """The subfolder of `folder` for this kind: an existing one with its name
-    in any language (any case), else a new one in the user's language."""
-    known = {n.lower() for n in _D["folders"][kind].values()}
+def _named_folder(folder: str, names: dict, lang: str, subdirs) -> str:
+    """The subfolder of `folder` with one of these names: an existing one in
+    any language (any case), else a new one in the user's language."""
+    known = {n.lower() for n in names.values()}
     for d in sorted(subdirs):
         if d.lower() in known:
             return os.path.join(folder, d)
-    return os.path.join(folder, folder_name(kind, lang))
+    return os.path.join(folder, names.get(lang) or names["en"])
+
+
+def kind_folder(folder: str, kind: str, lang: str, subdirs) -> str:
+    return _named_folder(folder, _D["folders"][kind], lang, subdirs)
+
+
+def topic_folder(folder: str, topic: str, lang: str, subdirs) -> str:
+    return _named_folder(folder, TOPICS[topic]["names"], lang, subdirs)
+
+
+# ================================================================ topics and places
+def topic_of(text: str, name: str = "") -> str | None:
+    """The topic of a document (a key of TOPICS) from its text and its file
+    name, or None when no topic is clearly ahead of the others."""
+    body = fold((text or "")[:TOPIC_CHARS])
+    title = fold(split_name(name)[0].replace("_", " ").replace("-", " "))
+    scores = []
+    for key, t in TOPICS.items():
+        score = min(len(t["words"].findall(body)), TOPIC_WORD_CAP) + TITLE_WEIGHT * len(t["words"].findall(title))
+        if score:
+            scores.append((score, key))
+    scores.sort(reverse=True)
+    if not scores or scores[0][0] < TOPIC_MIN_SCORE:
+        return None
+    if len(scores) > 1 and scores[1][0] == scores[0][0]:
+        return None                              # a tie: better left where it is
+    return scores[0][1]
+
+
+def _tab_degrees(text: str, degree_digits: int) -> float | None:
+    """«+4154» -> 41.9, «+012229» -> 12.37 (zone1970.tab: ±DDMM[SS], ±DDDMM[SS])."""
+    sign, digits = text[0], text[1:]
+    if sign not in "+-" or not digits.isdigit() or len(digits) not in (degree_digits + 2, degree_digits + 4):
+        return None
+    d, m = int(digits[:degree_digits]), int(digits[degree_digits:degree_digits + 2])
+    s = int(digits[degree_digits + 2:] or 0)
+    value = d + m / 60 + s / 3600
+    return -value if sign == "-" else value
+
+
+def parse_zone_tab(text: str) -> list[tuple[str, float, float]]:
+    """[(city, latitude, longitude)] of the time zone database's main cities
+    («Europe/Rome» -> «Rome», «America/Argentina/Buenos_Aires» -> «Buenos Aires»)."""
+    out = []
+    for line in (text or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3 or line.startswith("#"):
+            continue
+        m = re.fullmatch(r"([+-]\d+)([+-]\d+)", parts[1])
+        if not m:
+            continue
+        lat, lon = _tab_degrees(m.group(1), 2), _tab_degrees(m.group(2), 3)
+        if lat is not None and lon is not None:
+            out.append((parts[2].rsplit("/", 1)[-1].replace("_", " "), lat, lon))
+    return out
+
+
+def zone_cities(path: str | None = None) -> list[tuple[str, float, float]]:
+    try:
+        with open(path or ZONE_TAB, encoding="utf-8") as f:
+            return parse_zone_tab(f.read())
+    except OSError:
+        return []
+
+
+def distance_km(lat1, lon1, lat2, lon2) -> float:
+    """Great-circle distance (haversine, the Earth as a sphere of 6371 km)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * math.asin(min(1.0, math.sqrt(a)))
+
+
+def nearest_city(lat, lon, cities, within: float = PLACE_KM) -> str | None:
+    best = None
+    for name, clat, clon in cities:
+        d = distance_km(lat, lon, clat, clon)
+        if d <= within and (best is None or d < best[0]):
+            best = (d, name)
+    return best[1] if best else None
+
+
+class PhotoPlace:
+    """The city a photo was taken in, from its GPS position (photos.read_exif),
+    or None: no position, no city near it, or the city of `home` (the saved
+    town, places.json: photos taken at home need no place in their folder)."""
+
+    def __init__(self, cities, home=None, read=None):
+        self.cities = cities
+        self.home = nearest_city(home[0], home[1], cities) if home and cities else None
+        if read is None:
+            from system.photos import read_exif as read
+        self.read = read
+
+    def __call__(self, path: str) -> str | None:
+        info = self.read(path) if self.cities else {}
+        lat, lon = (info or {}).get("lat"), (info or {}).get("lon")
+        if lat is None or lon is None:
+            return None
+        city = nearest_city(lat, lon, self.cities)
+        return city if city != self.home else None
+
+
+class DocumentText:
+    """The text of a document for its topic: the content index's copy when
+    it is up to date (nothing read again), else its first pages
+    (intelligence/reading.py), at most READ_FILES files per plan."""
+
+    def __init__(self, index_db: str | None = None, budget: int = READ_FILES, read=None):
+        self.budget = budget
+        self.read = read or self._read_file
+        self.db = None
+        if index_db is None:
+            from search.indexer import DB as index_db
+        try:
+            if os.path.exists(str(index_db)):
+                self.db = sqlite3.connect("file:%s?mode=ro" % index_db, uri=True, timeout=5)
+        except sqlite3.Error:
+            self.db = None
+
+    @staticmethod
+    def _read_file(path: str) -> str:
+        from . import reading
+        try:
+            return reading.file_text(path, pages=READ_PAGES).text
+        except reading.ReadError:
+            return ""
+
+    def _indexed(self, path: str, mtime: float) -> str | None:
+        if self.db is None:
+            return None
+        try:
+            row = self.db.execute("SELECT content, mtime FROM files WHERE path = ?", (path,)).fetchone()
+        except sqlite3.Error:
+            return None
+        if row and abs((row[1] or 0) - mtime) < 1.0:
+            return (row[0] or "")[:TOPIC_CHARS]
+        return None
+
+    def __call__(self, path: str, mtime: float, size: int = 0) -> str:
+        text = self._indexed(path, mtime)
+        if text is not None:
+            return text
+        if self.budget <= 0 or size > READ_BYTES:
+            return ""
+        self.budget -= 1
+        return (self.read(path) or "")[:TOPIC_CHARS]
+
+    def close(self):
+        if self.db is not None:
+            self.db.close()
+            self.db = None
+
+
+# ================================================================ a name from the content
+_DATE_ISO = re.compile(r"\b((?:19|20)\d\d)-(\d\d)-(\d\d)\b")
+_DATE_DMY = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-]((?:19|20)\d\d)\b")
+_NOT_IN_NAME = re.compile(r"[\x00-\x1f\x7f/\\:*?\"<>|]+")
+
+
+def text_date(text: str, now: float | None = None) -> str | None:
+    """The first date written in a text as «YYYY-MM-DD»: 2024-03-15,
+    15/03/2024, 15.3.2024, and 03/15/2024 when only the second number can
+    be the day. Never a date in the future."""
+    limit = datetime.fromtimestamp(time.time() if now is None else now)
+    found = []
+    for m in _DATE_ISO.finditer(text or ""):
+        found.append((m.start(), int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    for m in _DATE_DMY.finditer(text or ""):
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if mo > 12 >= d:
+            d, mo = mo, d                         # 03/15/2024
+        found.append((m.start(), y, mo, d))
+    for _at, y, mo, d in sorted(found):
+        try:
+            when = datetime(y, mo, d)
+        except ValueError:
+            continue
+        if when <= limit:
+            return when.strftime("%Y-%m-%d")
+    return None
+
+
+def title_line(text: str) -> str:
+    """The first line of a text that reads as a title: some letters, mostly
+    words, not too long; its first NAME_WORDS words."""
+    for line in (text or "").splitlines()[:40]:
+        line = " ".join(line.split())
+        letters = sum(c.isalpha() for c in line)
+        if letters < 3 or len(line) > 90 or letters < 0.6 * len(line.replace(" ", "")):
+            continue
+        if line.isupper():
+            line = line.capitalize()             # «INVOICE NO. 12» -> «Invoice no. 12»
+        return " ".join(line.split()[:NAME_WORDS])
+    return ""
+
+
+def clean_name(text: str) -> str:
+    """Words usable in a file name: no slashes, quotes or control characters,
+    no dot or space at the ends, at most NAME_CHARS characters."""
+    t = " ".join(_NOT_IN_NAME.sub(" ", text or "").split()).strip(" .")
+    if len(t) > NAME_CHARS:
+        t = t[:NAME_CHARS].rsplit(" ", 1)[0].strip(" .")
+    return t[:1].upper() + t[1:]
+
+
+def _join_name(parts, ext: str) -> str | None:
+    words = []
+    for p in parts:
+        p = clean_name(p)
+        if p and fold(p) not in fold(" ".join(words)):
+            words.append(p)
+    name = clean_name(" ".join(words))
+    return name + ext if name else None
+
+
+def document_name(text: str, ext: str, lang: str, now: float | None = None) -> str | None:
+    """«Invoice Acme power 2024-03-15.pdf»: the topic's label, the title
+    line and the date of a document's first page; None when its text says
+    nothing usable."""
+    topic = topic_of(text)
+    title, date = title_line(text), text_date(text, now)
+    if not (title or date):
+        return None
+    label = ""
+    if topic:
+        names = TOPICS[topic]["label"]
+        label = names.get(lang) or names["en"]
+        if fold(label) in fold(title):
+            label = ""                           # «Invoice n. 12» already says it
+    return _join_name([label, title, date or ""], ext)
+
+
+def photo_name(caption: str, taken: str, place: str, ext: str) -> str | None:
+    """«2024-08-15 Paris a dog running on the beach.jpg»: the day it was
+    taken, the city and the first words of the caption the vision model
+    wrote; None without a caption and a place."""
+    words = " ".join((caption or "").strip(" .").split()[:NAME_WORDS + 2])
+    if not (words or place):
+        return None
+    return _join_name([taken or "", place or "", words], ext)
 
 
 def is_partial(name: str, names) -> bool:
@@ -150,63 +413,15 @@ def lock_open(name: str, names) -> bool:
 
 # ================================================================ dates
 def exif_date(path: str) -> tuple[int, int] | None:
-    """(year, month) of DateTimeOriginal (else DateTime) of a JPEG photo;
-    None when there is none. Reads at most the first 256 KB."""
-    try:
-        with open(path, "rb") as f:
-            data = f.read(262144)
-    except OSError:
+    """(year, month) the photo was taken, as Photos reads it (system/photos.py):
+    DateTimeOriginal, else DateTimeDigitized, else DateTime, the first that
+    is a real date and not in the future; None when there is none."""
+    from system import photos
+    taken = photos.parse_exif_date(photos.read_exif(path).get("taken", ""))
+    if taken is None:
         return None
-    if data[:2] != b"\xff\xd8":
-        return None
-    i = 2
-    while i + 4 <= len(data) and data[i] == 0xFF:
-        marker = data[i + 1]
-        size = struct.unpack(">H", data[i + 2:i + 4])[0]
-        if marker == 0xE1 and data[i + 4:i + 10] == b"Exif\x00\x00":
-            return _tiff_date(data[i + 10:i + 2 + size])
-        if marker in (0xDA, 0xD9):
-            break
-        i += 2 + size
-    return None
-
-
-def _tiff_date(t: bytes):
-    if len(t) < 8 or t[:2] not in (b"II", b"MM"):
-        return None
-    e = "<" if t[:2] == b"II" else ">"
-
-    def entries(offset):
-        if offset + 2 > len(t):
-            return {}
-        out = {}
-        count = struct.unpack(e + "H", t[offset:offset + 2])[0]
-        for k in range(min(count, 512)):
-            p = offset + 2 + 12 * k
-            if p + 12 > len(t):
-                break
-            tag, typ, n, value = struct.unpack(e + "HHII", t[p:p + 12])
-            out[tag] = (typ, n, value)
-        return out
-
-    def text(entry):
-        typ, n, value = entry
-        if typ != 2 or n < 10 or value + n > len(t):
-            return None
-        return t[value:value + n].split(b"\x00")[0].decode("ascii", "replace")
-
-    ifd0 = entries(struct.unpack(e + "I", t[4:8])[0])
-    found = None
-    if 0x8769 in ifd0:
-        exif = entries(ifd0[0x8769][2])
-        if 0x9003 in exif:
-            found = text(exif[0x9003])
-    if not found and 0x0132 in ifd0:
-        found = text(ifd0[0x0132])
-    m = re.match(r"(\d{4}):(\d{2}):", found or "")
-    if m and 1970 <= int(m.group(1)) <= 2100 and 1 <= int(m.group(2)) <= 12:
-        return int(m.group(1)), int(m.group(2))
-    return None
+    when = datetime.fromtimestamp(taken)
+    return when.year, when.month
 
 
 def photo_month(path: str, mtime: float) -> tuple[str, float]:
@@ -490,13 +705,15 @@ def _identical(a_path, a_size, b_path, hasher) -> bool:
 
 def build_plan(folder: str, mode: str = "all", *, now: float | None = None, lang: str = "en",
                xdg: dict | None = None, opened=frozenset(), refs: str = "", roots=(),
-               old_days: int = 0, home: str = HOME) -> dict:
+               old_days: int = 0, home: str = HOME, read_text=None, place=None) -> dict:
     """The plan for `folder`: {"id", "folder", "mode", "made", "moves": [{"from",
-    "to", "kind", "month"?, "size", "mtime_ns"}], "trash": [{"path", "keep",
+    "to", "kind", "month"?, "topic"?, "size", "mtime_ns"}], "trash": [{"path", "keep",
     "why", "size", "mtime_ns", "keep_size", "keep_mtime_ns"}], "skipped": {...},
     "stay": n, "more": n, "dest": folder of the photos (mode "photos")}.
     `xdg` maps a kind to the user's own folder for it (documents ->
-    ~/Documents, images -> ~/Pictures). Raises nothing."""
+    ~/Documents, images -> ~/Pictures). Mode "content" only: `read_text(path,
+    mtime, size)` gives a document's text (DocumentText), `place(path)` the
+    city of a photo (PhotoPlace). Raises nothing."""
     now = time.time() if now is None else now
     xdg = {k: os.path.realpath(v) for k, v in (xdg or {}).items() if v}
     folder = os.path.realpath(folder)
@@ -519,11 +736,22 @@ def build_plan(folder: str, mode: str = "all", *, now: float | None = None, lang
         if not dest_root:
             return plan
     taken = set()
+    by_content = mode == "content"
+    listed = {}                                  # folder -> its subfolder names, read once
+
+    def subfolders(path):
+        if path not in listed:
+            try:
+                listed[path] = [d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))]
+            except OSError:
+                listed[path] = []
+        return listed[path]
+
     for f in files:
         if f["path"] in copies or mode == "duplicates":
             continue
         kind = kind_of(f["name"])
-        month = None
+        month = topic = None
         if mode == "photos":
             if kind != "images" or not is_photo(f["name"]):
                 continue
@@ -536,15 +764,22 @@ def build_plan(folder: str, mode: str = "all", *, now: float | None = None, lang
                 plan["stay"] += 1
                 continue
             photo = kind == "images" and is_photo(f["name"])
+            if by_content and kind == "documents" and read_text is not None:
+                topic = topic_of(read_text(f["path"], f["mtime"], f["size"]), f["name"])
             if xdg.get(kind) == folder:
-                if not photo:               # already in its own folder (documents in Documents)
+                if not (photo or topic):    # already in its own folder (documents in Documents)
                     plan["stay"] += 1
                     continue
                 dest_dir = folder
             else:
                 dest_dir = kind_folder(folder, kind, lang, subdirs)
+            if topic:
+                dest_dir = topic_folder(dest_dir, topic, lang, subfolders(dest_dir))
             if photo:
                 month = photo_month(f["path"], f["mtime"])[0]
+                city = place(f["path"]) if by_content and place is not None else None
+                if city:
+                    month += " " + city
                 dest_dir = os.path.join(dest_dir, month)
         if is_protected(dest_dir, roots) or not inside_home(dest_dir, home) or is_protected(dest_dir, remote):
             skipped["protected"] += 1
@@ -567,6 +802,8 @@ def build_plan(folder: str, mode: str = "all", *, now: float | None = None, lang
         move = {"from": f["path"], "to": dest, "kind": kind, "size": f["size"], "mtime_ns": f["mtime_ns"]}
         if month:
             move["month"] = month
+        if topic:
+            move["topic"] = topic
         plan["moves"].append(move)
     skipped["unchecked"] = hasher.skipped
     return plan

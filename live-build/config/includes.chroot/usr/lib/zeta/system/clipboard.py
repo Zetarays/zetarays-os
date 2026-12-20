@@ -17,7 +17,6 @@ zeta-selftest use it too.
   the key bindings with the real keymap, read it as Escape, and Ctrl+Shift+V
   in a terminal became Ctrl+Shift+Esc (force-quit the active window).
 """
-import json
 import os
 import re
 import subprocess
@@ -158,13 +157,11 @@ def copy(data, mime=TEXT_MIME):
 
 def active_window():
     """(class, address) of the focused window (("", "") when none)."""
-    try:
-        out = subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True,
-                             text=True, timeout=2).stdout
-        w = json.loads(out or "{}")
-        return ((w.get("class") or "").strip(), (w.get("address") or "").strip())
-    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+    from system import hypr_ipc             # only when pasting
+    w = hypr_ipc.query_json("activewindow", timeout=2)
+    if not isinstance(w, dict):
         return ("", "")
+    return ((w.get("class") or "").strip(), (w.get("address") or "").strip())
 
 
 def paste_mods(window_class):

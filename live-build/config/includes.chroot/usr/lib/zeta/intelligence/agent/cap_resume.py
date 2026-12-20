@@ -27,7 +27,7 @@ from i18n import tr
 from i18n_data import load
 
 from . import capabilities as C
-from .capabilities import Outcome, capabilities
+from .capabilities import Outcome, capabilities, guest_refusal
 
 _W = load("resume")
 _R = {k: re.compile(_W[k]) for k in ("resume", "what_doing", "scene_create", "scene_create_after",
@@ -45,8 +45,7 @@ def _resume():
 def _not_for_guests(args):
     """The owner's sessions stay closed in guest mode (intelligence/guest.py)."""
     if _resume().guest_active():
-        from .. import guest
-        return Outcome(False, guest.refusal(), {"log": "guest mode"})
+        return guest_refusal()
     return None
 
 

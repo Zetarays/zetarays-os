@@ -1,0 +1,8 @@
+{
+ "_comment": "Sentences of tools/tests/test_summary.py, in Italian and in English: what must be understood as «what did I miss today?» and what must not (ZETA's own actions today, other questions).",
+ "ask": ["cosa mi sono perso oggi?", "che cosa mi sono persa?", "ZETA, cosa mi sono perso?", "fammi il riassunto della giornata",
+         "riassunto di oggi", "fammi il punto della giornata", "what did I miss today?", "what have I missed?",
+         "catch me up", "give me a daily summary", "summary of my day", "per favore, cosa mi sono perso stamattina?"],
+ "not": ["cosa hai fatto oggi?", "what did you do today?", "ho perso le chiavi", "riassumi questo file",
+         "che tempo fa oggi?", "what's the weather today?"]
+}

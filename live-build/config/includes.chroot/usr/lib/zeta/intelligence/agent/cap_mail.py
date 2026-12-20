@@ -24,7 +24,7 @@ from i18n import tr
 from .. import guest
 from .. import maildraft as M
 from .. import texts as T
-from .capabilities import capabilities, Outcome
+from .capabilities import capabilities, flag, Outcome
 
 
 def understand(text: str):
@@ -68,12 +68,6 @@ def _sender() -> str:
         return memory.user_name()
     except Exception:  # noqa: BLE001 - then the email ends without a name
         return ""
-
-
-def _flag(value) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in ("1", "true", "yes", "on")
-    return bool(value)
 
 
 _REASONS = {
@@ -135,13 +129,13 @@ def draft_mail(args):
         return Outcome(False, _refusal(), {"log": "guest mode"})
     request = " ".join((args.get("request") or "").split())
     kind = "reply" if (args.get("kind") or "") == "reply" else "draft"
-    if _flag(args.get("vague")) or not request:
+    if flag(args.get("vague")) or not request:
         return Outcome(False, tr("Who is it for, and what should it say? For example: “write an email to "
                                  "Marco to move the meeting to Thursday”."))
     message, sender_address, old_subject = "", "", ""
     if kind == "reply":
         last = None
-        if _flag(args.get("from_inbox")):
+        if flag(args.get("from_inbox")):
             from .. import inbox                  # the email ZETA just read aloud (cap_inbox.py)
             last = inbox.last_read()
         if last is not None:

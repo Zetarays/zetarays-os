@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# ZETA RAYS @TO@ upgrade for an installed ZETA RAYS @FROM@ (@ARCH@).
+# ZETA RAYS @TO@ upgrade for an installed ZETA RAYS @FROM@ or a later release (@ARCH@).
 #
 #   sudo bash @NAME@ --dry-run    show what would change, change nothing
 #   sudo bash @NAME@              upgrade (asks before starting)

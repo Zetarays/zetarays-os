@@ -1,0 +1,14 @@
+{
+ "version": "6.0",
+ "_comment": "6.0: ZETA's shortcuts can be changed in Settings › Keyboard & Mouse, which writes ~/.config/hypr/zeta_shortcuts.lua. /etc/skel's hyprland.lua runs it as its last line; a hyprland.lua the user changed (kept by update-6.0-0-defaults, whose lua-append step brings the new one-line shortcuts: Super+Shift+Space and the Copilot, assistant and launch keys) gets the same line at its end, after the NVIDIA and snap-while-dragging blocks (the \"z-\" in this file's name makes it run after every other update-6.0 file), so the file's own keys can be replaced. Once only: the file stamp, and \"unless\" skips a file that already runs zeta_shortcuts.lua.",
+ "steps": [
+  {
+   "kind": "append",
+   "unless": "zeta_shortcuts.lua",
+   "text": "\n-- >>> ZETA's shortcuts from Settings, added when ZETA RAYS was upgraded to 6.0.\n-- ZETA's shortcuts changed in Settings › Keyboard & Mouse: last, so they\n-- replace the keys bound above (zeta_shortcuts.lua, written by Settings)\npcall(dofile, os.getenv(\"HOME\") .. \"/.config/hypr/zeta_shortcuts.lua\")\n-- <<< ZETA's shortcuts\n",
+   "where": [
+    "~/.config/hypr/hyprland.lua"
+   ]
+  }
+ ]
+}

@@ -3,8 +3,10 @@
 
 Uses ipwho.is over HTTPS: it receives this computer's public address and
 the public addresses of its connections. Off by default; the choice is
-kept in ~/.config/zeta/monitor.json. Results are cached (memory + ~/.cache/zeta/geo.json)
-so requests are not repeated. Private/local addresses never leave the machine.
+kept in ~/.config/zeta/monitor.json. Results are cached (memory + ~/.cache/zeta/geo.json,
+readable by the user only: it holds places) so requests are not repeated.
+Private/local addresses never leave the machine. The requests carry the
+project's User-Agent, a time limit and a size limit.
 """
 import ipaddress
 import json
@@ -16,6 +18,7 @@ import urllib.request
 CACHE = os.path.expanduser("~/.cache/zeta/geo.json")
 SETTINGS = os.path.expanduser("~/.config/zeta/monitor.json")
 TTL = 7 * 24 * 3600
+MAX_BYTES = 256 * 1024         # an answer is about 1 KB
 _lock = threading.Lock()
 _mem = None
 
@@ -62,7 +65,7 @@ def _save():
     try:
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
         from system import atomic_file
-        with atomic_file(CACHE) as f:
+        with atomic_file(CACHE, 0o600) as f:
             json.dump(_mem, f)
     except OSError:
         pass
@@ -78,9 +81,13 @@ def is_public(ip):
 
 
 def _query(ip=""):
-    req = urllib.request.Request("https://ipwho.is/%s" % ip, headers={"User-Agent": "Zeta-Monitor"})
+    from intelligence.websearch import _user_agent
+    req = urllib.request.Request("https://ipwho.is/%s" % ip, headers={"User-Agent": _user_agent()})
     with urllib.request.urlopen(req, timeout=6) as resp:
-        d = json.loads(resp.read().decode("utf-8"))
+        body = resp.read(MAX_BYTES + 1)
+    if len(body) > MAX_BYTES:
+        return None
+    d = json.loads(body.decode("utf-8"))
     if not d.get("success", True):
         return None
     conn = d.get("connection") or {}
@@ -95,7 +102,7 @@ def me():
     """Location of the public IP (None if offline or disabled upstream)."""
     try:
         return _query("")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - offline or the service refused: no location
         return None
 
 
@@ -109,7 +116,7 @@ def lookup(ip):
             return c
     try:
         r = _query(ip)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - offline or the service refused: no location
         return None
     if r:
         with _lock:

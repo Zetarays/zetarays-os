@@ -66,6 +66,7 @@
   "language_system": "^(?:(?:metti|mettere|mettimi|imposta|impostare|impostami|cambia|cambiare|cambiami|porta|portare|usa|usare|passa|passare|scegli|rendi|rendere|fai|fare|fammi|regola|regolare|riporta|riportare|set|change|switch|make|put|use|turn|adjust|go|bring|reset)) (?:il computer|il sistema|il pc|tutto|zeta rays|the computer|the system|everything) in (\\w+)$",
   "bar": "\\b(?:barra(?: delle applicazioni)?|dock|bar|taskbar|pannello in basso)\\b",
   "bar_verb": "^(?:sposta|spostare|spostami|metti|mettere|porta|portare|move|put|place|set|dock)\\b",
+  "side": "\\b(?:a sinistra|a destra|sinistra|destra|di lato|sul lato|left|right|on the side)\\b",
   "autohide": "\\b(?:nascond\\w*|sparisc\\w*|scompa\\w*|hide|hides|hiding|disappear\\w*)\\b[^.]{0,40}\\b(?:automaticamente|da sola|da se|automatically|by itself|on its own|when not in use)\\b|\\bauto[ -]?hid\\w*\\b|\\bautohid\\w*\\b",
   "top": "\\b(?:in alto|sopra|in cima|su in alto|top|at the top|up top|up)\\b",
   "bottom": "\\b(?:in basso|sotto|in fondo|giu|bottom|at the bottom|down)\\b",
@@ -381,10 +382,15 @@
   "all": "both"
  },
  "system": {
+  "_comment_web": "'web_search': a search on a site in the browser (cap_system.understand_first), groups 'q' (what to search) and 'engine' (a key of 'engines'); the third pattern plays or shows something on YouTube («metti il video dei gatti su youtube», \"watch the cat video on youtube\"); the fourth needs no verb («video di gatti su YouTube», \"videos of cats on youtube\", VM-G 20 Dec). With youtube or amazon and a music word in the sentence it is music instead (music_streaming.py). 'web_query_filler': taken off the start of the query («un video di cucina» -> «cucina»). 'shop_article': an article taken off the start of a query for a shop (amazon, ebay).",
   "web_search": [
-   "^(?:cerca|cercami|trova|trovami|guarda|cerchi|search(?: for)?|look up|look for|find|google)\\s+(?:mi\\s+)?(.{2,80}?)\\s+(?:su|sul|in|nel|on|in)\\s+(?:the\\s+)?(google|internet|web|duckduckgo|youtube|wikipedia|rete)$",
-   "^(?:cerca|cercami|trova|trovami|search|look up)\\s+(?:su|sul|in|nel|on)?\\s*(?:the\\s+)?(google|internet|web|duckduckgo|youtube|wikipedia)\\s+(?:for\\s+)?(.{2,80})$"
+   "^(?:cerca|cercami|trova|trovami|guarda|cerchi|search(?: for)?|look up|look for|find|google)\\s+(?:mi\\s+)?(?P<q>.{2,80}?)\\s+(?:su|sul|in|nel|on|in)\\s+(?:the\\s+)?(?P<engine>google|internet|web|duckduckgo|youtube|wikipedia|rete|amazon|ebay)$",
+   "^(?:cerca|cercami|trova|trovami|search|look up)\\s+(?:su|sul|in|nel|on)?\\s*(?:the\\s+)?(?P<engine>google|internet|web|duckduckgo|youtube|wikipedia|amazon|ebay)\\s+(?:for\\s+)?(?P<q>.{2,80})$",
+   "^(?:metti|mettimi|riproduci|riproducimi|fammi vedere|fammi sentire|voglio vedere|vorrei vedere|guardiamo|play|watch|show me|put on|let me see|i want to watch)\\s+(?:mi\\s+)?(?P<q>.{2,80}?)\\s+(?:su|sul|on|in)\\s+(?P<engine>youtube)$",
+   "^(?:(?:il|lo|la|i|gli|le|un|uno|una|dei|degli|delle|qualche|the|a|an|some)\\s+)?(?:video|videos|filmato|filmati|clip)\\s+(?:di|dei|degli|delle|del|della|dello|sui|sugli|sulle|su|con|of|about|with|on)\\s+(?P<q>.{2,80}?)\\s+(?:su|sul|on|in)\\s+(?P<engine>youtube)$"
   ],
+  "web_query_filler": "^(?:(?:il|lo|la|i|gli|le|un|uno|una|dei|degli|delle|qualche|the|a|an|some)\\s+)?(?:video|videos|filmato|filmati|clip)\\s+(?:di|dei|degli|delle|del|della|dello|sui|sugli|sulle|su|con|of|about|with|on)\\s+",
+  "shop_article": "^(?:il|lo|la|i|gli|le|un|uno|una|un'|l'|dei|degli|delle|the|a|an|some)\\s*(?<=\\s|')",
   "engines": {
    "google": "google",
    "youtube": "youtube",
@@ -392,7 +398,9 @@
    "duckduckgo": "duckduckgo",
    "internet": "duckduckgo",
    "web": "duckduckgo",
-   "rete": "duckduckgo"
+   "rete": "duckduckgo",
+   "amazon": "amazon",
+   "ebay": "ebay"
   },
   "screen_off": "^(?:spegni|spegnere|spegnimi|turn off|switch off|blank)(?: lo| il| the| my)? (?:schermo|monitor|display|screen)(?: adesso| ora| subito| now| for now)?$|^(?:turn|switch) (?:the |my )?(?:screen|monitor|display) off$|^screen off$|^schermo spento$",
   "system_info": "a che rete|come mi chiamo in rete|nome del computer|^hostname$|computer name|what'?s my computer called|\\b(?:che|quale|quali)(?: tipo di| modello di)? (?:processore|cpu|scheda (?:video|grafica)|gpu)\\b|\\bmodello (?:del |della )?(?:processore|cpu|scheda (?:video|grafica))\\b|\\b(?:what|which)(?: kind of| model of)? (?:cpu|processor|graphics card|gpu)\\b|\\b(?:cpu|processor|gpu) model\\b|\\bcom'?e fatto il (?:mio )?(?:computer|pc)\\b|\\b(?:caratteristiche|specifiche|hardware) (?:del |di questo )?(?:mio )?(?:computer|pc)\\b|\\bmy (?:computer|pc) specs\\b|\\bhardware info\\b|informazioni.*(?:sistema|zeta)|system info|che sistema|what system|about this (?:computer|system)|che versione (?:di|del) (?:sistema|zeta)|what version of (?:the system|zeta)",
@@ -494,10 +502,10 @@
     "videos"
    ],
    [
-    "\\bhome\\b|cartella personale|miei file|my files|home folder",
+    "(?<!\\bat )(?<!\\bfrom )\\bhome\\b|cartella personale|miei file|my files|home folder",
     "home"
    ]
   ],
-  "creator": "(?:(?:ma |e |allora |scusa |dimmi |senti |hey |so |and |but |tell me |zeta,? )*)(?:chi (?:ti |t')?ha (?:creat|fatt|programmat|svilupp|ideat|inventat|costruit|progettat)\\w*(?: zeta(?: rays)?)?|chi (?:e|ha creato|ha fatto) (?:il )?(?:tuo |il )?(?:creatore|autore|inventore|sviluppatore|papa|ideatore)(?: di zeta(?: rays)?)?|chi e il (?:creatore|autore|inventore|ideatore) di (?:zeta|zeta rays|zeta rays os)|da chi sei stat[ao] (?:creat|fatt|programmat|svilupp|ideat|inventat)\\w*|chi (?:e che )?ti ha (?:creat|fatt)\\w*|who (?:created|made|built|programmed|developed|designed|invented|coded) (?:you|zeta|zeta rays(?: os)?)|who(?: is|'s|s) (?:your|the) (?:creator|maker|author|developer|inventor|father|designer)(?: of (?:zeta|zeta rays(?: os)?))?|who (?:is|was) (?:zeta|zeta rays)(?:'s| os's)? (?:creator|maker|author)|by whom (?:were|was) (?:you|zeta) (?:created|made|built))"
+  "creator": "(?:(?:ma |e |allora |scusa |dimmi |senti |hey |so |and |but |tell me |zeta,? )*)(?:chi (?:ti |t')?ha (?:creat|fatt|programmat|svilupp|ideat|inventat|costruit|progettat)\\w*(?: zeta(?: rays)?)?|chi (?:e|ha creato|ha fatto) (?:il )?(?:tuo |il )?(?:creatore|autore|inventore|sviluppatore|ideatore)(?: di zeta(?: rays)?)?|chi e (?:il )?tuo papa|chi e il (?:creatore|autore|inventore|ideatore) di (?:zeta|zeta rays|zeta rays os)|da chi sei stat[ao] (?:creat|fatt|programmat|svilupp|ideat|inventat)\\w*|chi (?:e che )?ti ha (?:creat|fatt)\\w*|who (?:created|made|built|programmed|developed|designed|invented|coded) (?:you|zeta|zeta rays(?: os)?)|who(?: is|'s|s) (?:your|the) (?:creator|maker|author|developer|inventor|father|designer)(?: of (?:zeta|zeta rays(?: os)?))?|who (?:is|was) (?:zeta|zeta rays)(?:'s| os's)? (?:creator|maker|author)|by whom (?:were|was) (?:you|zeta) (?:created|made|built))"
  }
 }

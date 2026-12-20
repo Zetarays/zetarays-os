@@ -51,6 +51,9 @@ import uuid
 
 from i18n import ntr, tr
 from i18n_data import load
+from system import load_json, save_json
+
+from .guest import active as guest_active  # noqa: F401 - asked by cap_rules (rules.guest_active)
 
 HOME = os.path.expanduser("~")
 PATH = os.path.join(HOME, ".local", "share", "zeta", "rules.json")
@@ -118,12 +121,7 @@ def norm(text: str) -> str:
 
 # ---------------------------------------------------------------- the file
 def load_rules(path: str | None = None) -> list[dict]:
-    try:
-        with open(path or PATH, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    rules = data.get("rules") if isinstance(data, dict) else None
+    rules = load_json(path or PATH, {}).get("rules")
     return [r for r in rules or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
             and isinstance(r.get("trigger"), dict) and isinstance(r.get("actions"), list)]
 
@@ -280,12 +278,6 @@ def _trigger_alone(text: str, find_app):
                 continue
             return _trigger_of(kind, m)
     return None
-
-
-def looks_like_rule(text: str) -> bool:
-    """Cheap first look: the sentence starts with a lead word or names one."""
-    t = norm(text)
-    return bool(re.match(r"%s\b" % _LEAD.pattern, t) or re.search(r"\s%s\s" % _LEAD.pattern, t))
 
 
 def parse(text: str, understand=None, find_app=None, registry=None, now=None, timeparse=None) -> dict:
@@ -578,21 +570,12 @@ def state_path() -> str:
 
 
 def load_state(path: str | None = None) -> dict:
-    try:
-        with open(path or state_path(), encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return load_json(path or state_path(), {})
 
 
 def save_state(state: dict, path: str | None = None) -> None:
-    path = path or state_path()
     try:
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        from system import atomic_file
-        with atomic_file(path, 0o600) as f:
-            json.dump(state, f)
+        save_json(path or state_path(), state, 0o600, 0o700)
     except OSError:
         pass
 
@@ -732,22 +715,10 @@ def wanted(kind: str, rules: list[dict]) -> bool:
 
 
 # ---------------------------------------------------------------- running
-def guest_active() -> bool:
-    try:
-        from . import guest
-        return guest.active()
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def notify(title: str, body: str, run=None) -> None:
+def notify(title: str, body: str) -> None:
     import html
-    cmd = ["notify-send", "-a", "ZETA", "-i", "zeta-ai", "-u", "low", "-t", "8000", title,
-           html.escape(body, quote=False)]
-    try:
-        (run or _run)(cmd, timeout=5)
-    except Exception:  # noqa: BLE001 - a notification never stops a rule
-        pass
+    from system import notify as show
+    show(title, html.escape(body, quote=False), "zeta-ai", 8000, "low", wait=True, app="ZETA")
 
 
 def run_rule(rule: dict, execute=None, notify_fn=None, registry=None) -> list:
@@ -830,7 +801,7 @@ class SessionHook:
         if self._opens is not None:
             try:
                 self._opens.note(cls)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - counting the opens is a nicety: the rule still runs
                 pass
         self._refresh()
         c = norm(cls)

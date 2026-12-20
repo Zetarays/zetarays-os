@@ -791,8 +791,10 @@ from intelligence.agent import journal as J  # noqa: E402
 with open(J.PATH, encoding="utf-8") as f:
     raw_journal = f.read()
 for words in ("4521", "Marco", "Anna", "gate", "birthday"):
-    check("not in actions.log: %s" % words, words not in raw_log, words)
-    check("not in the journal: %s" % words, words not in raw_journal, words)
+    # as a whole word: a time stamp or an id may contain the digits 4521
+    alone = re.compile(r"(?<![\w.])%s(?![\w])" % re.escape(words))
+    check("not in actions.log: %s" % words, not alone.search(raw_log), words)
+    check("not in the journal: %s" % words, not alone.search(raw_journal), words)
 check("journal titles say what happened", "Note saved." in raw_journal and "Note deleted." in raw_journal and
       "Reminder set:" in raw_journal, raw_journal[-600:])
 check("actions.log private", os.stat(agent.LOG).st_mode & 0o077 == 0)

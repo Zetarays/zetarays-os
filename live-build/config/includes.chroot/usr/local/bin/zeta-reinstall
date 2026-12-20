@@ -1,0 +1,741 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zeta-reinstall: repair an installed ZETA RAYS from the USB stick (6.0).
+
+    sudo zeta-reinstall              the menu: reinstall keeping your files,
+                                     go back to a restore point, repair the
+                                     boot loader
+    sudo zeta-reinstall --reinstall  straight to the reinstall
+    sudo zeta-reinstall --dry-run    find the system, show the plan and
+                                     simulate the copy: nothing is written
+    zeta-reinstall --boot            started by zeta-repair-console.service
+                                     from the boot menu («Repair an installed
+                                     ZETA RAYS») or from the image Settings >
+                                     Recovery downloaded (straight to the
+                                     reinstall of the system that holds it)
+
+It runs only on the live system. The reinstall replaces the system files
+with the ones of this USB stick and keeps the person's files, accounts and
+settings (system/reinstall.py says exactly what, and why). Before anything
+is written it shows the plan, simulates the copy (rsync --dry-run, the list
+of changes in /run/zeta-reinstall/dry-run.txt) and asks to type the name
+of the computer. It refuses anything unexpected: another operating system,
+a hibernated system, a filesystem with errors, a system split over several
+partitions, a newer release, a kept path it cannot name. It mounts only the
+chosen system's root partition (and its /boot); the boot loader step is
+zeta-repair-boot's. If the copy is interrupted, running it again finishes it.
+"""
+import datetime
+import glob
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/zeta")
+from i18n import fmt_number, ntr, tr  # noqa: E402
+from system import atomic_write, recovery_image, reinstall, run  # noqa: E402
+
+WORK = "/run/zeta-reinstall"
+TARGET = WORK + "/target"
+PROBE = WORK + "/probe"
+DRY_LIST = WORK + "/dry-run.txt"
+LIVE_MEDIUM = "/run/live/medium"
+SQUASHFS = "/run/live/rootfs/*/"
+FINDISO = "/run/live/findiso"
+RSYNC = ["rsync", "-aHAX", "--numeric-ids"]
+REPAIR_BOOT = "/usr/local/bin/zeta-repair-boot"
+APT_SOURCES = "/usr/local/libexec/zeta-apt-sources"
+RO_OPTIONS = {"ext2": "ro,noload", "ext3": "ro,noload", "ext4": "ro,noload", "xfs": "ro,norecovery",
+              "btrfs": "ro,rescue=nologreplay"}
+CHROOT_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "LANGUAGE": "C",
+              "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"}
+VT_ACTIVATE, VT_WAITACTIVE = 0x5606, 0x5607
+
+
+class Stop(Exception):
+    """A reason to stop, already worded for the person."""
+
+
+# ------------------------------------------------------------ talking
+def title(text):
+    print("\n\033[1m%s\033[0m" % text, flush=True)
+
+
+def info(text):
+    print("  " + text, flush=True)
+
+
+def good(text):
+    print("  \033[32m%s\033[0m" % text, flush=True)
+
+
+def bad(text):
+    print("  \033[31m%s\033[0m" % text, flush=True)
+
+
+def ask(prompt):
+    try:
+        return input("  " + prompt + " ").strip()
+    except EOFError:
+        return ""
+
+
+def size_text(n):
+    return tr("{size} GB").format(size=fmt_number((n or 0) / 1024 ** 3, 1))
+
+
+# ------------------------------------------------------------ commands
+def query(cmd, timeout=60):
+    """A command's output for reading (empty on failure)."""
+    return run(cmd, timeout=timeout) or ""
+
+
+def step(cmd, what, env=None):
+    """Run a command of the reinstall in front of the person; Stop if it fails."""
+    info(tr("running: {command}").format(command=" ".join(cmd)))
+    r = subprocess.run(cmd, env=env)
+    if r.returncode != 0:
+        raise Stop(tr("{what} failed (see the lines above).").format(what=what))
+
+
+def mount(options, source, target):
+    os.makedirs(target, exist_ok=True)
+    r = subprocess.run(["mount", "-o", options, source, target], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Stop(tr("Cannot mount {device}: {detail}").format(device=source, detail=r.stderr.strip()))
+
+
+def umount(target):
+    if os.path.ismount(target):
+        subprocess.run(["umount", target], capture_output=True)
+
+
+def umount_all():
+    for path in (TARGET + "/boot", TARGET, PROBE):
+        umount(path)
+
+
+# ------------------------------------------------------------ finding systems
+def find_source():
+    """The release on this USB stick: the squashfs live-boot mounted."""
+    found = [d.rstrip("/") for d in glob.glob(SQUASHFS) if reinstall.release_of(d)["zeta"]]
+    if len(found) != 1:
+        raise Stop(tr("The system files of this USB stick were not found."))
+    return found[0]
+
+
+def lsblk():
+    try:
+        return json.loads(query(["lsblk", "-J", "-p", "-o", "NAME,TYPE,FSTYPE,SIZE,MOUNTPOINTS"]) or "{}")
+    except ValueError:
+        return {}
+
+
+def findiso_device():
+    return query(["findmnt", "-n", "-o", "SOURCE", FINDISO]).strip().split("[")[0] or None
+
+
+def unlock(locked):
+    """Offer to open the encrypted partitions (the password is asked by
+    cryptsetup itself), then activate LVM volumes inside them."""
+    opened = False
+    for device in locked:
+        title(tr("Encrypted partition: {device}").format(device=device))
+        if ask(tr("Open it to look for ZETA RAYS inside? [y/N]")).lower() not in ("y", "yes"):
+            continue
+        name = "zeta-" + os.path.basename(device)
+        if subprocess.run(["cryptsetup", "open", device, name]).returncode == 0:
+            opened = True
+        else:
+            bad(tr("Not opened."))
+    if opened and os.path.exists("/usr/sbin/vgchange"):
+        subprocess.run(["vgchange", "-ay"], capture_output=True)
+    return opened
+
+
+def probe(fs):
+    """{device, subvol, release, hostname, ...} of a ZETA RAYS on `fs`, or None."""
+    try:
+        mount(RO_OPTIONS.get(fs["fstype"], "ro"), fs["device"], PROBE)
+    except Stop:
+        return None
+    try:
+        subvol = None
+        if os.path.isfile(os.path.join(PROBE, "etc/os-release")) or os.path.isdir(os.path.join(PROBE, "usr")):
+            subvol = ""
+        elif fs["fstype"] == "btrfs" and os.path.isdir(os.path.join(PROBE, "@", "usr")):
+            subvol = "@"
+        if subvol is None:
+            return None
+        root = os.path.join(PROBE, subvol)
+        release = reinstall.release_of(root)
+        interrupted = reinstall.read_state(root).get("phase") == "copying"
+        if not release["zeta"] and not interrupted:
+            if release["name"]:
+                info(tr("{device}: {name} (not ZETA RAYS, not touched)").format(device=fs["device"],
+                                                                                  name=release["name"]))
+            return None
+        return dict(fs, subvol=subvol, release=release, hostname=reinstall.hostname_of(root))
+    finally:
+        umount(PROBE)
+
+
+def choose_system(preselect=None):
+    title(tr("Looking for ZETA RAYS on the disks"))
+    tree = lsblk()
+    found, locked = reinstall.filesystems(tree)
+    if locked and unlock(locked):
+        tree = lsblk()
+        found, _locked = reinstall.filesystems(tree)
+    iso_device = findiso_device()
+    systems = []
+    for fs in found:
+        if fs["mounts"] and fs["device"] != iso_device:
+            info(tr("{device} is in use ({where}): close it in Files first.")
+                 .format(device=fs["device"], where=", ".join(fs["mounts"])))
+            continue
+        if fs["device"] == iso_device:
+            systems.append(probe_mounted(fs))
+        else:
+            found_system = probe(fs)
+            if found_system:
+                systems.append(found_system)
+    systems = [s for s in systems if s]
+    if preselect:
+        systems = [s for s in systems if s["device"] == preselect]
+    if not systems:
+        raise Stop(tr("No ZETA RAYS installation was found. If the disk is encrypted, open it when "
+                      "asked; other operating systems are never changed."))
+    for n, s in enumerate(systems, 1):
+        print("  %d) %-16s %s %s, %s, %s" % (n, s["device"], "ZETA RAYS", s["release"]["version"] or "?",
+                                             tr("computer «{name}»").format(name=s["hostname"] or "?"),
+                                             s["size"]))
+    if len(systems) == 1:
+        return systems[0]
+    answer = ask(tr("Which one? [1-{count}]").format(count=len(systems)))
+    if not answer.isdigit() or not 1 <= int(answer) <= len(systems):
+        raise Stop(tr("Cancelled."))
+    return systems[int(answer) - 1]
+
+
+def probe_mounted(fs):
+    """The system that holds the downloaded image: live-boot already mounted
+    it (read-only) to start from the image."""
+    for subvol in ("", "@"):
+        root = os.path.join(FINDISO, subvol)
+        if os.path.isdir(os.path.join(root, "usr")):
+            return dict(fs, subvol=subvol, release=reinstall.release_of(root),
+                        hostname=reinstall.hostname_of(root))
+    return None
+
+
+# ------------------------------------------------------------ mounting the chosen one
+def mount_system(system, writable):
+    """Mount the system (and its own /boot) at TARGET, read-only without
+    replaying the journal, or for writing. Returns the /boot device."""
+    umount_all()
+    fstype, device, subvol = system["fstype"], system["device"], system["subvol"]
+    if device == findiso_device():
+        if writable:
+            r = subprocess.run(["mount", "-o", "remount,rw", FINDISO], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise Stop(tr("Cannot mount {device}: {detail}").format(device=device, detail=r.stderr.strip()))
+        os.makedirs(TARGET, exist_ok=True)
+        subprocess.run(["mount", "--bind", os.path.join(FINDISO, subvol), TARGET], check=True)
+        if not writable:
+            subprocess.run(["mount", "-o", "remount,bind,ro", TARGET], capture_output=True)
+    else:
+        options = RO_OPTIONS.get(fstype, "ro") if not writable else "rw"
+        if subvol:
+            options += ",subvol=" + subvol
+        mount(options, device, TARGET)
+    boot = boot_device(TARGET)
+    if boot:
+        boot_type = query(["blkid", "-s", "TYPE", "-o", "value", boot]).strip()
+        mount(RO_OPTIONS.get(boot_type, "ro") if not writable else "rw", boot, TARGET + "/boot")
+    return boot
+
+
+def device_of(source):
+    """The device of an fstab source (UUID=, LABEL=, PARTUUID= or /dev/...),
+    None when it is not connected."""
+    if source.startswith("/dev/"):
+        return source if os.path.exists(source) else None
+    found = query(["blkid", "-t", source, "-o", "device"]).split()
+    return found[0] if found else None
+
+
+def boot_device(root):
+    """The device of the system's own /boot partition (fstab), None if none
+    or not found."""
+    for source, target, _type, _options in reinstall.fstab_entries(reinstall.read_text(root, "etc/fstab")):
+        if target == "/boot":
+            return device_of(source)
+    return None
+
+
+def swap_headers(root):
+    """The first 8 KB of each swap area of the system (hibernation check)."""
+    out = []
+    for source, _target, fstype, _options in reinstall.fstab_entries(reinstall.read_text(root, "etc/fstab")):
+        if fstype != "swap":
+            continue
+        if source.startswith("/") and not source.startswith("/dev/"):
+            path = os.path.join(root, source.lstrip("/"))
+        else:
+            path = device_of(source) or ""
+        try:
+            with open(path, "rb") as f:
+                out.append(f.read(8192))
+        except OSError:
+            continue
+    return out
+
+
+def layout_of(system, boot):
+    """The disk facts make_plan needs, read with TARGET mounted read-only."""
+    chain = system["chain"]
+    errors = False
+    if system["fstype"].startswith("ext"):
+        errors = reinstall.ext_has_errors(query(["dumpe2fs", "-h", system["device"]]))
+    return {"device": system["device"], "boot_device": boot, "encrypted": "crypt" in chain,
+            "lvm": "lvm" in chain, "fs_errors": errors,
+            "hibernated": any(reinstall.hibernated(h) for h in swap_headers(TARGET))}
+
+
+def check_mounts():
+    """Nothing but the system and its /boot may be mounted inside TARGET
+    while the copy runs (a data disk there would be emptied)."""
+    listed = query(["findmnt", "-R", "-n", "-r", "-o", "TARGET", TARGET]).split()
+    extra = [m for m in listed if m not in (TARGET, TARGET + "/boot")]
+    if extra:
+        raise Stop(tr("Something else is mounted inside the system: {paths}. Nothing was changed.")
+                   .format(paths=", ".join(extra)))
+
+
+# ------------------------------------------------------------ the copy
+def filter_file(name, rules):
+    path = os.path.join(WORK, name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(rules) + "\n")
+    return path
+
+
+def rsync_system(plan, source, dry):
+    """The system pass (--delete) and the /var pass (only missing files).
+    With dry, rsync only lists what it would do (DRY_LIST) and the stats."""
+    system_filter = filter_file("filter-system", plan["rules"])
+    var_filter = filter_file("filter-var", plan["var_rules"])
+    passes = [RSYNC + ["--delete", "--filter=. " + system_filter, source + "/", TARGET + "/"],
+              RSYNC + ["--ignore-existing", "--filter=. " + var_filter, source + "/var/", TARGET + "/var/"]]
+    if not dry:
+        for cmd in passes:
+            step(cmd + ["--info=progress2"], tr("Copying the system files"))
+        return None
+    total = {"transferred_bytes": 0, "deleted": 0, "files": 0}
+    with open(DRY_LIST, "w", encoding="utf-8", errors="replace") as listing:
+        for cmd in passes:
+            r = subprocess.run(cmd + ["--dry-run", "--itemize-changes", "--stats"], capture_output=True,
+                               text=True, errors="replace")
+            listing.write(r.stdout)
+            if r.returncode != 0:
+                raise Stop(tr("The simulation of the copy failed: {detail}")
+                           .format(detail=r.stderr.strip()[-300:]))
+            stats = reinstall.rsync_stats(r.stdout)
+            for key in total:
+                total[key] += stats[key] or 0
+    return total
+
+
+def write_accounts(plan, id_map):
+    """The merged account files, with the owner and permissions the old ones had."""
+    for kind, text in plan["accounts"][0].items():
+        path = os.path.join(TARGET, "etc", kind)
+        st = os.stat(path)
+        atomic_write(path, text, st.st_mode & 0o7777)
+        os.chown(path, *reinstall.map_owner(st.st_uid, st.st_gid, id_map))
+
+
+def remap_owners(plan, id_map):
+    """Before the copy, while every file there is still the old system's:
+    the files in the kept places that belonged to a system account whose
+    number changes follow it (never the protected folders, never /home).
+    After the copy the release's own files there carry its numbers."""
+    if not (id_map["uid"] or id_map["gid"]):
+        return
+    info(tr("Updating the owners of the kept files of: {names}").format(names=", ".join(plan["accounts"][2])))
+    skip = {os.path.join(TARGET, p.lstrip("/")) for p in plan["kept"] + list(reinstall.VAR_REPLACED)}
+    for top in ["/var"] + list(reinstall.MERGED):
+        start = os.path.join(TARGET, top.lstrip("/"))
+        for folder, dirs, files in os.walk(start):
+            dirs[:] = [d for d in dirs if os.path.join(folder, d) not in skip
+                       and not os.path.ismount(os.path.join(folder, d))]
+            for name in dirs + files:
+                path = os.path.join(folder, name)
+                if path in skip:
+                    continue
+                try:
+                    st = os.lstat(path)
+                    owner = reinstall.map_owner(st.st_uid, st.st_gid, id_map)
+                    if owner != (st.st_uid, st.st_gid):
+                        os.lchown(path, *owner)
+                except OSError:
+                    continue
+
+
+def make_missing_folders(source):
+    """Top-level folders of the release the system lost (/proc, /tmp...):
+    made again, empty, with the release's permissions."""
+    for name in os.listdir(source):
+        src, dst = os.path.join(source, name), os.path.join(TARGET, name)
+        if os.path.isdir(src) and not os.path.islink(src) and not os.path.lexists(dst):
+            st = os.stat(src)
+            os.mkdir(dst)
+            os.chmod(dst, st.st_mode & 0o7777)
+            os.chown(dst, st.st_uid, st.st_gid)
+
+
+def restore_links(links):
+    """The services the person had turned on (or masked) come back."""
+    current = reinstall.unit_links(TARGET)
+
+    def exists(path):
+        return os.path.lexists(os.path.join(TARGET, path.lstrip("/")))
+    for rel, target in reinstall.links_to_restore(links, current, exists):
+        path = os.path.join(TARGET, reinstall.UNITS_REL, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.lexists(path):
+            os.unlink(path)
+        os.symlink(target, path)
+
+
+class bound:
+    """/dev, /proc, /sys and /run of the live system inside TARGET, for the
+    commands that run in the reinstalled system."""
+    PARTS = ("dev", "dev/pts", "proc", "sys", "run")
+
+    def __enter__(self):
+        for part in self.PARTS:
+            path = os.path.join(TARGET, part)
+            os.makedirs(path, exist_ok=True)
+            subprocess.run(["mount", "--bind", "/" + part, path], check=True)
+            subprocess.run(["mount", "--make-rslave", path], capture_output=True)
+        return self
+
+    def __exit__(self, *_error):
+        for part in reversed(self.PARTS):
+            umount(os.path.join(TARGET, part))
+        return False
+
+
+def in_system(cmd, what):
+    step(["chroot", TARGET] + cmd, what, env=CHROOT_ENV)
+
+
+def purge_live_only(live_only):
+    """Remove what only the live system needs, as the installer does, but
+    only when apt would remove nothing else."""
+    simulation = subprocess.run(["chroot", TARGET, "apt-get", "-s", "purge"] + live_only,
+                                capture_output=True, text=True, env=CHROOT_ENV)
+    extra = sorted(reinstall.apt_removals(simulation.stdout) - set(live_only))
+    if simulation.returncode != 0 or extra:
+        bad(tr("The live system's programs were left in place: removing them would also remove {names}.")
+            .format(names=", ".join(extra) or "?"))
+        return
+    in_system(["apt-get", "-y", "purge"] + live_only, tr("Removing the live system's programs"))
+
+
+def finish_inside(plan):
+    present = reinstall.installed(reinstall.read_text(TARGET, reinstall.DPKG_STATUS_REL, reinstall.BIG))
+    live_only = [p for p in plan["live_only"] if p in present]
+    with bound():
+        if live_only:
+            purge_live_only(live_only)
+        if os.path.exists(os.path.join(TARGET, "usr/sbin/locale-gen")):
+            in_system(["locale-gen"], tr("Preparing the languages"))
+        if os.path.exists(os.path.join(TARGET, APT_SOURCES.lstrip("/"))):
+            in_system([APT_SOURCES], tr("Setting the package sources"))
+        in_system(["update-initramfs", "-u", "-k", "all"], tr("Preparing the start of the system"))
+
+
+def remove_image():
+    """The downloaded image and its boot entry go once the reinstall is done."""
+    folder = os.path.join(TARGET, reinstall.RECOVERY_REL)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in names:
+        if recovery_image.NAME_RE.match(name) or name == os.path.basename(recovery_image.ENTRY_FILE):
+            os.unlink(os.path.join(folder, name))
+
+
+def save_state(phase, plan, extra):
+    path = os.path.join(TARGET, reinstall.STATE_REL)
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    data = json.loads(reinstall.state_text(phase, plan["new"]["version"], time.time()))
+    data.update(extra)
+    atomic_write(path, json.dumps(data) + "\n", 0o600)
+
+
+def keep_record(plan):
+    """A copy of the old /etc (without the protected folders) and the list
+    of programs to install again, next to the state."""
+    folder = os.path.join(TARGET, reinstall.RECOVERY_REL)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    archive = os.path.join(folder, "etc-before-reinstall-%s.tar" % stamp)
+    excludes = ["--exclude=" + p.lstrip("/") for p in plan["data"] if p.startswith("/etc/")]
+    subprocess.run(["tar", "-C", TARGET, "-cpf", archive] + excludes + ["etc"], capture_output=True)
+    if os.path.exists(archive):
+        os.chmod(archive, 0o600)
+    if plan["programs"]:
+        with open(os.path.join(folder, "programs-before-reinstall.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(plan["programs"]) + "\n")
+
+
+def id_map_of(state, plan):
+    saved = state.get("id_map") or {}
+    merged = {kind: {int(k): int(v) for k, v in (saved.get(kind) or {}).items()} for kind in ("uid", "gid")}
+    for kind in ("uid", "gid"):
+        for old, new in plan["accounts"][1][kind].items():
+            merged[kind].setdefault(old, new)
+    return merged
+
+
+def commit(system, plan, source):
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    title(tr("Reinstalling: do not turn off the computer"))
+    mount_system(system, writable=True)
+    check_mounts()
+    previous = reinstall.read_state(TARGET) if plan["interrupted"] else {}
+    links = previous.get("links") or plan["links"]
+    id_map = id_map_of(previous, plan)
+    if not plan["interrupted"]:
+        save_state("copying", plan, {"links": links, "id_map": id_map})
+        keep_record(plan)
+    if not previous.get("remapped"):
+        remap_owners(plan, id_map)
+        save_state("copying", plan, {"links": links, "id_map": id_map, "remapped": True})
+    rsync_system(plan, source, dry=False)
+    make_missing_folders(source)
+    good(tr("system files copied"))
+    write_accounts(plan, id_map)
+    restore_links(links)
+    good(tr("accounts and services kept"))
+    finish_inside(plan)
+    remove_image()
+    step([REPAIR_BOOT, "--mounted", TARGET], tr("Installing the boot loader"))
+    save_state("done", plan, {})
+    subprocess.run(["sync"])
+    umount_all()
+
+
+# ------------------------------------------------------------ showing the plan
+def show_plan(system, plan, stats, free):
+    title(tr("The plan"))
+    info(tr("system:     {device}, ZETA RAYS {old}, computer «{name}»").format(
+        device=system["device"], old=plan["old"]["version"] or "?", name=plan["hostname"] or "?"))
+    info(tr("becomes:    ZETA RAYS {new} from this USB stick").format(new=plan["new"]["version"]))
+    title(tr("Replaced with the files of this USB stick"))
+    info(tr("the system programs and settings (/usr, /etc, /boot, /opt), the list of installed packages"))
+    if stats:
+        info(tr("{files} files written, {deleted} removed, {size} to write").format(
+            files=stats["files"], deleted=stats["deleted"], size=size_text(stats["transferred_bytes"])))
+        info(tr("the full list: {path}").format(path=DRY_LIST))
+    title(tr("Kept as they are"))
+    info(tr("your files and folders: {paths}").format(paths=", ".join(plan["personal"])))
+    if plan["home"] == "separate":
+        info(tr("/home is on its own partition: it is not even opened"))
+    info(tr("your accounts and passwords, Wi-Fi and network connections, computer name, language, "
+            "keyboard, time zone, SSH, firewall rules, printers, ZETA settings"))
+    info(tr("/var (programs' data, Flatpak apps, AI models, logs): only new files are added"))
+    for label, paths in ((tr("protected folders:"), plan["data"]), (tr("settings to keep:"), plan["keep"]),
+                         (tr("disks and mount points:"), plan["mounts"])):
+        if paths:
+            info("%s %s" % (label, ", ".join(paths)))
+    if plan["programs"] and not plan["interrupted"]:
+        title(tr("Programs to install again afterwards"))
+        shown = ", ".join(plan["programs"][:12]) + (" …" if len(plan["programs"]) > 12 else "")
+        info(ntr("{count} program you installed is not on this USB stick: {names}",
+                 "{count} programs you installed are not on this USB stick: {names}",
+                 len(plan["programs"])).format(count=len(plan["programs"]), names=shown))
+        info(tr("The list is saved in /{path}/programs-before-reinstall.txt; their settings stay.")
+             .format(path=reinstall.RECOVERY_REL))
+    for note in plan["notes"]:
+        info(note)
+    if free is not None and stats:
+        info(tr("free space: {free}").format(free=size_text(free)))
+
+
+def refuse(plan):
+    if plan["refusals"]:
+        title(tr("The reinstall cannot go ahead"))
+        for reason in plan["refusals"]:
+            bad(reason)
+        raise Stop(tr("Nothing was changed."))
+
+
+# ------------------------------------------------------------ the three tasks
+def do_reinstall(dry, preselect=None):
+    source = find_source()
+    system = choose_system(preselect)
+    boot = mount_system(system, writable=False)
+    plan = reinstall.make_plan(TARGET, source, layout_of(system, boot))
+    refuse(plan)
+    stats = rsync_system(plan, source, dry=True)
+    st = os.statvfs(TARGET)
+    free = st.f_bavail * st.f_frsize
+    show_plan(system, plan, stats, free)
+    if not reinstall.space_ok(free, stats["transferred_bytes"]):
+        plan["refusals"].append(tr("Not enough free space on the system partition: {need} are needed.")
+                                .format(need=size_text(stats["transferred_bytes"] + reinstall.SPACE_MARGIN)))
+        refuse(plan)
+    umount_all()
+    if dry:
+        title(tr("Simulation only: nothing was changed."))
+        return False
+    word = plan["hostname"] or system["device"]
+    title(tr("Confirm"))
+    info(tr("To reinstall, type the name of the computer: {word}").format(word=word))
+    if ask(tr("Name (Enter cancels):")) != word:
+        raise Stop(tr("Cancelled. Nothing was changed."))
+    commit(system, plan, source)
+    title(tr("Done"))
+    info(tr("ZETA RAYS {version} is reinstalled and your files are where they were.")
+         .format(version=plan["new"]["version"]))
+    return True
+
+
+def do_restore_point():
+    from system import restore_points
+    system = choose_system()
+    mount_system(system, writable=True)
+    points = restore_points.listing_on(TARGET)
+    if not points:
+        raise Stop(tr("This system has no restore points."))
+    title(tr("Restore points"))
+    for n, p in enumerate(points, 1):
+        when = p["time"].strftime("%x %X") if p["time"] else p["name"]
+        print("  %d) %s  %s" % (n, when, p["comment"]))
+    answer = ask(tr("Which one? [1-{count}]").format(count=len(points)))
+    if not answer.isdigit() or not 1 <= int(answer) <= len(points):
+        raise Stop(tr("Cancelled. Nothing was changed."))
+    name = points[int(answer) - 1]["name"]
+    word = reinstall.hostname_of(TARGET) or system["device"]
+    info(tr("The system files go back to {name}; your files stay as they are.").format(name=name))
+    info(tr("To go ahead, type the name of the computer: {word}").format(word=word))
+    if ask(tr("Name (Enter cancels):")) != word:
+        raise Stop(tr("Cancelled. Nothing was changed."))
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    title(tr("Going back: do not turn off the computer"))
+    ok, detail = restore_points.restore_onto(name, system["device"], TARGET)
+    umount_all()
+    if not ok:
+        raise Stop(tr("The restore point could not be restored: {detail}").format(detail=detail))
+    good(tr("Restored."))
+    return True
+
+
+def menu():
+    title(tr("Repair an installed ZETA RAYS"))
+    print("  1) " + tr("Reinstall ZETA RAYS keeping my files"))
+    print("  2) " + tr("Go back to a restore point"))
+    print("  3) " + tr("Repair the boot loader only"))
+    print("  4) " + tr("Simulate the reinstall (changes nothing)"))
+    answer = ask(tr("Choose [1-4, Enter leaves]:"))
+    if answer == "1":
+        return do_reinstall(dry=False)
+    if answer == "2":
+        return do_restore_point()
+    if answer == "3":
+        subprocess.run([REPAIR_BOOT])
+        return False
+    if answer == "4":
+        return do_reinstall(dry=True)
+    return False
+
+
+# ------------------------------------------------------------ the console
+def show_console():
+    """Bring this console (zeta-repair-console.service's tty) to the screen."""
+    import fcntl
+    try:
+        number = int(os.ttyname(0).rsplit("tty", 1)[1])
+        fd = os.open("/dev/tty0", os.O_RDWR | os.O_NOCTTY)
+        fcntl.ioctl(fd, VT_ACTIVATE, number)
+        fcntl.ioctl(fd, VT_WAITACTIVE, number)
+        os.close(fd)
+    except (OSError, ValueError, IndexError):
+        pass
+
+
+def from_boot():
+    """The boot menu's entry, or the downloaded image's (straight to the
+    reinstall of the system that holds the image)."""
+    show_console()
+    with open("/proc/cmdline", encoding="utf-8") as f:
+        flags = reinstall.cmdline_flags(f.read())
+    if flags["reinstall"] and flags["findiso"]:
+        device = findiso_device()
+        try:
+            return do_reinstall(dry=False, preselect=device)
+        except Stop:
+            restore_next_start()
+            raise
+    return menu()
+
+
+def restore_next_start():
+    """The downloaded image was chosen for this start only. GRUB forgets it by
+    itself, except where it cannot write (btrfs, LVM): then it is done here,
+    so the next start is the usual one."""
+    device = findiso_device()
+    if not device:
+        return
+    for subvol in ("", "@"):
+        env = os.path.join(FINDISO, subvol, "boot/grub/grubenv")
+        if "next_entry=%s" % recovery_image.ENTRY_ID in reinstall.read_text(os.path.dirname(env), "grubenv"):
+            subprocess.run(["mount", "-o", "remount,rw", FINDISO], capture_output=True)
+            subprocess.run(["grub-editenv", env, "unset", "next_entry"], capture_output=True)
+            subprocess.run(["mount", "-o", "remount,ro", FINDISO], capture_output=True)
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        print(tr("Administrator rights are needed. Run it again with:  sudo zeta-reinstall"), file=sys.stderr)
+        return 1
+    if not os.path.isdir(LIVE_MEDIUM):
+        print(tr("This tool works from the ZETA RAYS USB stick: start the computer from it and choose "
+                 "«Repair an installed ZETA RAYS»."), file=sys.stderr)
+        return 1
+    os.makedirs(WORK, mode=0o700, exist_ok=True)
+    done = False
+    try:
+        if "--boot" in argv:
+            done = from_boot()
+        elif "--dry-run" in argv:
+            do_reinstall(dry=True)
+        elif "--reinstall" in argv:
+            done = do_reinstall(dry=False)
+        else:
+            done = menu()
+    except Stop as e:
+        bad(str(e))
+    except (OSError, subprocess.SubprocessError) as e:
+        bad(tr("Stopped: {detail}").format(detail=e))
+        info(tr("If the reinstall had started, run it again: it finishes the work."))
+    finally:
+        umount_all()
+    if done:
+        if ask(tr("Restart now? [Enter = yes, n = no]")).lower() not in ("n", "no"):
+            subprocess.run(["systemctl", "reboot"])
+    elif "--boot" in argv:
+        ask(tr("Press Enter to continue to the desktop of the USB stick."))
+    return 0 if done or "--dry-run" in argv else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

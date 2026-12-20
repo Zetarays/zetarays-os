@@ -90,15 +90,9 @@ def smaller_model() -> str:
 
 
 def _meminfo(field: str) -> float:
-    """A /proc/meminfo field in GB (0.0 if unreadable)."""
-    try:
-        with open(MEMINFO) as f:
-            for line in f:
-                if line.startswith(field + ":"):
-                    return int(line.split()[1]) / (1024 * 1024)
-    except (OSError, ValueError, IndexError):
-        pass
-    return 0.0
+    """A /proc/meminfo field in GB (0.0 if unreadable); MEMINFO for the tests."""
+    from system import meminfo_gb
+    return meminfo_gb(field, MEMINFO)
 
 
 def total_memory_gb() -> float:
@@ -175,6 +169,8 @@ SPEED_FILE = os.path.expanduser("~/.cache/zeta/ai-speed.json")
 # reading speed it implies is inflated whenever the cache worked: the writing
 # speed, always measured on real work, is the reliable figure.
 READ_PER_WRITE = 4.0
+# Words the user reads per token the model writes (Italian and English).
+WORDS_PER_TOKEN = 0.75
 
 
 def prompt_speed() -> float:
@@ -191,7 +187,8 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
     """Remember the writing speed of a real request (and, for reference,
     the apparent reading speed), overall and for the model that answered
     (the ZETA CORE planner estimates the other models from it). Only replies
-    of some length count: short ones are dominated by overhead."""
+    of some length count: short ones are dominated by overhead. The answer
+    also counts for the speed review of the model choice (models.review)."""
     if gen_tokens < 16 or gen_seconds <= 0:
         return
     try:
@@ -213,6 +210,8 @@ def record_speed(prompt_tokens: int, prompt_seconds: float,
         per[model] = round(rate if old <= 0 else old * 0.7 + rate * 0.3, 2)
         # a bounded list: the most recent models only
         data["models"] = dict(list(per.items())[-12:])
+        from .models import review
+        data["review"] = review(data.get("review"), model, per[model])
     try:
         os.makedirs(os.path.dirname(SPEED_FILE), exist_ok=True)
         from system import atomic_file
@@ -232,6 +231,17 @@ def model_speeds() -> dict:
     if not isinstance(per, dict):
         return {}
     return {str(k): float(v) for k, v in per.items() if isinstance(v, (int, float)) and v > 0}
+
+
+def speed_review() -> dict:
+    """The speed review of the model choice kept with the speeds
+    (models.review), {} before the first measured answer."""
+    try:
+        with open(SPEED_FILE) as f:
+            state = json.load(f).get("review")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return state if isinstance(state, dict) else {}
 
 
 def preload_allowed(model_gb: float = 0.0) -> bool:

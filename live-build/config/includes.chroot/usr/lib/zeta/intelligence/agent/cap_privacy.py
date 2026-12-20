@@ -28,7 +28,7 @@ from i18n import tr
 from i18n_data import load
 
 from .. import guest
-from .capabilities import REGISTRY, Outcome, capabilities
+from .capabilities import REGISTRY, Outcome, capabilities, guest_refusal
 
 # cap_calendar: the owner's calendar (often a synced online account) is
 # neither read nor written by a guest, and its apps are not opened for them
@@ -66,7 +66,7 @@ def _guard(cap) -> None:
 
     def check(args):
         if guest.active():
-            return Outcome(False, guest.refusal(), {"log": "guest mode"})
+            return guest_refusal()
         return inner(args) if inner is not None else None
 
     check.guest_guard = True

@@ -32,6 +32,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from security import audit  # noqa: E402
 from system import packages  # noqa: E402
+from ui.encryption_group import EncryptionGroup  # noqa: E402
 
 STATE_STYLE = {
     audit.ACTIVE:         ("#3DDC97", "success"),
@@ -247,6 +248,9 @@ class Window(Adw.ApplicationWindow):
             group.add(row)
         self.page.add(group)
         self._status_groups.append(group)
+        encryption = EncryptionGroup()
+        self.page.add(encryption)
+        self._status_groups.append(encryption)
 
     def _build_recommendations(self):
         group = Adw.PreferencesGroup(title=tr("Recommendations"))

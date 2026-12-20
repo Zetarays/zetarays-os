@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urlparse
 
 from i18n import tr
+from system import protected as _prot
 
 PACKAGE = "kdeconnect"
 CLI = "kdeconnect-cli"
@@ -88,14 +89,9 @@ DEFAULTS = {"enabled": False, "notifications": False, "configured": []}
 def load_config(path: str | None = None) -> dict:
     """The user's choices; a missing or broken file gives the defaults
     (everything off), unknown keys are kept, missing ones get defaults."""
+    from system import load_json
     cfg = dict(DEFAULTS, configured=[])
-    try:
-        with open(path or config_path(), encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            cfg.update(data)
-    except (OSError, ValueError):
-        pass
+    cfg.update(load_json(path or config_path(), {}))
     cfg["enabled"] = cfg.get("enabled") is True
     cfg["notifications"] = cfg.get("notifications") is True
     if not isinstance(cfg.get("configured"), list):
@@ -104,12 +100,9 @@ def load_config(path: str | None = None) -> dict:
 
 
 def save_config(cfg: dict, path: str | None = None) -> bool:
-    path = path or config_path()
+    from system import save_json
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        from system import atomic_file
-        with atomic_file(path, 0o600) as f:
-            json.dump(cfg, f, indent=1)
+        save_json(path or config_path(), cfg, 0o600, indent=1)
         return True
     except OSError:
         return False
@@ -577,19 +570,8 @@ fi
 
 
 # ================================================================ the file to send
-def _protected(path: str, listing: str = "/etc/zeta/protected-paths") -> bool:
-    real = os.path.realpath(path)
-    try:
-        with open(listing, encoding="utf-8", errors="replace") as f:
-            for ln in f:
-                ln = ln.split("#", 1)[0].strip()
-                if ln.startswith("/"):
-                    p = os.path.realpath(ln).rstrip("/") or "/"
-                    if real == p or real.startswith(p + "/"):
-                        return True
-    except OSError:
-        pass
-    return False
+def _protected(path: str, listing: str = _prot.LIST) -> bool:
+    return _prot.protected(path, listing)
 
 
 def sendable(path: str, home: str | None = None) -> str:

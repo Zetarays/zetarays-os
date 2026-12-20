@@ -17,6 +17,7 @@ set +e
 trap 'rm -rf /usr/share/zeta/hyprland-patched' EXIT
 
 SRC_TAG="v0.55.0"          # plugin branch for Hyprland 0.55
+SRC_COMMIT="90e66baf99c9025b1d5e9c9e58dd3c80d0911ea2"   # what v0.55.0 points to: a moved tag stops the build
 DEST="/usr/lib/zeta/hypr"
 
 HYPR_VER="$(dpkg-query -W -f='${Version}' hyprland 2>/dev/null)"
@@ -41,10 +42,15 @@ LOCAL_DEBS=/usr/share/zeta/hyprland-patched
 if ls "$LOCAL_DEBS"/hyprland-dev_*.deb >/dev/null 2>&1; then
     BUILD_PKGS="build-essential pkg-config git $(ls "$LOCAL_DEBS"/hyprland-dev_*.deb "$LOCAL_DEBS"/libaquamarine-dev_*.deb "$LOCAL_DEBS"/libhyprutils-dev_*.deb 2>/dev/null | tr '\n' ' ')"
 fi
-if ! apt-get install -y --no-install-recommends $BUILD_PKGS >/tmp/hyprbars-apt.log 2>&1; then
+# --allow-downgrades: the local .deb files are exact versions. After a resume
+# (the first run crashed in the compiler) a later hook's apt upgrade may have
+# moved the headers it installed to the newer backports release (libhyprutils-dev
+# 0.14, which does not build): these files put back the pinned ones.
+if ! apt-get install -y --allow-downgrades --no-install-recommends $BUILD_PKGS >/tmp/hyprbars-apt.log 2>&1; then
     echo "ZETA RAYS: build dependencies cannot be installed, skipping hyprbars"
     tail -5 /tmp/hyprbars-apt.log
-    rm -rf /var/lib/zeta-build
+    rm -f "$BEFORE"
+    rmdir /var/lib/zeta-build 2>/dev/null
     exit 0
 fi
 
@@ -63,15 +69,84 @@ rm -rf /tmp/hyprland-plugins
 BAR_SRC=/tmp/hyprland-plugins/hyprbars/barDeco.cpp
 BAR_OLD='if (WINDOWATCURSOR != m_pWindow \&\& m_pWindow != window)'
 BAR_NEW='if (WINDOWATCURSOR != m_pWindow \&\& (m_pWindow != window || WINDOWATCURSOR))'
+# ZETA RAYS patch: a title-bar drag runs zeta_drag_begin() / zeta_drag_end()
+# of hyprland.lua, so it snaps against a screen edge like Super + drag does
+# (hyprbars takes the button events: the Lua mouse binds never see them).
+# git apply refuses any context that differs: a new plugin release fails here.
+DRAG_PATCH=/tmp/hyprbars-zeta-drag.patch
+cat > "$DRAG_PATCH" <<'EOF'
+--- a/hyprbars/barDeco.cpp
++++ b/hyprbars/barDeco.cpp
+@@ -8,6 +8,7 @@
+ #include <hyprland/src/managers/input/InputManager.hpp>
+ #include <hyprland/src/render/Renderer.hpp>
+ #include <hyprland/src/config/ConfigManager.hpp>
++#include <hyprland/src/config/lua/ConfigManager.hpp>
+ #include <hyprland/src/config/shared/animation/AnimationTree.hpp>
+ #include <hyprland/src/config/shared/parserUtils/ParserUtils.hpp>
+ #include <hyprland/src/config/supplementary/executor/Executor.hpp>
+@@ -25,6 +26,24 @@
+ 
+ using namespace Render::GL;
+ 
++// ZETA RAYS: a title-bar drag runs zeta_drag_begin() and zeta_drag_end() of
++// the Lua config (snap while dragging, hyprland.lua). This bar takes the
++// button events, so the config's mouse binds never see these drags. The
++// config's error list is kept as it was (eval clears it).
++static void zetaLua(const std::string& code) {
++    if (Config::mgr()->type() != Config::CONFIG_LUA)
++        return;
++
++    const auto LUA = dynamicPointerCast<Config::Lua::CConfigManager>(WP<Config::IConfigManager>(Config::mgr()));
++    if (!LUA)
++        return;
++
++    auto errors = LUA->m_errors;
++    if (const auto ERR = LUA->eval(code))
++        Log::logger->log(Log::ERR, "[hyprbars] zeta drag: {}", *ERR);
++    LUA->m_errors = std::move(errors);
++}
++
+ static CHyprColor configColor(Config::INTEGER color) {
+     return CHyprColor{static_cast<uint64_t>(color)};
+ }
+@@ -203,6 +222,7 @@
+             if (m_bTouchEv)
+                 g_pKeybindManager->m_dispatchers["settiled"]("activewindow");
+             g_pKeybindManager->m_dispatchers["mouse"]("0movewindow");
++            zetaLua("if zeta_drag_end then zeta_drag_end() end");
+             Log::logger->log(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)PWINDOW.get());
+         }
+ 
+@@ -246,6 +266,7 @@
+     if (m_bDraggingThis) {
+         g_pKeybindManager->changeMouseBindMode(MBIND_INVALID);
+         m_bDraggingThis = false;
++        zetaLua("if zeta_drag_end then zeta_drag_end() end");
+         if (m_bTouchEv)
+             Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE);
+ 
+@@ -260,6 +281,7 @@
+ void CHyprBar::handleMovement() {
+     g_pKeybindManager->changeMouseBindMode(MBIND_MOVE);
+     m_bDraggingThis = true;
++    zetaLua("if zeta_drag_begin then zeta_drag_begin() end");
+     Log::logger->log(Log::DEBUG, "[hyprbars] Dragging initiated on {:x}", (uintptr_t)m_pWindow.lock().get());
+     return;
+ }
+EOF
 if git clone --quiet --depth 1 --branch "$SRC_TAG" \
         https://github.com/hyprwm/hyprland-plugins.git /tmp/hyprland-plugins 2>/dev/null &&
+   [ "$(git -C /tmp/hyprland-plugins rev-parse HEAD)" = "$SRC_COMMIT" ] &&
    grep -q 'if (WINDOWATCURSOR != m_pWindow && m_pWindow != window)' "$BAR_SRC" &&
    sed -i "s/$BAR_OLD/$BAR_NEW/" "$BAR_SRC" &&
    grep -q 'if (WINDOWATCURSOR != m_pWindow && (m_pWindow != window || WINDOWATCURSOR))' "$BAR_SRC" &&
+   git -C /tmp/hyprland-plugins apply "$DRAG_PATCH" &&
+   grep -q 'zeta_drag_begin' "$BAR_SRC" &&
    make -C /tmp/hyprland-plugins/hyprbars all >/tmp/hyprbars-build.log 2>&1 &&
    [ -f /tmp/hyprland-plugins/hyprbars/hyprbars.so ]; then
     install -Dm0644 /tmp/hyprland-plugins/hyprbars/hyprbars.so "$DEST/hyprbars.so"
-    echo "ZETA RAYS: hyprbars.so installed in $DEST (fix for covered title bars applied)"
+    echo "ZETA RAYS: hyprbars.so installed in $DEST (covered title bars fix and snap while dragging applied)"
 else
     echo "ZETA RAYS: ERROR, hyprbars build failed" >&2
     tail -15 /tmp/hyprbars-build.log 2>/dev/null
@@ -79,7 +154,7 @@ else
     # (close/minimize/maximize). It used to be skipped silently.
     exit 1
 fi
-rm -rf /tmp/hyprland-plugins
+rm -rf /tmp/hyprland-plugins "$DRAG_PATCH"
 
 # Cleanup: the build tools would weigh hundreds of MB.
 # ONLY the packages that appeared during this hook are removed, nothing else.
@@ -90,7 +165,10 @@ if [ -n "$NEW_PKGS" ]; then
     apt-get purge -y $NEW_PKGS >/dev/null 2>&1
 fi
 rm -f /tmp/hyprbars-pkgs-after.txt
-rm -rf /var/lib/zeta-build
+# only this hook's list: hook 0410 keeps its own in the same folder, and a
+# resumed build replays 0400 before 0410
+rm -f "$BEFORE"
+rmdir /var/lib/zeta-build 2>/dev/null
 # the build headers must be gone (they were left behind once, after a resume)
 if dpkg-query -W -f='${Status}' hyprland-dev 2>/dev/null | grep -q "install ok installed"; then
     echo "ZETA RAYS: ERROR, the hyprbars build tools are still installed" >&2
@@ -98,10 +176,14 @@ if dpkg-query -W -f='${Status}' hyprland-dev 2>/dev/null | grep -q "install ok i
 fi
 apt-get clean
 
-# safety net: if the cleanup touched Hyprland, reinstall it
+# safety net: if the cleanup touched Hyprland, reinstall the patched one of
+# hook 0350 (still here: the trap removes it on exit). From the archive it
+# would come without the fixes, and hook 9990 would stop the build later.
 if ! dpkg-query -W -f='${Status}' hyprland 2>/dev/null | grep -q "install ok installed"; then
-    echo "ZETA RAYS: reinstalling hyprland after the cleanup"
-    apt-get install -y hyprland >/dev/null 2>&1
+    echo "ZETA RAYS: reinstalling the patched hyprland after the cleanup"
+    apt-get install -y --no-install-recommends "$LOCAL_DEBS"/hyprland_*.deb >/dev/null 2>&1 &&
+        apt-mark hold hyprland >/dev/null ||
+        { echo "ZETA RAYS: ERROR, hyprland could not be reinstalled" >&2; exit 1; }
 fi
 
 # With the ZETA RAYS title bars on EVERY window, GTK apps must not draw their

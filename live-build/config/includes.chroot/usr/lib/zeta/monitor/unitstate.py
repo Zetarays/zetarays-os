@@ -42,6 +42,7 @@ import subprocess
 import sys
 import time
 
+# Also run as a file: zeta-health and zeta-diagnostics start it with python3 -I.
 sys.path.insert(0, "/usr/lib/zeta")
 from i18n import ntr, tr  # noqa: E402
 

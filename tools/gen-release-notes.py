@@ -6,17 +6,22 @@ followed by the downloads table (links, sizes, SHA-256 checksums).
     tools/gen-release-notes.py CHANGELOG.md DELIVERY_DIR OUTPUT.md
 
 DELIVERY_DIR holds the four images and their .sha256 files, as written by
-tools/build-all.sh deliver, and the in-place upgrade files
-(zetarays-VERSION-upgrade-ARCH.run, tools/make-upgrade.sh) when present. The version comes from the VERSION file; the
+tools/build-all.sh deliver, and, when present, the two lite ISOs
+(zetarays-VERSION-ARCH-lite.iso, LITE=1) and the in-place upgrade files
+(zetarays-VERSION-upgrade-ARCH.run, tools/make-upgrade.sh). The version comes from the VERSION file; the
 newest changelog section must be the one of that version.
 """
 import os
 import re
 import sys
 
+import zeta_version
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "https://download.zetarays.org/releases"
 IMAGES = [("amd64", "iso"), ("amd64", "ova"), ("arm64", "iso"), ("arm64", "ova")]
+# the lite ISOs (6.0, no chat model inside): next to the full ISO, when built
+LITE = ["amd64", "arm64"]
 # upgrade files: same server, folder "upgrade" next to iso/ and ova/
 UPGRADES = ["amd64", "arm64"]
 
@@ -26,13 +31,6 @@ def newest_section(text):
     if not m:
         sys.exit("no '## ' section in the changelog")
     return m.group(0).rstrip() + "\n"
-
-
-def read_version():
-    v = open(os.path.join(ROOT, "VERSION"), encoding="ascii").read().strip()
-    if not re.fullmatch(r"\d+\.\d+(\.\d+)?", v):
-        sys.exit("VERSION does not hold a version number: %r" % v)
-    return v
 
 
 def version_of(section):
@@ -63,7 +61,7 @@ def main(argv):
     # gets the update through the apt channel (Settings > Software Update)
     run_from = os.environ.get("ZETA_UPGRADE_FROM", "4.5")
     previous = (re.findall(r"^## (\d+\.\d+(?:\.\d+)?)\b", log, re.M)[1:2] or [""])[0]
-    version = read_version()
+    version = zeta_version.require()
     if version_of(section) != version:
         sys.exit("the newest changelog section is %r, VERSION is %s"
                  % (version_of(section), version))
@@ -71,6 +69,8 @@ def main(argv):
         sys.exit("the changelog section of %s still has placeholders (date or list)" % version)
     rows = []
     entries = [("zetarays-%s-%s.%s" % (version, arch, kind), arch, kind) for arch, kind in IMAGES]
+    entries += [("zetarays-%s-%s-lite.iso" % (version, arch), arch, "iso") for arch in LITE
+                if os.path.exists(os.path.join(delivery, "zetarays-%s-%s-lite.iso" % (version, arch)))]
     entries += [("zetarays-%s-upgrade-%s.run" % (version, arch), arch, "upgrade") for arch in UPGRADES
                 if os.path.exists(os.path.join(delivery, "zetarays-%s-upgrade-%s.run" % (version, arch)))]
     for name, arch, kind in entries:
@@ -94,7 +94,8 @@ def main(argv):
                if previous and previous != run_from and os.path.isdir(os.path.join(delivery, "apt")) else "")
             + ("\nOn %s? Upgrade in place, without reinstalling: download the `.run` "
                "file of your architecture, then `sudo bash FILE.run --dry-run` and "
-               "`sudo bash FILE.run` (docs/UPDATES.md).\n" % run_from if len(entries) > len(IMAGES) else "")
+               "`sudo bash FILE.run` (docs/UPDATES.md).\n" % run_from
+               if any(kind == "upgrade" for _, _, kind in entries) else "")
             + manual_lines(delivery, version))
     with open(output, "w", encoding="utf-8") as f:
         f.write(text)

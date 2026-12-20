@@ -1,0 +1,64 @@
+{
+ "_comment": "Fixtures of tools/tests/test_encyclopedia.py: articles of a fake offline Wikipedia (HTML shaped like the Kiwix ZIM files: Parsoid sections, infobox, references, math) and the questions asked.",
+ "books": {
+  "it": {
+   "date": "2026-11-16",
+   "articles": {
+    "Colosseo": "<html><head><title>Colosseo</title><style>.mw-parser-output{color:red}</style></head><body><h1>Colosseo</h1>\n<div class=\"hatnote noprint\">Disambigua: se stai cercando altri significati, vedi Colosseo (disambigua).</div>\n<table class=\"sinottico\"><tr><th colspan=\"2\">Colosseo</th></tr><tr><th>Civiltà</th><td>romana</td></tr><tr><th>Inaugurazione</th><td>80 d.C.</td></tr><tr><th>Stato</th><td><a href=\"Italia\">Italia</a><sup class=\"reference\">[2]</sup></td></tr><tr><td colspan=\"2\"><img src=\"colosseo.webp\" alt=\"Il Colosseo\"/></td></tr></table>\n<section data-mw-section-id=\"0\"><p>Il <b>Colosseo</b>, originariamente conosciuto come <b>Anfiteatro Flavio</b>, &egrave; il pi&ugrave; grande anfiteatro del mondo, situato nel centro della citt&agrave; di Roma.<sup class=\"mw-ref reference\"><a href=\"#n1\">[1]</a></sup> In grado di contenere un numero di spettatori stimato tra 50 000 e 87 000 unit&agrave;, &egrave; stato il pi&ugrave; importante anfiteatro romano.</p></section>\n<details data-mw-section-id=\"1\"><summary><h2>Storia</h2></summary>\n<p>La costruzione dell'anfiteatro fu iniziata da Vespasiano nel 70 d.C. e fu inaugurato da Tito nell'80, con ulteriori modifiche apportate durante l'impero di Domiziano.</p>\n<figure><img src=\"notte.webp\"/><figcaption>Il Colosseo di notte, una didascalia che non entra nel testo dell'articolo.</figcaption></figure>\n<table class=\"wikitable\"><tr><td>Dati di una tabella che non entrano nel testo</td></tr></table>\n<p>La facciata esterna ha tre ordini di arcate sovrapposte e un attico, ed era rivestita di travertino:</p>\n<ul><li>primo livello con archi tuscanici</li><li>secondo livello con archi ionici</li><li>terzo livello con archi corinzi</li></ul>\n</details>\n<details data-mw-section-id=\"2\"><summary><h2>Note</h2></summary><ol class=\"references\"><li>Fonte citata nelle note in fondo alla voce, che non serve al modello.</li></ol></details>\n<div class=\"navbox\">Monumenti di Roma: Colosseo, Pantheon, Fori imperiali, Circo Massimo, Terme di Caracalla</div>\n</body></html>",
+    "Federico_Fellini": "<html><body><h1>Federico Fellini</h1>\n<table class=\"sinottico\"><tr><th>Nascita</th><td>Rimini, 20 gennaio 1920</td></tr><tr><th>Morte</th><td>Roma, 31 ottobre 1993</td></tr></table>\n<p><b>Federico Fellini</b> &egrave; stato un regista, sceneggiatore, fumettista e scrittore italiano, considerato uno dei maggiori registi della storia del cinema.</p>\n<h2>Biografia</h2>\n<p>Nato a Rimini il 20 gennaio 1920 da Urbano Fellini e Ida Barbiani, frequent&ograve; il liceo classico a Rimini e nel 1939 si trasfer&igrave; a Roma, dove lavor&ograve; come vignettista.</p>\n<p>Mor&igrave; a Roma il 31 ottobre 1993, pochi mesi dopo aver ricevuto l'Oscar alla carriera, e fu sepolto nel cimitero di Rimini.</p>\n<h2>Filmografia</h2>\n<ul><li>La strada (1954)</li><li>La dolce vita (1960)</li><li>Otto e mezzo (1963)</li></ul>\n</body></html>",
+    "Australia": "<html><body><h1>Australia</h1><table class=\"infobox sinottico\"><tr><th>Capitale</th><td>Canberra</td></tr><tr><th>Superficie</th><td>7 688 287 km²</td></tr></table><p>L'<b>Australia</b>, ufficialmente Commonwealth dell'Australia, è uno Stato federale dell'Oceania, che comprende l'omonima isola continentale, la Tasmania e numerose isole minori.</p></body></html>",
+    "Entropia": "<html><body><h1>Entropia</h1><p>In meccanica statistica e in termodinamica, l'<b>entropia</b> è una grandezza che misura il disordine di un sistema fisico e la quantità di energia non disponibile per compiere lavoro.</p></body></html>"
+   },
+   "redirects": {
+    "Anfiteatro_Flavio": "Colosseo"
+   }
+  },
+  "en": {
+   "date": "2026-06-02",
+   "articles": {
+    "Mass–energy_equivalence": "<html><body><h1>Mass&ndash;energy equivalence</h1>\n<p>In physics, <b>mass&ndash;energy equivalence</b> is the relationship between mass and energy in a system's rest frame, where the two quantities differ only by a multiplicative constant and the units of measurement. The principle is described by the physicist Albert Einstein's formula: <span class=\"mwe-math-element\"><span class=\"mwe-math-mathml-inline mwe-math-mathml-a11y\" style=\"display: none;\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" alttext=\"{\\displaystyle E=mc^{2}}\"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi></mrow><annotation encoding=\"application/x-tex\">{\\displaystyle E=mc^{2}}</annotation></semantics></math></span><img src=\"e.svg\" class=\"mwe-math-fallback-image-inline\" alt=\"{\\displaystyle E=mc^{2}}\"/></span>.</p>\n<p>One kilogram of mass is equivalent to about 9 &times; 10<sup>16</sup> joules of energy, roughly the energy released by a very large thermonuclear explosion.</p>\n<p>In a right triangle the same kind of notation writes the theorem of Pythagoras as <math alttext=\"{\\displaystyle a^{2}+b^{2}=c^{2}}\"><mi>z</mi><mi>q</mi></math>, a formula without a picture beside it.</p>\n<h2>See also</h2><ul><li>Special relativity and the other consequences of the principle</li></ul>\n</body></html>"
+   },
+   "redirects": {
+    "E=mc2": "Mass–energy_equivalence"
+   }
+  }
+ },
+ "questions": {
+  "colosseo": "parlami del Colosseo",
+  "anfiteatro": "parlami dell'Anfiteatro Flavio",
+  "fellini": "chi era Federico Fellini?",
+  "fellini_lower": "chi era federico fellini",
+  "follow": "dove è nato?",
+  "follow_death": "e quando è morto?",
+  "follow_other": "dove è nato Enrico Fermi?",
+  "sensitive": "chi è il presidente della Repubblica oggi?",
+  "poem": "scrivi una poesia sul mare",
+  "unknown": "chi era Ipazia di Alessandria?",
+  "energy": "tell me about mass–energy equivalence",
+  "energy_search": "what do you know about the energy equivalence of mass",
+  "fellini_en": "who was Federico Fellini?",
+  "capital": "qual è la capitale dell'Australia?",
+  "entropy": "cos'è l'entropia?"
+ },
+ "words": {
+  "intro": "più grande anfiteatro del mondo",
+  "facts": "Civiltà: romana; Inaugurazione: 80 d.C.; Stato: Italia",
+  "list": "primo livello con archi tuscanici; secondo livello con archi ionici; terzo livello con archi corinzi",
+  "history": "iniziata da Vespasiano",
+  "born": "Nato a Rimini",
+  "died": "31 ottobre 1993",
+  "gone": [
+   "Disambigua",
+   "didascalia",
+   "tabella",
+   "Fonte citata",
+   "Pantheon",
+   "[1]",
+   "[2]",
+   "color:red"
+  ],
+  "heading": "Storia",
+  "capital": "Capitale: Canberra",
+  "entropy": "misura il disordine"
+ }
+}

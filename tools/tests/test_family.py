@@ -353,7 +353,8 @@ for bad in ("24:01", "12:60", "x", "1530", "12:5", "-1:00"):
 good = F.clean_rules({"hours": {"sat": ["9:00", "24:00"], "mon": ["15:00", "19:00"]}, "limit_minutes": "90",
                       "apps": ["steam", "steam", "org.mozilla.firefox"], "dns": "cloudflare"})
 check("clean rules", good == {"hours": {"mon": ["15:00", "19:00"], "sat": ["09:00", "24:00"]},
-                              "limit_minutes": 90, "apps": ["org.mozilla.firefox", "steam"], "dns": "cloudflare"},
+                              "limit_minutes": 90, "apps": ["org.mozilla.firefox", "steam"], "app_limits": {},
+                              "dns": "cloudflare"},
       good)
 for raw, key in (({"hours": {"mon": ["19:00", "15:00"]}}, "hours"), ({"hours": {"xyz": ["1:00", "2:00"]}}, "hours"),
                  ({"limit_minutes": 2000}, "limit"), ({"limit_minutes": -5}, "limit"),
@@ -502,6 +503,8 @@ F.CONF = CONF
 F.STATE_DIR = os.path.join(TMP, "var", "family")
 F.NFT_FILE = os.path.join(ETC, "nftables.d", "zeta-family.nft")
 F.APT_HOOK = os.path.join(ETC, "apt", "80zeta-family")
+F.FIREFOX_POLICIES = os.path.join(ETC, "firefox", "policies", "policies.json")
+F.FIREFOX_DIST = os.path.join(TMP, "firefox-dist", "policies.json")
 calls = []
 LOGGED = {"luca": ["c3"]}
 # guard timers systemd lists: luca's (uid 1001, old and new names) and those

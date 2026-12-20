@@ -14,7 +14,7 @@ style=block
 color=0C0C0E ACCENT
 
 [colors]
-alpha=0.96
+alpha=ALPHA
 background=0C0C0E
 foreground=EDEDEA
 regular0=19191C

@@ -35,13 +35,25 @@ Only the newest five automatic restore points are kept (the ones the user
 made in Settings stay). The helper never makes apt fail: whatever happens,
 the hook goes on, and the snapshot is the only wait.
 
-Everything here is pure or reads files anyone can read, so Settings, the
-voice commands and the tests use the same rules as the root helper.
+Going back (6.0): Settings > Backup restores a restore point with one click
+and a confirmation (pkexec /usr/libexec/zeta-snapshot-restore NAME, then
+the computer restarts), and the repair tool of the live USB restores one
+onto an installed system that no longer starts (restore_onto()). Both build
+Timeshift's command with restore_command() and first add the protected
+folders to the restore point's own exclusion list (protect_snapshot()), so
+a restore never writes over them.
+
+Everything else here is pure or reads files anyone can read, so Settings,
+the voice commands and the tests use the same rules as the root helper.
 """
 import datetime
 import glob
 import json
 import os
+import re
+import subprocess
+
+from system import load_json, save_json
 
 CONF = "/etc/zeta/restore-points.conf"
 STATE = "/var/lib/zeta/restore-point.json"
@@ -60,6 +72,15 @@ DPKG_STATUS = "/var/lib/dpkg/status"
 EXTRA_TREES = ("/opt", "/usr/local", "/usr/share/ollama", "/var/lib/ollama", "/var/lib/flatpak",
                "/var/lib/snapd")
 EXTRA_MAX_AGE = 24 * 3600
+TIMESHIFT = "/usr/bin/timeshift"
+SNAPSHOTS = "timeshift/snapshots"        # under the root of the system (rsync mode)
+NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")
+DEVICE_RE = re.compile(r"^(/dev/[A-Za-z0-9][A-Za-z0-9/_.:+-]*|UUID=[0-9A-Fa-f-]{4,64})$")
+RESTORE_TIMEOUT = 3 * 3600
+PROTECTED_LIST = "/etc/zeta/protected-paths"
+# where shares and the user's own disks are mounted: never copied, never restored
+ALWAYS_EXCLUDED = ("/srv", "/mnt", "/media", "/run/media")
+EXCLUDE_LIST = "exclude.list"            # inside each restore point: what Timeshift skips
 
 # why decide() said no (the helper logs it; Settings explains some of them)
 OK, OFF, LIVE, CHROOT, NO_TIMESHIFT, RECENT, DISK, DISK_FIRST, DISK_UNKNOWN, BATTERY = (
@@ -245,13 +266,11 @@ def first_size(used_bytes, packages_bytes, extra_bytes):
 def measure_extra(trees=EXTRA_TREES, protected=(), timeout=30):
     """Bytes of the big trees no package owns (root helper only: `du` on a
     few folders, one filesystem, never inside or above a protected path)."""
-    import subprocess
     total = 0
     for tree in trees:
         if not os.path.isdir(tree) or os.path.islink(tree):
             continue
-        if any(tree == p or tree.startswith(p.rstrip("/") + "/") or p.startswith(tree.rstrip("/") + "/")
-               for p in protected):
+        if any(under(tree, p) or under(p, tree) for p in protected):
             continue
         try:
             r = subprocess.run(["du", "-sxb", tree], capture_output=True, text=True, timeout=timeout,
@@ -310,28 +329,12 @@ def last_time(listing, state=None):
     return max(times) if times else None
 
 
-def to_prune(listing, keep=KEEP):
-    """Names of the automatic snapshots beyond the newest `keep` (listing as
-    snapshots.listing() gives it, any order). The others are never pruned."""
-    auto = sorted((s for s in listing if s.get("auto")), key=lambda s: s["name"], reverse=True)
-    return [s["name"] for s in auto[keep:]]
-
-
 def read_state(path=None):
-    try:
-        with open(path or STATE, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return load_json(path or STATE, {})
 
 
 def write_state(data, path=None):
-    path = path or STATE
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path, 0o644) as f:
-        json.dump(data, f)
+    save_json(path or STATE, data, 0o644)
 
 
 def for_day(listing, day, now=None):
@@ -370,6 +373,67 @@ def merge_excludes(config, protected):
     return config, changed
 
 
+def read_protected(path=PROTECTED_LIST):
+    """The folders of /etc/zeta/protected-paths (absolute paths only, as
+    protected.entries reads them: a "# comment" after a path is ignored)."""
+    from system import protected
+    return protected.entries(path)
+
+
+def under(path, tree):
+    return path == tree or path.startswith(tree.rstrip("/") + "/")
+
+
+def safe_entry(path):
+    """`path`, or the nearest folder above it that Timeshift's patterns can
+    name (no wildcard, newline or backslash): excluding a little more is
+    fine, excluding nothing is not. None when only "/" would do."""
+    path = os.path.normpath(str(path))
+    while path not in ("/", "") and any(c in path for c in "\n*?[]\\"):
+        path = os.path.dirname(path)
+    return None if path in ("/", "", ".") else path
+
+
+def excluded_paths(protected, mounts):
+    """Everything a restore point must skip, as paths: the usual mount
+    places, the protected folders and the mount points given. ValueError
+    when one of them cannot be named without excluding the whole system.
+    Pure."""
+    out = []
+    for path in list(ALWAYS_EXCLUDED) + list(protected) + list(mounts):
+        if not str(path).startswith("/") or os.path.normpath(str(path)) == "/":
+            continue
+        entry = safe_entry(path)
+        if entry is None:
+            raise ValueError("cannot exclude %r from the snapshots" % path)
+        if not any(under(entry, e) for e in out):
+            out = [e for e in out if not under(e, entry)] + [entry]
+    return out
+
+
+def exclude_lines(paths):
+    """The lines of exclude.list for `paths` (the same form as merge_excludes)."""
+    return [p.rstrip("/") + "/***" for p in paths]
+
+
+def protect_snapshot(folder, paths):
+    """Add `paths` to the exclusion list kept in the restore point `folder`,
+    so restoring it never writes over them. True when the list was changed."""
+    listed = os.path.join(folder, EXCLUDE_LIST)
+    if os.path.islink(listed) or not os.path.isfile(listed):
+        return False
+    with open(listed, encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    have = set(text.splitlines())
+    missing = [line for line in exclude_lines(paths) if line not in have]
+    if not missing:
+        return False
+    from system import atomic_file          # keeps the permissions of the list
+    with atomic_file(listed, errors="surrogateescape") as f:
+        f.write(text + ("" if not text or text.endswith("\n") else "\n") + "\n".join(missing) + "\n")
+    return True
+
+
 def due(listing=None, now=None):
     """decide() with this computer's facts, as the logged-in user can read
     them (Settings and the updater; the helper does the same as root)."""
@@ -388,10 +452,79 @@ def due(listing=None, now=None):
                   live=snapshots.is_live(), timeshift=shutil.which("timeshift") is not None)
 
 
+# ------------------------------------------------------------ going back
+def restore_command(name, *, target_device=None, snapshot_device=None, grub_device=None):
+    """Timeshift's command that restores the restore point `name` (pure).
+
+    target_device: the system partition to restore onto (None: the running
+    system); snapshot_device: the partition that holds the restore points
+    (None: Timeshift's own choice); grub_device: the disk where GRUB is
+    installed again (None: the boot loader is left as it is, the restore
+    point brings back /boot with its kernels and menu). ValueError when an
+    argument is not a restore point name or a device."""
+    if not NAME_RE.match(str(name)):
+        raise ValueError("not a restore point name: %r" % (name,))
+    argv = [TIMESHIFT, "--restore", "--snapshot", name]
+    for option, device in (("--target-device", target_device), ("--snapshot-device", snapshot_device),
+                           ("--grub-device", grub_device)):
+        if device is None:
+            continue
+        if not DEVICE_RE.match(str(device)) or ".." in str(device):
+            raise ValueError("not a device: %r" % (device,))
+        argv += [option, device]
+    if grub_device is None:
+        argv.append("--skip-grub")
+    return argv + ["--scripted", "--yes"]
+
+
+def listing_on(root):
+    """The restore points of the system whose root partition is mounted at
+    `root` (the live USB's repair tool), as snapshots.listing() gives them."""
+    from system import snapshots
+    return snapshots.listing(os.path.join(root, SNAPSHOTS))
+
+
+def restore_onto(name, target_device, root, *, grub_device=None, run=subprocess.run):
+    """Restore the restore point `name` onto an installed system that does
+    not start, from the live USB (root only; the caller has asked the user).
+
+    target_device: that system's root partition (/dev/sda2, /dev/nvme0n1p2,
+    or /dev/mapper/NAME of an opened encrypted disk); root: where that
+    partition is mounted now, to find the restore point and the system's
+    protected folders; grub_device: the disk to install GRUB on again (e.g.
+    /dev/sda), None to leave the boot loader as it is. Only restore points
+    kept on that partition (/timeshift/snapshots) are restored.
+
+    Before Timeshift runs, the protected folders of that system and the
+    usual mount places are added to the restore point's exclusion list.
+    Blocks for minutes. Returns (ok, detail): detail is a short technical
+    text for the log (English), the caller shows its own message."""
+    try:
+        argv = restore_command(name, target_device=target_device, snapshot_device=target_device,
+                               grub_device=grub_device)
+    except ValueError as e:
+        return False, str(e)
+    folder = os.path.join(root, SNAPSHOTS, name)
+    if not os.path.isfile(os.path.join(folder, "info.json")):
+        return False, "no restore point %s in %s" % (name, os.path.join(root, SNAPSHOTS))
+    try:
+        protect_snapshot(folder, excluded_paths(read_protected(os.path.join(root, PROTECTED_LIST[1:])), ()))
+    except (OSError, ValueError) as e:
+        return False, "protected folders not excluded: %s" % e
+    try:
+        r = run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=RESTORE_TIMEOUT,
+                env=dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="C"))
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    detail = ((r.stdout or "")[-600:] + (r.stderr or "")[-600:]).strip()
+    return r.returncode == 0, detail
+
+
 # ------------------------------------------------------------ «go back to yesterday»
-# ZETA's voice command opens Settings > Backup with the restore point it
-# found already shown: it leaves its name here (the user's cache, a few
-# minutes); nothing is restored without the user's own click there.
+# ZETA's voice command, and the notification after an update that broke
+# something, open Settings > Backup with the restore point already shown:
+# they leave its name here (the user's cache, a few minutes); nothing is
+# restored without the user's own click and confirmation there.
 CHOICE_MAX_AGE = 300
 
 
@@ -399,18 +532,15 @@ def _choice_path():
     return os.path.join(os.path.expanduser("~"), ".cache", "zeta", "restore-choice.json")
 
 
-def write_choice(name, now=None):
+def write_choice(name, now=None, ask=False):
+    """ask: the page opens the confirmation of the restore at once."""
     import time
-    path = _choice_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    from system import atomic_file
-    with atomic_file(path, 0o600) as f:
-        json.dump({"name": str(name), "time": now or time.time()}, f)
+    save_json(_choice_path(), {"name": str(name), "time": now or time.time(), "ask": bool(ask)}, 0o600)
 
 
 def take_choice(now=None, max_age=CHOICE_MAX_AGE):
-    """The restore point name ZETA chose a moment ago, read once (the file
-    is removed), or None."""
+    """The restore point chosen a moment ago, read once (the file is
+    removed): {"name": str, "ask": bool}, or None."""
     import time
     path = _choice_path()
     try:
@@ -428,4 +558,4 @@ def take_choice(now=None, max_age=CHOICE_MAX_AGE):
     if not isinstance(when, (int, float)) or abs((now or time.time()) - when) > max_age:
         return None
     name = str(data.get("name") or "")
-    return name or None
+    return {"name": name, "ask": data.get("ask") is True} if name else None

@@ -13,7 +13,6 @@ The pure part (what each row says) is rows() and correction_rows(), tested
 without GTK by tools/tests/test_character.py and test_a2_corrections.py.
 """
 import os
-import threading
 import time
 
 from i18n import ntr, tr
@@ -54,16 +53,10 @@ def correction_rows(corrections) -> list:
 
 
 def _in_thread(job, done):
-    """job() in a thread; done(result) back on the window's thread."""
-    from gi.repository import GLib
-
-    def worker():
-        try:
-            r = job()
-        except Exception as e:  # noqa: BLE001 - no error may bring Settings down
-            r = e
-        GLib.idle_add(lambda: (done(r), False)[1])
-    threading.Thread(target=worker, daemon=True).start()
+    """job() in a thread; done(result, or the error: no error may bring
+    Settings down) back on the window's thread."""
+    from ui.page_tools import bg
+    bg(job, done)
 
 
 class KnowPage:

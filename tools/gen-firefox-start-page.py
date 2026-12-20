@@ -147,7 +147,8 @@ def main(site, out):
     os.makedirs(out)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
-    for name in ("favicon.svg", "favicon-32.png", "apple-touch-icon.png"):
+    # zeta-forms.js: ZETA's forms for the face (a script, so it loads from a file too)
+    for name in ("favicon.svg", "favicon-32.png", "apple-touch-icon.png", "zeta-forms.js"):
         if os.path.exists(os.path.join(site, name)):
             shutil.copy2(os.path.join(site, name), out)
     shutil.copytree(os.path.join(site, "fonts"), os.path.join(out, "fonts"))

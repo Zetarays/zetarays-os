@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ZETA RAYS: the NVIDIA driver installed from Settings > AI > Graphics card
+# did not start? Then the desktop stops reading its settings and Settings
+# says so (/usr/libexec/zeta-gpu-driver check). Nothing is blacklisted; the
+# recovery entries of the boot menu stay as they are. Runs once at boot,
+# before the login screen, and only where the driver was installed this way.
+[Unit]
+Description=ZETA RAYS - NVIDIA driver check
+Documentation=file:/usr/lib/zeta/system/gpu.py
+ConditionPathExists=/var/lib/zeta/gpu-driver/installed
+After=systemd-udev-trigger.service systemd-modules-load.service
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeta-gpu-driver check
+TimeoutStartSec=40
+
+[Install]
+WantedBy=multi-user.target

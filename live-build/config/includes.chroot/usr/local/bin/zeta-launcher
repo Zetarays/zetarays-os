@@ -89,24 +89,6 @@ window.zeta-launcher scrolledwindow, window.zeta-launcher viewport { background:
 # the bar panels can share one process (zeta-panels), where a bare
 # "scrolledwindow" or ".zeta-search" rule would also restyle the others.
 
-DEFAULT_COLORS = """
-@define-color accent #3A8DFF;
-@define-color accent_ink #FFFFFF;
-@define-color accent_soft rgba(58,141,255,0.14);
-@define-color accent_line rgba(58,141,255,0.35);
-@define-color surface rgba(18,18,20,0.94);
-@define-color surface_2 rgba(255,255,255,0.04);
-@define-color ink #EDEDEA;
-@define-color ink_2 #C8C8CC;
-@define-color ink_dim #8A8A8E;
-@define-color line rgba(255,255,255,0.08);
-@define-color hover rgba(255,255,255,0.07);
-@define-color hover_2 rgba(255,255,255,0.14);
-@define-color glass rgba(18,18,20,0.78);
-@define-color scrim rgba(0,0,0,0.45);
-@define-color scrim_strong rgba(0,0,0,0.74);
-"""
-
 
 class Launcher(Gtk.ApplicationWindow):
     def __init__(self, app):
@@ -590,7 +572,7 @@ class App(Gtk.Application):
         Gtk.Application.do_startup(self)
         self.hidden = os.environ.pop("ZETA_PANEL_HIDDEN", None) == "1"
         operation = Gio.SimpleAction.new("show", None)
-        operation.connect("activate", lambda *_: (popup.follow_theme(self.colors, DEFAULT_COLORS), self.toggle()))
+        operation.connect("activate", lambda *_: (popup.follow_theme(self.colors), self.toggle()))
         self.add_action(operation)
         self.hold()                    # stays alive even while the launcher is hidden
         # LD_PRELOAD was only needed by this process: launched apps must not
@@ -612,7 +594,7 @@ class App(Gtk.Application):
         settings.set_property("gtk-icon-theme-name", "zeta")
         settings.set_property("gtk-font-name", "Roboto 10")
         colors = self.colors = Gtk.CssProvider()
-        popup.follow_theme(colors, DEFAULT_COLORS)
+        popup.follow_theme(colors)
         style = Gtk.CssProvider()
         style.load_from_string(CSS)
         display = Gdk.Display.get_default()

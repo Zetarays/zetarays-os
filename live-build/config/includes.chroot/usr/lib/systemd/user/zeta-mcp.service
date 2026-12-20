@@ -1,0 +1,13 @@
+[Unit]
+Description=ZETA RAYS: MCP server for other apps (started when one connects)
+Requires=zeta-mcp.socket
+ConditionPathExists=%h/.config/zeta/mcp-token
+
+[Service]
+Type=simple
+# serves the requests, then exits after two minutes without one: nothing
+# stays in memory while no app uses it
+ExecStart=/usr/local/bin/zeta-mcp --http
+NoNewPrivileges=true
+MemoryMax=300M
+Restart=no

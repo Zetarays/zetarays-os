@@ -83,6 +83,9 @@ supervise() {
 # Localized personal folders (e.g. the Italian names of Desktop, Documents, Downloads):
 # created at first login, before the desktop icons need them.
 xdg-user-dirs-update 2>/dev/null
+# «New document» templates in the Templates folder, named in the user's
+# language (system/templates.py: each written once, never overwritten)
+( nice -n 10 /usr/bin/python3 -c 'import sys; sys.path.insert(0, "/usr/lib/zeta"); from system import templates; templates.seed()' >/dev/null 2>&1 ) &
 # User picture: when none has been chosen, the ZETA RAYS symbol in the accent
 # color (account menu, lock and login screens). It does not touch a choice
 # already made.
@@ -137,12 +140,34 @@ supervise bar waybar
 # the first notification), a second one is not launched, since it would exit
 # immediately with an error and be relaunched every 30 seconds forever: we
 # wait for the existing one to end, and only then start our own.
+# A new mako starts with notifications shown: Do Not Disturb saved in
+# ~/.config/zeta/do-not-disturb is set again once it owns its D-Bus name
+# (makoctl before that would make D-Bus start a second one).
+# 6.0: critical notifications stay until closed ([urgency=critical]
+# default-timeout=0, /etc/skel). A config copied from an older skel gets the
+# section once, at the end, where it does not change the other sections.
+mako_conf="$HOME/.config/mako/config"
+# The section also needs height=200 (the update notice was cut at mako's 100).
+if [ -f "$mako_conf" ] && { ! grep -q '^\[urgency=critical\]' "$mako_conf" \
+        || ! grep -q '^height=' "$mako_conf"; }; then
+    printf '\n[urgency=critical]\ndefault-timeout=0\nheight=200\n' >> "$mako_conf"
+fi
 notifications() {
     local pid
     pid=$(pgrep -xo -u "$(id -u)" mako)
     if [ -n "$pid" ]; then
         tail --pid="$pid" -f /dev/null
     else
+        if [ "$(cat "$HOME/.config/zeta/do-not-disturb" 2>/dev/null)" = 1 ]; then
+            ( for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  sleep 0.5
+                  if busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+                         NameHasOwner s org.freedesktop.Notifications 2>/dev/null | grep -q true; then
+                      zeta-dnd on
+                      break
+                  fi
+              done ) &
+        fi
         mako
     fi
 }
@@ -182,6 +207,10 @@ zeta-night-light apply >/dev/null 2>&1 &
       --on-unit-active=10min /usr/libexec/zeta-resume save timer ) >/dev/null 2>&1 &
 # ZETA WATCH alerts (administrators only: for others it ends at once)
 [ -d /run/live/medium ] || /usr/libexec/zeta-watch-notify >/dev/null 2>&1 &
+# Something broke after an update while nobody was logged in: told once, when
+# the desktop is up (zeta-update-notice.service; nothing runs without a problem)
+[ -e /var/lib/zeta/update-problem.json ] && \
+    ( sleep 20; systemctl --user start --no-block zeta-update-notice.service ) >/dev/null 2>&1 &
 
 # Watchdog for the wallpaper and desktop icons: if they crash, they come back.
 zeta-watchdog &

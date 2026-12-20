@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tools/site-free-font.py: the public copy of the site has Syne in place of
-Clash Display in every page that embeds it (index.html, release-notes.html),
-keeps pages in subfolders (screenshots/index.html was dropped until 9 Dec
-2026) and carries no Clash Display file."""
+Clash Display in every page that embeds it (index.html, release-notes.html,
+and screenshots/index.html since it took the home page's look on 20 Dec
+2026), keeps other pages in subfolders as they are and carries no Clash
+Display file."""
 import os
 import subprocess
 import sys
@@ -42,7 +43,8 @@ with tempfile.TemporaryDirectory() as tmp:
     site, out = os.path.join(tmp, "site"), os.path.join(tmp, "out")
     write(os.path.join(site, "index.html"), PAGE % "home")
     write(os.path.join(site, "release-notes.html"), PAGE % "notes")
-    write(os.path.join(site, "screenshots", "index.html"), "<html>shots</html>\n")
+    write(os.path.join(site, "screenshots", "index.html"), PAGE % "shots")
+    write(os.path.join(site, "guide", "index.html"), "<html>guide</html>\n")
     write(os.path.join(site, "fonts", "ClashDisplay-Bold.woff2"), "x")
     write(os.path.join(site, "fonts", "LICENSE-ClashDisplay.txt"), "x")
     write(os.path.join(site, "index-original.html"), "x")
@@ -53,12 +55,13 @@ with tempfile.TemporaryDirectory() as tmp:
         p = os.path.join(out, *parts)
         return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
 
-    for name, body in (("index.html", "home"), ("release-notes.html", "notes")):
-        page = read(name)
+    for name, body in (("index.html", "home"), ("release-notes.html", "notes"),
+                       ("screenshots/index.html", "shots")):
+        page = read(*name.split("/"))
         check(name + ": Syne embedded", 'font-family:"Syne"' in page and "data:font/woff2" in page)
         check(name + ": no Clash Display left", "Clash" not in page)
         check(name + ": text kept", body in page)
-    check("screenshots/index.html copied as it is", read("screenshots", "index.html") == "<html>shots</html>\n")
+    check("guide/index.html copied as it is", read("guide", "index.html") == "<html>guide</html>\n")
     check("Syne license copied", bool(read("fonts", "OFL-Syne.txt")))
     left = [n for _r, _d, files in os.walk(out) for n in files
             if "clash" in n.lower() or n == "index-original.html"]

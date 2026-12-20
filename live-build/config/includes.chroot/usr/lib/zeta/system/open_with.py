@@ -18,12 +18,12 @@ No user-visible text here: the callers (zeta-desktop) word the messages.
 from __future__ import annotations
 
 import os
-import subprocess
 
 import gi
 
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
+from system import run  # noqa: E402
 
 # Entries that declare file types but are not a sensible choice for the
 # user: the Desktop itself and ImageMagick's X11 viewer.
@@ -153,13 +153,7 @@ def refresh_mime_cache(folder: str | None = None) -> bool:
         return False
     if times and cache_time is not None and max(times) <= cache_time:
         return False
-    try:
-        r = subprocess.run(["update-desktop-database", "-q", folder], timeout=30,
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return r.returncode == 0
+    return run(["update-desktop-database", "-q", folder], timeout=30, check=True) is not None
 
 
 def app_from_keyfile(kf):

@@ -33,6 +33,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gio, GLib, Gtk, Pango  # noqa: E402
 
 from system import audio, bluetooth, network, night_light, power, run, spawn  # noqa: E402
+from ui.page_tools import bg  # noqa: E402
 from i18n import tr, trc  # noqa: E402
 
 VIEWS = ("control", "network", "audio")
@@ -834,8 +835,8 @@ class Control(Gtk.ApplicationWindow):
     def toggle_bt(self):
         a = bluetooth.adapter()
         if a:
-            threading.Thread(target=lambda: (bluetooth.set_power(not a["powered"]),
-                                             GLib.idle_add(self.refresh_all)), daemon=True).start()
+            bg(lambda: bluetooth.set_power(not a["powered"]), lambda _r: self.refresh_all(),
+               pass_errors=False)
 
     def toggle_theme(self):
         """Switch from dark to light and back.
@@ -845,17 +846,13 @@ class Control(Gtk.ApplicationWindow):
         wallpaper), so it runs in a thread or the window would freeze.
         """
         self.t_theme.set_sensitive(False)
-        threading.Thread(
-            target=lambda: (run(["zeta-appearance", "toggle-theme"], timeout=90),
-                            GLib.idle_add(popup.reload),
-                            GLib.idle_add(self.refresh_all)),
-            daemon=True).start()
+        bg(lambda: run(["zeta-appearance", "toggle-theme"], timeout=90),
+           lambda _r: (popup.reload(), self.refresh_all()), pass_errors=False)
 
     def _in_thread(self, work):
         """Run work() away from the window, then read the state again."""
         self._round += 1        # data read before the click would undo the new state
-        threading.Thread(target=lambda: (work(), GLib.idle_add(self.refresh_all)),
-                         daemon=True).start()
+        bg(work, lambda _r: self.refresh_all(), pass_errors=False)
 
     def toggle_dnd(self):
         on = "on" not in self.t_dnd.get_css_classes()

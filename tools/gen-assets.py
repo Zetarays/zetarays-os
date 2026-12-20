@@ -130,6 +130,9 @@ ICONS["trash-full"] = ('<path d="M4.3 7.9l14.9-2.1"/>'
 # the Adwaita ones showed up, colored and in different styles (the dark
 # «Recent» one was almost invisible on the dark theme).
 ICONS["computer"] = '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>'
+# Check This Computer (zeta-check): the computer with a check mark on its screen
+ICONS["hardware-check"] = ('<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>'
+                           '<path d="M8.8 10.4l2.2 2.2 4.2-4.4"/>')
 ICONS["disk"] = ('<rect x="3.5" y="13" width="17" height="6.5" rx="2"/>'
                  '<path d="M5 13l2.2-7.2A1.8 1.8 0 0 1 9 4.5h6a1.8 1.8 0 0 1 1.8 1.3L19 13"/>'
                  '<path d="M16.5 16.25h.01"/>')
@@ -197,6 +200,7 @@ APP_ICONS = {
     "monitor": ["org.gnome.SystemMonitor", "utilities-system-monitor"],
     "gauge": ["zeta-monitor"],
     "install": ["zeta-install-system"],
+    "hardware-check": ["zeta-hardware-check"],
     "image": ["org.gnome.eog", "image-viewer"],
     "media": ["mpv", "multimedia-player"],
     "calc": ["org.gnome.Calculator", "accessories-calculator"],

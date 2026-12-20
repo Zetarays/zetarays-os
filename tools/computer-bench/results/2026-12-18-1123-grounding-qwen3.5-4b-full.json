@@ -1,0 +1,965 @@
+{
+ "meta": {
+  "when": "2026-12-18 11:23",
+  "model": "qwen3.5:4b",
+  "code": {
+   "intelligence/agent/computer.py": {
+    "md5": "5bd9f5e3e8584f8c92f5cdec4727c000",
+    "lines": 1054,
+    "mtime": 1797587014
+   },
+   "intelligence/agent/cap_computer.py": {
+    "md5": "80ca30b5a6415c977bc54077a15e8fd1",
+    "lines": 340,
+    "mtime": 1797587406
+   },
+   "intelligence/agent/computer_memory.py": null,
+   "system/computer_io.py": {
+    "md5": "f421779e9b476d089075b4da6e4943bb",
+    "lines": 950,
+    "mtime": 1797586936
+   }
+  },
+  "lib": "(copy)/snap-w4/zeta"
+ },
+ "total": {
+  "all": {
+   "hits": 43,
+   "n": 54
+  },
+  "it": {
+   "hits": 26,
+   "n": 34
+  },
+  "en": {
+   "hits": 17,
+   "n": 20
+  },
+  "small": {
+   "hits": 12,
+   "n": 18
+  },
+  "median_s": 3.33,
+  "picture": "full"
+ },
+ "rows": [
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the 'Backup adesso' button",
+   "box": [
+    789,
+    280,
+    901,
+    314
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 1.97,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [769, 394, 875, 434], \"label\": \"The The 'Backup adesso' button's location can be described as: }\"\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the 'Crea ora' button",
+   "box": [
+    817,
+    652,
+    901,
+    686
+   ],
+   "hit": true,
+   "x": 858,
+   "y": 670,
+   "s": 2.49,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [794, 908, 876, 953], \"label\": \"The The 'Crea ora' button's location can be described as:\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the search field in the sidebar",
+   "box": [
+    33,
+    71,
+    261,
+    105
+   ],
+   "hit": true,
+   "x": 146,
+   "y": 91,
+   "s": 3.7,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [34, 107, 250, 146], \"label\": \"Text input: The search field's role can be described as follows: The search field serves as a user interface element for searching within the sett"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the switch of 'Backup automatico'",
+   "box": [
+    854,
+    228,
+    901,
+    256
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 4.43,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 317, 876, 354], \"label\": \"visual_elements\": \"The \\\"Backup automatico\\\" switch is a toggle button located in the main content area of the settings window. It is positioned "
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "'Bluetooth' in the sidebar",
+   "box": [
+    36,
+    597,
+    261,
+    623
+   ],
+   "hit": true,
+   "x": 146,
+   "y": 611,
+   "s": 3.47,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [34, 830, 251, 867], \"label\": \"Text label: The element is a text label with the word 'Bluetooth' in white color. It is part of a list of menu items, each preceded by an icon. Th"
+  },
+  {
+   "shot": "it/settings-backup.png",
+   "target": "the close button of the window (red circle)",
+   "box": [
+    35,
+    3,
+    49,
+    16
+   ],
+   "hit": true,
+   "x": 43,
+   "y": 6,
+   "s": 3.0,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [35, 0, 49, 18], \"label\": \"Close button: The element is a red circle with a white 'X' symbol inside it. It is located in the top-left corner of the window, adjacent to other sim"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the menu item 'Sposta nel cestino'",
+   "box": [
+    726,
+    455,
+    1003,
+    479
+   ],
+   "hit": true,
+   "x": 805,
+   "y": 465,
+   "s": 2.19,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [587, 569, 671, 594], \"label\": \"Menu item 'Sposta nel cestino'\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the file 'Lista della spesa.txt'",
+   "box": [
+    376,
+    290,
+    500,
+    376
+   ],
+   "hit": true,
+   "x": 426,
+   "y": 325,
+   "s": 2.1,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [301, 365, 364, 447], \"label\": \"File 'Lista della spesa.txt'\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the search button (magnifying glass) in the file manager toolbar",
+   "box": [
+    1040,
+    124,
+    1074,
+    158
+   ],
+   "hit": true,
+   "x": 1056,
+   "y": 139,
+   "s": 2.19,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [814, 157, 836, 190], \"label\": \"search button (magnifying glass)\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the home button in the file manager toolbar",
+   "box": [
+    317,
+    124,
+    349,
+    158
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 4.34,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [250, 163, 274, 198], \"label\": \"The home button's location is: \\n```json\n[\n\t{\"bbox_2d\": [250, 163, 274, 198], \"label\": \"The home button's location is: \\n```json\n[\n\t{\"bbox_2d\": ["
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the microphone button",
+   "box": [
+    665,
+    651,
+    723,
+    701
+   ],
+   "hit": true,
+   "x": 698,
+   "y": 675,
+   "s": 2.01,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [534, 827, 556, 860], \"label\": \"microphone button\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "'Scrivania' in the file manager sidebar",
+   "box": [
+    214,
+    243,
+    360,
+    265
+   ],
+   "hit": true,
+   "x": 273,
+   "y": 257,
+   "s": 3.12,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [169, 304, 257, 338], \"label\": \"The location description for the 'Scrivania' is: 'A folder icon with a blue background and a white document symbol, located in the sidebar of the"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the Trash icon on the desktop",
+   "box": [
+    44,
+    130,
+    88,
+    190
+   ],
+   "hit": true,
+   "x": 68,
+   "y": 166,
+   "s": 1.93,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [36, 164, 70, 250], \"label\": \"Trash icon\"}\n]\n```"
+  },
+  {
+   "shot": "it/file-manager.png",
+   "target": "the menu item 'Chiedi a ZETA di riassumere'",
+   "box": [
+    726,
+    557,
+    1003,
+    580
+   ],
+   "hit": true,
+   "x": 834,
+   "y": 567,
+   "s": 2.28,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [589, 697, 714, 720], \"label\": \"menu item 'Chiedi a ZETA di riassumu'\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'Luce notturna' tile",
+   "box": [
+    923,
+    410,
+    1083,
+    460
+   ],
+   "hit": true,
+   "x": 1004,
+   "y": 439,
+   "s": 3.82,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [723, 519, 846, 579], \"label\": \"The 'Luce notturna' tile's location description: The 'Luce notturna' tile is located in the right sidebar of the screen, positioned between the '"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'Registra' button",
+   "box": [
+    1036,
+    588,
+    1141,
+    654
+   ],
+   "hit": true,
+   "x": 1071,
+   "y": 622,
+   "s": 3.88,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [810, 739, 864, 815], \"label\": \"The 'Registra' button's location description: The 'Registra' button is located in the bottom right corner of the screen, within a grid of icons. "
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "'Impostazioni' at the bottom of the panel",
+   "box": [
+    926,
+    670,
+    1030,
+    694
+   ],
+   "hit": true,
+   "x": 976,
+   "y": 684,
+   "s": 4.01,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [719, 834, 806, 875], \"label\": \"Text label: The element is a text label with the word \\\"Impostazioni\\\" written in Italian. It is styled in a light gray color, providing a subtle"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the power button at the bottom right of the panel",
+   "box": [
+    1217,
+    666,
+    1253,
+    702
+   ],
+   "hit": true,
+   "x": 1241,
+   "y": 684,
+   "s": 2.8,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [960, 834, 979, 875], \"label\": \"power button\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "workspace 2 in the bar",
+   "box": [
+    128,
+    745,
+    158,
+    771
+   ],
+   "hit": true,
+   "x": 148,
+   "y": 758,
+   "s": 2.45,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [104, 930, 127, 965], \"label\": \"workspace 2 in the bar.\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the web browser icon (globe) in the dock",
+   "box": [
+    437,
+    737,
+    479,
+    779
+   ],
+   "hit": true,
+   "x": 455,
+   "y": 757,
+   "s": 2.44,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [341, 925, 370, 968], \"label\": \"web browser icon (globe)\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the file 'Ricevuta affitto novembre.pdf'",
+   "box": [
+    530,
+    286,
+    632,
+    392
+   ],
+   "hit": true,
+   "x": 592,
+   "y": 338,
+   "s": 2.22,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [409, 357, 516, 487], \"label\": \"Ricevuta affitto novembre.pdf\"}\n]\n```"
+  },
+  {
+   "shot": "it/control-center.png",
+   "target": "the 'VPN' tile",
+   "box": [
+    1092,
+    352,
+    1253,
+    402
+   ],
+   "hit": true,
+   "x": 1172,
+   "y": 375,
+   "s": 4.09,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [853, 441, 979, 496], \"label\": \"The 'VPN' tile's location description: The element is a rectangular button with a rounded design. It features an icon of a shield on the left sid"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the switch of 'Modalità ospite'",
+   "box": [
+    854,
+    332,
+    901,
+    360
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 3.85,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 461, 879, 500], \"label\": \"visual_elements\": \"The 'Modalità ospite' switch is positioned to the right of the text label 'Modalità ospite', which is located in the middle se"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the switch of 'Chiedi anche a DuckDuckGo'",
+   "box": [
+    854,
+    654,
+    901,
+    682
+   ],
+   "hit": true,
+   "x": 877,
+   "y": 671,
+   "s": 2.11,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 914, 876, 950], \"label\": \"visual_elements\"}\n]\n```"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "the refresh button next to 'Microfono, fotocamera e schermo'",
+   "box": [
+    882,
+    108,
+    910,
+    134
+   ],
+   "hit": true,
+   "x": 896,
+   "y": 122,
+   "s": 3.0,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [860, 157, 884, 183], \"label\": \"Visual elements that convey action: The element is a circular icon with two arrows forming a refresh symbol. It is white and set against a dark b"
+  },
+  {
+   "shot": "it/settings-privacy.png",
+   "target": "'Firewall e SSH' in the sidebar",
+   "box": [
+    36,
+    559,
+    261,
+    585
+   ],
+   "hit": true,
+   "x": 95,
+   "y": 571,
+   "s": 4.1,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [35, 780, 149, 806], \"label\": \"Text label: The text 'Firewall e SSH' is displayed in a clear, sans-serif font with a white color. It is positioned within the sidebar menu, align"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the radio button of 'Power Saver'",
+   "box": [
+    372,
+    160,
+    395,
+    183
+   ],
+   "hit": true,
+   "x": 393,
+   "y": 176,
+   "s": 3.99,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [360, 219, 405, 270], \"label\": \"radio button of 'Power Saver'.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the dropdown of 'Turn off the screen after'",
+   "box": [
+    805,
+    340,
+    905,
+    368
+   ],
+   "hit": true,
+   "x": 856,
+   "y": 356,
+   "s": 5.21,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [786, 475, 880, 513], \"label\": \"Dropdown menu: The element is a dropdown menu labeled 'Turn off the screen after'. It features a text label on the left and a dropdown arrow on t"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "the switch of 'With games'",
+   "box": [
+    854,
+    668,
+    901,
+    696
+   ],
+   "hit": true,
+   "x": 877,
+   "y": 679,
+   "s": 2.01,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 927, 876, 959], \"label\": \"switch of 'With games'.\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-power.png",
+   "target": "'Lock Screen' in the sidebar",
+   "box": [
+    36,
+    418,
+    261,
+    444
+   ],
+   "hit": true,
+   "x": 101,
+   "y": 429,
+   "s": 4.76,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [59, 584, 137, 609], \"label\": \"Text label: The element is a text label that reads 'Lock Screen'. It is styled in a light gray color, providing a subtle contrast against the dark"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the red accent color",
+   "box": [
+    403,
+    152,
+    438,
+    187
+   ],
+   "hit": true,
+   "x": 421,
+   "y": 172,
+   "s": 3.76,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [394, 210, 425, 267], \"label\": \"The red accent color's location description is: 'Red accent color'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the purple accent color",
+   "box": [
+    500,
+    152,
+    535,
+    187
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 3.84,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [487, 210, 523, 260], \"label\": \"The purple accent color's location description is: 'Purple accent color'}\"\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the '+' button to add a custom accent color",
+   "box": [
+    597,
+    152,
+    632,
+    187
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 2.13,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [579, 210, 613, 264], \"label\": \"The '+' button's location is: '"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Choose…' button",
+   "box": [
+    737,
+    295,
+    825,
+    327
+   ],
+   "hit": true,
+   "x": 778,
+   "y": 313,
+   "s": 3.28,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [718, 413, 795, 456], \"label\": \"The \\\"Choose...\\\" button's location description: The button is located in the upper right section of the interface, next to the \\\"Reset\\\" button."
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Reset' button",
+   "box": [
+    832,
+    295,
+    900,
+    327
+   ],
+   "hit": true,
+   "x": 868,
+   "y": 313,
+   "s": 3.76,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [814, 413, 875, 456], \"label\": \"The visual characteristics of the 'Reset' button include: The element is a rectangular button with rounded corners. It has a dark background colo"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Red pyramid' wallpaper",
+   "box": [
+    502,
+    510,
+    629,
+    598
+   ],
+   "hit": true,
+   "x": 567,
+   "y": 552,
+   "s": 1.86,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [489, 697, 615, 837], \"label\": \"Red pyramid\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-appearance.png",
+   "target": "the 'Placement' dropdown",
+   "box": [
+    850,
+    352,
+    905,
+    380
+   ],
+   "hit": true,
+   "x": 873,
+   "y": 370,
+   "s": 3.48,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [819, 497, 880, 530], \"label\": \"Dropdown Menu: The Dropdown Menu's specified location natural is as follows: The Dropdown Menu is positioned in the main content area of the sett"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the switch of 'Hotspot'",
+   "box": [
+    854,
+    303,
+    901,
+    331
+   ],
+   "hit": true,
+   "x": 877,
+   "y": 318,
+   "s": 4.58,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 425, 876, 459], \"label\": \"The switch of 'Hotspot' is located at the top right corner of the 'Share my connection' section. It is positioned next to the 'Hotspot' label and"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the 'New password' button",
+   "box": [
+    779,
+    410,
+    900,
+    443
+   ],
+   "hit": true,
+   "x": 841,
+   "y": 427,
+   "s": 5.11,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [760, 574, 876, 613], \"label\": \"The 'New password' button's location description: The 'New password' button is located in the lower right section of the Wi-Fi settings panel, sp"
+  },
+  {
+   "shot": "en/settings-hotspot.png",
+   "target": "the 'Connect…' button",
+   "box": [
+    807,
+    118,
+    900,
+    150
+   ],
+   "hit": true,
+   "x": 855,
+   "y": 135,
+   "s": 3.38,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [789, 169, 874, 205], \"label\": \"The 'Connect…' button's location description: The button is located in the upper right section of the Wi-Fi settings panel, next to the 'Hidden n"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the 'Check for Updates' button",
+   "box": [
+    770,
+    95,
+    914,
+    127
+   ],
+   "hit": true,
+   "x": 842,
+   "y": 110,
+   "s": 5.39,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [750, 134, 889, 172], \"label\": \"The visual characteristics of the 'Check for Updates' button include its rectangular shape with rounded corners. It has a dark background color t"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the switch of 'Weekly reminder'",
+   "box": [
+    854,
+    612,
+    901,
+    639
+   ],
+   "hit": true,
+   "x": 878,
+   "y": 625,
+   "s": 3.55,
+   "small": true,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [830, 851, 879, 886], \"label\": \"switch of 'Weekly reminder'\"}\n]\n```"
+  },
+  {
+   "shot": "en/settings-update.png",
+   "target": "the row 'Advanced: Synaptic Package Manager'",
+   "box": [
+    358,
+    655,
+    914,
+    695
+   ],
+   "hit": true,
+   "x": 634,
+   "y": 678,
+   "s": 1.9,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [347, 918, 886, 965], \"label\": \"Text label with an icon\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the 'Installa Wine' button",
+   "box": [
+    404,
+    354,
+    502,
+    387
+   ],
+   "hit": false,
+   "x": 362,
+   "y": 376,
+   "s": 2.31,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [590, 846, 731, 910], \"label\": \"Installa Wine button\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the 'Annulla' button",
+   "box": [
+    330,
+    354,
+    396,
+    387
+   ],
+   "hit": true,
+   "x": 346,
+   "y": 376,
+   "s": 2.29,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [570, 846, 691, 913], \"label\": \"Annulla button\"}\n]\n```"
+  },
+  {
+   "shot": "it/wine-dialog.png",
+   "target": "the red close button of the window",
+   "box": [
+    34,
+    1,
+    50,
+    17
+   ],
+   "hit": false,
+   "x": 63,
+   "y": 11,
+   "s": 2.35,
+   "small": true,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [104, 13, 125, 37], \"label\": \"red close button of the window\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "'PROCESSES' in the sidebar",
+   "box": [
+    36,
+    458,
+    204,
+    498
+   ],
+   "hit": false,
+   "x": 121,
+   "y": 527,
+   "s": 4.4,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [30, 714, 168, 750], \"label\": \"PROCESSES\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "the 'Firewall on' badge",
+   "box": [
+    236,
+    435,
+    391,
+    460
+   ],
+   "hit": true,
+   "x": 311,
+   "y": 450,
+   "s": 3.62,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [193, 604, 315, 647], \"label\": \"Firewall on badge\"}\n]\n```"
+  },
+  {
+   "shot": "en/monitor-app.png",
+   "target": "'FIREWALL' in the sidebar",
+   "box": [
+    36,
+    290,
+    204,
+    330
+   ],
+   "hit": true,
+   "x": 126,
+   "y": 315,
+   "s": 1.79,
+   "small": false,
+   "lang": "en",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [30, 419, 175, 456], \"label\": \"text label\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Calcolatrice' app",
+   "box": [
+    660,
+    222,
+    745,
+    305
+   ],
+   "hit": true,
+   "x": 703,
+   "y": 286,
+   "s": 5.71,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [519, 278, 580, 436], \"label\": \"The 'Calcolatrice' app.'s location description: The element is a square icon with rounded corners, featuring a white calculator symbol on a dark "
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Firefox' app",
+   "box": [
+    536,
+    347,
+    618,
+    430
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 4.08,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [419, 435, 480, 567], \"label\": \"The 'Firefox' app's location description is: 'Firefox'}\"\n}\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Ufficio' category",
+   "box": [
+    654,
+    153,
+    720,
+    185
+   ],
+   "hit": false,
+   "x": null,
+   "y": null,
+   "s": 2.37,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [450, 193, 500, 232], \"label\": \"The 'Ufficio' category's location description is: \\n"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the search field 'Cerca app'",
+   "box": [
+    380,
+    80,
+    900,
+    127
+   ],
+   "hit": true,
+   "x": 438,
+   "y": 103,
+   "s": 3.97,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [309, 118, 376, 140], \"label\": \"search field 'Cerca app'\"}\n]\n```"
+  },
+  {
+   "shot": "it/launcher.png",
+   "target": "the 'Terminale' app",
+   "box": [
+    660,
+    472,
+    745,
+    555
+   ],
+   "hit": true,
+   "x": 706,
+   "y": 516,
+   "s": 1.5,
+   "small": false,
+   "lang": "it",
+   "reply": "```json\n[\n\t{\"bbox_2d\": [519, 587, 584, 703], \"label\": \"Terminale\"}\n]\n```"
+  }
+ ]
+}

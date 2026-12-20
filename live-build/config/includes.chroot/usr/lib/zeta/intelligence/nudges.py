@@ -37,6 +37,9 @@ from datetime import date, datetime, timedelta
 
 from i18n import tr
 from i18n_data import load
+from system import load_json, save_json
+
+from .guest import active as _guest
 
 HOME = os.path.expanduser("~")
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
@@ -47,7 +50,6 @@ UNIT_DIR = os.path.join(CONFIG, "systemd", "user")
 DOWNLOAD_UNIT = "zeta-nudge-download.path"
 BREAK_UNIT = "zeta-nudge-break"
 HELPER = "/usr/libexec/zeta-nudge"
-KINDS = ("download", "battery", "break", "birthday")
 DEFAULTS = {"enabled": False, "voice": False, "per_day": 3, "quiet_from": 22, "quiet_to": 8,
             "battery": 15, "break_minutes": 120}
 DOWNLOAD_FRESH = 120              # seconds: a file finished longer ago is old news
@@ -59,13 +61,7 @@ _W = load("nudges")
 # ---------------------------------------------------------------- settings
 def settings(path: str | None = None) -> dict:
     out = dict(DEFAULTS)
-    try:
-        with open(path or SETTINGS, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return out
-    if not isinstance(data, dict):
-        return out
+    data = load_json(path or SETTINGS, {})
     for k in ("enabled", "voice"):
         if isinstance(data.get(k), bool):
             out[k] = data[k]
@@ -93,21 +89,12 @@ def save_settings(values: dict, path: str | None = None) -> bool:
 
 
 def load_state(path: str | None = None) -> dict:
-    try:
-        with open(path or STATE, encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return load_json(path or STATE, {})
 
 
 def save_state(state: dict, path: str | None = None) -> None:
-    path = path or STATE
     try:
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        from system import atomic_file
-        with atomic_file(path, 0o600) as f:
-            json.dump(state, f, ensure_ascii=False)
+        save_json(path or STATE, state, 0o600, 0o700, ensure_ascii=False)
     except OSError:
         pass
 
@@ -117,11 +104,6 @@ def in_quiet_hours(hour: int, start: int, end: int) -> bool:
     if start == end:
         return False
     return start <= hour < end if start < end else (hour >= start or hour < end)
-
-
-def _guest() -> bool:
-    runtime = os.environ.get("XDG_RUNTIME_DIR") or ""
-    return bool(runtime) and os.path.exists(os.path.join(runtime, "zeta", "guest"))
 
 
 def _dnd() -> bool:
@@ -136,7 +118,7 @@ def _fullscreen() -> bool:
     try:
         from .agent import state as S
         w = S.active_window() or {}
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no window list: not full screen
         return False
     v = w.get("fullscreen")
     return v is True or (isinstance(v, int) and not isinstance(v, bool) and v >= 2)
